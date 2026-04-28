@@ -32,6 +32,7 @@ TypeScript/Node 控制面
 - `docs/superpowers/specs/2026-04-28-project-task-ledger-design.md`：Project / Task 账本 API 设计文档。
 - `docs/superpowers/specs/2026-04-28-task-execution-metadata-design.md`：Task 执行元数据 API 设计文档。
 - `docs/superpowers/specs/2026-04-28-task-run-command-design.md`：Task 最小命令执行编排设计文档。
+- `docs/superpowers/specs/2026-04-28-task-logs-snapshot-design.md`：Task 执行日志快照 API 设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -39,12 +40,14 @@ TypeScript/Node 控制面
 - `docs/superpowers/plans/2026-04-28-project-task-ledger.md`：Project / Task 账本 API 执行计划。
 - `docs/superpowers/plans/2026-04-28-task-execution-metadata.md`：Task 执行元数据 API 执行计划。
 - `docs/superpowers/plans/2026-04-28-task-run-command.md`：Task 最小命令执行编排执行计划。
+- `docs/superpowers/plans/2026-04-28-task-logs-snapshot.md`：Task 执行日志快照 API 执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
 - `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`：control-plane sandbox TTL 自动 GC 完成总结。
 - `docs/summaries/2026-04-28-task-execution-metadata-summary.md`：Task 执行元数据 API 完成总结。
 - `docs/summaries/2026-04-28-task-run-command-summary.md`：Task 最小命令执行编排完成总结。
+- `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`：Task 执行日志快照 API 完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -63,6 +66,7 @@ TypeScript/Node 控制面
 - `control-plane` Project / Task 账本 API 已落地：`/projects`、`/projects/:id/tasks`、`/tasks/:id`
 - `control-plane` Task 执行元数据 API 已落地：`PATCH /tasks/:id`，可记录 task 状态、plan、summary、sandbox、验证状态和阶段 commit。
 - `control-plane` Task 最小执行编排 API 已落地：`POST /tasks/:id/run-command`，可创建或复用 sandbox 执行一条命令并回写 task 状态。
+- `control-plane` Task 执行日志快照 API 已落地：`GET /tasks/:id/logs`，可按 task 读取绑定 sandbox 的 runtime-agent 日志。
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并已推进到 task 级 sandbox 命令执行编排。

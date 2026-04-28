@@ -331,6 +331,134 @@ test("POST /tasks/:id/run-command returns SANDBOX_NOT_FOUND for missing sandbox"
   }
 });
 
+test("GET /tasks/:id/logs reads runtime logs for bound sandbox", async () => {
+  const calls: string[] = [];
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_logs"));
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        total: 1,
+        logs: [
+          {
+            timestamp: "2026-04-28T09:40:00Z",
+            type: "exec",
+            command: "printf hello",
+            exitCode: 0,
+            durationMs: 3,
+            message: "exec completed"
+          }
+        ]
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxStore, sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_logs"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/logs?limit=7`
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.sandbox.sandboxId, "sandbox_logs");
+    assert.equal(body.logs.total, 1);
+    assert.equal(body.logs.logs[0].command, "printf hello");
+    assert.deepEqual(calls, ["GET /logs?limit=7"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/logs rejects task without sandbox", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/logs`
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json().error.code, "TASK_SANDBOX_NOT_BOUND");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/logs returns TASK_NOT_FOUND for missing task", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const response = await server.inject({
+      method: "GET",
+      url: "/tasks/task_missing/logs"
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.json().error.code, "TASK_NOT_FOUND");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/logs returns SANDBOX_NOT_FOUND for missing sandbox", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_missing"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/logs`
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.json().error.code, "SANDBOX_NOT_FOUND");
+  } finally {
+    await server.close();
+  }
+});
+
 test("PATCH /tasks/:id updates execution metadata", async () => {
   const server = buildServer(testConfig);
   await server.ready();

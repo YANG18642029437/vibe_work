@@ -330,6 +330,30 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
     }
   });
 
+  server.get("/tasks/:id/logs", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
+    }
+    if (!task.sandboxId) {
+      throw new AppError("TASK_SANDBOX_NOT_BOUND", `task ${taskId} is not bound to a sandbox`, 409);
+    }
+
+    const limit = parseOptionalLimit(request.query);
+    const clampedLimit = Math.min(limit ?? 50, config.maxLogsLimit);
+    const record = resolveSandboxRecord(task.sandboxId);
+    const logs = await sandboxManager.callRuntime(record, `/logs?limit=${clampedLimit}`, { method: "GET" });
+
+    return {
+      task,
+      sandbox: {
+        sandboxId: record.sandboxId
+      },
+      logs
+    };
+  });
+
   server.addHook("onReady", async () => {
     sandboxGc.start();
   });
