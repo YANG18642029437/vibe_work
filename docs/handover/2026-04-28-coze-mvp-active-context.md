@@ -118,6 +118,13 @@
    - control-plane API：`GET /tasks/:id/files/list`、`GET /tasks/:id/files/read`
    - web 能力：任务执行成功后自动刷新 workspace 文件列表，自动读取首个普通文件内容，并支持点击文件切换内容。
    - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->files list/read->sandbox delete 全链路。
+20. 已完成 Task HTML 预览入口：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-html-preview-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-html-preview.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-html-preview-summary.md`
+   - control-plane API：`GET /tasks/:id/preview`
+   - web 能力：有 sandbox 的 task 可点击“预览”，读取 `index.html` 并在 iframe 中展示；文件缺失时显示空状态。
+   - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->preview->sandbox delete 全链路。
 
 ### 最近一次主监督 Agent dry run
 
@@ -389,12 +396,79 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 
 结果：等待 GC 后再次查询 sandbox 返回 404 / `SANDBOX_NOT_FOUND`；control-plane 日志记录 `scanned=1 expired=1 deleted=1 failed=0`。
 
-### 下一步（优先补齐工作区文件视图）
+### 最近一次验证（Task HTML 预览入口）
 
-1. 增加 Task 工作区文件快照 API：按 task 读取绑定 sandbox 的文件列表和指定文件内容。
-2. 将文件视图接入 `apps/web`，让用户在页面查看 sandbox workspace。
-3. 增加 preview API 与页面预览入口的真实状态。
-4. 增加 deploy API 的本地占位执行记录。
+日期：2026-04-28
+
+```bash
+git diff --check
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：
+
+- `git diff --check`：exit code 0
+- `control-plane`：`tests 33`、`pass 33`、`fail 0`
+- `web`：`Test Files 2 passed`、`Tests 5 passed`
+- `control-plane build` / `web build` / `runtime-agent go test` 均 exit code 0
+
+Docker/K8s smoke：
+
+```bash
+cd apps/runtime-agent
+docker build -t vibe-work-runtime-agent:local .
+cd ../..
+CONTROL_PLANE_PORT=8337 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+```
+
+随后执行 HTTP 链路：
+
+1. `POST /projects`
+2. `POST /projects/:id/tasks`
+3. `POST /tasks/:id/run-command`（生成 `index.html`）
+4. `GET /tasks/:id/preview`
+5. `DELETE /sandboxes/:sandboxId`
+
+关键输出：
+
+```json
+{
+  "projectId": "project_4ca0bfc4f7bf",
+  "taskId": "task_87a3d0e4e72d",
+  "sandboxId": "502a1034",
+  "runExitCode": 0,
+  "previewStatus": "ready",
+  "previewEntryPath": "index.html",
+  "markerFound": true
+}
+```
+
+sandbox 删除成功：`DELETE /sandboxes/502a1034` 返回 200。
+
+页面运行验证：
+
+Browser Use IAB 后端本轮未暴露可连接实例；已按 Browser Use skill 初始化失败后采用等价验证：React Testing Library 覆盖点击“预览”后的 iframe `srcdoc`，并通过 Vite HTTP smoke 验证页面与 `/api` proxy 可用。
+
+```json
+{
+  "pageStatus": 200,
+  "appEntryFound": true,
+  "proxyStatus": 200,
+  "projectCount": 0
+}
+```
+
+### 下一步（优先补齐部署入口或预览增强）
+
+1. 增加 deploy API 的本地占位执行记录：按 task 生成 deployment 记录，先返回可审计的状态与日志，不接外部云资源。
+2. 将部署入口接入 `apps/web`，让用户能从工作台触发部署占位流程并查看结果。
+3. 增强预览能力：支持刷新、指定入口文件、静态资源相对路径或后续端口代理。
+4. 继续收敛 AI/自然语言任务入口：从“手写命令”逐步过渡到主 Agent 计划和执行动作。
 
 ## 二、重点约束
 
@@ -416,6 +490,8 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 - `docs/summaries/2026-04-28-project-task-ledger-summary.md`
 - `docs/summaries/2026-04-28-task-run-command-summary.md`
 - `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`
+- `docs/summaries/2026-04-28-task-workspace-files-summary.md`
+- `docs/summaries/2026-04-28-task-html-preview-summary.md`
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`

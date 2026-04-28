@@ -1,7 +1,16 @@
 import { Eye, FileText, Folder, Play, Plus, RefreshCw, Rocket, ScrollText, Terminal } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { createProjectWithInitialTask, listProjectTasks, listProjects, listTaskFiles, readTaskFile, readTaskLogs, runTaskCommand } from "./api";
-import type { ProjectRecord, ProjectType, RunCommandResult, TaskLogsResult, TaskRecord, WorkspaceFileItem } from "./types";
+import {
+  createProjectWithInitialTask,
+  listProjectTasks,
+  listProjects,
+  listTaskFiles,
+  readTaskFile,
+  readTaskLogs,
+  readTaskPreview,
+  runTaskCommand
+} from "./api";
+import type { ProjectRecord, ProjectType, RunCommandResult, TaskLogsResult, TaskPreviewResult, TaskRecord, WorkspaceFileItem } from "./types";
 import "./styles.css";
 
 const projectTypes: Array<{ value: ProjectType; label: string }> = [
@@ -49,6 +58,8 @@ export default function App() {
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [selectedFileContent, setSelectedFileContent] = useState<string>("");
   const [fileBusy, setFileBusy] = useState(false);
+  const [taskPreview, setTaskPreview] = useState<TaskPreviewResult | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,6 +73,11 @@ export default function App() {
     setSelectedFilePath(null);
     setSelectedFileContent("");
     setFileBusy(false);
+  };
+
+  const resetPreview = () => {
+    setTaskPreview(null);
+    setPreviewBusy(false);
   };
 
   const openWorkspaceFile = async (taskId: string, filePath: string) => {
@@ -90,6 +106,21 @@ export default function App() {
       await openWorkspaceFile(taskId, firstRegularFile.name);
     } finally {
       setFileBusy(false);
+    }
+  };
+
+  const openTaskPreview = async () => {
+    if (!selectedTask?.sandboxId) {
+      return;
+    }
+    setPreviewBusy(true);
+    setError(null);
+    try {
+      setTaskPreview(await readTaskPreview(selectedTask.taskId));
+    } catch (previewError) {
+      setError((previewError as Error).message);
+    } finally {
+      setPreviewBusy(false);
     }
   };
 
@@ -126,6 +157,7 @@ export default function App() {
     setExecution(null);
     setTaskLogs(null);
     resetWorkspaceFiles();
+    resetPreview();
     setError(null);
     setTasks(await listProjectTasks(project.projectId));
   };
@@ -140,6 +172,7 @@ export default function App() {
     setExecution(null);
     setTaskLogs(null);
     resetWorkspaceFiles();
+    resetPreview();
 
     try {
       const result = await createProjectWithInitialTask({
@@ -167,6 +200,7 @@ export default function App() {
     setError(null);
     setTaskLogs(null);
     resetWorkspaceFiles();
+    resetPreview();
 
     try {
       const result = await runTaskCommand(selectedTask.taskId, command);
@@ -255,7 +289,12 @@ export default function App() {
             <h2>{selectedProject?.name ?? "等待项目"}</h2>
           </div>
           <div className="action-row">
-            <button className="secondary-button" type="button" disabled>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={!selectedTask?.sandboxId || previewBusy}
+              onClick={() => void openTaskPreview()}
+            >
               <Eye aria-hidden="true" size={16} />
               预览
             </button>
@@ -321,6 +360,20 @@ export default function App() {
         <section className="terminal-panel" aria-label="日志">
           <div className="terminal-title">logs</div>
           <pre>{logsText || " "}</pre>
+        </section>
+
+        <section className="preview-panel" aria-label="预览">
+          <div className="tool-title">
+            <Eye aria-hidden="true" size={17} />
+            <h3>预览</h3>
+          </div>
+          {taskPreview?.preview.status === "ready" ? (
+            <iframe className="preview-frame" title="任务预览" srcDoc={taskPreview.preview.html} sandbox="" />
+          ) : (
+            <p className="empty-state">
+              {previewBusy ? "加载预览中..." : taskPreview?.preview.status === "missing" ? "暂无 index.html 预览" : "暂无预览"}
+            </p>
+          )}
         </section>
 
         <section className="files-panel" aria-label="工作区文件">

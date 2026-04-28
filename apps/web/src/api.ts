@@ -6,6 +6,7 @@ import type {
   TaskFileContentResult,
   TaskFilesResult,
   TaskLogsResult,
+  TaskPreviewResult,
   TaskRecord
 } from "./types";
 
@@ -74,3 +75,6 @@ export const listTaskFiles = async (taskId: string, path = "."): Promise<TaskFil
 
 export const readTaskFile = async (taskId: string, path: string): Promise<TaskFileContentResult> =>
   requestJson<TaskFileContentResult>(`/tasks/${taskId}/files/read?path=${encodeURIComponent(path)}`);
+
+export const readTaskPreview = async (taskId: string, path = "index.html"): Promise<TaskPreviewResult> =>
+  requestJson<TaskPreviewResult>(`/tasks/${taskId}/preview?path=${encodeURIComponent(path)}`);

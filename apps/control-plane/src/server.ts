@@ -72,6 +72,11 @@ interface RuntimeExecResult {
   truncated: boolean;
 }
 
+interface RuntimeFileReadResult {
+  path: string;
+  content: string;
+}
+
 const projectTypes = new Set<ProjectType>(["web_app", "mobile_app", "mini_app", "agent", "workflow", "skill"]);
 const taskStatuses = new Set<TaskStatus>(["pending", "running", "succeeded", "failed"]);
 const verificationStatuses = new Set<VerificationStatus>(["not_run", "passed", "failed"]);
@@ -384,6 +389,45 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
       },
       file
     };
+  });
+
+  server.get("/tasks/:id/preview", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const entryPath = parseQueryPathWithDefault(request.query, "index.html");
+    const encodedPath = encodeURIComponent(entryPath);
+    const { task, sandbox } = resolveTaskWithSandbox(taskId);
+
+    try {
+      const file = await sandboxManager.callRuntime<RuntimeFileReadResult>(sandbox, `/files/read?path=${encodedPath}`, { method: "GET" });
+      return {
+        task,
+        sandbox: {
+          sandboxId: sandbox.sandboxId
+        },
+        preview: {
+          status: "ready",
+          entryPath,
+          contentType: "text/html",
+          html: file.content
+        }
+      };
+    } catch (error) {
+      if (error instanceof AppError && error.code === "FILE_NOT_FOUND") {
+        return {
+          task,
+          sandbox: {
+            sandboxId: sandbox.sandboxId
+          },
+          preview: {
+            status: "missing",
+            entryPath,
+            contentType: "text/html",
+            html: ""
+          }
+        };
+      }
+      throw error;
+    }
   });
 
   server.get("/tasks/:id/logs", async (request) => {

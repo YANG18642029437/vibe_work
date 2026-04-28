@@ -37,6 +37,7 @@
 - `docs/superpowers/specs/2026-04-28-task-run-command-design.md`：Task 最小命令执行编排设计文档。
 - `docs/superpowers/specs/2026-04-28-task-logs-snapshot-design.md`：Task 执行日志快照 API 设计文档。
 - `docs/superpowers/specs/2026-04-28-task-workspace-files-design.md`：Task 工作区文件视图设计文档。
+- `docs/superpowers/specs/2026-04-28-task-html-preview-design.md`：Task HTML 预览入口设计文档。
 - `docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`：用户交互前后端产品范围设计文档。
 - `docs/superpowers/specs/2026-04-28-web-workbench-foundation-design.md`：用户前端工作台基础壳设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
@@ -48,6 +49,7 @@
 - `docs/superpowers/plans/2026-04-28-task-run-command.md`：Task 最小命令执行编排执行计划。
 - `docs/superpowers/plans/2026-04-28-task-logs-snapshot.md`：Task 执行日志快照 API 执行计划。
 - `docs/superpowers/plans/2026-04-28-task-workspace-files.md`：Task 工作区文件视图执行计划。
+- `docs/superpowers/plans/2026-04-28-task-html-preview.md`：Task HTML 预览入口执行计划。
 - `docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`：用户交互前后端产品范围执行计划。
 - `docs/superpowers/plans/2026-04-28-web-workbench-foundation.md`：用户前端工作台基础壳执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
@@ -58,6 +60,7 @@
 - `docs/summaries/2026-04-28-task-run-command-summary.md`：Task 最小命令执行编排完成总结。
 - `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`：Task 执行日志快照 API 完成总结。
 - `docs/summaries/2026-04-28-task-workspace-files-summary.md`：Task 工作区文件视图完成总结。
+- `docs/summaries/2026-04-28-task-html-preview-summary.md`：Task HTML 预览入口完成总结。
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
@@ -81,9 +84,11 @@
 - `control-plane` Task 最小执行编排 API 已落地：`POST /tasks/:id/run-command`，可创建或复用 sandbox 执行一条命令并回写 task 状态。
 - `control-plane` Task 执行日志快照 API 已落地：`GET /tasks/:id/logs`，可按 task 读取绑定 sandbox 的 runtime-agent 日志。
 - `control-plane` Task 工作区文件 API 已落地：`GET /tasks/:id/files/list`、`GET /tasks/:id/files/read`，可按 task 读取绑定 sandbox 的 workspace 文件列表与内容。
+- `control-plane` Task HTML 预览 API 已落地：`GET /tasks/:id/preview`，可按 task 读取绑定 sandbox 的 `index.html` 并返回 ready/missing 预览状态。
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。
 - `apps/web` 用户前端工作台已补齐文件视图：任务运行后自动刷新文件列表，支持点击文件读取内容。
+- `apps/web` 用户前端工作台已启用预览入口：有 sandbox 的 task 可点击“预览”，将 task preview API 返回的 HTML 渲染到 iframe。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并已推进到 task 级 sandbox 命令执行编排。
 
@@ -96,3 +101,4 @@
 - 已创建主监督 Agent heartbeat automation：`vibe-work-agent`，配置为每 1 分钟唤醒当前线程检查上下文、推进任务并维护文档/测试记录；当前已完成 automation card 渲染检查和等价 dry run，下一次实际 heartbeat 触发后继续在 handover 中留痕。
 - 已通过 TTL GC K8s smoke test：创建 `ttlSeconds=1` 的 sandbox 后，后台 GC 删除成功，再查询返回 `SANDBOX_NOT_FOUND`。
 - 已通过 task-files Docker/K8s smoke：任务执行生成 `README.md` 与 `src/smoke.ts`，`/tasks/:id/files/list` 与 `/tasks/:id/files/read` 读取成功并删除 sandbox。
+- 已通过 task-preview Docker/K8s smoke：任务执行生成 `index.html`，`GET /tasks/:id/preview` 返回 `ready` 且 HTML 包含 `preview-smoke` 标记，随后删除 sandbox。

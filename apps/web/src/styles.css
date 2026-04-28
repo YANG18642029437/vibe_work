@@ -284,10 +284,19 @@ legend {
   gap: 16px;
 }
 
-.files-panel {
+.files-panel,
+.preview-panel {
   display: grid;
   gap: 12px;
   padding: 16px;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.preview-frame {
+  width: 100%;
+  min-height: 320px;
   border: 1px solid #d9dee7;
   border-radius: 8px;
   background: #ffffff;

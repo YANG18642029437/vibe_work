@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AppConfig } from "./config.js";
+import { AppError } from "./errors.js";
 import { buildServer } from "./server.js";
 import { SandboxStore } from "./sandbox-store.js";
 import type { SandboxRecord } from "./types.js";
@@ -589,6 +590,133 @@ test("GET /tasks/:id/files/list rejects task without sandbox", async () => {
     const response = await server.inject({
       method: "GET",
       url: `/tasks/${task.taskId}/files/list?path=.`
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json().error.code, "TASK_SANDBOX_NOT_BOUND");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/preview reads index html for bound sandbox", async () => {
+  const calls: string[] = [];
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_preview"));
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        path: "/workspace/index.html",
+        content: "<!doctype html><h1>Hello Preview</h1>"
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxStore, sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_preview"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/preview`
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.sandbox.sandboxId, "sandbox_preview");
+    assert.equal(body.preview.status, "ready");
+    assert.equal(body.preview.entryPath, "index.html");
+    assert.equal(body.preview.contentType, "text/html");
+    assert.equal(body.preview.html, "<!doctype html><h1>Hello Preview</h1>");
+    assert.deepEqual(calls, ["GET /files/read?path=index.html"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/preview returns missing status when index html is absent", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_preview_missing"));
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime() {
+      throw new AppError("FILE_NOT_FOUND", "index.html does not exist", 404);
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxStore, sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_preview_missing"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/preview`
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.preview.status, "missing");
+    assert.equal(body.preview.entryPath, "index.html");
+    assert.equal(body.preview.html, "");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/preview rejects task without sandbox", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/preview`
     });
 
     assert.equal(response.statusCode, 409);

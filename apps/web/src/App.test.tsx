@@ -133,6 +133,21 @@ describe("web workbench", () => {
           { status: 200, headers: { "content-type": "application/json" } }
         );
       }
+      if (url === "/api/tasks/task_initial/preview?path=index.html") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            sandbox: { sandboxId: "sandbox_1" },
+            preview: {
+              status: "ready",
+              entryPath: "index.html",
+              contentType: "text/html",
+              html: "<!doctype html><h1>Sales preview</h1>"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
       return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -149,6 +164,13 @@ describe("web workbench", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /README\.md/ })).toBeTruthy();
       expect(screen.getByText("# Sales assistant")).toBeTruthy();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "预览" }));
+
+    await waitFor(() => {
+      const frame = screen.getByTitle("任务预览");
+      expect(frame.getAttribute("srcdoc")).toContain("Sales preview");
     });
   });
 });

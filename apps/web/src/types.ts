@@ -91,3 +91,16 @@ export interface TaskFileContentResult {
     content: string;
   };
 }
+
+export interface TaskPreviewResult {
+  task: TaskRecord;
+  sandbox: {
+    sandboxId: string;
+  };
+  preview: {
+    status: "ready" | "missing";
+    entryPath: string;
+    contentType: "text/html";
+    html: string;
+  };
+}

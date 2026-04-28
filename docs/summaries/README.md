@@ -13,5 +13,6 @@
 - `2026-04-28-task-run-command-summary.md`：Task 最小命令执行编排完成总结。
 - `2026-04-28-task-logs-snapshot-summary.md`：Task 执行日志快照 API 完成总结。
 - `2026-04-28-task-workspace-files-summary.md`：Task 工作区文件视图完成总结。
+- `2026-04-28-task-html-preview-summary.md`：Task HTML 预览入口完成总结。
 - `2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
 - `2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。

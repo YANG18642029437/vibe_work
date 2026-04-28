@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProjectWithInitialTask, listTaskFiles, readTaskFile } from "./api";
+import { createProjectWithInitialTask, listTaskFiles, readTaskFile, readTaskPreview } from "./api";
 
 describe("control-plane api client", () => {
   afterEach(() => {
@@ -116,5 +116,35 @@ describe("control-plane api client", () => {
     expect(files.files.items[0].name).toBe("README.md");
     expect(file.file.content).toBe("hello-from-readme");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads task html preview through the API proxy", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === "/api/tasks/task_initial/preview?path=index.html") {
+        return new Response(
+          JSON.stringify({
+            task: { taskId: "task_initial", sandboxId: "sandbox_1" },
+            sandbox: { sandboxId: "sandbox_1" },
+            preview: {
+              status: "ready",
+              entryPath: "index.html",
+              contentType: "text/html",
+              html: "<h1>Preview</h1>"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await readTaskPreview("task_initial");
+
+    expect(result.preview.status).toBe("ready");
+    expect(result.preview.html).toBe("<h1>Preview</h1>");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
