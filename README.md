@@ -47,6 +47,7 @@
 - `docs/superpowers/specs/2026-04-28-web-workbench-foundation-design.md`：用户前端工作台基础壳设计文档。
 - `docs/superpowers/specs/2026-04-28-task-ai-run-entry-design.md`：Task AI 自然语言执行入口设计文档。
 - `docs/superpowers/specs/2026-04-28-web-shadcn-optimization-design.md`：Web 前端结构优化（React + shadcn）设计文档。
+- `docs/superpowers/specs/2026-04-28-frontend-backend-modularization-design.md`：前后端模块拆分设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -66,6 +67,7 @@
 - `docs/superpowers/plans/2026-04-28-web-workbench-foundation.md`：用户前端工作台基础壳执行计划。
 - `docs/superpowers/plans/2026-04-28-task-ai-run-entry.md`：Task AI 自然语言执行入口执行计划。
 - `docs/superpowers/plans/2026-04-28-web-shadcn-optimization.md`：Web 前端结构优化（React + shadcn）执行计划。
+- `docs/superpowers/plans/2026-04-28-frontend-backend-modularization.md`：前后端模块拆分执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -84,6 +86,7 @@
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。
 - `docs/summaries/2026-04-28-task-ai-run-entry-summary.md`：Task AI 自然语言执行入口完成总结。
 - `docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`：Web 前端结构优化（React + shadcn）完成总结。
+- `docs/summaries/2026-04-28-frontend-backend-modularization-summary.md`：前后端模块拆分完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -122,6 +125,7 @@
 - `apps/web` 用户前端工作台已启用 AI 执行入口：支持自然语言触发 task 执行并展示 planning strategy/command。
 - `apps/web` 用户前端工作台已启用任务中心迭代：支持创建后续 task、切换当前 task，并按选中 task 执行 AI/命令链路。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
+- 已完成前后端模块拆分：control-plane 路由/执行编排拆分为多模块，web 工作台拆分为 panel 组件与常量/格式化模块。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并已推进到 task 级 sandbox 命令执行编排。
 

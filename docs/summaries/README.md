@@ -23,3 +23,4 @@
 - `2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。
 - `2026-04-28-task-ai-run-entry-summary.md`：Task AI 自然语言执行入口完成总结。
 - `2026-04-28-web-shadcn-optimization-summary.md`：Web 前端结构优化（React + shadcn）完成总结。
+- `2026-04-28-frontend-backend-modularization-summary.md`：前后端模块拆分完成总结。

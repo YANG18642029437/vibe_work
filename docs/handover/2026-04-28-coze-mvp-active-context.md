@@ -172,6 +172,44 @@
    - 总结文档：`docs/summaries/2026-04-28-task-center-workflow-summary.md`
    - web 能力：支持同项目创建后续 task、任务列表切换当前 task、并按选中 task 执行 AI/命令链路。
    - 验证：web 测试 `9/9` 通过，web 构建通过，control-plane 和 runtime-agent 回归通过。
+28. 已完成前后端模块拆分（避免单文件堆积）：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-frontend-backend-modularization-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-frontend-backend-modularization.md`
+   - 总结文档：`docs/summaries/2026-04-28-frontend-backend-modularization-summary.md`
+   - 后端拆分：`server-context / parsers / ai-planning / deployments / task-execution / routes(task+sandbox)`，`server.ts` 收敛为装配入口。
+   - 前端拆分：`project-list-panel / project-create-panel / project-workbench-panel / workbench-constants / workbench-formatters`，`App.tsx` 收敛为状态编排。
+   - 关键行数变化：`apps/control-plane/src/server.ts 782 -> 66`；`apps/web/src/App.tsx 784 -> 477`。
+   - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 通过；Docker/K8s smoke（task run-command -> files/read -> logs -> delete sandbox）通过。
+
+### 最新一次验证（前后端模块拆分）
+
+日期：2026-04-28
+
+```bash
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+docker build -t vibe-work-runtime-agent:local .
+CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+```
+
+随后执行 smoke：
+
+1. `POST /projects`
+2. `POST /projects/:id/tasks`
+3. `POST /tasks/:id/run-command`（写入 `README.md`）
+4. `GET /tasks/:id/files/read?path=README.md`
+5. `GET /tasks/:id/logs?limit=10`
+6. `DELETE /sandboxes/:sandboxId`
+
+结果：
+
+- 测试/构建全部 `exit code 0`
+- smoke 结果：`taskStatus=succeeded`、`verificationStatus=passed`、`fileContent=module-split-smoke-2`
+- sandbox 删除成功。
 
 ### 最新一次验证（Task 中心工作流）
 
