@@ -109,6 +109,23 @@ git commit -m "docs: add agent supervision governance"
 git push origin codex/coze-mvp-foundation
 ```
 
+### 用户最终验收规则
+
+日期：2026-04-28
+
+用户明确要求：
+
+- 需要一个 Agent 按规范制定计划并完成需求。
+- 用户只需要最后校验结果。
+- 最终目标是达到 Coze Code/Coze Coding 那种效果。
+- 如对 Coze 的实现和体验不清楚，直接用 Browser Use 打开 `https://code.coze.cn/home` 观察。
+
+当前已执行：
+
+- 更新 `vibe-work-agent` heartbeat automation prompt。
+- 更新 `AGENTS.md`。
+- 更新 `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`。
+
 ### 最近一次验证
 
 日期：2026-04-28
