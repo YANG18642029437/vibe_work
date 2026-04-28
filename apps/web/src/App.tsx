@@ -2,6 +2,7 @@ import { Eye, FileText, Folder, Play, Plus, RefreshCw, Rocket, ScrollText, Termi
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   createProjectWithInitialTask,
+  deployTask,
   listProjectTasks,
   listProjects,
   listTaskFiles,
@@ -10,7 +11,16 @@ import {
   readTaskPreview,
   runTaskCommand
 } from "./api";
-import type { ProjectRecord, ProjectType, RunCommandResult, TaskLogsResult, TaskPreviewResult, TaskRecord, WorkspaceFileItem } from "./types";
+import type {
+  ProjectRecord,
+  ProjectType,
+  RunCommandResult,
+  TaskDeploymentResult,
+  TaskLogsResult,
+  TaskPreviewResult,
+  TaskRecord,
+  WorkspaceFileItem
+} from "./types";
 import "./styles.css";
 
 const projectTypes: Array<{ value: ProjectType; label: string }> = [
@@ -60,6 +70,8 @@ export default function App() {
   const [fileBusy, setFileBusy] = useState(false);
   const [taskPreview, setTaskPreview] = useState<TaskPreviewResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [taskDeployment, setTaskDeployment] = useState<TaskDeploymentResult | null>(null);
+  const [deployBusy, setDeployBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -78,6 +90,11 @@ export default function App() {
   const resetPreview = () => {
     setTaskPreview(null);
     setPreviewBusy(false);
+  };
+
+  const resetDeployment = () => {
+    setTaskDeployment(null);
+    setDeployBusy(false);
   };
 
   const openWorkspaceFile = async (taskId: string, filePath: string) => {
@@ -124,6 +141,21 @@ export default function App() {
     }
   };
 
+  const deploySelectedTask = async () => {
+    if (!selectedTask?.sandboxId) {
+      return;
+    }
+    setDeployBusy(true);
+    setError(null);
+    try {
+      setTaskDeployment(await deployTask(selectedTask.taskId));
+    } catch (deployError) {
+      setError((deployError as Error).message);
+    } finally {
+      setDeployBusy(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     listProjects()
@@ -158,6 +190,7 @@ export default function App() {
     setTaskLogs(null);
     resetWorkspaceFiles();
     resetPreview();
+    resetDeployment();
     setError(null);
     setTasks(await listProjectTasks(project.projectId));
   };
@@ -173,6 +206,7 @@ export default function App() {
     setTaskLogs(null);
     resetWorkspaceFiles();
     resetPreview();
+    resetDeployment();
 
     try {
       const result = await createProjectWithInitialTask({
@@ -201,6 +235,7 @@ export default function App() {
     setTaskLogs(null);
     resetWorkspaceFiles();
     resetPreview();
+    resetDeployment();
 
     try {
       const result = await runTaskCommand(selectedTask.taskId, command);
@@ -298,7 +333,12 @@ export default function App() {
               <Eye aria-hidden="true" size={16} />
               预览
             </button>
-            <button className="secondary-button" type="button" disabled>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={!selectedTask?.sandboxId || deployBusy}
+              onClick={() => void deploySelectedTask()}
+            >
               <Rocket aria-hidden="true" size={16} />
               部署
             </button>
@@ -373,6 +413,28 @@ export default function App() {
             <p className="empty-state">
               {previewBusy ? "加载预览中..." : taskPreview?.preview.status === "missing" ? "暂无 index.html 预览" : "暂无预览"}
             </p>
+          )}
+        </section>
+
+        <section className="deploy-panel" aria-label="部署">
+          <div className="tool-title">
+            <Rocket aria-hidden="true" size={17} />
+            <h3>部署</h3>
+          </div>
+          {taskDeployment ? (
+            <div className="deploy-grid">
+              <p className="files-meta">{taskDeployment.deployment.deploymentId}</p>
+              <div className="badge-row">
+                <span className={`status-badge status-${taskDeployment.deployment.status === "ready" ? "succeeded" : "failed"}`}>
+                  {taskDeployment.deployment.status === "ready" ? "已部署" : "部署失败"}
+                </span>
+                <span className="status-badge verify-not_run">{taskDeployment.deployment.target}</span>
+              </div>
+              <p>{taskDeployment.deployment.message}</p>
+              <pre className="deploy-logs">{taskDeployment.deployment.logs.join("\n")}</pre>
+            </div>
+          ) : (
+            <p className="empty-state">{deployBusy ? "部署中..." : "暂无部署记录"}</p>
           )}
         </section>
 

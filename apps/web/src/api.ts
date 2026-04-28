@@ -5,6 +5,7 @@ import type {
   RunCommandResult,
   TaskFileContentResult,
   TaskFilesResult,
+  TaskDeploymentResult,
   TaskLogsResult,
   TaskPreviewResult,
   TaskRecord
@@ -78,3 +79,12 @@ export const readTaskFile = async (taskId: string, path: string): Promise<TaskFi
 
 export const readTaskPreview = async (taskId: string, path = "index.html"): Promise<TaskPreviewResult> =>
   requestJson<TaskPreviewResult>(`/tasks/${taskId}/preview?path=${encodeURIComponent(path)}`);
+
+export const deployTask = async (taskId: string, target = "k8s-sandbox"): Promise<TaskDeploymentResult> =>
+  requestJson<TaskDeploymentResult>(`/tasks/${taskId}/deploy`, {
+    method: "POST",
+    body: JSON.stringify({ target })
+  });
+
+export const readLatestTaskDeployment = async (taskId: string): Promise<TaskDeploymentResult> =>
+  requestJson<TaskDeploymentResult>(`/tasks/${taskId}/deployments/latest`);

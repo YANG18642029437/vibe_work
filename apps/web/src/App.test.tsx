@@ -148,6 +148,26 @@ describe("web workbench", () => {
           { status: 200, headers: { "content-type": "application/json" } }
         );
       }
+      if (url === "/api/tasks/task_initial/deploy" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            deployment: {
+              deploymentId: "deploy_1",
+              taskId: "task_initial",
+              sandboxId: "sandbox_1",
+              target: "k8s-sandbox",
+              status: "ready",
+              message: "deployment placeholder completed",
+              logs: ["publish placeholder release"],
+              previewPath: "index.html",
+              createdAt: "2026-04-28T11:40:00.000Z",
+              updatedAt: "2026-04-28T11:40:00.000Z"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
       return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -171,6 +191,13 @@ describe("web workbench", () => {
     await waitFor(() => {
       const frame = screen.getByTitle("任务预览");
       expect(frame.getAttribute("srcdoc")).toContain("Sales preview");
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "部署" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("deployment placeholder completed")).toBeTruthy();
+      expect(screen.getByText("publish placeholder release")).toBeTruthy();
     });
   });
 });

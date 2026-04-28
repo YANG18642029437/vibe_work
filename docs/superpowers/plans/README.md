@@ -15,3 +15,4 @@
 - `2026-04-28-web-workbench-foundation.md`：用户前端工作台基础壳执行计划。
 - `2026-04-28-task-workspace-files.md`：Task 工作区文件视图执行计划。
 - `2026-04-28-task-html-preview.md`：Task HTML 预览入口执行计划。
+- `2026-04-28-task-deploy-placeholder.md`：Task 部署入口占位执行记录执行计划。

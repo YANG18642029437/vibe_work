@@ -104,3 +104,21 @@ export interface TaskPreviewResult {
     html: string;
   };
 }
+
+export interface TaskDeploymentRecord {
+  deploymentId: string;
+  taskId: string;
+  sandboxId: string;
+  target: "k8s-sandbox";
+  status: "ready" | "failed";
+  message: string;
+  logs: string[];
+  previewPath: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskDeploymentResult {
+  task: TaskRecord;
+  deployment: TaskDeploymentRecord;
+}

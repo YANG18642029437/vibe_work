@@ -726,6 +726,132 @@ test("GET /tasks/:id/preview rejects task without sandbox", async () => {
   }
 });
 
+test("POST /tasks/:id/deploy creates deployment record for bound sandbox", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/deploy`,
+      payload: {
+        target: "k8s-sandbox"
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.deployment.taskId, task.taskId);
+    assert.equal(body.deployment.sandboxId, "sandbox_deploy");
+    assert.equal(body.deployment.target, "k8s-sandbox");
+    assert.equal(body.deployment.status, "ready");
+    assert.equal(body.deployment.message, "deployment placeholder completed");
+    assert.equal(Array.isArray(body.deployment.logs), true);
+    assert.equal(body.deployment.logs.length > 0, true);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/deployments/latest returns latest deployment", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_latest"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy_latest"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const createDeployment = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/deploy`
+    });
+    assert.equal(createDeployment.statusCode, 200);
+    const deploymentId = createDeployment.json().deployment.deploymentId;
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments/latest`
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.deployment.deploymentId, deploymentId);
+    assert.equal(body.deployment.status, "ready");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/deployments/latest returns DEPLOYMENT_NOT_FOUND without record", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_missing"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy_missing"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments/latest`
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.json().error.code, "DEPLOYMENT_NOT_FOUND");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/deploy rejects task without sandbox", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/deploy`
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json().error.code, "TASK_SANDBOX_NOT_BOUND");
+  } finally {
+    await server.close();
+  }
+});
+
 test("PATCH /tasks/:id updates execution metadata", async () => {
   const server = buildServer(testConfig);
   await server.ready();

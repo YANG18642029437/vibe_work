@@ -285,13 +285,28 @@ legend {
 }
 
 .files-panel,
-.preview-panel {
+.preview-panel,
+.deploy-panel {
   display: grid;
   gap: 12px;
   padding: 16px;
   border: 1px solid #d9dee7;
   border-radius: 8px;
   background: #ffffff;
+}
+
+.deploy-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.deploy-logs {
+  min-height: 80px;
+  max-height: 200px;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+  color: #1e293b;
+  background: #f8fafc;
 }
 
 .preview-frame {

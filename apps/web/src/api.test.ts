@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProjectWithInitialTask, listTaskFiles, readTaskFile, readTaskPreview } from "./api";
+import { createProjectWithInitialTask, deployTask, listTaskFiles, readLatestTaskDeployment, readTaskFile, readTaskPreview } from "./api";
 
 describe("control-plane api client", () => {
   afterEach(() => {
@@ -146,5 +146,62 @@ describe("control-plane api client", () => {
     expect(result.preview.status).toBe("ready");
     expect(result.preview.html).toBe("<h1>Preview</h1>");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("creates and reads task deployment through the API proxy", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/tasks/task_initial/deploy" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            task: { taskId: "task_initial", sandboxId: "sandbox_1" },
+            deployment: {
+              deploymentId: "deploy_1",
+              taskId: "task_initial",
+              sandboxId: "sandbox_1",
+              target: "k8s-sandbox",
+              status: "ready",
+              message: "deployment placeholder completed",
+              logs: ["publish placeholder release"],
+              previewPath: "index.html",
+              createdAt: "2026-04-28T11:30:00.000Z",
+              updatedAt: "2026-04-28T11:30:00.000Z"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      if (url === "/api/tasks/task_initial/deployments/latest") {
+        return new Response(
+          JSON.stringify({
+            task: { taskId: "task_initial", sandboxId: "sandbox_1" },
+            deployment: {
+              deploymentId: "deploy_1",
+              taskId: "task_initial",
+              sandboxId: "sandbox_1",
+              target: "k8s-sandbox",
+              status: "ready",
+              message: "deployment placeholder completed",
+              logs: ["publish placeholder release"],
+              previewPath: "index.html",
+              createdAt: "2026-04-28T11:30:00.000Z",
+              updatedAt: "2026-04-28T11:30:00.000Z"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const created = await deployTask("task_initial");
+    const latest = await readLatestTaskDeployment("task_initial");
+
+    expect(created.deployment.deploymentId).toBe("deploy_1");
+    expect(latest.deployment.status).toBe("ready");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

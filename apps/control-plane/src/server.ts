@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { AppConfig } from "./config.js";
 import { AppError, asAppError, ensure } from "./errors.js";
@@ -64,6 +65,10 @@ interface RunTaskCommandRequest {
   timeoutMs?: unknown;
 }
 
+interface DeployTaskRequest {
+  target?: unknown;
+}
+
 interface RuntimeExecResult {
   exitCode: number;
   stdout: string;
@@ -77,9 +82,23 @@ interface RuntimeFileReadResult {
   content: string;
 }
 
+interface DeploymentRecord {
+  deploymentId: string;
+  taskId: string;
+  sandboxId: string;
+  target: "k8s-sandbox";
+  status: "ready" | "failed";
+  message: string;
+  logs: string[];
+  previewPath: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 const projectTypes = new Set<ProjectType>(["web_app", "mobile_app", "mini_app", "agent", "workflow", "skill"]);
 const taskStatuses = new Set<TaskStatus>(["pending", "running", "succeeded", "failed"]);
 const verificationStatuses = new Set<VerificationStatus>(["not_run", "passed", "failed"]);
+const deployTargets = new Set<DeploymentRecord["target"]>(["k8s-sandbox"]);
 const taskUpdateFields = ["status", "planPath", "summaryPath", "sandboxId", "verificationStatus", "commitHash"] as const;
 
 const parseQueryPath = (query: unknown): string => {
@@ -145,6 +164,15 @@ const parsePositiveInteger = (value: unknown, fieldName: string): number => {
   return value as number;
 };
 
+const parseDeployTarget = (value: unknown): DeploymentRecord["target"] => {
+  ensure(value === undefined || typeof value === "string", "INVALID_REQUEST", "target must be a string", 400);
+  if (value === undefined) {
+    return "k8s-sandbox";
+  }
+  ensure(deployTargets.has(value as DeploymentRecord["target"]), "INVALID_REQUEST", "target must be k8s-sandbox", 400);
+  return value as DeploymentRecord["target"];
+};
+
 export const buildServer = (config: AppConfig, dependencies: ServerDependencies = {}): FastifyInstance => {
   const server = Fastify({
     logger: true
@@ -153,6 +181,7 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
   const sandboxStore = dependencies.sandboxStore ?? new SandboxStore();
   const projectTaskStore = dependencies.projectTaskStore ?? new ProjectTaskStore();
   const sandboxManager = dependencies.sandboxManager ?? new K8sSandboxManager(config);
+  const latestDeployments = new Map<string, DeploymentRecord>();
   const sandboxGc = new SandboxGarbageCollector({
     intervalMs: config.sandboxGcIntervalMs,
     store: sandboxStore,
@@ -428,6 +457,47 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
       }
       throw error;
     }
+  });
+
+  server.post("/tasks/:id/deploy", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const payload = (request.body ?? {}) as DeployTaskRequest;
+    const target = parseDeployTarget(payload.target);
+    const { task, sandbox } = resolveTaskWithSandbox(taskId);
+    const now = new Date().toISOString();
+
+    const deployment: DeploymentRecord = {
+      deploymentId: `deploy_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
+      taskId,
+      sandboxId: sandbox.sandboxId,
+      target,
+      status: "ready",
+      message: "deployment placeholder completed",
+      logs: ["validate sandbox binding", "snapshot workspace metadata", "publish placeholder release"],
+      previewPath: "index.html",
+      createdAt: now,
+      updatedAt: now
+    };
+    latestDeployments.set(taskId, deployment);
+
+    return {
+      task,
+      deployment
+    };
+  });
+
+  server.get("/tasks/:id/deployments/latest", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const { task } = resolveTaskWithSandbox(taskId);
+    const deployment = latestDeployments.get(taskId);
+    if (!deployment) {
+      throw new AppError("DEPLOYMENT_NOT_FOUND", `deployment for task ${taskId} does not exist`, 404);
+    }
+
+    return {
+      task,
+      deployment
+    };
   });
 
   server.get("/tasks/:id/logs", async (request) => {

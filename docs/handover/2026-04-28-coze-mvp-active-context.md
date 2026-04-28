@@ -125,6 +125,13 @@
    - control-plane API：`GET /tasks/:id/preview`
    - web 能力：有 sandbox 的 task 可点击“预览”，读取 `index.html` 并在 iframe 中展示；文件缺失时显示空状态。
    - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->preview->sandbox delete 全链路。
+21. 已完成 Task 部署入口占位执行记录：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-deploy-placeholder-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-deploy-placeholder.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-deploy-placeholder-summary.md`
+   - control-plane API：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`
+   - web 能力：有 sandbox 的 task 可点击“部署”，展示部署占位状态、target、message 和 logs。
+   - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->deploy->deployments/latest->sandbox delete 全链路。
 
 ### 最近一次主监督 Agent dry run
 
@@ -463,12 +470,73 @@ Browser Use IAB 后端本轮未暴露可连接实例；已按 Browser Use skill 
 }
 ```
 
-### 下一步（优先补齐部署入口或预览增强）
+### 最近一次验证（Task 部署入口占位执行记录）
 
-1. 增加 deploy API 的本地占位执行记录：按 task 生成 deployment 记录，先返回可审计的状态与日志，不接外部云资源。
-2. 将部署入口接入 `apps/web`，让用户能从工作台触发部署占位流程并查看结果。
-3. 增强预览能力：支持刷新、指定入口文件、静态资源相对路径或后续端口代理。
-4. 继续收敛 AI/自然语言任务入口：从“手写命令”逐步过渡到主 Agent 计划和执行动作。
+日期：2026-04-28
+
+```bash
+git diff --check
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：
+
+- `git diff --check`：exit code 0
+- `control-plane`：`tests 37`、`pass 37`、`fail 0`
+- `web`：`Test Files 2 passed`、`Tests 6 passed`
+- `control-plane build` / `web build` / `runtime-agent go test` 均 exit code 0
+
+Docker/K8s smoke：
+
+```bash
+cd apps/runtime-agent
+docker build -t vibe-work-runtime-agent:local .
+cd ../..
+CONTROL_PLANE_PORT=8337 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+```
+
+随后执行 HTTP 链路：
+
+1. `POST /projects`
+2. `POST /projects/:id/tasks`
+3. `POST /tasks/:id/run-command`（生成 `index.html`）
+4. `POST /tasks/:id/deploy`
+5. `GET /tasks/:id/deployments/latest`
+6. `DELETE /sandboxes/:sandboxId`
+
+关键输出：
+
+```json
+{
+  "projectId": "project_ebddf9a94bc0",
+  "taskId": "task_4fdb67a0e6df",
+  "sandboxId": "0c852444",
+  "runExitCode": 0,
+  "deploymentId": "deploy_333b5117ea25",
+  "deploymentStatus": "ready",
+  "deploymentTarget": "k8s-sandbox",
+  "latestMatched": true,
+  "logsCount": 3
+}
+```
+
+sandbox 删除成功：`DELETE /sandboxes/0c852444` 返回 200。
+
+页面可用性等价验证：
+
+Browser Use IAB 后端本轮仍未暴露可连接实例；已通过 React Testing Library 覆盖“运行任务后点击部署并展示部署面板”路径。
+
+### 下一步（优先补齐 AI 任务入口或部署历史）
+
+1. 增加 deployment 历史列表 API（而不只是 latest），并在页面展示阶段列表。
+2. 增强预览能力：支持刷新、指定入口文件、静态资源相对路径或后续端口代理。
+3. 继续收敛 AI/自然语言任务入口：从“手写命令”过渡到主 Agent 自动计划与执行。
+4. 将 deploy 记录与 task summary/commit 关联，形成发布审计链路。
 
 ## 二、重点约束
 
@@ -492,6 +560,7 @@ Browser Use IAB 后端本轮未暴露可连接实例；已按 Browser Use skill 
 - `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`
 - `docs/summaries/2026-04-28-task-workspace-files-summary.md`
 - `docs/summaries/2026-04-28-task-html-preview-summary.md`
+- `docs/summaries/2026-04-28-task-deploy-placeholder-summary.md`
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
