@@ -27,7 +27,24 @@ TypeScript/Node 控制面
 - `AGENTS.md`：项目执行规则和维护边界。
 - `docs/superpowers/specs/2026-04-28-runtime-sandbox-design.md`：K8s Sandbox MVP 设计文档。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
+- `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
+- `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
+- `apps/runtime-agent/`：Go runtime-agent，负责容器内文件操作、命令执行、日志返回。
+- `deploy/k8s/`：K8s 命名空间与 sandbox Pod 示例清单。
+- `examples/demo.sh`：端到端 MVP 演示脚本。
+- `docs/research/2026-04-28-coze-code-implementation-logic.md`：Coze Code 实现逻辑反推，记录工作台、控制面 API、sandbox/devbox、预览、部署、日志和对 `vibe_work` MVP 的映射。
 
 ## 当前状态
 
-项目处于设计和调研沉淀阶段，尚未开始实现代码。
+项目进入 MVP 开发阶段，核心骨架已创建：
+
+- `runtime-agent` API 路由已落地：`/healthz`、`/files/write`、`/files/read`、`/files/list`、`/exec`、`/logs`
+- `control-plane` API 路由已落地：`/sandboxes`、`/sandboxes/:id/*`
+- 已补充 K8s 资源模板与 demo 脚本
+
+仍待完成内容见 `docs/handover/2026-04-28-coze-mvp-active-context.md`。
+
+最新验证状态（2026-04-28）：
+
+- 已通过本地端到端 demo（create -> write -> exec -> logs -> delete）。
+- 控制面已改为通过 kube-apiserver proxy 调用 runtime-agent，避免本地 k8s 对 Pod/NodePort 直连限制带来的阻塞。

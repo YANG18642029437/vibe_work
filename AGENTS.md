@@ -33,13 +33,16 @@
 
 - `docs/superpowers/specs/`：设计文档。
 - `docs/research/`：外部产品、竞品和参考系统的体验总结与调研记录。
-- 后续计划新增：
-  - `apps/control-plane/`：TypeScript/Node 控制面。
-  - `apps/runtime-agent/`：Go runtime-agent。
-  - `deploy/k8s/`：K8s 清单或模板。
-  - `examples/`：端到端演示脚本和样例任务。
+- `docs/handover/`：可中断接手文档，记录当前进度、阻塞点、下一步操作命令。
+- `apps/control-plane/`：TypeScript/Node 控制面。
+- `apps/runtime-agent/`：Go runtime-agent。
+- `deploy/k8s/`：K8s 清单或模板。
+- `examples/`：端到端演示脚本和样例任务。
 
 ## 目录记录
 
 - `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work`
+  - `apps`
+  - `deploy`
   - `docs`
+  - `examples`

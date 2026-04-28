@@ -1,0 +1,13 @@
+{
+  "name": "vibe_work",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Coze 风格云端 AI Agent + K8s Sandbox MVP",
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev:control-plane": "pnpm --filter @vibe-work/control-plane dev",
+    "build:control-plane": "pnpm --filter @vibe-work/control-plane build",
+    "start:control-plane": "pnpm --filter @vibe-work/control-plane start",
+    "demo": "bash ./examples/demo.sh"
+  }
+}

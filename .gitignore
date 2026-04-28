@@ -6,3 +6,6 @@ build/
 .next/
 coverage/
 *.log
+.ops/
+tmp/
+apps/runtime-agent/runtime-agent
