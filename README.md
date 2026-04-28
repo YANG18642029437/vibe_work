@@ -27,14 +27,18 @@ TypeScript/Node 控制面
 - `AGENTS.md`：项目执行规则和维护边界。
 - `docs/superpowers/specs/2026-04-28-runtime-sandbox-design.md`：K8s Sandbox MVP 设计文档。
 - `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`：主监督 Agent、定时任务、文档闭环和验证留痕机制设计文档。
+- `docs/superpowers/specs/2026-04-28-coze-style-roadmap-design.md`：Coze 风格最终目标路线图设计文档。
 - `docs/superpowers/specs/2026-04-28-control-plane-ttl-gc-design.md`：control-plane sandbox TTL 自动 GC 设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
+- `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
 - `docs/superpowers/plans/2026-04-28-control-plane-ttl-gc.md`：control-plane sandbox TTL 自动 GC 执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
+- `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
 - `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`：control-plane sandbox TTL 自动 GC 完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
+- `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
 - `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
 - `apps/runtime-agent/`：Go runtime-agent，负责容器内文件操作、命令执行、日志返回。
@@ -50,6 +54,7 @@ TypeScript/Node 控制面
 - `control-plane` API 路由已落地：`/sandboxes`、`/sandboxes/:id/*`
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - 已补充 K8s 资源模板与 demo 脚本
+- 已完成 Coze Code 首页观察，并确定下一阶段优先补项目/任务账本 API。
 
 仍待完成内容见 `docs/handover/2026-04-28-coze-mvp-active-context.md`。
 

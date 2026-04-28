@@ -5,5 +5,5 @@
 ## 当前文档
 
 - `2026-04-28-agent-supervision-governance.md`：主监督 Agent、定时任务、文档闭环和验证留痕机制执行计划。
+- `2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
 - `2026-04-28-control-plane-ttl-gc.md`：control-plane sandbox TTL 自动 GC 执行计划。
-

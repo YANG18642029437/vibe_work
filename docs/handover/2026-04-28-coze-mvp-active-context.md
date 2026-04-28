@@ -63,6 +63,12 @@
    - 总结文档：`docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
    - 关键能力：按 `createdAt + ttlSeconds` 自动删除过期 sandbox；删除失败时保留记录等待下一轮重试。
    - 已修复创建失败 orphan 风险：Pod/Service 已创建但 readiness 失败时，会 best-effort 清理已创建资源。
+12. 已使用 Browser Use 观察 Coze Code 首页，并形成 Coze 风格目标路线图：
+   - 观察记录：`docs/research/2026-04-28-coze-code-home-observation.md`
+   - 设计文档：`docs/superpowers/specs/2026-04-28-coze-style-roadmap-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`
+   - 总结文档：`docs/summaries/2026-04-28-coze-style-roadmap-summary.md`
+   - 下一阶段：项目/任务账本 API。
 
 ### 最近一次主监督 Agent dry run
 
@@ -177,9 +183,10 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 
 ### 下一步（可选增强，不影响当前闭环）
 
-1. 增加持久化 sandbox 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
-2. 补充 control-plane 最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
-3. 增加 namespace 中历史 sandbox 的 label/annotation 扫描，清理 control-plane 重启后遗留的 sandbox。
+1. 增加项目/任务账本 API，形成 Coze 风格工作台的后端基础。
+2. 增加持久化 sandbox 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
+3. 补充 control-plane 最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
+4. 增加 namespace 中历史 sandbox 的 label/annotation 扫描，清理 control-plane 重启后遗留的 sandbox。
 
 ## 二、重点约束
 
@@ -196,6 +203,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 - `deploy/k8s/`
 - `examples/demo.sh`
 - `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
+- `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
 
 ## 四、建议接手动作（命令）
