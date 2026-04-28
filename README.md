@@ -49,6 +49,8 @@
 - `docs/superpowers/specs/2026-04-28-web-shadcn-optimization-design.md`：Web 前端结构优化（React + shadcn）设计文档。
 - `docs/superpowers/specs/2026-04-28-frontend-backend-modularization-design.md`：前后端模块拆分设计文档。
 - `docs/superpowers/specs/2026-04-28-task-conversation-timeline-design.md`：Task 对话时间线设计文档。
+- `docs/superpowers/specs/2026-04-29-java-control-plane-migration-design.md`：Java control-plane 迁移设计文档。
+- `docs/superpowers/specs/2026-04-29-java-multi-module-architecture-design.md`：Java 多模块架构改造（PostgreSQL + MyBatis-Plus / Redis / Sandbox / K8s / Lombok）设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -70,6 +72,8 @@
 - `docs/superpowers/plans/2026-04-28-web-shadcn-optimization.md`：Web 前端结构优化（React + shadcn）执行计划。
 - `docs/superpowers/plans/2026-04-28-frontend-backend-modularization.md`：前后端模块拆分执行计划。
 - `docs/superpowers/plans/2026-04-28-task-conversation-timeline.md`：Task 对话时间线执行计划。
+- `docs/superpowers/plans/2026-04-29-java-control-plane-migration.md`：Java control-plane 初始迁移执行计划。
+- `docs/superpowers/plans/2026-04-29-java-multi-module-architecture.md`：Java 多模块架构改造执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -90,10 +94,12 @@
 - `docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`：Web 前端结构优化（React + shadcn）完成总结。
 - `docs/summaries/2026-04-28-frontend-backend-modularization-summary.md`：前后端模块拆分完成总结。
 - `docs/summaries/2026-04-28-task-conversation-timeline-summary.md`：Task 对话时间线完成总结。
+- `docs/summaries/2026-04-29-java-multi-module-architecture-summary.md`：Java 多模块架构改造完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
 - `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
+- `apps/control-plane-java/`：Java 控制面（JDK 21）多模块实现，包含 `common/postgres-mybatis/redis/sandbox-core/k8s/app`。
 - `apps/web/`：React + Vite + shadcn 用户前端工作台，负责项目创建、任务/对话、日志、预览和部署入口。
 - `apps/runtime-agent/`：Go runtime-agent，负责容器内文件操作、命令执行、日志返回。
 - `deploy/k8s/`：K8s 命名空间与 sandbox Pod 示例清单。
@@ -118,6 +124,7 @@
 - `control-plane` Task 部署详情 API 已落地：`GET /tasks/:id/deployments/:deploymentId`，支持按 task 查询单条 deployment 详情。
 - `control-plane` Task AI 执行入口已落地：`POST /tasks/:id/ai-run`，支持 rule-based planning 并返回 `planning + execution`。
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
+- `control-plane-java` 已完成多模块拆分：`control-plane-common`、`control-plane-postgres-mybatis`、`control-plane-redis`、`control-plane-sandbox-core`、`control-plane-k8s`、`control-plane-app`，并完成 PostgreSQL + MyBatis-Plus 替换与 Docker/K8s 链路验证。
 - 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。
 - `apps/web` 用户前端工作台已补齐文件视图：任务运行后自动刷新文件列表，支持点击文件读取内容。
 - `apps/web` 用户前端工作台已启用预览入口：有 sandbox 的 task 可点击“预览”，将 task preview API 返回的 HTML 渲染到 iframe。

@@ -24,3 +24,5 @@
 - `2026-04-28-task-center-workflow.md`：Task 中心工作流（多任务创建与切换）执行计划。
 - `2026-04-28-frontend-backend-modularization.md`：前后端模块拆分执行计划。
 - `2026-04-28-task-conversation-timeline.md`：Task 对话时间线执行计划。
+- `2026-04-29-java-control-plane-migration.md`：Java control-plane 初始迁移执行计划。
+- `2026-04-29-java-multi-module-architecture.md`：Java 多模块架构改造（PostgreSQL + MyBatis-Plus / Redis / Sandbox / K8s / Lombok）执行计划。

@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: vibe-work-control-plane-java
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:vibe_work}?stringtype=unspecified
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres17_local_pwd}
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+
+server:
+  port: ${CONTROL_PLANE_PORT:8337}
+
+vibework:
+  namespace: ${SANDBOX_NAMESPACE:vibe-work}
+  runtime-port: ${RUNTIME_AGENT_PORT:8080}
+  default-runtime-image: ${RUNTIME_AGENT_IMAGE:vibe-work-runtime-agent:local}
+  sandbox-ready-timeout-ms: ${SANDBOX_READY_TIMEOUT_MS:120000}
+  sandbox-poll-interval-ms: ${SANDBOX_POLL_INTERVAL_MS:2000}
+  default-exec-timeout-ms: ${DEFAULT_EXEC_TIMEOUT_MS:15000}
+  max-logs-limit: ${MAX_LOGS_LIMIT:200}
+  default-ttl-seconds: ${DEFAULT_TTL_SECONDS:3600}
+  sandbox-gc-interval-ms: ${SANDBOX_GC_INTERVAL_MS:60000}
+  kubectl-binary: ${KUBECTL_BINARY:kubectl}

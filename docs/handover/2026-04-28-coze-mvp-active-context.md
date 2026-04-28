@@ -4,6 +4,32 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Java 多模块）
+
+1. `apps/control-plane-java` 已从单模块改为 Maven 多模块：
+   - `control-plane-common`
+   - `control-plane-postgres-mybatis`
+   - `control-plane-redis`
+   - `control-plane-sandbox-core`
+   - `control-plane-k8s`
+   - `control-plane-app`
+2. 数据层从 JPA 迁移为 PostgreSQL + MyBatis-Plus（Mapper + Wrapper 查询）。
+3. 引入 Lombok 并在实体/配置/服务中使用，减少样板代码。
+4. Sandbox 与 K8s 解耦：
+   - `sandbox-core` 定义 `SandboxGateway`
+   - `k8s` 模块 `KubectlSandboxGateway` 实现接口
+5. 本机验证已通过：
+   - `mvn -pl control-plane-app -am test`
+   - `mvn -pl control-plane-app -am -DskipTests package`
+   - Java jar 启动 + PostgreSQL Flyway 建表
+   - Docker/K8s smoke：`healthz -> projects/tasks -> sandboxes -> run-command -> preview/logs -> delete sandbox`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-java-multi-module-architecture-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-java-multi-module-architecture.md`
+- 总结：`docs/summaries/2026-04-29-java-multi-module-architecture-summary.md`
+
 ## 一、当前进度
 
 ### 已完成
