@@ -42,6 +42,7 @@
 - `docs/superpowers/specs/2026-04-28-task-deploy-history-design.md`：Task 部署历史列表设计文档。
 - `docs/superpowers/specs/2026-04-28-task-deploy-audit-design.md`：Task 部署审计快照设计文档。
 - `docs/superpowers/specs/2026-04-28-task-deployment-detail-design.md`：Task 部署详情视图设计文档。
+- `docs/superpowers/specs/2026-04-28-task-center-workflow-design.md`：Task 中心工作流（多任务创建与切换）设计文档。
 - `docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`：用户交互前后端产品范围设计文档。
 - `docs/superpowers/specs/2026-04-28-web-workbench-foundation-design.md`：用户前端工作台基础壳设计文档。
 - `docs/superpowers/specs/2026-04-28-task-ai-run-entry-design.md`：Task AI 自然语言执行入口设计文档。
@@ -60,6 +61,7 @@
 - `docs/superpowers/plans/2026-04-28-task-deploy-history.md`：Task 部署历史列表执行计划。
 - `docs/superpowers/plans/2026-04-28-task-deploy-audit.md`：Task 部署审计快照执行计划。
 - `docs/superpowers/plans/2026-04-28-task-deployment-detail.md`：Task 部署详情视图执行计划。
+- `docs/superpowers/plans/2026-04-28-task-center-workflow.md`：Task 中心工作流（多任务创建与切换）执行计划。
 - `docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`：用户交互前后端产品范围执行计划。
 - `docs/superpowers/plans/2026-04-28-web-workbench-foundation.md`：用户前端工作台基础壳执行计划。
 - `docs/superpowers/plans/2026-04-28-task-ai-run-entry.md`：Task AI 自然语言执行入口执行计划。
@@ -77,6 +79,7 @@
 - `docs/summaries/2026-04-28-task-deploy-history-summary.md`：Task 部署历史列表完成总结。
 - `docs/summaries/2026-04-28-task-deploy-audit-summary.md`：Task 部署审计快照完成总结。
 - `docs/summaries/2026-04-28-task-deployment-detail-summary.md`：Task 部署详情视图完成总结。
+- `docs/summaries/2026-04-28-task-center-workflow-summary.md`：Task 中心工作流（多任务创建与切换）完成总结。
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。
 - `docs/summaries/2026-04-28-task-ai-run-entry-summary.md`：Task AI 自然语言执行入口完成总结。
@@ -117,6 +120,7 @@
 - `apps/web` 用户前端工作台已启用部署审计展示：部署面板展示 commit、plan、summary、verification 快照，历史记录同步展示 commit。
 - `apps/web` 用户前端工作台已启用部署详情切换：可点击部署历史记录并拉取目标 deployment 详情（message/logs/snapshot）。
 - `apps/web` 用户前端工作台已启用 AI 执行入口：支持自然语言触发 task 执行并展示 planning strategy/command。
+- `apps/web` 用户前端工作台已启用任务中心迭代：支持创建后续 task、切换当前 task，并按选中 task 执行 AI/命令链路。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并已推进到 task 级 sandbox 命令执行编排。

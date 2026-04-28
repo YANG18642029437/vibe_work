@@ -21,3 +21,4 @@
 - `2026-04-28-task-ai-run-entry.md`：Task AI 自然语言执行入口执行计划。
 - `2026-04-28-web-shadcn-optimization.md`：Web 前端结构优化（React + shadcn）执行计划。
 - `2026-04-28-task-deployment-detail.md`：Task 部署详情视图执行计划。
+- `2026-04-28-task-center-workflow.md`：Task 中心工作流（多任务创建与切换）执行计划。

@@ -62,6 +62,131 @@ describe("web workbench", () => {
     });
   });
 
+  it("creates a follow-up task and runs AI on the selected task", async () => {
+    const followupTask = {
+      ...task,
+      taskId: "task_followup",
+      title: "补全报表",
+      prompt: "增加周报导出页面",
+      createdAt: "2026-04-28T13:00:00.000Z",
+      updatedAt: "2026-04-28T13:00:00.000Z"
+    };
+
+    const followupAiRun = {
+      task: {
+        ...followupTask,
+        status: "succeeded" as const,
+        sandboxId: "sandbox_2" as const,
+        verificationStatus: "passed" as const
+      },
+      sandbox: {
+        sandboxId: "sandbox_2",
+        created: false
+      },
+      planning: {
+        mode: "rule-based",
+        prompt: "增加周报导出页面",
+        strategy: "html_scaffold",
+        steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
+        command: "printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html"
+      },
+      execution: {
+        command: "printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
+        exitCode: 0,
+        stdout: "",
+        stderr: "",
+        durationMs: 3,
+        truncated: false
+      }
+    };
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/projects" && init?.method === undefined) {
+        return new Response(JSON.stringify({ projects: [project] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
+        return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/tasks" && init?.method === "POST") {
+        return new Response(JSON.stringify({ task: followupTask }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_followup/ai-run" && init?.method === "POST") {
+        return new Response(JSON.stringify(followupAiRun), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_followup/logs?limit=50") {
+        return new Response(
+          JSON.stringify({
+            task: followupAiRun.task,
+            sandbox: { sandboxId: "sandbox_2" },
+            logs: [{ message: "followup exec completed" }]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_followup/files/list?path=.") {
+        return new Response(
+          JSON.stringify({
+            task: followupAiRun.task,
+            sandbox: { sandboxId: "sandbox_2" },
+            files: {
+              path: "/workspace",
+              items: [{ name: "README.md", isDir: false, size: 25, modTime: "2026-04-28T13:01:00Z" }]
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_followup/files/read?path=README.md") {
+        return new Response(
+          JSON.stringify({
+            task: followupAiRun.task,
+            sandbox: { sandboxId: "sandbox_2" },
+            file: {
+              path: "/workspace/README.md",
+              content: "# Follow-up task"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_followup/deployments?limit=20") {
+        return new Response(
+          JSON.stringify({
+            task: followupAiRun.task,
+            deployments: []
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("生成初始版本")).toBeTruthy();
+    });
+
+    await userEvent.type(screen.getByLabelText("任务标题"), "补全报表");
+    await userEvent.type(screen.getByLabelText("任务需求"), "增加周报导出页面");
+    await userEvent.click(screen.getByRole("button", { name: "创建任务" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("补全报表")).toBeTruthy();
+      expect(screen.getByText("当前任务：补全报表")).toBeTruthy();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "AI 执行" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_followup/ai-run", expect.anything());
+      expect(screen.getByText("# Follow-up task")).toBeTruthy();
+      expect(screen.getByText(/followup exec completed/)).toBeTruthy();
+    });
+  });
+
   it("shows workspace files and AI planning after running a task", async () => {
     const runTask = {
       task: {

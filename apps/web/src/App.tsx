@@ -1,6 +1,7 @@
 import { Eye, FileText, Folder, Play, Plus, RefreshCw, Rocket, ScrollText, Terminal } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
+  createProjectTask,
   createProjectWithInitialTask,
   deployTask,
   listProjectTasks,
@@ -90,9 +91,13 @@ export default function App() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProject, setSelectedProject] = useState<ProjectRecord | null>(null);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [projectName, setProjectName] = useState("");
   const [projectType, setProjectType] = useState<ProjectType>("web_app");
   const [prompt, setPrompt] = useState("");
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskPrompt, setNewTaskPrompt] = useState("");
+  const [taskCreateBusy, setTaskCreateBusy] = useState(false);
   const [command, setCommand] = useState("printf hello-from-vibe-work");
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiPlanning, setAiPlanning] = useState<AiRunResult["planning"] | null>(null);
@@ -114,8 +119,10 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const selectedTask = tasks[0] ?? null;
+  const selectedTask = selectedTaskId ? tasks.find((task) => task.taskId === selectedTaskId) ?? tasks[0] ?? null : tasks[0] ?? null;
   const canCreate = projectName.trim().length > 0 && prompt.trim().length > 0 && !busy;
+  const canCreateTask =
+    Boolean(selectedProject) && newTaskTitle.trim().length > 0 && newTaskPrompt.trim().length > 0 && !taskCreateBusy && !busy;
   const logsText = useMemo(() => formatLogs(taskLogs?.logs), [taskLogs]);
   const historySelectedDeployment =
     selectedDeploymentId === null ? null : deploymentHistory.find((record) => record.deploymentId === selectedDeploymentId) ?? null;
@@ -267,6 +274,7 @@ export default function App() {
           return listProjectTasks(records[0].projectId).then((nextTasks) => {
             if (!cancelled) {
               setTasks(nextTasks);
+              setSelectedTaskId(nextTasks[0]?.taskId ?? null);
             }
           });
         }
@@ -301,7 +309,11 @@ export default function App() {
     resetPreview();
     resetDeployment();
     setError(null);
-    setTasks(await listProjectTasks(project.projectId));
+    const nextTasks = await listProjectTasks(project.projectId);
+    setTasks(nextTasks);
+    setSelectedTaskId(nextTasks[0]?.taskId ?? null);
+    setNewTaskTitle("");
+    setNewTaskPrompt("");
   };
 
   const createProject = async (event: FormEvent<HTMLFormElement>) => {
@@ -327,13 +339,57 @@ export default function App() {
       setProjects((current) => [result.project, ...current.filter((project) => project.projectId !== result.project.projectId)]);
       setSelectedProject(result.project);
       setTasks([result.task]);
+      setSelectedTaskId(result.task.taskId);
       setProjectName("");
       setPrompt("");
+      setNewTaskTitle("");
+      setNewTaskPrompt("");
     } catch (createError) {
       setError((createError as Error).message);
     } finally {
       setBusy(false);
     }
+  };
+
+  const createFollowupTask = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedProject || !canCreateTask) {
+      return;
+    }
+    setTaskCreateBusy(true);
+    setError(null);
+    try {
+      const nextTask = await createProjectTask(selectedProject.projectId, {
+        title: newTaskTitle.trim(),
+        prompt: newTaskPrompt.trim()
+      });
+      setTasks((current) => [nextTask, ...current.filter((task) => task.taskId !== nextTask.taskId)]);
+      setSelectedTaskId(nextTask.taskId);
+      setExecution(null);
+      setTaskLogs(null);
+      setAiPlanning(null);
+      setAiPrompt(nextTask.prompt);
+      resetWorkspaceFiles();
+      resetPreview();
+      resetDeployment();
+      setNewTaskTitle("");
+      setNewTaskPrompt("");
+    } catch (createError) {
+      setError((createError as Error).message);
+    } finally {
+      setTaskCreateBusy(false);
+    }
+  };
+
+  const selectTask = (taskId: string) => {
+    setSelectedTaskId(taskId);
+    setExecution(null);
+    setTaskLogs(null);
+    setAiPlanning(null);
+    resetWorkspaceFiles();
+    resetPreview();
+    resetDeployment();
+    setError(null);
   };
 
   const runSelectedTask = async () => {
@@ -493,17 +549,37 @@ export default function App() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
+                <form className="flex flex-col gap-2 rounded-lg border border-border p-3" onSubmit={(event) => void createFollowupTask(event)}>
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span>任务标题</span>
+                    <Input value={newTaskTitle} onChange={(event) => setNewTaskTitle(event.target.value)} />
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span>任务需求</span>
+                    <Textarea rows={2} value={newTaskPrompt} onChange={(event) => setNewTaskPrompt(event.target.value)} />
+                  </label>
+                  <Button type="submit" size="sm" disabled={!canCreateTask}>
+                    <Plus data-icon="inline-start" />
+                    创建任务
+                  </Button>
+                </form>
                 {tasks.map((task) => (
-                  <article key={task.taskId} className="rounded-lg border border-border p-3">
-                    <div className="mb-2">
+                  <Button
+                    key={task.taskId}
+                    type="button"
+                    variant={selectedTask?.taskId === task.taskId ? "secondary" : "ghost"}
+                    className="h-auto flex-col items-start gap-2 rounded-lg border border-border px-3 py-3 text-left"
+                    onClick={() => selectTask(task.taskId)}
+                  >
+                    <span className="w-full">
                       <strong>{task.title}</strong>
-                      <p className="mt-1 text-sm text-muted-foreground">{task.prompt}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                      <span className="mt-1 block text-sm text-muted-foreground">{task.prompt}</span>
+                    </span>
+                    <span className="flex flex-wrap gap-2">
                       <Badge variant={taskBadgeVariant(task.status)}>{statusLabels[task.status]}</Badge>
                       <Badge variant={verifyBadgeVariant(task.verificationStatus)}>{verificationLabels[task.verificationStatus]}</Badge>
-                    </div>
-                  </article>
+                    </span>
+                  </Button>
                 ))}
                 {tasks.length === 0 ? <p className="text-sm text-muted-foreground">暂无任务</p> : null}
               </CardContent>
@@ -517,6 +593,7 @@ export default function App() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
+                <p className="text-sm text-muted-foreground">当前任务：{selectedTask?.title ?? "未选择任务"}</p>
                 <label className="flex flex-col gap-2 text-sm">
                   <span>AI 输入</span>
                   <Textarea value={aiPrompt} rows={3} onChange={(event) => setAiPrompt(event.target.value)} />

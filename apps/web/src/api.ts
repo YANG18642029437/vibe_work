@@ -45,6 +45,14 @@ export const listProjectTasks = async (projectId: string): Promise<TaskRecord[]>
   return payload.tasks;
 };
 
+export const createProjectTask = async (projectId: string, input: { title: string; prompt: string }): Promise<TaskRecord> => {
+  const payload = await requestJson<{ task: TaskRecord }>(`/projects/${projectId}/tasks`, {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+  return payload.task;
+};
+
 export const createProjectWithInitialTask = async (input: CreateProjectInput): Promise<CreateProjectResult> => {
   const projectPayload = await requestJson<{ project: ProjectRecord }>("/projects", {
     method: "POST",

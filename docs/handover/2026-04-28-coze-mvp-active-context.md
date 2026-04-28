@@ -166,6 +166,33 @@
    - control-plane API：新增 `GET /tasks/:id/deployments/:deploymentId`。
    - web 能力：部署历史记录支持点击并拉取目标 deployment 详情（message/logs/snapshot）。
    - 验证：control-plane 测试 `46/46` 通过，web 测试 `7/7` 通过，Docker/K8s smoke 已验证按 deploymentId 查询详情与 deploy-history 联动一致并完成 sandbox 清理。
+27. 已完成 Task 中心工作流（多任务创建与切换）：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-center-workflow-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-center-workflow.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-center-workflow-summary.md`
+   - web 能力：支持同项目创建后续 task、任务列表切换当前 task、并按选中 task 执行 AI/命令链路。
+   - 验证：web 测试 `9/9` 通过，web 构建通过，control-plane 和 runtime-agent 回归通过。
+
+### 最新一次验证（Task 中心工作流）
+
+日期：2026-04-28
+
+```bash
+git diff --check
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：全部 exit code 0。
+
+页面可用性验证：
+
+- 通过 React Testing Library 覆盖“创建后续 task -> 自动选中 -> AI 执行命中新 task”完整路径；
+- Browser Use IAB 本轮未单独启用，采用前端测试 + 构建作为等价验证。
 
 ### 最新一次验证（Task 部署详情）
 

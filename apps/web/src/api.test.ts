@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  createProjectTask,
   createProjectWithInitialTask,
   deployTask,
   listTaskFiles,
@@ -74,6 +75,49 @@ describe("control-plane api client", () => {
       name: "CRM 工作台",
       type: "web_app",
       prompt: "做一个 CRM 工作台"
+    });
+  });
+
+  it("creates a follow-up task through the API proxy", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/projects/project_web/tasks" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            task: {
+              taskId: "task_followup",
+              projectId: "project_web",
+              title: "补全报表",
+              status: "pending",
+              prompt: "增加周报导出页面",
+              planPath: null,
+              summaryPath: null,
+              sandboxId: null,
+              verificationStatus: "not_run",
+              commitHash: null,
+              createdAt: "2026-04-28T13:00:00.000Z",
+              updatedAt: "2026-04-28T13:00:00.000Z"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await createProjectTask("project_web", {
+      title: "补全报表",
+      prompt: "增加周报导出页面"
+    });
+
+    expect(result.taskId).toBe("task_followup");
+    expect(result.projectId).toBe("project_web");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      title: "补全报表",
+      prompt: "增加周报导出页面"
     });
   });
 
