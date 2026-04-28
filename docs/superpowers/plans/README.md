@@ -18,3 +18,5 @@
 - `2026-04-28-task-deploy-placeholder.md`：Task 部署入口占位执行记录执行计划。
 - `2026-04-28-task-deploy-history.md`：Task 部署历史列表执行计划。
 - `2026-04-28-task-deploy-audit.md`：Task 部署审计快照执行计划。
+- `2026-04-28-task-ai-run-entry.md`：Task AI 自然语言执行入口执行计划。
+- `2026-04-28-web-shadcn-optimization.md`：Web 前端结构优化（React + shadcn）执行计划。

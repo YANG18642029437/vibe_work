@@ -65,6 +65,14 @@ interface RunTaskCommandRequest {
   timeoutMs?: unknown;
 }
 
+interface RunTaskWithAiRequest {
+  prompt?: unknown;
+  sandboxId?: unknown;
+  image?: unknown;
+  ttlSeconds?: unknown;
+  timeoutMs?: unknown;
+}
+
 interface DeployTaskRequest {
   target?: unknown;
 }
@@ -80,6 +88,16 @@ interface RuntimeExecResult {
 interface RuntimeFileReadResult {
   path: string;
   content: string;
+}
+
+type AiPlanningStrategy = "html_scaffold" | "ts_scaffold" | "readme_seed";
+
+interface AiPlanning {
+  mode: "rule-based";
+  prompt: string;
+  strategy: AiPlanningStrategy;
+  steps: string[];
+  command: string;
 }
 
 interface DeploymentRecord {
@@ -108,6 +126,11 @@ const verificationStatuses = new Set<VerificationStatus>(["not_run", "passed", "
 const deployTargets = new Set<DeploymentRecord["target"]>(["k8s-sandbox"]);
 const maxDeploymentHistoryLimit = 50;
 const taskUpdateFields = ["status", "planPath", "summaryPath", "sandboxId", "verificationStatus", "commitHash"] as const;
+const htmlPromptKeywords = ["html", "网页", "页面", "preview", "landing"];
+const tsPromptKeywords = ["typescript", "ts", "node", "脚本"];
+const htmlScaffoldCommand = "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html";
+const tsScaffoldCommand = "mkdir -p src && printf \"export const app = 'hello-from-ai';\\n\" > src/main.ts";
+const readmeSeedCommand = "printf '# AI Task Output\\n' > README.md";
 
 const parseQueryPath = (query: unknown): string => {
   if (!query || typeof query !== "object") {
@@ -181,6 +204,37 @@ const parseDeployTarget = (value: unknown): DeploymentRecord["target"] => {
   return value as DeploymentRecord["target"];
 };
 
+const buildAiPlanning = (prompt: string): AiPlanning => {
+  const normalizedPrompt = prompt.toLowerCase();
+  if (htmlPromptKeywords.some((keyword) => normalizedPrompt.includes(keyword))) {
+    return {
+      mode: "rule-based",
+      prompt,
+      strategy: "html_scaffold",
+      steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
+      command: htmlScaffoldCommand
+    };
+  }
+
+  if (tsPromptKeywords.some((keyword) => normalizedPrompt.includes(keyword))) {
+    return {
+      mode: "rule-based",
+      prompt,
+      strategy: "ts_scaffold",
+      steps: ["分析自然语言目标", "识别为 TypeScript 脚手架场景", "生成 src/main.ts 初始化命令"],
+      command: tsScaffoldCommand
+    };
+  }
+
+  return {
+    mode: "rule-based",
+    prompt,
+    strategy: "readme_seed",
+    steps: ["分析自然语言目标", "未命中特定模板", "生成 README 占位命令"],
+    command: readmeSeedCommand
+  };
+};
+
 export const buildServer = (config: AppConfig, dependencies: ServerDependencies = {}): FastifyInstance => {
   const server = Fastify({
     logger: true
@@ -215,6 +269,77 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
     }
     const sandbox = resolveSandboxRecord(task.sandboxId);
     return { task, sandbox };
+  };
+
+  const executeTaskCommand = async (
+    taskId: string,
+    options: {
+      command: string;
+      timeoutMs: number;
+      image?: string;
+      ttlSeconds?: number;
+      requestedSandboxId?: string;
+    }
+  ) => {
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
+    }
+
+    let record: SandboxRecord | undefined;
+    let createdSandbox = false;
+
+    try {
+      if (options.requestedSandboxId !== undefined) {
+        record = resolveSandboxRecord(options.requestedSandboxId);
+      } else {
+        record = await sandboxManager.createSandbox(options.image, options.ttlSeconds);
+        sandboxStore.save(record);
+        createdSandbox = true;
+      }
+
+      projectTaskStore.updateTask(task.taskId, {
+        status: "running",
+        sandboxId: record.sandboxId,
+        verificationStatus: "not_run"
+      });
+
+      const execution = await sandboxManager.callRuntime<RuntimeExecResult>(record, "/exec", {
+        method: "POST",
+        timeoutMs: options.timeoutMs,
+        body: {
+          command: options.command,
+          timeoutMs: options.timeoutMs
+        }
+      });
+      const succeeded = execution.exitCode === 0;
+      const updatedTask = projectTaskStore.updateTask(task.taskId, {
+        status: succeeded ? "succeeded" : "failed",
+        verificationStatus: succeeded ? "passed" : "failed",
+        sandboxId: record.sandboxId
+      });
+
+      return {
+        task: updatedTask,
+        sandbox: {
+          sandboxId: record.sandboxId,
+          created: createdSandbox
+        },
+        execution: {
+          command: options.command,
+          ...execution
+        }
+      };
+    } catch (error) {
+      if (!(error instanceof AppError && error.code === "SANDBOX_NOT_FOUND")) {
+        projectTaskStore.updateTask(task.taskId, {
+          status: "failed",
+          sandboxId: record?.sandboxId ?? task.sandboxId,
+          verificationStatus: "failed"
+        });
+      }
+      throw error;
+    }
   };
 
   server.get("/healthz", async () => ({
@@ -328,11 +453,6 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
 
   server.post("/tasks/:id/run-command", async (request) => {
     const taskId = (request.params as { id: string }).id;
-    const task = projectTaskStore.getTask(taskId);
-    if (!task) {
-      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
-    }
-
     const payload = (request.body ?? {}) as RunTaskCommandRequest;
     const command = parseNonEmptyString(payload.command, "command");
     const timeoutMs = payload.timeoutMs === undefined ? config.defaultExecTimeoutMs : parsePositiveInteger(payload.timeoutMs, "timeoutMs");
@@ -340,60 +460,43 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
     const ttlSeconds = payload.ttlSeconds === undefined ? undefined : parsePositiveInteger(payload.ttlSeconds, "ttlSeconds");
     const requestedSandboxId = payload.sandboxId === undefined ? undefined : parseNonEmptyString(payload.sandboxId, "sandboxId");
 
-    let record: SandboxRecord | undefined;
-    let createdSandbox = false;
+    return executeTaskCommand(taskId, {
+      command,
+      timeoutMs,
+      image,
+      ttlSeconds,
+      requestedSandboxId
+    });
+  });
 
-    try {
-      if (requestedSandboxId !== undefined) {
-        record = resolveSandboxRecord(requestedSandboxId);
-      } else {
-        record = await sandboxManager.createSandbox(image, ttlSeconds);
-        sandboxStore.save(record);
-        createdSandbox = true;
-      }
-
-      projectTaskStore.updateTask(task.taskId, {
-        status: "running",
-        sandboxId: record.sandboxId,
-        verificationStatus: "not_run"
-      });
-
-      const execution = await sandboxManager.callRuntime<RuntimeExecResult>(record, "/exec", {
-        method: "POST",
-        timeoutMs,
-        body: {
-          command,
-          timeoutMs
-        }
-      });
-      const succeeded = execution.exitCode === 0;
-      const updatedTask = projectTaskStore.updateTask(task.taskId, {
-        status: succeeded ? "succeeded" : "failed",
-        verificationStatus: succeeded ? "passed" : "failed",
-        sandboxId: record.sandboxId
-      });
-
-      return {
-        task: updatedTask,
-        sandbox: {
-          sandboxId: record.sandboxId,
-          created: createdSandbox
-        },
-        execution: {
-          command,
-          ...execution
-        }
-      };
-    } catch (error) {
-      if (!(error instanceof AppError && error.code === "SANDBOX_NOT_FOUND")) {
-        projectTaskStore.updateTask(task.taskId, {
-          status: "failed",
-          sandboxId: record?.sandboxId ?? task.sandboxId,
-          verificationStatus: "failed"
-        });
-      }
-      throw error;
+  server.post("/tasks/:id/ai-run", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
     }
+
+    const payload = (request.body ?? {}) as RunTaskWithAiRequest;
+    const promptFromRequest = payload.prompt === undefined ? undefined : parseNonEmptyString(payload.prompt, "prompt");
+    const prompt = (promptFromRequest ?? task.prompt).trim();
+    ensure(prompt.length > 0, "INVALID_REQUEST", "prompt is required", 400);
+    const planning = buildAiPlanning(prompt);
+    const timeoutMs = payload.timeoutMs === undefined ? config.defaultExecTimeoutMs : parsePositiveInteger(payload.timeoutMs, "timeoutMs");
+    const image = payload.image === undefined ? undefined : parseNonEmptyString(payload.image, "image");
+    const ttlSeconds = payload.ttlSeconds === undefined ? undefined : parsePositiveInteger(payload.ttlSeconds, "ttlSeconds");
+    const requestedSandboxId = payload.sandboxId === undefined ? undefined : parseNonEmptyString(payload.sandboxId, "sandboxId");
+    const runResult = await executeTaskCommand(taskId, {
+      command: planning.command,
+      timeoutMs,
+      image,
+      ttlSeconds,
+      requestedSandboxId
+    });
+
+    return {
+      ...runResult,
+      planning
+    };
   });
 
   server.get("/tasks/:id/files/list", async (request) => {

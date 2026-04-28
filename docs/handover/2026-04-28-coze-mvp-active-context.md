@@ -146,6 +146,19 @@
    - control-plane API：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`、`GET /tasks/:id/deployments` 均已附带 `taskSnapshot`。
    - web 能力：部署面板新增“交付快照”，展示 task status / verification / commit / plan / summary；部署历史同步展示 commit。
    - 验证：control-plane 测试 `41/41` 通过，web 测试 `6/6` 通过，构建通过，Docker/K8s smoke 已验证 snapshot 字段匹配并完成 sandbox 清理。
+24. 已完成 Task AI 自然语言执行入口：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-ai-run-entry-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-ai-run-entry.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-ai-run-entry-summary.md`
+   - control-plane API：`POST /tasks/:id/ai-run`
+   - web 能力：新增“AI 输入 + AI 执行”入口，展示 planning strategy/command，执行后刷新 logs 与 workspace。
+   - 验证：control-plane 测试 `44/44` 通过，web 测试 `7/7` 通过，Docker/K8s smoke 已验证 ai-run -> files/read -> sandbox delete 全链路。
+25. 已完成 Web 前端结构优化（React + shadcn）：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-web-shadcn-optimization-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-web-shadcn-optimization.md`
+   - 总结文档：`docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`
+   - 关键变更：完成 shadcn 组件迁移（Card/Button/Input/Textarea/Badge/Separator）、Tailwind v4 主题入口、删除旧 `styles.css`。
+   - 验证：web 测试/构建通过，后端和 runtime-agent 回归通过。
 
 ### 最近一次主监督 Agent dry run
 
@@ -609,7 +622,7 @@ sandbox 删除成功：`DELETE /sandboxes/886358aa` 返回 200。
 
 Browser Use IAB 后端本轮仍未暴露可连接实例；已通过 React Testing Library 覆盖“部署后显示部署历史列表”路径。
 
-### 最近一次验证（Task 部署审计快照）
+### 最近一次验证（Task AI 入口 + shadcn 结构优化）
 
 日期：2026-04-28
 
@@ -626,8 +639,8 @@ PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
 结果：
 
 - `git diff --check`：exit code 0
-- `control-plane`：`tests 41`、`pass 41`、`fail 0`
-- `web`：`Test Files 2 passed`、`Tests 6 passed`
+- `control-plane`：`tests 44`、`pass 44`、`fail 0`
+- `web`：`Test Files 2 passed`、`Tests 7 passed`
 - `control-plane build` / `web build` / `runtime-agent go test` 均 exit code 0
 
 Docker/K8s smoke：
@@ -643,49 +656,34 @@ CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/contro
 
 1. `POST /projects`
 2. `POST /projects/:id/tasks`
-3. `POST /tasks/:id/run-command`（绑定 sandbox）
-4. `PATCH /tasks/:id`（写入 plan/summary/verification/commit）
-5. `POST /tasks/:id/deploy`
-6. `GET /tasks/:id/deployments/latest`
-7. `GET /tasks/:id/deployments?limit=10`
-8. `DELETE /sandboxes/:sandboxId`
+3. `POST /tasks/:id/ai-run`
+4. `GET /tasks/:id/files/read?path=index.html`
+5. `DELETE /sandboxes/:sandboxId`
 
 关键输出：
 
 ```json
 {
-  "projectId": "project_43294b206805",
-  "taskId": "task_a7e0485fd1a8",
-  "sandboxId": "2330c192",
-  "runExitCode": 0,
-  "deploymentId": "deploy_333ab6917dbf",
-  "snapshot": {
-    "taskStatus": "succeeded",
-    "verificationStatus": "passed",
-    "planPath": "docs/superpowers/plans/2026-04-28-task-deploy-audit.md",
-    "summaryPath": "docs/summaries/2026-04-28-task-deploy-audit-summary.md",
-    "commitHash": "smoke-commit-001"
-  },
-  "historyCount": 1,
-  "checks": {
-    "deploySnapshotCommit": true,
-    "latestSnapshotCommit": true,
-    "historySnapshotCommit": true,
-    "planPathMatch": true,
-    "summaryPathMatch": true
-  }
+  "projectId": "project_b31ab6e58414",
+  "taskId": "task_e8fa988bf59d",
+  "sandboxId": "c484bd0d",
+  "planningStrategy": "html_scaffold",
+  "executionExitCode": 0,
+  "filePath": "/workspace/index.html",
+  "fileHasAiMarker": true,
+  "deleteSuccess": true
 }
 ```
 
-说明：脚本里的首次 `DELETE` 因客户端附带空 JSON content-type 返回 500，随后用 `curl -X DELETE /sandboxes/2330c192` 成功清理，sandbox 已删除。
+说明：`ai-run` 生成的 `index.html` 已通过 task files API 读取并校验，sandbox 已完成删除。
 
 页面可用性等价验证：
 
-Browser Use IAB 后端本轮仍未暴露可连接实例；已通过 React Testing Library 覆盖“部署后展示交付快照与历史 commit”路径。
+本轮可用工具集中未检索到 Browser Use 可调用接口；已通过 React Testing Library 覆盖创建项目、AI 执行、预览、部署、文件展示主路径，并完成前端构建与 Docker/K8s 执行链路 smoke。
 
-### 下一步（优先补齐 AI 任务入口与部署详情）
+### 下一步（继续向 Coze 风格产品体验收敛）
 
-1. 继续收敛 AI/自然语言任务入口：从“手写命令”过渡到主 Agent 自动计划与执行。
+1. 在 `ai-run` 基础上增加“先展示规划后执行”的确认模式和可编辑命令。
 2. 增加 deployment 详情 API（按 deploymentId 读取）与 artifact 摘要信息。
 3. 增强预览能力：支持刷新、指定入口文件、静态资源相对路径或后续端口代理。
 
@@ -714,6 +712,8 @@ Browser Use IAB 后端本轮仍未暴露可连接实例；已通过 React Testin
 - `docs/summaries/2026-04-28-task-deploy-placeholder-summary.md`
 - `docs/summaries/2026-04-28-task-deploy-history-summary.md`
 - `docs/summaries/2026-04-28-task-deploy-audit-summary.md`
+- `docs/summaries/2026-04-28-task-ai-run-entry-summary.md`
+- `docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`

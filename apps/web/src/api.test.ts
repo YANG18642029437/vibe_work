@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProjectWithInitialTask, deployTask, listTaskFiles, readLatestTaskDeployment, readTaskDeploymentHistory, readTaskFile, readTaskPreview } from "./api";
+import { createProjectWithInitialTask, deployTask, listTaskFiles, readLatestTaskDeployment, readTaskDeploymentHistory, readTaskFile, readTaskPreview, runTaskWithAi } from "./api";
 
 describe("control-plane api client", () => {
   afterEach(() => {
@@ -270,5 +270,62 @@ describe("control-plane api client", () => {
     expect(history.deployments[0].deploymentId).toBe("deploy_2");
     expect(history.deployments[0].taskSnapshot.commitHash).toBe("commit_from_deploy_api_2");
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("runs task by natural language planning through the API proxy", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/tasks/task_initial/ai-run" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            task: {
+              taskId: "task_initial",
+              projectId: "project_web",
+              title: "生成初始版本",
+              status: "succeeded",
+              prompt: "生成一个预览页面",
+              planPath: null,
+              summaryPath: null,
+              sandboxId: "sandbox_1",
+              verificationStatus: "passed",
+              commitHash: null,
+              createdAt: "2026-04-28T12:00:00.000Z",
+              updatedAt: "2026-04-28T12:00:00.000Z"
+            },
+            sandbox: {
+              sandboxId: "sandbox_1",
+              created: true
+            },
+            planning: {
+              mode: "rule-based",
+              prompt: "生成一个预览页面",
+              strategy: "html_scaffold",
+              steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
+              command: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html"
+            },
+            execution: {
+              command: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html",
+              exitCode: 0,
+              stdout: "",
+              stderr: "",
+              durationMs: 6,
+              truncated: false
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runTaskWithAi("task_initial", "生成一个预览页面");
+
+    expect(result.task.status).toBe("succeeded");
+    expect(result.planning.strategy).toBe("html_scaffold");
+    expect(result.planning.command).toContain("index.html");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      prompt: "生成一个预览页面"
+    });
   });
 });

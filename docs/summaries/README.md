@@ -19,3 +19,5 @@
 - `2026-04-28-task-deploy-audit-summary.md`：Task 部署审计快照完成总结。
 - `2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
 - `2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。
+- `2026-04-28-task-ai-run-entry-summary.md`：Task AI 自然语言执行入口完成总结。
+- `2026-04-28-web-shadcn-optimization-summary.md`：Web 前端结构优化（React + shadcn）完成总结。

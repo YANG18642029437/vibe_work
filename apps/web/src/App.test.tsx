@@ -62,7 +62,7 @@ describe("web workbench", () => {
     });
   });
 
-  it("shows workspace files and content after running a task", async () => {
+  it("shows workspace files and AI planning after running a task", async () => {
     const runTask = {
       task: {
         ...task,
@@ -83,6 +83,16 @@ describe("web workbench", () => {
         truncated: false
       }
     };
+    const aiRunTask = {
+      ...runTask,
+      planning: {
+        mode: "rule-based",
+        prompt: "生成一个预览页面",
+        strategy: "html_scaffold",
+        steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
+        command: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html"
+      }
+    };
 
     let deploymentCreated = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -94,6 +104,9 @@ describe("web workbench", () => {
       }
       if (url === "/api/tasks/task_initial/run-command" && init?.method === "POST") {
         return new Response(JSON.stringify(runTask), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_initial/ai-run" && init?.method === "POST") {
+        return new Response(JSON.stringify(aiRunTask), { status: 200, headers: { "content-type": "application/json" } });
       }
       if (url === "/api/tasks/task_initial/logs?limit=50") {
         return new Response(
@@ -219,11 +232,13 @@ describe("web workbench", () => {
       expect(screen.getByText("生成初始版本")).toBeTruthy();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "运行任务" }));
+    await userEvent.click(screen.getByRole("button", { name: "AI 执行" }));
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /README\.md/ })).toBeTruthy();
       expect(screen.getByText("# Sales assistant")).toBeTruthy();
+      expect(screen.getByText(/html_scaffold/)).toBeTruthy();
+      expect(screen.getByText(/index\.html/)).toBeTruthy();
     });
 
     await userEvent.click(screen.getByRole("button", { name: "预览" }));

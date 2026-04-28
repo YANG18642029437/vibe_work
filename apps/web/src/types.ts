@@ -55,6 +55,29 @@ export interface RunCommandResult {
   };
 }
 
+export interface AiRunResult {
+  task: TaskRecord;
+  sandbox: {
+    sandboxId: string;
+    created: boolean;
+  };
+  planning: {
+    mode: "rule-based";
+    prompt: string;
+    strategy: "html_scaffold" | "ts_scaffold" | "readme_seed";
+    steps: string[];
+    command: string;
+  };
+  execution: {
+    command: string;
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+    durationMs: number;
+    truncated: boolean;
+  };
+}
+
 export interface TaskLogsResult {
   task: TaskRecord;
   sandbox: {

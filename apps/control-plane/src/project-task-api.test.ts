@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AppConfig } from "./config.js";
 import { AppError } from "./errors.js";
+import { ProjectTaskStore } from "./project-task-store.js";
 import { buildServer } from "./server.js";
 import { SandboxStore } from "./sandbox-store.js";
 import type { SandboxRecord } from "./types.js";
@@ -327,6 +328,161 @@ test("POST /tasks/:id/run-command returns SANDBOX_NOT_FOUND for missing sandbox"
 
     assert.equal(response.statusCode, 404);
     assert.equal(response.json().error.code, "SANDBOX_NOT_FOUND");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/ai-run plans html scaffold command from prompt", async () => {
+  const calls: string[] = [];
+  const fakeManager = {
+    async createSandbox() {
+      calls.push("createSandbox");
+      return createFakeSandboxRecord("sandbox_ai_html");
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string; body?: { command?: string } }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        exitCode: 0,
+        stdout: options.body?.command ?? "",
+        stderr: "",
+        durationMs: 2,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/ai-run`,
+      payload: {
+        prompt: "生成一个带标题的 index.html 页面",
+        timeoutMs: 1000
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.status, "succeeded");
+    assert.equal(body.task.verificationStatus, "passed");
+    assert.equal(body.task.sandboxId, "sandbox_ai_html");
+    assert.equal(body.sandbox.created, true);
+    assert.equal(body.planning.mode, "rule-based");
+    assert.equal(body.planning.strategy, "html_scaffold");
+    assert.match(body.planning.command, /index\.html/);
+    assert.equal(body.execution.command, body.planning.command);
+    assert.deepEqual(calls, ["createSandbox", "POST /exec"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/ai-run falls back to task prompt", async () => {
+  const calls: string[] = [];
+  const fakeManager = {
+    async createSandbox() {
+      calls.push("createSandbox");
+      return createFakeSandboxRecord("sandbox_ai_ts");
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string; body?: { command?: string } }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        exitCode: 0,
+        stdout: options.body?.command ?? "",
+        stderr: "",
+        durationMs: 2,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const projectResponse = await server.inject({
+      method: "POST",
+      url: "/projects",
+      payload: {
+        name: "AI 任务实验",
+        type: "web_app",
+        prompt: "请生成 TypeScript 脚手架"
+      }
+    });
+    const projectId = projectResponse.json().project.projectId as string;
+    const taskResponse = await server.inject({
+      method: "POST",
+      url: `/projects/${projectId}/tasks`,
+      payload: {
+        title: "AI 生成任务",
+        prompt: "请生成 TypeScript 脚手架并输出到 src/main.ts"
+      }
+    });
+    const taskId = taskResponse.json().task.taskId as string;
+
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${taskId}/ai-run`,
+      payload: {}
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.planning.strategy, "ts_scaffold");
+    assert.match(body.planning.command, /src\/main\.ts/);
+    assert.equal(body.execution.command, body.planning.command);
+    assert.deepEqual(calls, ["createSandbox", "POST /exec"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/ai-run returns INVALID_REQUEST when prompt missing", async () => {
+  const projectTaskStore = new ProjectTaskStore();
+  const project = projectTaskStore.createProject({
+    name: "empty prompt project",
+    type: "web_app",
+    prompt: "seed"
+  });
+  const task = projectTaskStore.createTask(project.projectId, {
+    title: "empty prompt task",
+    prompt: ""
+  });
+
+  const server = buildServer(testConfig, { projectTaskStore });
+  await server.ready();
+
+  try {
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/ai-run`,
+      payload: {}
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "INVALID_REQUEST");
   } finally {
     await server.close();
   }

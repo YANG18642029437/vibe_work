@@ -10,9 +10,18 @@ import {
   readTaskFile,
   readTaskLogs,
   readTaskPreview,
-  runTaskCommand
+  runTaskCommand,
+  runTaskWithAi
 } from "./api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import type {
+  AiRunResult,
   ProjectRecord,
   ProjectType,
   RunCommandResult,
@@ -23,7 +32,6 @@ import type {
   TaskRecord,
   WorkspaceFileItem
 } from "./types";
-import "./styles.css";
 
 const projectTypes: Array<{ value: ProjectType; label: string }> = [
   { value: "web_app", label: "网页应用" },
@@ -57,6 +65,26 @@ const formatLogs = (logs: unknown): string => {
 
 const formatNullableText = (value: string | null): string => value ?? "未设置";
 
+const taskBadgeVariant = (status: TaskRecord["status"]): "default" | "secondary" | "destructive" => {
+  if (status === "succeeded") {
+    return "default";
+  }
+  if (status === "failed") {
+    return "destructive";
+  }
+  return "secondary";
+};
+
+const verifyBadgeVariant = (status: TaskRecord["verificationStatus"]): "default" | "secondary" | "destructive" => {
+  if (status === "passed") {
+    return "default";
+  }
+  if (status === "failed") {
+    return "destructive";
+  }
+  return "secondary";
+};
+
 export default function App() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProject, setSelectedProject] = useState<ProjectRecord | null>(null);
@@ -65,6 +93,8 @@ export default function App() {
   const [projectType, setProjectType] = useState<ProjectType>("web_app");
   const [prompt, setPrompt] = useState("");
   const [command, setCommand] = useState("printf hello-from-vibe-work");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiPlanning, setAiPlanning] = useState<AiRunResult["planning"] | null>(null);
   const [execution, setExecution] = useState<RunCommandResult | null>(null);
   const [taskLogs, setTaskLogs] = useState<TaskLogsResult | null>(null);
   const [workspaceRootPath, setWorkspaceRootPath] = useState<string>(".");
@@ -217,10 +247,21 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedTask) {
+      setAiPrompt("");
+      setAiPlanning(null);
+      return;
+    }
+    setAiPrompt(selectedTask.prompt);
+    setAiPlanning(null);
+  }, [selectedTask?.taskId]);
+
   const selectProject = async (project: ProjectRecord) => {
     setSelectedProject(project);
     setExecution(null);
     setTaskLogs(null);
+    setAiPlanning(null);
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
@@ -237,6 +278,7 @@ export default function App() {
     setError(null);
     setExecution(null);
     setTaskLogs(null);
+    setAiPlanning(null);
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
@@ -266,6 +308,7 @@ export default function App() {
     setBusy(true);
     setError(null);
     setTaskLogs(null);
+    setAiPlanning(null);
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
@@ -285,264 +328,333 @@ export default function App() {
     }
   };
 
+  const runSelectedTaskWithAi = async () => {
+    if (!selectedTask) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setTaskLogs(null);
+    resetWorkspaceFiles();
+    resetPreview();
+    resetDeployment();
+
+    try {
+      const promptInput = aiPrompt.trim();
+      const result = await runTaskWithAi(selectedTask.taskId, promptInput.length > 0 ? promptInput : undefined);
+      setAiPlanning(result.planning);
+      setCommand(result.planning.command);
+      setExecution(result);
+      setTasks((current) => current.map((task) => (task.taskId === result.task.taskId ? result.task : task)));
+      if (result.task.sandboxId) {
+        setTaskLogs(await readTaskLogs(result.task.taskId));
+        await refreshWorkspaceFiles(result.task.taskId);
+      }
+    } catch (runError) {
+      setError((runError as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <main className="workbench-shell">
-      <aside className="project-rail" aria-label="项目列表">
-        <div className="brand">
-          <Folder aria-hidden="true" size={22} />
-          <span>vibe_work</span>
-        </div>
-        <div className="rail-header">
-          <span>项目</span>
-          <button className="icon-button" type="button" aria-label="刷新项目" onClick={() => listProjects().then(setProjects)}>
-            <RefreshCw aria-hidden="true" size={16} />
-          </button>
-        </div>
-        <div className="project-list">
-          {projects.map((project) => (
-            <button
-              className={`project-item ${selectedProject?.projectId === project.projectId ? "is-active" : ""}`}
-              type="button"
-              key={project.projectId}
-              onClick={() => void selectProject(project)}
-            >
-              <span>{project.name}</span>
-              <small>{projectTypes.find((type) => type.value === project.type)?.label ?? project.type}</small>
-            </button>
-          ))}
-          {projects.length === 0 ? <p className="empty-state">暂无项目</p> : null}
-        </div>
-      </aside>
-
-      <section className="compose-panel" aria-label="项目创建">
-        <div className="section-title">
-          <Plus aria-hidden="true" size={18} />
-          <h1>新建项目</h1>
-        </div>
-        <form className="project-form" onSubmit={(event) => void createProject(event)}>
-          <label>
-            <span>项目名称</span>
-            <input value={projectName} onChange={(event) => setProjectName(event.target.value)} />
-          </label>
-          <fieldset>
-            <legend>应用类型</legend>
-            <div className="type-segments">
-              {projectTypes.map((type) => (
-                <button
-                  className={projectType === type.value ? "is-selected" : ""}
-                  type="button"
-                  key={type.value}
-                  onClick={() => setProjectType(type.value)}
-                >
-                  {type.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <label>
-            <span>自然语言需求</span>
-            <textarea value={prompt} rows={8} onChange={(event) => setPrompt(event.target.value)} />
-          </label>
-          <button className="primary-button" type="submit" disabled={!canCreate}>
-            <Plus aria-hidden="true" size={16} />
-            创建项目
-          </button>
-        </form>
-      </section>
-
-      <section className="workspace-panel" aria-label="项目工作台">
-        <div className="workspace-heading">
-          <div>
-            <p className="eyebrow">Workspace</p>
-            <h2>{selectedProject?.name ?? "等待项目"}</h2>
-          </div>
-          <div className="action-row">
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={!selectedTask?.sandboxId || previewBusy}
-              onClick={() => void openTaskPreview()}
-            >
-              <Eye aria-hidden="true" size={16} />
-              预览
-            </button>
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={!selectedTask?.sandboxId || deployBusy}
-              onClick={() => void deploySelectedTask()}
-            >
-              <Rocket aria-hidden="true" size={16} />
-              部署
-            </button>
-          </div>
-        </div>
-
-        {selectedProject ? <p className="project-prompt">{selectedProject.prompt}</p> : <p className="project-prompt">选择或创建一个项目。</p>}
-
-        <div className="workspace-grid">
-          <section className="tool-panel" aria-label="任务">
-            <div className="tool-title">
-              <ScrollText aria-hidden="true" size={17} />
-              <h3>任务</h3>
-            </div>
-            {tasks.map((task) => (
-              <article className="task-row" key={task.taskId}>
-                <div>
-                  <strong>{task.title}</strong>
-                  <p>{task.prompt}</p>
-                </div>
-                <div className="badge-row">
-                  <span className={`status-badge status-${task.status}`}>{statusLabels[task.status]}</span>
-                  <span className={`status-badge verify-${task.verificationStatus}`}>{verificationLabels[task.verificationStatus]}</span>
-                </div>
-              </article>
+    <main className="min-h-screen bg-background text-foreground">
+      <div className="grid min-h-screen grid-cols-1 gap-4 p-4 xl:grid-cols-[260px_420px_minmax(640px,1fr)]">
+        <Card className="bg-card text-card-foreground">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Folder className="size-4" />
+              vibe_work
+            </CardTitle>
+            <CardDescription className="flex items-center justify-between">
+              项目
+              <Button variant="outline" size="icon" aria-label="刷新项目" onClick={() => void listProjects().then(setProjects)}>
+                <RefreshCw />
+              </Button>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {projects.map((project) => (
+              <Button
+                key={project.projectId}
+                type="button"
+                variant={selectedProject?.projectId === project.projectId ? "default" : "ghost"}
+                className="h-auto justify-start px-3 py-2 text-left"
+                onClick={() => void selectProject(project)}
+              >
+                <span className="truncate">{project.name}</span>
+                <span className="truncate text-xs opacity-70">{projectTypes.find((type) => type.value === project.type)?.label ?? project.type}</span>
+              </Button>
             ))}
-            {tasks.length === 0 ? <p className="empty-state">暂无任务</p> : null}
-          </section>
+            {projects.length === 0 ? <p className="text-sm text-muted-foreground">暂无项目</p> : null}
+          </CardContent>
+        </Card>
 
-          <section className="tool-panel" aria-label="命令">
-            <div className="tool-title">
-              <Terminal aria-hidden="true" size={17} />
-              <h3>执行</h3>
-            </div>
-            <label>
-              <span>命令</span>
-              <input value={command} onChange={(event) => setCommand(event.target.value)} />
-            </label>
-            <button className="primary-button" type="button" disabled={!selectedTask || busy} onClick={() => void runSelectedTask()}>
-              <Play aria-hidden="true" size={16} />
-              运行任务
-            </button>
-          </section>
-        </div>
-
-        {error ? <div className="error-banner">{error}</div> : null}
-
-        <section className="terminal-panel" aria-label="执行输出">
-          <div className="terminal-title">stdout</div>
-          <pre>{execution?.execution.stdout || " "}</pre>
-          {execution?.execution.stderr ? (
-            <>
-              <div className="terminal-title">stderr</div>
-              <pre>{execution.execution.stderr}</pre>
-            </>
-          ) : null}
-        </section>
-
-        <section className="terminal-panel" aria-label="日志">
-          <div className="terminal-title">logs</div>
-          <pre>{logsText || " "}</pre>
-        </section>
-
-        <section className="preview-panel" aria-label="预览">
-          <div className="tool-title">
-            <Eye aria-hidden="true" size={17} />
-            <h3>预览</h3>
-          </div>
-          {taskPreview?.preview.status === "ready" ? (
-            <iframe className="preview-frame" title="任务预览" srcDoc={taskPreview.preview.html} sandbox="" />
-          ) : (
-            <p className="empty-state">
-              {previewBusy ? "加载预览中..." : taskPreview?.preview.status === "missing" ? "暂无 index.html 预览" : "暂无预览"}
-            </p>
-          )}
-        </section>
-
-        <section className="deploy-panel" aria-label="部署">
-          <div className="tool-title">
-            <Rocket aria-hidden="true" size={17} />
-            <h3>部署</h3>
-          </div>
-          {latestDeployment ? (
-            <div className="deploy-grid">
-              <p className="files-meta">{latestDeployment.deploymentId}</p>
-              <div className="badge-row">
-                <span className={`status-badge status-${latestDeployment.status === "ready" ? "succeeded" : "failed"}`}>
-                  {latestDeployment.status === "ready" ? "已部署" : "部署失败"}
-                </span>
-                <span className="status-badge verify-not_run">{latestDeployment.target}</span>
-              </div>
-              <p>{latestDeployment.message}</p>
-              <pre className="deploy-logs">{latestDeployment.logs.join("\n")}</pre>
-              <div className="deploy-audit">
-                <div className="terminal-title">交付快照</div>
-                <div className="deploy-audit-grid">
-                  <p>task: {statusLabels[latestDeployment.taskSnapshot.taskStatus]}</p>
-                  <p>verify: {verificationLabels[latestDeployment.taskSnapshot.verificationStatus]}</p>
-                  <p>commit: {formatNullableText(latestDeployment.taskSnapshot.commitHash)}</p>
-                  <p>plan: {formatNullableText(latestDeployment.taskSnapshot.planPath)}</p>
-                  <p>summary: {formatNullableText(latestDeployment.taskSnapshot.summaryPath)}</p>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Plus className="size-4" />
+              新建项目
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="flex flex-col gap-4" onSubmit={(event) => void createProject(event)}>
+              <label className="flex flex-col gap-2 text-sm">
+                <span>项目名称</span>
+                <Input value={projectName} onChange={(event) => setProjectName(event.target.value)} />
+              </label>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-sm">应用类型</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {projectTypes.map((type) => (
+                    <Button
+                      key={type.value}
+                      type="button"
+                      size="sm"
+                      variant={projectType === type.value ? "default" : "outline"}
+                      onClick={() => setProjectType(type.value)}
+                    >
+                      {type.label}
+                    </Button>
+                  ))}
                 </div>
-              </div>
-            </div>
-          ) : (
-            <p className="empty-state">{deployBusy ? "部署中..." : "暂无部署记录"}</p>
-          )}
-          {deploymentHistory.length > 0 ? (
-            <div className="deploy-history">
-              <div className="terminal-title">部署历史（{deploymentHistory.length}）</div>
-              <div className="deploy-history-list">
-                {deploymentHistory.map((record) => (
-                  <article key={record.deploymentId} className="deploy-history-item">
-                    <div className="badge-row">
-                      <strong>{record.deploymentId}</strong>
-                      <span className={`status-badge status-${record.status === "ready" ? "succeeded" : "failed"}`}>
-                        {record.status === "ready" ? "ready" : "failed"}
-                      </span>
+              </fieldset>
+              <label className="flex flex-col gap-2 text-sm">
+                <span>自然语言需求</span>
+                <Textarea value={prompt} rows={8} onChange={(event) => setPrompt(event.target.value)} />
+              </label>
+              <Button type="submit" disabled={!canCreate}>
+                <Plus data-icon="inline-start" />
+                创建项目
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <section className="flex flex-col gap-4" aria-label="项目工作台">
+          <Card>
+            <CardHeader className="pb-3">
+              <h1 className="font-heading text-xl font-medium leading-snug">{selectedProject?.name ?? "等待项目"}</h1>
+              <CardDescription>{selectedProject ? selectedProject.prompt : "选择或创建一个项目。"}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" disabled={!selectedTask?.sandboxId || previewBusy} onClick={() => void openTaskPreview()}>
+                <Eye data-icon="inline-start" />
+                预览
+              </Button>
+              <Button variant="outline" disabled={!selectedTask?.sandboxId || deployBusy} onClick={() => void deploySelectedTask()}>
+                <Rocket data-icon="inline-start" />
+                部署
+              </Button>
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card aria-label="任务">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ScrollText className="size-4" />
+                  任务
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {tasks.map((task) => (
+                  <article key={task.taskId} className="rounded-lg border border-border p-3">
+                    <div className="mb-2">
+                      <strong>{task.title}</strong>
+                      <p className="mt-1 text-sm text-muted-foreground">{task.prompt}</p>
                     </div>
-                    <p>{record.createdAt}</p>
-                    <p>{record.target}</p>
-                    <p>commit: {formatNullableText(record.taskSnapshot.commitHash)}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant={taskBadgeVariant(task.status)}>{statusLabels[task.status]}</Badge>
+                      <Badge variant={verifyBadgeVariant(task.verificationStatus)}>{verificationLabels[task.verificationStatus]}</Badge>
+                    </div>
                   </article>
                 ))}
-              </div>
-            </div>
-          ) : null}
-        </section>
+                {tasks.length === 0 ? <p className="text-sm text-muted-foreground">暂无任务</p> : null}
+              </CardContent>
+            </Card>
 
-        <section className="files-panel" aria-label="工作区文件">
-          <div className="tool-title">
-            <FileText aria-hidden="true" size={17} />
-            <h3>文件</h3>
+            <Card aria-label="命令">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Terminal className="size-4" />
+                  执行
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <label className="flex flex-col gap-2 text-sm">
+                  <span>AI 输入</span>
+                  <Textarea value={aiPrompt} rows={3} onChange={(event) => setAiPrompt(event.target.value)} />
+                </label>
+                <label className="flex flex-col gap-2 text-sm">
+                  <span>命令</span>
+                  <Input value={command} onChange={(event) => setCommand(event.target.value)} />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" disabled={!selectedTask || busy} onClick={() => void runSelectedTask()}>
+                    <Play data-icon="inline-start" />
+                    运行任务
+                  </Button>
+                  <Button type="button" variant="outline" disabled={!selectedTask || busy} onClick={() => void runSelectedTaskWithAi()}>
+                    <Terminal data-icon="inline-start" />
+                    AI 执行
+                  </Button>
+                </div>
+                <Separator />
+                {aiPlanning ? (
+                  <div className="flex flex-col gap-2 text-sm">
+                    <p>strategy: {aiPlanning.strategy}</p>
+                    <p>prompt: {aiPlanning.prompt}</p>
+                    <pre className="overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs">{aiPlanning.command}</pre>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">暂无 AI 规划</p>
+                )}
+              </CardContent>
+            </Card>
           </div>
-          <p className="files-meta">{workspaceRootPath}</p>
-          <div className="files-grid">
-            <div className="file-list">
-              {workspaceFiles.map((item) => {
-                const filePath = item.name;
-                const isSelected = selectedFilePath === filePath;
-                return (
-                  <button
-                    className={`file-item ${isSelected ? "is-selected" : ""}`}
-                    type="button"
-                    key={`${item.name}-${item.modTime}`}
-                    disabled={item.isDir || !selectedTask}
-                    onClick={() => {
-                      if (!selectedTask || item.isDir) {
-                        return;
-                      }
-                      void openWorkspaceFile(selectedTask.taskId, filePath).catch((openError) => {
-                        setError((openError as Error).message);
-                      });
-                    }}
-                  >
-                    <span>{item.isDir ? `${item.name}/` : item.name}</span>
-                    <small>{item.isDir ? "目录" : `${item.size} B`}</small>
-                  </button>
-                );
-              })}
-              {workspaceFiles.length === 0 ? (
-                <p className="empty-state">{fileBusy ? "加载文件中..." : "暂无文件"}</p>
+
+          {error ? <Card><CardContent className="pt-4 text-sm text-destructive">{error}</CardContent></Card> : null}
+
+          <Card aria-label="执行输出">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">stdout</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <pre className="min-h-24 overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs">{execution?.execution.stdout || " "}</pre>
+              {execution?.execution.stderr ? (
+                <>
+                  <Separator className="my-3" />
+                  <p className="mb-2 text-sm">stderr</p>
+                  <pre className="min-h-16 overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs">{execution.execution.stderr}</pre>
+                </>
               ) : null}
-            </div>
-            <section className="file-content-pane" aria-label="文件内容">
-              <div className="terminal-title">{selectedFilePath ?? "content"}</div>
-              <pre>{selectedFileContent || " "}</pre>
-            </section>
-          </div>
+            </CardContent>
+          </Card>
+
+          <Card aria-label="日志">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">logs</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <pre className="min-h-24 overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs">{logsText || " "}</pre>
+            </CardContent>
+          </Card>
+
+          <Card aria-label="预览">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Eye className="size-4" />
+                预览
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {taskPreview?.preview.status === "ready" ? (
+                <iframe className="h-[280px] w-full rounded-lg border border-border" title="任务预览" srcDoc={taskPreview.preview.html} sandbox="" />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {previewBusy ? "加载预览中..." : taskPreview?.preview.status === "missing" ? "暂无 index.html 预览" : "暂无预览"}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card aria-label="部署">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Rocket className="size-4" />
+                部署
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 pt-0">
+              {latestDeployment ? (
+                <>
+                  <p className="text-xs text-muted-foreground">{latestDeployment.deploymentId}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant={latestDeployment.status === "ready" ? "default" : "destructive"}>
+                      {latestDeployment.status === "ready" ? "已部署" : "部署失败"}
+                    </Badge>
+                    <Badge variant="secondary">{latestDeployment.target}</Badge>
+                  </div>
+                  <p className="text-sm">{latestDeployment.message}</p>
+                  <pre className="max-h-44 overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs">{latestDeployment.logs.join("\n")}</pre>
+                  <div className="rounded-lg border border-border p-3 text-sm">
+                    <p>task: {statusLabels[latestDeployment.taskSnapshot.taskStatus]}</p>
+                    <p>verify: {verificationLabels[latestDeployment.taskSnapshot.verificationStatus]}</p>
+                    <p>commit: {formatNullableText(latestDeployment.taskSnapshot.commitHash)}</p>
+                    <p>plan: {formatNullableText(latestDeployment.taskSnapshot.planPath)}</p>
+                    <p>summary: {formatNullableText(latestDeployment.taskSnapshot.summaryPath)}</p>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">{deployBusy ? "部署中..." : "暂无部署记录"}</p>
+              )}
+
+              {deploymentHistory.length > 0 ? (
+                <div className="rounded-lg border border-border p-3">
+                  <p className="mb-2 text-sm">部署历史（{deploymentHistory.length}）</p>
+                  <div className="grid gap-2">
+                    {deploymentHistory.map((record) => (
+                      <article key={record.deploymentId} className="rounded-md border border-border p-2 text-sm">
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <strong>{record.deploymentId}</strong>
+                          <Badge variant={record.status === "ready" ? "default" : "destructive"}>{record.status === "ready" ? "ready" : "failed"}</Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{record.createdAt}</p>
+                        <p className="text-xs text-muted-foreground">{record.target}</p>
+                        <p className="text-xs">commit: {formatNullableText(record.taskSnapshot.commitHash)}</p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card aria-label="工作区文件">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <FileText className="size-4" />
+                文件
+              </CardTitle>
+              <CardDescription>{workspaceRootPath}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 pt-0 xl:grid-cols-[280px_minmax(0,1fr)]">
+              <div className="flex max-h-72 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2">
+                {workspaceFiles.map((item) => {
+                  const filePath = item.name;
+                  const isSelected = selectedFilePath === filePath;
+                  return (
+                    <Button
+                      type="button"
+                      key={`${item.name}-${item.modTime}`}
+                      variant={isSelected ? "secondary" : "ghost"}
+                      className={cn("h-auto justify-between px-2 py-1 text-left", item.isDir && "opacity-70")}
+                      disabled={item.isDir || !selectedTask}
+                      onClick={() => {
+                        if (!selectedTask || item.isDir) {
+                          return;
+                        }
+                        void openWorkspaceFile(selectedTask.taskId, filePath).catch((openError) => {
+                          setError((openError as Error).message);
+                        });
+                      }}
+                    >
+                      <span className="truncate">{item.isDir ? `${item.name}/` : item.name}</span>
+                      <span className="text-xs text-muted-foreground">{item.isDir ? "目录" : `${item.size} B`}</span>
+                    </Button>
+                  );
+                })}
+                {workspaceFiles.length === 0 ? <p className="text-sm text-muted-foreground">{fileBusy ? "加载文件中..." : "暂无文件"}</p> : null}
+              </div>
+              <section aria-label="文件内容">
+                <p className="mb-2 text-sm text-muted-foreground">{selectedFilePath ?? "content"}</p>
+                <pre className="min-h-56 overflow-x-auto rounded-lg border border-border bg-muted p-3 text-xs">{selectedFileContent || " "}</pre>
+              </section>
+            </CardContent>
+          </Card>
         </section>
-      </section>
+      </div>
     </main>
   );
 }
