@@ -8,6 +8,6 @@
 
 ## 关联机制
 
-- 主监督 Agent heartbeat automation：`vibe-work-agent`，每 5 分钟唤醒当前线程检查项目状态、推进未完成目标并维护文档/测试记录。
+- 主监督 Agent heartbeat automation：`vibe-work-agent`，每 1 分钟唤醒当前线程检查项目状态、推进未完成目标并维护文档/测试记录。
 - 执行计划入口：`../superpowers/plans/README.md`。
 - 完成总结入口：`../summaries/README.md`。

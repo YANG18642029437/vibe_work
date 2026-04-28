@@ -2,17 +2,17 @@
 
 日期：2026-04-28  
 分支：`codex/coze-mvp-foundation`  
-目标：把 `vibe_work` 推进到 Coze 风格最小闭环（创建 sandbox -> 文件操作 -> 命令执行 -> 日志读取 -> 销毁 sandbox）
+目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
 ## 一、当前进度
 
 ### 已完成
 
 1. 创建开发分支：`codex/coze-mvp-foundation`。
-2. 创建 5 分钟线程心跳自动化：
+2. 创建 1 分钟线程心跳自动化：
    - automation id：`vibe-work-agent`
-   - 名称：`vibe_work 主监督 Agent 心跳`
-   - 作用：配置为每 5 分钟回看当前目标是否完成，未完成则继续推进并更新设计文档、执行 plan、总结文档和接手文档。
+   - 名称：`vibe_work 主监督 Agent 持续推进`
+   - 作用：配置为每 1 分钟回看当前目标是否完成，未完成则继续推进并更新设计文档、执行 plan、总结文档和接手文档。
    - 当前验证：已通过 Codex app 渲染 automation card，并在当前线程执行等价 dry run；下一次实际 heartbeat 触发后继续记录触发时间和动作。
 3. 落地 `runtime-agent`（Go）骨架：
    - 路由：`GET /healthz`
@@ -98,6 +98,12 @@
    - 关键能力：按 task 的 `sandboxId` 读取 runtime-agent `/logs`，支持 `limit`，并处理未绑定 sandbox。
    - 测试：control-plane 当前 `tests 27 / pass 27`。
    - K8s smoke：已通过真实 runtime-agent 镜像执行 `printf hello-log-snapshot`，再通过 task logs API 读到对应 exec 日志并删除 sandbox。
+17. 已将最终范围扩展为用户交互前后端产品：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`
+   - 总结文档：`docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
+   - 已更新 `vibe-work-agent` heartbeat automation prompt，明确不能只做 Runtime Agent、底层 sandbox 或后端 API。
+   - 已更新 `AGENTS.md`、`README.md` 和 Coze 风格路线图，下一阶段优先进入 `apps/web` 用户前端工作台基础壳。
 
 ### 最近一次主监督 Agent dry run
 
@@ -153,6 +159,7 @@ git push origin codex/coze-mvp-foundation
 - 需要一个 Agent 按规范制定计划并完成需求。
 - 用户只需要最后校验结果。
 - 最终目标是达到 Coze Code/Coze Coding 那种效果。
+- 项目必须包含和用户交互的前后端产品，不仅是 Runtime Agent；页面实现、项目创建、任务/对话、文件/日志、预览和部署入口都属于目标范围。
 - 如对 Coze 的实现和体验不清楚，直接用 Browser Use 打开 `https://code.coze.cn/home` 观察。
 
 当前已执行：
@@ -160,12 +167,45 @@ git push origin codex/coze-mvp-foundation
 - 更新 `vibe-work-agent` heartbeat automation prompt。
 - 更新 `AGENTS.md`。
 - 更新 `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`。
+- 新增 `docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`。
+- 新增 `docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`。
+- 新增 `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`。
+- 更新 `README.md`、Coze 路线图、handover 和目录索引。
 
 ### 最近一次验证
 
 日期：2026-04-28
 
-本阶段验证 `control-plane` Task 执行日志快照 API：
+本阶段验证用户交互前后端产品范围治理文档与自动化 prompt 更新：
+
+```bash
+git diff --check
+```
+
+结果：exit code 0。
+
+```bash
+pnpm --filter @vibe-work/control-plane test
+```
+
+结果：exit code 0，`tests 27`、`pass 27`、`fail 0`。
+
+```bash
+pnpm --filter @vibe-work/control-plane build
+```
+
+结果：exit code 0，`tsc -p tsconfig.json` 执行成功。
+
+```bash
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：exit code 0，输出 `ok vibe.work/runtime-agent (cached)`。
+
+说明：本阶段未修改前端页面代码，也未修改 sandbox 执行链路，因此不新增 Browser Use 页面验证或 Docker/K8s 级验证。后续 `apps/web` 前端阶段必须补充页面可用性验证。
+
+本阶段最近一次完整执行链路验证为 `control-plane` Task 执行日志快照 API：
 
 ```bash
 pnpm --filter @vibe-work/control-plane test
@@ -229,12 +269,13 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 
 结果：等待 GC 后再次查询 sandbox 返回 404 / `SANDBOX_NOT_FOUND`；control-plane 日志记录 `scanned=1 expired=1 deleted=1 failed=0`。
 
-### 下一步（可选增强，不影响当前闭环）
+### 下一步（优先推进用户前端工作台）
 
-1. 增加 Task 工作区文件快照 API：按 task 读取绑定 sandbox 的文件列表和指定文件内容。
-2. 增加持久化 sandbox / project / task 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
-3. 补充 control-plane 最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
-4. 增加 namespace 中历史 sandbox 的 label/annotation 扫描，清理 control-plane 重启后遗留的 sandbox。
+1. 为 `apps/web` 用户前端工作台基础壳新增设计文档、执行 plan 和总结文档。
+2. 实现项目列表、项目创建表单、自然语言需求输入和项目工作台骨架。
+3. 前端接入已有 Project / Task / Task run / Task logs API，完成从页面创建项目到运行 task、查看日志的主路径。
+4. 启动本地前端页面并用 Browser Use 或等价方式验证页面主路径。
+5. 随后补充 Task 工作区文件快照 API，并在页面展示文件列表和文件内容。
 
 ## 二、重点约束
 
@@ -255,6 +296,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 - `docs/summaries/2026-04-28-project-task-ledger-summary.md`
 - `docs/summaries/2026-04-28-task-run-command-summary.md`
 - `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`
+- `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
 
 ## 四、建议接手动作（命令）

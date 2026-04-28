@@ -19,7 +19,7 @@
 
 - [x] **Step 1: 创建 heartbeat automation**
 
-创建名为 `vibe_work 主监督 Agent 心跳` 的 heartbeat automation，频率为每 5 分钟一次，目标为当前线程。
+创建名为 `vibe_work 主监督 Agent 持续推进` 的 heartbeat automation，频率为每 1 分钟一次，目标为当前线程。
 
 预期结果：
 

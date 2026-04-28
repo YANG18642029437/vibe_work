@@ -1,24 +1,27 @@
 # vibe_work
 
-`vibe_work` 是一个本地实验项目，用于实现“云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的最小可运行原型。
+`vibe_work` 是一个本地实验项目，用于实现“面向用户交互的 Coze Code 风格前后端产品 + 云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的最小可运行原型。
 
 ## 当前目标
 
-第一版采用 K8s Pod 原生方案：
+第一版采用 K8s Pod 原生方案，并逐步补齐用户可操作的前后端工作台：
 
 ```text
-TypeScript/Node 控制面
+用户前端工作台
+  -> 项目创建、项目列表、自然语言/AI 对话、任务中心、文件/日志、预览、部署入口
+  -> TypeScript/Node 控制面 API
   -> Kubernetes API 创建 sandbox Pod
   -> Pod 内运行 Go runtime-agent
   -> 控制面调用 runtime-agent 写文件、读文件、执行命令、读取日志
   -> 控制面删除 sandbox Pod
 ```
 
-这个项目不是直接替代 Gas Town 或 LinkWork，而是先验证一个更小的执行链路：每个任务都可以拥有独立容器 sandbox，AI Agent 或控制面只能通过 runtime-agent 与容器交互。
+这个项目不是直接替代 Gas Town、LinkWork 或 Coze Code，而是先验证一个更小但完整的产品闭环：用户能通过前端创建项目和任务，主 Agent 能通过控制面调度独立容器 sandbox，最终把文件、日志、预览、部署和阶段结果回显给用户。
 
 ## 参考方向
 
 - Coze Runtime：云端 Agent 与容器 runtime-agent 分离。
+- Coze Code / Coze Coding：项目创建、AI 对话、容器工作区、预览、部署和日志闭环。
 - LinkWork：Workstation / Instance / Task，K8s 容器隔离，一岗位一镜像。
 - Gas Town：任务账本、工作流、长期 crew 与临时 worker 的协作思路。
 
@@ -33,6 +36,7 @@ TypeScript/Node 控制面
 - `docs/superpowers/specs/2026-04-28-task-execution-metadata-design.md`：Task 执行元数据 API 设计文档。
 - `docs/superpowers/specs/2026-04-28-task-run-command-design.md`：Task 最小命令执行编排设计文档。
 - `docs/superpowers/specs/2026-04-28-task-logs-snapshot-design.md`：Task 执行日志快照 API 设计文档。
+- `docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`：用户交互前后端产品范围设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -41,6 +45,7 @@ TypeScript/Node 控制面
 - `docs/superpowers/plans/2026-04-28-task-execution-metadata.md`：Task 执行元数据 API 执行计划。
 - `docs/superpowers/plans/2026-04-28-task-run-command.md`：Task 最小命令执行编排执行计划。
 - `docs/superpowers/plans/2026-04-28-task-logs-snapshot.md`：Task 执行日志快照 API 执行计划。
+- `docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`：用户交互前后端产品范围执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -48,10 +53,12 @@ TypeScript/Node 控制面
 - `docs/summaries/2026-04-28-task-execution-metadata-summary.md`：Task 执行元数据 API 完成总结。
 - `docs/summaries/2026-04-28-task-run-command-summary.md`：Task 最小命令执行编排完成总结。
 - `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`：Task 执行日志快照 API 完成总结。
+- `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
 - `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
+- `apps/web/`：规划中的用户前端工作台，负责项目创建、任务/对话、文件/日志、预览和部署入口。
 - `apps/runtime-agent/`：Go runtime-agent，负责容器内文件操作、命令执行、日志返回。
 - `deploy/k8s/`：K8s 命名空间与 sandbox Pod 示例清单。
 - `examples/demo.sh`：端到端 MVP 演示脚本。
@@ -68,6 +75,7 @@ TypeScript/Node 控制面
 - `control-plane` Task 最小执行编排 API 已落地：`POST /tasks/:id/run-command`，可创建或复用 sandbox 执行一条命令并回写 task 状态。
 - `control-plane` Task 执行日志快照 API 已落地：`GET /tasks/:id/logs`，可按 task 读取绑定 sandbox 的 runtime-agent 日志。
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
+- 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并已推进到 task 级 sandbox 命令执行编排。
 
@@ -77,5 +85,5 @@ TypeScript/Node 控制面
 
 - 已通过本地端到端 demo（create -> write -> exec -> logs -> delete）。
 - 控制面已改为通过 kube-apiserver proxy 调用 runtime-agent，避免本地 k8s 对 Pod/NodePort 直连限制带来的阻塞。
-- 已创建主监督 Agent heartbeat automation：`vibe-work-agent`，配置为每 5 分钟唤醒当前线程检查上下文、推进任务并维护文档/测试记录；当前已完成 automation card 渲染检查和等价 dry run，下一次实际 heartbeat 触发后继续在 handover 中留痕。
+- 已创建主监督 Agent heartbeat automation：`vibe-work-agent`，配置为每 1 分钟唤醒当前线程检查上下文、推进任务并维护文档/测试记录；当前已完成 automation card 渲染检查和等价 dry run，下一次实际 heartbeat 触发后继续在 handover 中留痕。
 - 已通过 TTL GC K8s smoke test：创建 `ttlSeconds=1` 的 sandbox 后，后台 GC 删除成功，再查询返回 `SANDBOX_NOT_FOUND`。

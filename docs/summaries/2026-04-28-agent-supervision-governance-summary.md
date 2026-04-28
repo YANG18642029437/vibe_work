@@ -9,8 +9,8 @@
 ## 已完成内容
 
 - 创建 Codex heartbeat automation：`vibe-work-agent`。
-- 设置自动化名称：`vibe_work 主监督 Agent 心跳`。
-- 设置触发频率：每 5 分钟唤醒当前线程。
+- 设置自动化名称：`vibe_work 主监督 Agent 持续推进`。
+- 设置触发频率：每 1 分钟唤醒当前线程。
 - 明确主监督 Agent 每次唤醒时需要读取项目规则、设计文档、执行计划、接手文档、git 状态和最近测试记录。
 - 新增主监督 Agent 与交付治理设计文档。
 - 新增主监督 Agent 与交付治理执行 plan。

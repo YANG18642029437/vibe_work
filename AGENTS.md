@@ -11,9 +11,9 @@
 
 ## 项目定位
 
-`vibe_work` 是用于实现和验证“云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的本地实验项目。
+`vibe_work` 是用于实现和验证“面向用户交互的 Coze Code 风格前后端产品 + 云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的本地实验项目。
 
-第一阶段目标是构建一个 K8s 原生 sandbox MVP：控制面创建 Pod，Pod 内运行 runtime-agent，控制面通过 HTTP 调用 runtime-agent 完成文件操作、命令执行、日志读取和 sandbox 销毁。
+第一阶段目标是构建一个 K8s 原生 sandbox MVP：控制面创建 Pod，Pod 内运行 runtime-agent，控制面通过 HTTP 调用 runtime-agent 完成文件操作、命令执行、日志读取和 sandbox 销毁。最终产品目标必须继续向用户可操作的前后端体验推进：项目创建、项目列表、自然语言/AI 对话入口、任务中心、工作区文件与日志视图、预览入口和部署入口。
 
 ## 助手工作规则
 
@@ -23,6 +23,7 @@
 - 每个阶段完成后必须执行 `git commit` 并 `git push` 到当前远端分支；如果因网络、权限或远端状态无法推送，必须在总结文档和 handover 中记录原因、当前 commit hash 和恢复推送命令。
 - 用户默认只做最终结果验收；主监督 Agent 必须自主制定计划、拆分任务、调用子智能体、实现、测试、总结、提交和推送。除非遇到无法从本地上下文或 Coze 参考中判断的高风险选择，不要在中间过程等待用户确认。
 - 最终目标是达到 Coze Code/Coze Coding 风格的可用效果；如对 Coze 的项目创建、AI 对话、容器工作区、预览、部署或日志体验不清楚，应使用 Browser Use 打开 `https://code.coze.cn/home` 观察，并转化为本项目可验证的最小实现。
+- 后续需求不能只停留在 Runtime Agent 或 control-plane API；凡是会影响用户工作流的阶段，都必须同步考虑用户交互前端、后端 API、页面可验证路径和文档留痕。
 - 子智能体只能处理边界清晰且互不冲突的任务，结果必须由主监督 Agent 复核 diff、文档和测试记录后再视为完成。
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
@@ -41,6 +42,7 @@
 - `docs/research/`：外部产品、竞品和参考系统的体验总结与调研记录。
 - `docs/handover/`：可中断接手文档，记录当前进度、阻塞点、下一步操作命令。
 - `docs/summaries/`：需求完成总结、验证记录和下一步建议。
+- `apps/web/`：面向用户的前端工作台，用于项目创建、任务/对话、文件/日志、预览和部署入口。
 - `apps/control-plane/`：TypeScript/Node 控制面。
 - `apps/runtime-agent/`：Go runtime-agent。
 - `deploy/k8s/`：K8s 清单或模板。

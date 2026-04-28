@@ -12,3 +12,4 @@
 - `2026-04-28-task-execution-metadata-summary.md`：Task 执行元数据 API 完成总结。
 - `2026-04-28-task-run-command-summary.md`：Task 最小命令执行编排完成总结。
 - `2026-04-28-task-logs-snapshot-summary.md`：Task 执行日志快照 API 完成总结。
+- `2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
