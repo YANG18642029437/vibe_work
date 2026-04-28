@@ -1000,6 +1000,82 @@ test("GET /tasks/:id/deployments/latest returns DEPLOYMENT_NOT_FOUND without rec
   }
 });
 
+test("GET /tasks/:id/deployments/:deploymentId returns specific deployment detail", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_detail"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy_detail",
+        status: "succeeded",
+        verificationStatus: "passed",
+        planPath: "docs/superpowers/plans/deploy-detail-plan.md",
+        summaryPath: "docs/summaries/deploy-detail-summary.md",
+        commitHash: "commit_deploy_detail"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const createDeployment = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/deploy`,
+      payload: {
+        target: "k8s-sandbox"
+      }
+    });
+    assert.equal(createDeployment.statusCode, 200);
+    const deploymentId = createDeployment.json().deployment.deploymentId as string;
+
+    const detailResponse = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments/${deploymentId}`
+    });
+
+    assert.equal(detailResponse.statusCode, 200);
+    const body = detailResponse.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.deployment.deploymentId, deploymentId);
+    assert.equal(body.deployment.taskSnapshot.commitHash, "commit_deploy_detail");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/deployments/:deploymentId returns DEPLOYMENT_NOT_FOUND for unknown id", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_detail_missing"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy_detail_missing"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const detailResponse = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments/deploy_missing`
+    });
+
+    assert.equal(detailResponse.statusCode, 404);
+    assert.equal(detailResponse.json().error.code, "DEPLOYMENT_NOT_FOUND");
+  } finally {
+    await server.close();
+  }
+});
+
 test("GET /tasks/:id/deployments returns deployment history ordered by latest first", async () => {
   const sandboxStore = new SandboxStore();
   sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_history"));

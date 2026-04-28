@@ -632,6 +632,22 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
     };
   });
 
+  server.get("/tasks/:id/deployments/:deploymentId", async (request) => {
+    const params = request.params as { id: string; deploymentId: string };
+    const taskId = params.id;
+    const deploymentId = params.deploymentId;
+    const { task } = resolveTaskWithSandbox(taskId);
+    const deployment = (deploymentHistory.get(taskId) ?? []).find((record) => record.deploymentId === deploymentId);
+    if (!deployment) {
+      throw new AppError("DEPLOYMENT_NOT_FOUND", `deployment ${deploymentId} for task ${taskId} does not exist`, 404);
+    }
+
+    return {
+      task,
+      deployment
+    };
+  });
+
   server.get("/tasks/:id/logs", async (request) => {
     const taskId = (request.params as { id: string }).id;
     const { task, sandbox } = resolveTaskWithSandbox(taskId);

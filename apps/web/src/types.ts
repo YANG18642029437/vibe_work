@@ -153,6 +153,11 @@ export interface TaskDeploymentResult {
   deployment: TaskDeploymentRecord;
 }
 
+export interface TaskDeploymentDetailResult {
+  task: TaskRecord;
+  deployment: TaskDeploymentRecord;
+}
+
 export interface TaskDeploymentHistoryResult {
   task: TaskRecord;
   deployments: TaskDeploymentRecord[];

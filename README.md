@@ -41,6 +41,7 @@
 - `docs/superpowers/specs/2026-04-28-task-deploy-placeholder-design.md`：Task 部署入口占位执行记录设计文档。
 - `docs/superpowers/specs/2026-04-28-task-deploy-history-design.md`：Task 部署历史列表设计文档。
 - `docs/superpowers/specs/2026-04-28-task-deploy-audit-design.md`：Task 部署审计快照设计文档。
+- `docs/superpowers/specs/2026-04-28-task-deployment-detail-design.md`：Task 部署详情视图设计文档。
 - `docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`：用户交互前后端产品范围设计文档。
 - `docs/superpowers/specs/2026-04-28-web-workbench-foundation-design.md`：用户前端工作台基础壳设计文档。
 - `docs/superpowers/specs/2026-04-28-task-ai-run-entry-design.md`：Task AI 自然语言执行入口设计文档。
@@ -58,6 +59,7 @@
 - `docs/superpowers/plans/2026-04-28-task-deploy-placeholder.md`：Task 部署入口占位执行记录执行计划。
 - `docs/superpowers/plans/2026-04-28-task-deploy-history.md`：Task 部署历史列表执行计划。
 - `docs/superpowers/plans/2026-04-28-task-deploy-audit.md`：Task 部署审计快照执行计划。
+- `docs/superpowers/plans/2026-04-28-task-deployment-detail.md`：Task 部署详情视图执行计划。
 - `docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`：用户交互前后端产品范围执行计划。
 - `docs/superpowers/plans/2026-04-28-web-workbench-foundation.md`：用户前端工作台基础壳执行计划。
 - `docs/superpowers/plans/2026-04-28-task-ai-run-entry.md`：Task AI 自然语言执行入口执行计划。
@@ -74,6 +76,7 @@
 - `docs/summaries/2026-04-28-task-deploy-placeholder-summary.md`：Task 部署入口占位执行记录完成总结。
 - `docs/summaries/2026-04-28-task-deploy-history-summary.md`：Task 部署历史列表完成总结。
 - `docs/summaries/2026-04-28-task-deploy-audit-summary.md`：Task 部署审计快照完成总结。
+- `docs/summaries/2026-04-28-task-deployment-detail-summary.md`：Task 部署详情视图完成总结。
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。
 - `docs/summaries/2026-04-28-task-ai-run-entry-summary.md`：Task AI 自然语言执行入口完成总结。
@@ -103,6 +106,7 @@
 - `control-plane` Task 部署入口 API 已落地：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`，可按 task 生成并读取部署占位记录。
 - `control-plane` Task 部署历史 API 已落地：`GET /tasks/:id/deployments`，支持按 task 回看部署历史并按 `limit` 返回。
 - `control-plane` Task 部署审计快照已落地：deployment 记录新增 `taskSnapshot`，固化 `taskStatus`、`verificationStatus`、`planPath`、`summaryPath`、`commitHash`。
+- `control-plane` Task 部署详情 API 已落地：`GET /tasks/:id/deployments/:deploymentId`，支持按 task 查询单条 deployment 详情。
 - `control-plane` Task AI 执行入口已落地：`POST /tasks/:id/ai-run`，支持 rule-based planning 并返回 `planning + execution`。
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。
@@ -111,6 +115,7 @@
 - `apps/web` 用户前端工作台已启用部署入口：有 sandbox 的 task 可点击“部署”，并展示部署占位状态和日志。
 - `apps/web` 用户前端工作台已启用部署历史列表：部署后显示“部署历史（N）”，并在 task 切换时自动刷新。
 - `apps/web` 用户前端工作台已启用部署审计展示：部署面板展示 commit、plan、summary、verification 快照，历史记录同步展示 commit。
+- `apps/web` 用户前端工作台已启用部署详情切换：可点击部署历史记录并拉取目标 deployment 详情（message/logs/snapshot）。
 - `apps/web` 用户前端工作台已启用 AI 执行入口：支持自然语言触发 task 执行并展示 planning strategy/command。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
 - 已补充 K8s 资源模板与 demo 脚本
@@ -129,4 +134,5 @@
 - 已通过 task-deploy Docker/K8s smoke：任务执行后调用 `POST /tasks/:id/deploy` 与 `GET /tasks/:id/deployments/latest`，返回 `ready` 且 latest 记录匹配，随后删除 sandbox。
 - 已通过 task-deploy-history Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments` 返回 2 条且顺序正确，`GET /tasks/:id/deployments/latest` 与历史首条一致，随后删除 sandbox。
 - 已通过 task-deploy-audit Docker/K8s smoke：任务执行后回写 task 元数据再 deploy，`deployment.taskSnapshot` 与 latest/history 的 `commitHash/planPath/summaryPath` 均匹配预期并完成 sandbox 清理。
+- 已通过 task-deployment-detail Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments/:deploymentId` 返回目标记录详情，且 `taskSnapshot.commitHash` 与第二次 deploy 回写值一致。
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。

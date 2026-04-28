@@ -6,6 +6,7 @@ import {
   listProjectTasks,
   listProjects,
   listTaskFiles,
+  readTaskDeploymentDetail,
   readTaskDeploymentHistory,
   readTaskFile,
   readTaskLogs,
@@ -106,6 +107,9 @@ export default function App() {
   const [previewBusy, setPreviewBusy] = useState(false);
   const [taskDeployment, setTaskDeployment] = useState<TaskDeploymentResult | null>(null);
   const [deploymentHistory, setDeploymentHistory] = useState<TaskDeploymentRecord[]>([]);
+  const [selectedDeploymentId, setSelectedDeploymentId] = useState<string | null>(null);
+  const [selectedDeploymentDetail, setSelectedDeploymentDetail] = useState<TaskDeploymentRecord | null>(null);
+  const [deploymentDetailBusy, setDeploymentDetailBusy] = useState(false);
   const [deployBusy, setDeployBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -113,7 +117,9 @@ export default function App() {
   const selectedTask = tasks[0] ?? null;
   const canCreate = projectName.trim().length > 0 && prompt.trim().length > 0 && !busy;
   const logsText = useMemo(() => formatLogs(taskLogs?.logs), [taskLogs]);
-  const latestDeployment = taskDeployment?.deployment ?? deploymentHistory[0] ?? null;
+  const historySelectedDeployment =
+    selectedDeploymentId === null ? null : deploymentHistory.find((record) => record.deploymentId === selectedDeploymentId) ?? null;
+  const latestDeployment = selectedDeploymentDetail ?? taskDeployment?.deployment ?? historySelectedDeployment ?? deploymentHistory[0] ?? null;
 
   const resetWorkspaceFiles = () => {
     setWorkspaceRootPath(".");
@@ -131,6 +137,9 @@ export default function App() {
   const resetDeployment = () => {
     setTaskDeployment(null);
     setDeploymentHistory([]);
+    setSelectedDeploymentId(null);
+    setSelectedDeploymentDetail(null);
+    setDeploymentDetailBusy(false);
     setDeployBusy(false);
   };
 
@@ -189,6 +198,8 @@ export default function App() {
       setTaskDeployment(deploymentResult);
       const historyResult = await readTaskDeploymentHistory(selectedTask.taskId);
       setDeploymentHistory(historyResult.deployments);
+      setSelectedDeploymentId(historyResult.deployments[0]?.deploymentId ?? null);
+      setSelectedDeploymentDetail(null);
     } catch (deployError) {
       setError((deployError as Error).message);
     } finally {
@@ -196,10 +207,28 @@ export default function App() {
     }
   };
 
+  const selectTaskDeployment = async (taskId: string, deploymentId: string) => {
+    setSelectedDeploymentId(deploymentId);
+    setSelectedDeploymentDetail(null);
+    setDeploymentDetailBusy(true);
+    setError(null);
+    try {
+      const detailResult = await readTaskDeploymentDetail(taskId, deploymentId);
+      setSelectedDeploymentDetail(detailResult.deployment);
+    } catch (detailError) {
+      setError((detailError as Error).message);
+    } finally {
+      setDeploymentDetailBusy(false);
+    }
+  };
+
   useEffect(() => {
     if (!selectedTask?.sandboxId) {
       setTaskDeployment(null);
       setDeploymentHistory([]);
+      setSelectedDeploymentId(null);
+      setSelectedDeploymentDetail(null);
+      setDeploymentDetailBusy(false);
       return;
     }
     let cancelled = false;
@@ -207,11 +236,17 @@ export default function App() {
       .then((historyResult) => {
         if (!cancelled) {
           setDeploymentHistory(historyResult.deployments);
+          setSelectedDeploymentId(historyResult.deployments[0]?.deploymentId ?? null);
+          setSelectedDeploymentDetail(null);
+          setDeploymentDetailBusy(false);
         }
       })
       .catch(() => {
         if (!cancelled) {
           setDeploymentHistory([]);
+          setSelectedDeploymentId(null);
+          setSelectedDeploymentDetail(null);
+          setDeploymentDetailBusy(false);
         }
       });
     return () => {
@@ -587,7 +622,7 @@ export default function App() {
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-muted-foreground">{deployBusy ? "部署中..." : "暂无部署记录"}</p>
+                <p className="text-sm text-muted-foreground">{deployBusy ? "部署中..." : deploymentDetailBusy ? "加载部署详情中..." : "暂无部署记录"}</p>
               )}
 
               {deploymentHistory.length > 0 ? (
@@ -595,15 +630,27 @@ export default function App() {
                   <p className="mb-2 text-sm">部署历史（{deploymentHistory.length}）</p>
                   <div className="grid gap-2">
                     {deploymentHistory.map((record) => (
-                      <article key={record.deploymentId} className="rounded-md border border-border p-2 text-sm">
-                        <div className="mb-1 flex items-center justify-between gap-2">
+                      <Button
+                        key={record.deploymentId}
+                        type="button"
+                        aria-label={record.deploymentId}
+                        variant={selectedDeploymentId === record.deploymentId ? "secondary" : "ghost"}
+                        className="h-auto flex-col items-start gap-1 rounded-md border border-border px-3 py-2 text-left"
+                        onClick={() => {
+                          if (!selectedTask) {
+                            return;
+                          }
+                          void selectTaskDeployment(selectedTask.taskId, record.deploymentId);
+                        }}
+                      >
+                        <span className="flex w-full items-center justify-between gap-2">
                           <strong>{record.deploymentId}</strong>
                           <Badge variant={record.status === "ready" ? "default" : "destructive"}>{record.status === "ready" ? "ready" : "failed"}</Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{record.createdAt}</p>
-                        <p className="text-xs text-muted-foreground">{record.target}</p>
-                        <p className="text-xs">commit: {formatNullableText(record.taskSnapshot.commitHash)}</p>
-                      </article>
+                        </span>
+                        <span className="text-xs text-muted-foreground">{record.createdAt}</span>
+                        <span className="text-xs text-muted-foreground">{record.target}</span>
+                        <span className="text-xs">commit: {formatNullableText(record.taskSnapshot.commitHash)}</span>
+                      </Button>
                     ))}
                   </div>
                 </div>

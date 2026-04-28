@@ -159,6 +159,46 @@
    - 总结文档：`docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`
    - 关键变更：完成 shadcn 组件迁移（Card/Button/Input/Textarea/Badge/Separator）、Tailwind v4 主题入口、删除旧 `styles.css`。
    - 验证：web 测试/构建通过，后端和 runtime-agent 回归通过。
+26. 已完成 Task 部署详情视图：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-deployment-detail-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-deployment-detail.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-deployment-detail-summary.md`
+   - control-plane API：新增 `GET /tasks/:id/deployments/:deploymentId`。
+   - web 能力：部署历史记录支持点击并拉取目标 deployment 详情（message/logs/snapshot）。
+   - 验证：control-plane 测试 `46/46` 通过，web 测试 `7/7` 通过，Docker/K8s smoke 已验证按 deploymentId 查询详情与 deploy-history 联动一致并完成 sandbox 清理。
+
+### 最新一次验证（Task 部署详情）
+
+日期：2026-04-28
+
+```bash
+git diff --check
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：全部 exit code 0。
+
+Docker/K8s smoke（已通过）：
+
+1. `docker build -t vibe-work-runtime-agent:local .`
+2. `CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start`
+3. `POST /projects` -> `POST /projects/:id/tasks` -> `POST /tasks/:id/run-command`
+4. `PATCH /tasks/:id` 后连续 `POST /tasks/:id/deploy` 两次
+5. `GET /tasks/:id/deployments?limit=10`
+6. `GET /tasks/:id/deployments/:deploymentId`
+7. `DELETE /sandboxes/:sandboxId`
+
+关键检查结果：
+
+- `historyCount >= 2`：true
+- `historyLatestIsSecond`：true
+- `detailId == deploy2`：true
+- `detailCommit == smoke-detail-commit-2`：true
 
 ### 最近一次主监督 Agent dry run
 

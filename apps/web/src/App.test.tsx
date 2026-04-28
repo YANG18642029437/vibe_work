@@ -197,6 +197,25 @@ describe("web workbench", () => {
             deployments: deploymentCreated
               ? [
                   {
+                    deploymentId: "deploy_2",
+                    taskId: "task_initial",
+                    sandboxId: "sandbox_1",
+                    target: "k8s-sandbox",
+                    status: "ready",
+                    message: "deployment placeholder completed second",
+                    logs: ["publish second placeholder release"],
+                    previewPath: "index.html",
+                    taskSnapshot: {
+                      taskStatus: "succeeded",
+                      verificationStatus: "passed",
+                      planPath: "docs/superpowers/plans/deploy-audit-plan-second.md",
+                      summaryPath: "docs/summaries/deploy-audit-summary-second.md",
+                      commitHash: "commit_from_deploy_panel_second"
+                    },
+                    createdAt: "2026-04-28T11:41:00.000Z",
+                    updatedAt: "2026-04-28T11:41:00.000Z"
+                  },
+                  {
                     deploymentId: "deploy_1",
                     taskId: "task_initial",
                     sandboxId: "sandbox_1",
@@ -217,6 +236,33 @@ describe("web workbench", () => {
                   }
                 ]
               : []
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_initial/deployments/deploy_2") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            deployment: {
+              deploymentId: "deploy_2",
+              taskId: "task_initial",
+              sandboxId: "sandbox_1",
+              target: "k8s-sandbox",
+              status: "ready",
+              message: "deployment detail payload for deploy_2",
+              logs: ["detail-log-2"],
+              previewPath: "index.html",
+              taskSnapshot: {
+                taskStatus: "succeeded",
+                verificationStatus: "passed",
+                planPath: "docs/superpowers/plans/deploy-audit-plan-second.md",
+                summaryPath: "docs/summaries/deploy-audit-summary-second.md",
+                commitHash: "commit_from_deploy_panel_second"
+              },
+              createdAt: "2026-04-28T11:41:00.000Z",
+              updatedAt: "2026-04-28T11:41:00.000Z"
+            }
           }),
           { status: 200, headers: { "content-type": "application/json" } }
         );
@@ -253,10 +299,19 @@ describe("web workbench", () => {
     await waitFor(() => {
       expect(screen.getByText("deployment placeholder completed")).toBeTruthy();
       expect(screen.getByText("publish placeholder release")).toBeTruthy();
-      expect(screen.getByText("部署历史（1）")).toBeTruthy();
+      expect(screen.getByText("部署历史（2）")).toBeTruthy();
       expect(screen.getAllByText("deploy_1").length).toBeGreaterThanOrEqual(2);
       expect(screen.getAllByText(/commit_from_deploy_panel/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/docs\/summaries\/deploy-audit-summary\.md/)).toBeTruthy();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "deploy_2" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("deployment detail payload for deploy_2")).toBeTruthy();
+      expect(screen.getByText("detail-log-2")).toBeTruthy();
+      expect(screen.getAllByText(/commit_from_deploy_panel_second/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/docs\/summaries\/deploy-audit-summary-second\.md/)).toBeTruthy();
     });
   });
 });
