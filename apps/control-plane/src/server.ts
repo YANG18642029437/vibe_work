@@ -86,6 +86,18 @@ const parseQueryPath = (query: unknown): string => {
   return maybePath as string;
 };
 
+const parseQueryPathWithDefault = (query: unknown, defaultPath: string): string => {
+  if (!query || typeof query !== "object") {
+    return defaultPath;
+  }
+  const maybePath = (query as { path?: unknown }).path;
+  if (maybePath === undefined) {
+    return defaultPath;
+  }
+  ensure(typeof maybePath === "string" && maybePath.length > 0, "INVALID_REQUEST", "query.path must be a non-empty string", 400);
+  return maybePath as string;
+};
+
 const parseOptionalLimit = (query: unknown): number | undefined => {
   if (!query || typeof query !== "object") {
     return undefined;
@@ -149,6 +161,18 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
       throw new AppError("SANDBOX_NOT_FOUND", `sandbox ${sandboxId} does not exist`, 404);
     }
     return record;
+  };
+
+  const resolveTaskWithSandbox = (taskId: string) => {
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
+    }
+    if (!task.sandboxId) {
+      throw new AppError("TASK_SANDBOX_NOT_BOUND", `task ${taskId} is not bound to a sandbox`, 409);
+    }
+    const sandbox = resolveSandboxRecord(task.sandboxId);
+    return { task, sandbox };
   };
 
   server.get("/healthz", async () => ({
@@ -330,25 +354,49 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
     }
   });
 
-  server.get("/tasks/:id/logs", async (request) => {
+  server.get("/tasks/:id/files/list", async (request) => {
     const taskId = (request.params as { id: string }).id;
-    const task = projectTaskStore.getTask(taskId);
-    if (!task) {
-      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
-    }
-    if (!task.sandboxId) {
-      throw new AppError("TASK_SANDBOX_NOT_BOUND", `task ${taskId} is not bound to a sandbox`, 409);
-    }
-
-    const limit = parseOptionalLimit(request.query);
-    const clampedLimit = Math.min(limit ?? 50, config.maxLogsLimit);
-    const record = resolveSandboxRecord(task.sandboxId);
-    const logs = await sandboxManager.callRuntime(record, `/logs?limit=${clampedLimit}`, { method: "GET" });
+    const path = parseQueryPathWithDefault(request.query, ".");
+    const encodedPath = encodeURIComponent(path);
+    const { task, sandbox } = resolveTaskWithSandbox(taskId);
+    const files = await sandboxManager.callRuntime(sandbox, `/files/list?path=${encodedPath}`, { method: "GET" });
 
     return {
       task,
       sandbox: {
-        sandboxId: record.sandboxId
+        sandboxId: sandbox.sandboxId
+      },
+      files
+    };
+  });
+
+  server.get("/tasks/:id/files/read", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const path = parseQueryPath(request.query);
+    const encodedPath = encodeURIComponent(path);
+    const { task, sandbox } = resolveTaskWithSandbox(taskId);
+    const file = await sandboxManager.callRuntime(sandbox, `/files/read?path=${encodedPath}`, { method: "GET" });
+
+    return {
+      task,
+      sandbox: {
+        sandboxId: sandbox.sandboxId
+      },
+      file
+    };
+  });
+
+  server.get("/tasks/:id/logs", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const { task, sandbox } = resolveTaskWithSandbox(taskId);
+    const limit = parseOptionalLimit(request.query);
+    const clampedLimit = Math.min(limit ?? 50, config.maxLogsLimit);
+    const logs = await sandboxManager.callRuntime(sandbox, `/logs?limit=${clampedLimit}`, { method: "GET" });
+
+    return {
+      task,
+      sandbox: {
+        sandboxId: sandbox.sandboxId
       },
       logs
     };

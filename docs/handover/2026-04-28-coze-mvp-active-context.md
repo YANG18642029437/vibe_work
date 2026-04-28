@@ -111,6 +111,13 @@
    - package：`apps/web`
    - 能力：项目列表、项目创建、应用类型切换、自然语言需求输入、初始 task 创建、任务状态、命令运行入口、stdout/stderr/logs 面板、预览入口和部署入口。
    - 验证：前端测试、前端构建、control-plane 测试、control-plane 构建、runtime-agent Go 测试均已通过；Vite `/api` proxy 已通过 HTTP smoke 创建 project 和 initial task。
+19. 已完成 Task 工作区文件视图：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-workspace-files-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-workspace-files.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-workspace-files-summary.md`
+   - control-plane API：`GET /tasks/:id/files/list`、`GET /tasks/:id/files/read`
+   - web 能力：任务执行成功后自动刷新 workspace 文件列表，自动读取首个普通文件内容，并支持点击文件切换内容。
+   - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->files list/read->sandbox delete 全链路。
 
 ### 最近一次主监督 Agent dry run
 
@@ -318,6 +325,58 @@ CONTROL_PLANE_URL=http://127.0.0.1:8337 RUNTIME_IMAGE=vibe-work-runtime-agent:lo
 ```
 
 结果：exit code 0，create -> write -> exec -> logs -> delete 全链路通过。
+
+### 最近一次验证（Task 工作区文件视图）
+
+日期：2026-04-28
+
+```bash
+git diff --check
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：
+
+- `control-plane`：`tests 30`、`pass 30`、`fail 0`
+- `web`：`Test Files 2 passed`、`Tests 4 passed`
+- `control-plane build` / `web build` / `runtime-agent go test` 均 exit code 0
+
+Docker/K8s smoke：
+
+```bash
+cd apps/runtime-agent
+docker build -t vibe-work-runtime-agent:local .
+cd ../..
+CONTROL_PLANE_PORT=8337 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+```
+
+随后执行 HTTP 链路：
+
+1. `POST /projects`
+2. `POST /projects/:id/tasks`
+3. `POST /tasks/:id/run-command`（生成 `README.md` 与 `src/smoke.ts`）
+4. `GET /tasks/:id/files/list?path=.`
+5. `GET /tasks/:id/files/list?path=src`
+6. `GET /tasks/:id/files/read?path=README.md`
+7. `DELETE /sandboxes/:sandboxId`
+
+关键输出：
+
+```json
+{
+  "runExitCode": 0,
+  "rootItems": ["README.md", "src"],
+  "srcItems": ["smoke.ts"],
+  "readmeContent": "hello-file"
+}
+```
+
+sandbox 删除成功：`deleted sandbox: 9cc99d6a`。
 
 TTL GC K8s smoke test：
 

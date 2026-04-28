@@ -284,6 +284,68 @@ legend {
   gap: 16px;
 }
 
+.files-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.files-meta {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.files-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(320px, 1.15fr);
+  gap: 12px;
+}
+
+.file-list {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.file-item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+  color: #1e293b;
+  text-align: left;
+  background: #f8fafc;
+}
+
+.file-item span,
+.file-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-item small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.file-item.is-selected {
+  border-color: #2563eb;
+  background: #e9f1ff;
+}
+
+.file-content-pane {
+  overflow: hidden;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+}
+
 .tool-panel,
 .terminal-panel {
   border: 1px solid #d9dee7;
@@ -396,7 +458,8 @@ pre {
 
 @media (max-width: 760px) {
   .workbench-shell,
-  .workspace-grid {
+  .workspace-grid,
+  .files-grid {
     grid-template-columns: 1fr;
   }
 

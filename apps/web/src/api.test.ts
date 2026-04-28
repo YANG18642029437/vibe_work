@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProjectWithInitialTask } from "./api";
+import { createProjectWithInitialTask, listTaskFiles, readTaskFile } from "./api";
 
 describe("control-plane api client", () => {
   afterEach(() => {
@@ -65,5 +65,56 @@ describe("control-plane api client", () => {
       type: "web_app",
       prompt: "做一个 CRM 工作台"
     });
+  });
+
+  it("reads task workspace files through the API proxy", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === "/api/tasks/task_initial/files/list?path=.") {
+        return new Response(
+          JSON.stringify({
+            task: { taskId: "task_initial", sandboxId: "sandbox_1" },
+            sandbox: { sandboxId: "sandbox_1" },
+            files: {
+              path: "/workspace",
+              items: [
+                {
+                  name: "README.md",
+                  isDir: false,
+                  size: 17,
+                  modTime: "2026-04-28T10:00:00Z"
+                }
+              ]
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      if (url === "/api/tasks/task_initial/files/read?path=README.md") {
+        return new Response(
+          JSON.stringify({
+            task: { taskId: "task_initial", sandboxId: "sandbox_1" },
+            sandbox: { sandboxId: "sandbox_1" },
+            file: {
+              path: "/workspace/README.md",
+              content: "hello-from-readme"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const files = await listTaskFiles("task_initial");
+    const file = await readTaskFile("task_initial", "README.md");
+
+    expect(files.files.items).toHaveLength(1);
+    expect(files.files.items[0].name).toBe("README.md");
+    expect(file.file.content).toBe("hello-from-readme");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

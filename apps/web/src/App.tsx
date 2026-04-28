@@ -1,7 +1,7 @@
-import { Eye, Folder, Play, Plus, RefreshCw, Rocket, ScrollText, Terminal } from "lucide-react";
+import { Eye, FileText, Folder, Play, Plus, RefreshCw, Rocket, ScrollText, Terminal } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { createProjectWithInitialTask, listProjectTasks, listProjects, readTaskLogs, runTaskCommand } from "./api";
-import type { ProjectRecord, ProjectType, RunCommandResult, TaskLogsResult, TaskRecord } from "./types";
+import { createProjectWithInitialTask, listProjectTasks, listProjects, listTaskFiles, readTaskFile, readTaskLogs, runTaskCommand } from "./api";
+import type { ProjectRecord, ProjectType, RunCommandResult, TaskLogsResult, TaskRecord, WorkspaceFileItem } from "./types";
 import "./styles.css";
 
 const projectTypes: Array<{ value: ProjectType; label: string }> = [
@@ -44,12 +44,54 @@ export default function App() {
   const [command, setCommand] = useState("printf hello-from-vibe-work");
   const [execution, setExecution] = useState<RunCommandResult | null>(null);
   const [taskLogs, setTaskLogs] = useState<TaskLogsResult | null>(null);
+  const [workspaceRootPath, setWorkspaceRootPath] = useState<string>(".");
+  const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFileItem[]>([]);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [selectedFileContent, setSelectedFileContent] = useState<string>("");
+  const [fileBusy, setFileBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const selectedTask = tasks[0] ?? null;
   const canCreate = projectName.trim().length > 0 && prompt.trim().length > 0 && !busy;
   const logsText = useMemo(() => formatLogs(taskLogs?.logs), [taskLogs]);
+
+  const resetWorkspaceFiles = () => {
+    setWorkspaceRootPath(".");
+    setWorkspaceFiles([]);
+    setSelectedFilePath(null);
+    setSelectedFileContent("");
+    setFileBusy(false);
+  };
+
+  const openWorkspaceFile = async (taskId: string, filePath: string) => {
+    setFileBusy(true);
+    setSelectedFilePath(filePath);
+    try {
+      const fileResult = await readTaskFile(taskId, filePath);
+      setSelectedFileContent(fileResult.file.content);
+    } finally {
+      setFileBusy(false);
+    }
+  };
+
+  const refreshWorkspaceFiles = async (taskId: string) => {
+    setFileBusy(true);
+    try {
+      const filesResult = await listTaskFiles(taskId);
+      setWorkspaceRootPath(filesResult.files.path);
+      setWorkspaceFiles(filesResult.files.items);
+      const firstRegularFile = filesResult.files.items.find((item) => !item.isDir);
+      if (!firstRegularFile) {
+        setSelectedFilePath(null);
+        setSelectedFileContent("");
+        return;
+      }
+      await openWorkspaceFile(taskId, firstRegularFile.name);
+    } finally {
+      setFileBusy(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +125,7 @@ export default function App() {
     setSelectedProject(project);
     setExecution(null);
     setTaskLogs(null);
+    resetWorkspaceFiles();
     setError(null);
     setTasks(await listProjectTasks(project.projectId));
   };
@@ -96,6 +139,7 @@ export default function App() {
     setError(null);
     setExecution(null);
     setTaskLogs(null);
+    resetWorkspaceFiles();
 
     try {
       const result = await createProjectWithInitialTask({
@@ -122,6 +166,7 @@ export default function App() {
     setBusy(true);
     setError(null);
     setTaskLogs(null);
+    resetWorkspaceFiles();
 
     try {
       const result = await runTaskCommand(selectedTask.taskId, command);
@@ -129,6 +174,7 @@ export default function App() {
       setTasks((current) => current.map((task) => (task.taskId === result.task.taskId ? result.task : task)));
       if (result.task.sandboxId) {
         setTaskLogs(await readTaskLogs(result.task.taskId));
+        await refreshWorkspaceFiles(result.task.taskId);
       }
     } catch (runError) {
       setError((runError as Error).message);
@@ -275,6 +321,48 @@ export default function App() {
         <section className="terminal-panel" aria-label="日志">
           <div className="terminal-title">logs</div>
           <pre>{logsText || " "}</pre>
+        </section>
+
+        <section className="files-panel" aria-label="工作区文件">
+          <div className="tool-title">
+            <FileText aria-hidden="true" size={17} />
+            <h3>文件</h3>
+          </div>
+          <p className="files-meta">{workspaceRootPath}</p>
+          <div className="files-grid">
+            <div className="file-list">
+              {workspaceFiles.map((item) => {
+                const filePath = item.name;
+                const isSelected = selectedFilePath === filePath;
+                return (
+                  <button
+                    className={`file-item ${isSelected ? "is-selected" : ""}`}
+                    type="button"
+                    key={`${item.name}-${item.modTime}`}
+                    disabled={item.isDir || !selectedTask}
+                    onClick={() => {
+                      if (!selectedTask || item.isDir) {
+                        return;
+                      }
+                      void openWorkspaceFile(selectedTask.taskId, filePath).catch((openError) => {
+                        setError((openError as Error).message);
+                      });
+                    }}
+                  >
+                    <span>{item.isDir ? `${item.name}/` : item.name}</span>
+                    <small>{item.isDir ? "目录" : `${item.size} B`}</small>
+                  </button>
+                );
+              })}
+              {workspaceFiles.length === 0 ? (
+                <p className="empty-state">{fileBusy ? "加载文件中..." : "暂无文件"}</p>
+              ) : null}
+            </div>
+            <section className="file-content-pane" aria-label="文件内容">
+              <div className="terminal-title">{selectedFilePath ?? "content"}</div>
+              <pre>{selectedFileContent || " "}</pre>
+            </section>
+          </div>
         </section>
       </section>
     </main>

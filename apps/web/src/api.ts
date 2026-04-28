@@ -1,4 +1,13 @@
-import type { CreateProjectInput, CreateProjectResult, ProjectRecord, RunCommandResult, TaskLogsResult, TaskRecord } from "./types";
+import type {
+  CreateProjectInput,
+  CreateProjectResult,
+  ProjectRecord,
+  RunCommandResult,
+  TaskFileContentResult,
+  TaskFilesResult,
+  TaskLogsResult,
+  TaskRecord
+} from "./types";
 
 const apiBase = import.meta.env.VITE_CONTROL_PLANE_BASE_URL ?? "/api";
 
@@ -59,3 +68,9 @@ export const runTaskCommand = async (taskId: string, command: string): Promise<R
 
 export const readTaskLogs = async (taskId: string): Promise<TaskLogsResult> =>
   requestJson<TaskLogsResult>(`/tasks/${taskId}/logs?limit=50`);
+
+export const listTaskFiles = async (taskId: string, path = "."): Promise<TaskFilesResult> =>
+  requestJson<TaskFilesResult>(`/tasks/${taskId}/files/list?path=${encodeURIComponent(path)}`);
+
+export const readTaskFile = async (taskId: string, path: string): Promise<TaskFileContentResult> =>
+  requestJson<TaskFileContentResult>(`/tasks/${taskId}/files/read?path=${encodeURIComponent(path)}`);

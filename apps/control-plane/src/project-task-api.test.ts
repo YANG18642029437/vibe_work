@@ -459,6 +459,145 @@ test("GET /tasks/:id/logs returns SANDBOX_NOT_FOUND for missing sandbox", async 
   }
 });
 
+test("GET /tasks/:id/files/list reads workspace files for bound sandbox", async () => {
+  const calls: string[] = [];
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_files"));
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        path: "/workspace/src",
+        items: [
+          {
+            name: "index.ts",
+            isDir: false,
+            size: 42,
+            modTime: "2026-04-28T10:00:00Z"
+          }
+        ]
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxStore, sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_files"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/files/list?path=src`
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.sandbox.sandboxId, "sandbox_files");
+    assert.equal(body.files.path, "/workspace/src");
+    assert.equal(body.files.items[0].name, "index.ts");
+    assert.deepEqual(calls, ["GET /files/list?path=src"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/files/read reads workspace file content for bound sandbox", async () => {
+  const calls: string[] = [];
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_files_read"));
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        path: "/workspace/src/index.ts",
+        content: "export const hello = 'world';"
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxStore, sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_files_read"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/files/read?path=src/index.ts`
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.sandbox.sandboxId, "sandbox_files_read");
+    assert.equal(body.file.path, "/workspace/src/index.ts");
+    assert.equal(body.file.content, "export const hello = 'world';");
+    assert.deepEqual(calls, ["GET /files/read?path=src%2Findex.ts"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/files/list rejects task without sandbox", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/files/list?path=.`
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json().error.code, "TASK_SANDBOX_NOT_BOUND");
+  } finally {
+    await server.close();
+  }
+});
+
 test("PATCH /tasks/:id updates execution metadata", async () => {
   const server = buildServer(testConfig);
   await server.ready();

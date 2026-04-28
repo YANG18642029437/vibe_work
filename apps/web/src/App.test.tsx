@@ -61,4 +61,94 @@ describe("web workbench", () => {
       expect(screen.getByText("生成初始版本")).toBeTruthy();
     });
   });
+
+  it("shows workspace files and content after running a task", async () => {
+    const runTask = {
+      task: {
+        ...task,
+        status: "succeeded" as const,
+        sandboxId: "sandbox_1" as const,
+        verificationStatus: "passed" as const
+      },
+      sandbox: {
+        sandboxId: "sandbox_1",
+        created: false
+      },
+      execution: {
+        command: "printf hello-from-vibe-work",
+        exitCode: 0,
+        stdout: "ok",
+        stderr: "",
+        durationMs: 2,
+        truncated: false
+      }
+    };
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/projects" && init?.method === undefined) {
+        return new Response(JSON.stringify({ projects: [project] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
+        return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_initial/run-command" && init?.method === "POST") {
+        return new Response(JSON.stringify(runTask), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_initial/logs?limit=50") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            sandbox: { sandboxId: "sandbox_1" },
+            logs: [{ message: "exec completed" }]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_initial/files/list?path=.") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            sandbox: { sandboxId: "sandbox_1" },
+            files: {
+              path: "/workspace",
+              items: [
+                { name: "README.md", isDir: false, size: 21, modTime: "2026-04-28T10:00:00Z" },
+                { name: "src", isDir: true, size: 0, modTime: "2026-04-28T10:00:00Z" }
+              ]
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_initial/files/read?path=README.md") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            sandbox: { sandboxId: "sandbox_1" },
+            file: {
+              path: "/workspace/README.md",
+              content: "# Sales assistant"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "销售助手" })).toBeTruthy();
+      expect(screen.getByText("生成初始版本")).toBeTruthy();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "运行任务" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /README\.md/ })).toBeTruthy();
+      expect(screen.getByText("# Sales assistant")).toBeTruthy();
+    });
+  });
 });

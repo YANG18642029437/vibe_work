@@ -62,3 +62,32 @@ export interface TaskLogsResult {
   };
   logs: unknown;
 }
+
+export interface WorkspaceFileItem {
+  name: string;
+  isDir: boolean;
+  size: number;
+  modTime: string;
+}
+
+export interface TaskFilesResult {
+  task: TaskRecord;
+  sandbox: {
+    sandboxId: string;
+  };
+  files: {
+    path: string;
+    items: WorkspaceFileItem[];
+  };
+}
+
+export interface TaskFileContentResult {
+  task: TaskRecord;
+  sandbox: {
+    sandboxId: string;
+  };
+  file: {
+    path: string;
+    content: string;
+  };
+}
