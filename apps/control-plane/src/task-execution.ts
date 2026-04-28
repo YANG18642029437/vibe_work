@@ -1,6 +1,7 @@
 import { AppError } from "./errors.js";
 import type { ProjectTaskStore } from "./project-task-store.js";
 import type { SandboxStore } from "./sandbox-store.js";
+import type { TaskConversationStore } from "./task-conversation-store.js";
 import type { SandboxRecord, TaskRecord } from "./types.js";
 import type { SandboxManager } from "./server-context.js";
 
@@ -23,6 +24,7 @@ interface ExecuteTaskCommandOptions {
   image?: string;
   ttlSeconds?: number;
   requestedSandboxId?: string;
+  commandRole?: "user" | "assistant";
 }
 
 interface TaskWithSandbox {
@@ -34,11 +36,12 @@ interface TaskExecutionServiceOptions {
   projectTaskStore: ProjectTaskStore;
   sandboxStore: SandboxStore;
   sandboxManager: SandboxManager;
+  taskConversationStore: TaskConversationStore;
   resolveSandboxRecord: (sandboxId: string) => SandboxRecord;
 }
 
 export const createTaskExecutionService = (options: TaskExecutionServiceOptions) => {
-  const { projectTaskStore, sandboxStore, sandboxManager, resolveSandboxRecord } = options;
+  const { projectTaskStore, sandboxStore, sandboxManager, taskConversationStore, resolveSandboxRecord } = options;
 
   const resolveTaskWithSandbox = (taskId: string): TaskWithSandbox => {
     const task = projectTaskStore.getTask(taskId);
@@ -87,6 +90,12 @@ export const createTaskExecutionService = (options: TaskExecutionServiceOptions)
         sandboxId: record.sandboxId,
         verificationStatus: "not_run"
       });
+      taskConversationStore.append({
+        taskId,
+        role: executeOptions.commandRole ?? "user",
+        kind: "command",
+        content: executeOptions.command
+      });
 
       const execution = await sandboxManager.callRuntime<RuntimeExecResult>(record, "/exec", {
         method: "POST",
@@ -101,6 +110,19 @@ export const createTaskExecutionService = (options: TaskExecutionServiceOptions)
         status: succeeded ? "succeeded" : "failed",
         verificationStatus: succeeded ? "passed" : "failed",
         sandboxId: record.sandboxId
+      });
+      const stdoutPreview = execution.stdout.trim().slice(0, 200);
+      const stderrPreview = execution.stderr.trim().slice(0, 200);
+      const resultSummary = [
+        `exitCode=${execution.exitCode}`,
+        stdoutPreview.length > 0 ? `stdout=${stdoutPreview}` : "stdout=<empty>",
+        stderrPreview.length > 0 ? `stderr=${stderrPreview}` : "stderr=<empty>"
+      ].join(" | ");
+      taskConversationStore.append({
+        taskId,
+        role: "system",
+        kind: "result",
+        content: resultSummary
       });
 
       return {

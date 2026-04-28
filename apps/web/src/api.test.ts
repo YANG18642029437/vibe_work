@@ -8,6 +8,7 @@ import {
   readTaskDeploymentDetail,
   readTaskDeploymentHistory,
   readTaskFile,
+  readTaskConversations,
   readTaskPreview,
   runTaskWithAi
 } from "./api";
@@ -410,5 +411,56 @@ describe("control-plane api client", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
       prompt: "生成一个预览页面"
     });
+  });
+
+  it("reads task conversation timeline through the API proxy", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === "/api/tasks/task_initial/conversations?limit=100") {
+        return new Response(
+          JSON.stringify({
+            task: {
+              taskId: "task_initial",
+              projectId: "project_web",
+              title: "生成初始版本",
+              status: "succeeded",
+              prompt: "生成一个预览页面",
+              planPath: null,
+              summaryPath: null,
+              sandboxId: "sandbox_1",
+              verificationStatus: "passed",
+              commitHash: null,
+              createdAt: "2026-04-28T12:00:00.000Z",
+              updatedAt: "2026-04-28T12:00:00.000Z"
+            },
+            messages: [
+              {
+                messageId: "msg_1",
+                taskId: "task_initial",
+                role: "user",
+                kind: "prompt",
+                content: "生成一个预览页面",
+                createdAt: "2026-04-28T12:00:01.000Z"
+              },
+              {
+                messageId: "msg_2",
+                taskId: "task_initial",
+                role: "assistant",
+                kind: "plan",
+                content: "strategy=html_scaffold | command=printf ...",
+                createdAt: "2026-04-28T12:00:02.000Z"
+              }
+            ]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await readTaskConversations("task_initial");
+    expect(result.messages).toHaveLength(2);
+    expect(result.messages[0].kind).toBe("prompt");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

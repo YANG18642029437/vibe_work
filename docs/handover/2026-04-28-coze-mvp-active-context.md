@@ -180,6 +180,49 @@
    - 前端拆分：`project-list-panel / project-create-panel / project-workbench-panel / workbench-constants / workbench-formatters`，`App.tsx` 收敛为状态编排。
    - 关键行数变化：`apps/control-plane/src/server.ts 782 -> 66`；`apps/web/src/App.tsx 784 -> 477`。
    - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 通过；Docker/K8s smoke（task run-command -> files/read -> logs -> delete sandbox）通过。
+29. 已完成 Task 对话时间线（AI Conversation Timeline）：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-conversation-timeline-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-conversation-timeline.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-conversation-timeline-summary.md`
+   - control-plane API：新增 `GET /tasks/:id/conversations`，支持按 task 拉取 `prompt/plan/command/result`。
+   - web 能力：工作台新增“AI 对话”面板；task 切换和执行后自动刷新对话时间线。
+   - 验证：control-plane 测试 `48/48` 通过，web 测试 `10/10` 通过，Docker/K8s smoke 已验证 ai-run 后对话四段链路可回看并完成 sandbox 清理。
+
+### 最新一次验证（Task 对话时间线）
+
+日期：2026-04-28
+
+```bash
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/runtime-agent
+docker build -t vibe-work-runtime-agent:local .
+cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work
+CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+```
+
+随后执行 smoke：
+
+1. `POST /projects`
+2. `POST /projects/:id/tasks`
+3. `POST /tasks/:id/ai-run`
+4. `GET /tasks/:id/conversations?limit=10`
+5. `DELETE /sandboxes/:sandboxId`
+
+结果：
+
+- 测试/构建全部 `exit code 0`
+- smoke 关键输出：`messageCount=4`，`roles=[user,assistant,assistant,system]`，`kinds=[prompt,plan,command,result]`
+- `assistantCommand=true`、`resultHasExitCode=true`
+- sandbox 删除成功（清理脚本去掉 `DELETE` 的 JSON content-type 请求头后返回 200）。
+
+页面可用性等价验证：
+
+- 本轮未单独启用 Browser Use IAB；使用 React Testing Library 覆盖 AI 执行后“对话消息可见”路径，并完成前端测试与构建作为等价验证。
 
 ### 最新一次验证（前后端模块拆分）
 
@@ -788,8 +831,8 @@ CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/contro
 
 ### 下一步（继续向 Coze 风格产品体验收敛）
 
-1. 在 `ai-run` 基础上增加“先展示规划后执行”的确认模式和可编辑命令。
-2. 增加 deployment 详情 API（按 deploymentId 读取）与 artifact 摘要信息。
+1. 在 Task 对话时间线基础上增加“计划确认后执行”模式，支持编辑命令再运行。
+2. 对话消息引入持久化账本（替代内存 store），支持分页与跨进程回看。
 3. 增强预览能力：支持刷新、指定入口文件、静态资源相对路径或后续端口代理。
 
 ## 二、重点约束
@@ -819,6 +862,7 @@ CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/contro
 - `docs/summaries/2026-04-28-task-deploy-audit-summary.md`
 - `docs/summaries/2026-04-28-task-ai-run-entry-summary.md`
 - `docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`
+- `docs/summaries/2026-04-28-task-conversation-timeline-summary.md`
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`

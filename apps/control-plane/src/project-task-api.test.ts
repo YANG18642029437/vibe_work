@@ -488,6 +488,121 @@ test("POST /tasks/:id/ai-run returns INVALID_REQUEST when prompt missing", async
   }
 });
 
+test("GET /tasks/:id/conversations returns timeline for ai-run", async () => {
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord("sandbox_conv_ai");
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime() {
+      return {
+        exitCode: 0,
+        stdout: "",
+        stderr: "",
+        durationMs: 3,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+
+  const server = buildServer(testConfig, { sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const aiRun = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/ai-run`,
+      payload: {
+        prompt: "生成一个 index.html 页面"
+      }
+    });
+    assert.equal(aiRun.statusCode, 200);
+
+    const timeline = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/conversations?limit=10`
+    });
+    assert.equal(timeline.statusCode, 200);
+    const body = timeline.json();
+    assert.equal(body.messages.length, 4);
+    assert.equal(body.messages[0].kind, "prompt");
+    assert.equal(body.messages[1].kind, "plan");
+    assert.equal(body.messages[2].kind, "command");
+    assert.equal(body.messages[2].role, "assistant");
+    assert.equal(body.messages[3].kind, "result");
+    assert.match(body.messages[3].content, /exitCode=0/);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/conversations includes manual run-command records", async () => {
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord("sandbox_conv_cmd");
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime() {
+      return {
+        exitCode: 0,
+        stdout: "ok",
+        stderr: "",
+        durationMs: 2,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+
+  const server = buildServer(testConfig, { sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const run = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/run-command`,
+      payload: {
+        command: "printf hello"
+      }
+    });
+    assert.equal(run.statusCode, 200);
+
+    const timeline = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/conversations?limit=10`
+    });
+    assert.equal(timeline.statusCode, 200);
+    const body = timeline.json();
+    assert.equal(body.messages.length, 2);
+    assert.equal(body.messages[0].role, "user");
+    assert.equal(body.messages[0].kind, "command");
+    assert.equal(body.messages[0].content, "printf hello");
+    assert.equal(body.messages[1].kind, "result");
+    assert.match(body.messages[1].content, /stdout=ok/);
+  } finally {
+    await server.close();
+  }
+});
+
 test("GET /tasks/:id/logs reads runtime logs for bound sandbox", async () => {
   const calls: string[] = [];
   const sandboxStore = new SandboxStore();

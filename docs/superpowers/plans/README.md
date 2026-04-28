@@ -23,3 +23,4 @@
 - `2026-04-28-task-deployment-detail.md`：Task 部署详情视图执行计划。
 - `2026-04-28-task-center-workflow.md`：Task 中心工作流（多任务创建与切换）执行计划。
 - `2026-04-28-frontend-backend-modularization.md`：前后端模块拆分执行计划。
+- `2026-04-28-task-conversation-timeline.md`：Task 对话时间线执行计划。

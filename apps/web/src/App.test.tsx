@@ -46,6 +46,15 @@ describe("web workbench", () => {
       if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
         return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
       }
+      if (url === "/api/tasks/task_initial/conversations?limit=100") {
+        return new Response(
+          JSON.stringify({
+            task,
+            messages: []
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
       return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -106,6 +115,57 @@ describe("web workbench", () => {
       }
       if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
         return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_initial/conversations?limit=100") {
+        return new Response(
+          JSON.stringify({
+            task,
+            messages: []
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_followup/conversations?limit=100") {
+        return new Response(
+          JSON.stringify({
+            task: followupAiRun.task,
+            messages: [
+              {
+                messageId: "msg_1",
+                taskId: "task_followup",
+                role: "user",
+                kind: "prompt",
+                content: "增加周报导出页面",
+                createdAt: "2026-04-28T13:00:10.000Z"
+              },
+              {
+                messageId: "msg_2",
+                taskId: "task_followup",
+                role: "assistant",
+                kind: "plan",
+                content: "strategy=html_scaffold | command=printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
+                createdAt: "2026-04-28T13:00:11.000Z"
+              },
+              {
+                messageId: "msg_3",
+                taskId: "task_followup",
+                role: "assistant",
+                kind: "command",
+                content: "printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
+                createdAt: "2026-04-28T13:00:12.000Z"
+              },
+              {
+                messageId: "msg_4",
+                taskId: "task_followup",
+                role: "system",
+                kind: "result",
+                content: "exitCode=0 | stdout=<empty> | stderr=<empty>",
+                createdAt: "2026-04-28T13:00:13.000Z"
+              }
+            ]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
       }
       if (url === "/api/projects/project_web/tasks" && init?.method === "POST") {
         return new Response(JSON.stringify({ task: followupTask }), { status: 200, headers: { "content-type": "application/json" } });
@@ -184,6 +244,7 @@ describe("web workbench", () => {
       expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_followup/ai-run", expect.anything());
       expect(screen.getByText("# Follow-up task")).toBeTruthy();
       expect(screen.getByText(/followup exec completed/)).toBeTruthy();
+      expect(screen.getByText(/exitCode=0/)).toBeTruthy();
     });
   });
 
@@ -226,6 +287,32 @@ describe("web workbench", () => {
       }
       if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
         return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_initial/conversations?limit=100") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            messages: [
+              {
+                messageId: "msg_1",
+                taskId: "task_initial",
+                role: "assistant",
+                kind: "command",
+                content: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html",
+                createdAt: "2026-04-28T10:01:00.000Z"
+              },
+              {
+                messageId: "msg_2",
+                taskId: "task_initial",
+                role: "system",
+                kind: "result",
+                content: "exitCode=0 | stdout=<empty> | stderr=<empty>",
+                createdAt: "2026-04-28T10:01:01.000Z"
+              }
+            ]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
       }
       if (url === "/api/tasks/task_initial/run-command" && init?.method === "POST") {
         return new Response(JSON.stringify(runTask), { status: 200, headers: { "content-type": "application/json" } });
@@ -409,7 +496,7 @@ describe("web workbench", () => {
       expect(screen.getByRole("button", { name: /README\.md/ })).toBeTruthy();
       expect(screen.getByText("# Sales assistant")).toBeTruthy();
       expect(screen.getByText(/html_scaffold/)).toBeTruthy();
-      expect(screen.getByText(/index\.html/)).toBeTruthy();
+      expect(screen.getAllByText(/index\.html/).length).toBeGreaterThanOrEqual(1);
     });
 
     await userEvent.click(screen.getByRole("button", { name: "预览" }));

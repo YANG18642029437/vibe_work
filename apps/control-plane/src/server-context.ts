@@ -3,6 +3,7 @@ import type { AppConfig } from "./config.js";
 import type { ProjectTaskStore } from "./project-task-store.js";
 import type { RuntimeRequestOptions } from "./runtime-client.js";
 import type { SandboxStore } from "./sandbox-store.js";
+import type { TaskConversationStore } from "./task-conversation-store.js";
 import type { SandboxRecord, SandboxStatus } from "./types.js";
 import type { DeploymentHistory } from "./deployments.js";
 
@@ -17,6 +18,7 @@ export interface ServerDependencies {
   sandboxStore?: SandboxStore;
   projectTaskStore?: ProjectTaskStore;
   sandboxManager?: SandboxManager;
+  taskConversationStore?: TaskConversationStore;
 }
 
 export interface ServerContext {
@@ -25,6 +27,7 @@ export interface ServerContext {
   projectTaskStore: ProjectTaskStore;
   sandboxManager: SandboxManager;
   deploymentHistory: DeploymentHistory;
+  taskConversationStore: TaskConversationStore;
   resolveSandboxRecord: (sandboxId: string) => SandboxRecord;
 }
 

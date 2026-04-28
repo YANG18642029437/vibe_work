@@ -60,11 +60,12 @@ interface DeployTaskRequest {
 const taskUpdateFields = ["status", "planPath", "summaryPath", "sandboxId", "verificationStatus", "commitHash"] as const;
 
 export const registerTaskRoutes = (server: FastifyInstance, context: ServerContext): void => {
-  const { config, deploymentHistory, projectTaskStore, sandboxStore, sandboxManager, resolveSandboxRecord } = context;
+  const { config, deploymentHistory, projectTaskStore, sandboxStore, sandboxManager, taskConversationStore, resolveSandboxRecord } = context;
   const { executeTaskCommand, resolveTaskWithSandbox } = createTaskExecutionService({
     projectTaskStore,
     sandboxStore,
     sandboxManager,
+    taskConversationStore,
     resolveSandboxRecord
   });
 
@@ -202,6 +203,18 @@ export const registerTaskRoutes = (server: FastifyInstance, context: ServerConte
     const prompt = (promptFromRequest ?? task.prompt).trim();
     ensure(prompt.length > 0, "INVALID_REQUEST", "prompt is required", 400);
     const planning = buildAiPlanning(prompt);
+    taskConversationStore.append({
+      taskId,
+      role: "user",
+      kind: "prompt",
+      content: prompt
+    });
+    taskConversationStore.append({
+      taskId,
+      role: "assistant",
+      kind: "plan",
+      content: `strategy=${planning.strategy} | command=${planning.command}`
+    });
     const timeoutMs = payload.timeoutMs === undefined ? config.defaultExecTimeoutMs : parsePositiveInteger(payload.timeoutMs, "timeoutMs");
     const image = payload.image === undefined ? undefined : parseNonEmptyString(payload.image, "image");
     const ttlSeconds = payload.ttlSeconds === undefined ? undefined : parsePositiveInteger(payload.ttlSeconds, "ttlSeconds");
@@ -211,7 +224,8 @@ export const registerTaskRoutes = (server: FastifyInstance, context: ServerConte
       timeoutMs,
       image,
       ttlSeconds,
-      requestedSandboxId
+      requestedSandboxId,
+      commandRole: "assistant"
     });
 
     return {
@@ -362,6 +376,20 @@ export const registerTaskRoutes = (server: FastifyInstance, context: ServerConte
         sandboxId: sandbox.sandboxId
       },
       logs
+    };
+  });
+
+  server.get("/tasks/:id/conversations", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
+    }
+
+    const limit = parseOptionalLimit(request.query);
+    return {
+      task,
+      messages: taskConversationStore.list(taskId, limit ?? 100)
     };
   });
 

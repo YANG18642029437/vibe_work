@@ -13,6 +13,7 @@ import type {
   AiRunResult,
   ProjectRecord,
   RunCommandResult,
+  TaskConversationMessage,
   TaskDeploymentRecord,
   TaskPreviewResult,
   TaskRecord,
@@ -29,6 +30,7 @@ interface ProjectWorkbenchPanelProps {
   aiPrompt: string;
   command: string;
   aiPlanning: AiRunResult["planning"] | null;
+  conversationMessages: TaskConversationMessage[];
   execution: RunCommandResult | null;
   logsText: string;
   taskPreview: TaskPreviewResult | null;
@@ -69,6 +71,7 @@ export const ProjectWorkbenchPanel = ({
   aiPrompt,
   command,
   aiPlanning,
+  conversationMessages,
   execution,
   logsText,
   taskPreview,
@@ -207,6 +210,26 @@ export const ProjectWorkbenchPanel = ({
         <CardContent className="pt-4 text-sm text-destructive">{error}</CardContent>
       </Card>
     ) : null}
+
+    <Card aria-label="AI 对话">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">AI 对话</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2 pt-0">
+        {conversationMessages.length > 0 ? (
+          conversationMessages.map((message) => (
+            <div key={message.messageId} className="rounded-lg border border-border bg-muted p-3 text-xs">
+              <p className="mb-1 text-[11px] text-muted-foreground">
+                {message.role} · {message.kind} · {message.createdAt}
+              </p>
+              <pre className="whitespace-pre-wrap break-words">{message.content}</pre>
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-muted-foreground">暂无对话消息</p>
+        )}
+      </CardContent>
+    </Card>
 
     <Card aria-label="执行输出">
       <CardHeader className="pb-2">

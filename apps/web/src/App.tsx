@@ -8,6 +8,7 @@ import {
   listTaskFiles,
   readTaskDeploymentDetail,
   readTaskDeploymentHistory,
+  readTaskConversations,
   readTaskFile,
   readTaskLogs,
   readTaskPreview,
@@ -23,6 +24,7 @@ import type {
   ProjectRecord,
   ProjectType,
   RunCommandResult,
+  TaskConversationMessage,
   TaskDeploymentRecord,
   TaskDeploymentResult,
   TaskLogsResult,
@@ -47,6 +49,7 @@ export default function App() {
   const [aiPlanning, setAiPlanning] = useState<AiRunResult["planning"] | null>(null);
   const [execution, setExecution] = useState<RunCommandResult | null>(null);
   const [taskLogs, setTaskLogs] = useState<TaskLogsResult | null>(null);
+  const [conversationMessages, setConversationMessages] = useState<TaskConversationMessage[]>([]);
   const [workspaceRootPath, setWorkspaceRootPath] = useState<string>(".");
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFileItem[]>([]);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
@@ -85,6 +88,10 @@ export default function App() {
     setPreviewBusy(false);
   };
 
+  const resetConversations = () => {
+    setConversationMessages([]);
+  };
+
   const resetDeployment = () => {
     setTaskDeployment(null);
     setDeploymentHistory([]);
@@ -121,6 +128,11 @@ export default function App() {
     } finally {
       setFileBusy(false);
     }
+  };
+
+  const refreshTaskConversations = async (taskId: string) => {
+    const conversationResult = await readTaskConversations(taskId);
+    setConversationMessages(conversationResult.messages);
   };
 
   const openTaskPreview = async () => {
@@ -238,10 +250,14 @@ export default function App() {
     if (!selectedTask) {
       setAiPrompt("");
       setAiPlanning(null);
+      setConversationMessages([]);
       return;
     }
     setAiPrompt(selectedTask.prompt);
     setAiPlanning(null);
+    void refreshTaskConversations(selectedTask.taskId).catch(() => {
+      setConversationMessages([]);
+    });
   }, [selectedTask?.taskId]);
 
   const selectProject = async (project: ProjectRecord) => {
@@ -252,6 +268,7 @@ export default function App() {
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
+    resetConversations();
     setError(null);
     const nextTasks = await listProjectTasks(project.projectId);
     setTasks(nextTasks);
@@ -273,6 +290,7 @@ export default function App() {
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
+    resetConversations();
 
     try {
       const result = await createProjectWithInitialTask({
@@ -284,6 +302,7 @@ export default function App() {
       setSelectedProject(result.project);
       setTasks([result.task]);
       setSelectedTaskId(result.task.taskId);
+      setConversationMessages([]);
       setProjectName("");
       setPrompt("");
       setNewTaskTitle("");
@@ -312,6 +331,7 @@ export default function App() {
       setExecution(null);
       setTaskLogs(null);
       setAiPlanning(null);
+      resetConversations();
       setAiPrompt(nextTask.prompt);
       resetWorkspaceFiles();
       resetPreview();
@@ -333,6 +353,7 @@ export default function App() {
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
+    resetConversations();
     setError(null);
   };
 
@@ -356,6 +377,7 @@ export default function App() {
         setTaskLogs(await readTaskLogs(result.task.taskId));
         await refreshWorkspaceFiles(result.task.taskId);
       }
+      await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
       setError((runError as Error).message);
     } finally {
@@ -373,6 +395,7 @@ export default function App() {
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
+    resetConversations();
 
     try {
       const promptInput = aiPrompt.trim();
@@ -385,6 +408,7 @@ export default function App() {
         setTaskLogs(await readTaskLogs(result.task.taskId));
         await refreshWorkspaceFiles(result.task.taskId);
       }
+      await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
       setError((runError as Error).message);
     } finally {
@@ -436,6 +460,7 @@ export default function App() {
           aiPrompt={aiPrompt}
           command={command}
           aiPlanning={aiPlanning}
+          conversationMessages={conversationMessages}
           execution={execution}
           logsText={logsText}
           taskPreview={taskPreview}

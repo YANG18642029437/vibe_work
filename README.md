@@ -48,6 +48,7 @@
 - `docs/superpowers/specs/2026-04-28-task-ai-run-entry-design.md`：Task AI 自然语言执行入口设计文档。
 - `docs/superpowers/specs/2026-04-28-web-shadcn-optimization-design.md`：Web 前端结构优化（React + shadcn）设计文档。
 - `docs/superpowers/specs/2026-04-28-frontend-backend-modularization-design.md`：前后端模块拆分设计文档。
+- `docs/superpowers/specs/2026-04-28-task-conversation-timeline-design.md`：Task 对话时间线设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -68,6 +69,7 @@
 - `docs/superpowers/plans/2026-04-28-task-ai-run-entry.md`：Task AI 自然语言执行入口执行计划。
 - `docs/superpowers/plans/2026-04-28-web-shadcn-optimization.md`：Web 前端结构优化（React + shadcn）执行计划。
 - `docs/superpowers/plans/2026-04-28-frontend-backend-modularization.md`：前后端模块拆分执行计划。
+- `docs/superpowers/plans/2026-04-28-task-conversation-timeline.md`：Task 对话时间线执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -87,6 +89,7 @@
 - `docs/summaries/2026-04-28-task-ai-run-entry-summary.md`：Task AI 自然语言执行入口完成总结。
 - `docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`：Web 前端结构优化（React + shadcn）完成总结。
 - `docs/summaries/2026-04-28-frontend-backend-modularization-summary.md`：前后端模块拆分完成总结。
+- `docs/summaries/2026-04-28-task-conversation-timeline-summary.md`：Task 对话时间线完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -124,6 +127,8 @@
 - `apps/web` 用户前端工作台已启用部署详情切换：可点击部署历史记录并拉取目标 deployment 详情（message/logs/snapshot）。
 - `apps/web` 用户前端工作台已启用 AI 执行入口：支持自然语言触发 task 执行并展示 planning strategy/command。
 - `apps/web` 用户前端工作台已启用任务中心迭代：支持创建后续 task、切换当前 task，并按选中 task 执行 AI/命令链路。
+- `control-plane` 已启用 Task 对话时间线 API：`GET /tasks/:id/conversations`，可回看 prompt/plan/command/result。
+- `apps/web` 用户前端工作台已启用 AI 对话面板：按 task 展示 prompt/plan/command/result 时间线。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
 - 已完成前后端模块拆分：control-plane 路由/执行编排拆分为多模块，web 工作台拆分为 panel 组件与常量/格式化模块。
 - 已补充 K8s 资源模板与 demo 脚本
@@ -144,3 +149,4 @@
 - 已通过 task-deploy-audit Docker/K8s smoke：任务执行后回写 task 元数据再 deploy，`deployment.taskSnapshot` 与 latest/history 的 `commitHash/planPath/summaryPath` 均匹配预期并完成 sandbox 清理。
 - 已通过 task-deployment-detail Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments/:deploymentId` 返回目标记录详情，且 `taskSnapshot.commitHash` 与第二次 deploy 回写值一致。
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。
+- 已通过 task-conversation-timeline Docker/K8s smoke：`POST /tasks/:id/ai-run` 后，`GET /tasks/:id/conversations` 返回 `prompt/plan/command/result` 四段消息并完成 sandbox 清理。

@@ -7,6 +7,7 @@ import { ProjectTaskStore } from "./project-task-store.js";
 import { registerSandboxRoutes } from "./routes/sandbox-routes.js";
 import { registerTaskRoutes } from "./routes/task-routes.js";
 import { SandboxStore } from "./sandbox-store.js";
+import { TaskConversationStore } from "./task-conversation-store.js";
 import type { DeploymentHistory } from "./deployments.js";
 import { createResolveSandboxRecord, type ServerContext, type ServerDependencies } from "./server-context.js";
 
@@ -18,6 +19,7 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
   const sandboxStore = dependencies.sandboxStore ?? new SandboxStore();
   const projectTaskStore = dependencies.projectTaskStore ?? new ProjectTaskStore();
   const sandboxManager = dependencies.sandboxManager ?? new K8sSandboxManager(config);
+  const taskConversationStore = dependencies.taskConversationStore ?? new TaskConversationStore();
   const deploymentHistory: DeploymentHistory = new Map();
   const resolveSandboxRecord = createResolveSandboxRecord(sandboxStore);
   const sandboxGc = new SandboxGarbageCollector({
@@ -33,6 +35,7 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
     projectTaskStore,
     sandboxManager,
     deploymentHistory,
+    taskConversationStore,
     resolveSandboxRecord
   };
 

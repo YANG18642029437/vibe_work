@@ -4,6 +4,7 @@ import type {
   CreateProjectResult,
   ProjectRecord,
   RunCommandResult,
+  TaskConversationResult,
   TaskDeploymentDetailResult,
   TaskFileContentResult,
   TaskFilesResult,
@@ -87,6 +88,9 @@ export const runTaskWithAi = async (taskId: string, prompt?: string): Promise<Ai
 
 export const readTaskLogs = async (taskId: string): Promise<TaskLogsResult> =>
   requestJson<TaskLogsResult>(`/tasks/${taskId}/logs?limit=50`);
+
+export const readTaskConversations = async (taskId: string, limit = 100): Promise<TaskConversationResult> =>
+  requestJson<TaskConversationResult>(`/tasks/${taskId}/conversations?limit=${limit}`);
 
 export const listTaskFiles = async (taskId: string, path = "."): Promise<TaskFilesResult> =>
   requestJson<TaskFilesResult>(`/tasks/${taskId}/files/list?path=${encodeURIComponent(path)}`);

@@ -86,6 +86,20 @@ export interface TaskLogsResult {
   logs: unknown;
 }
 
+export interface TaskConversationMessage {
+  messageId: string;
+  taskId: string;
+  role: "user" | "assistant" | "system";
+  kind: "prompt" | "plan" | "command" | "result";
+  content: string;
+  createdAt: string;
+}
+
+export interface TaskConversationResult {
+  task: TaskRecord;
+  messages: TaskConversationMessage[];
+}
+
 export interface WorkspaceFileItem {
   name: string;
   isDir: boolean;
