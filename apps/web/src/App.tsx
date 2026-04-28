@@ -1,0 +1,282 @@
+import { Eye, Folder, Play, Plus, RefreshCw, Rocket, ScrollText, Terminal } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { createProjectWithInitialTask, listProjectTasks, listProjects, readTaskLogs, runTaskCommand } from "./api";
+import type { ProjectRecord, ProjectType, RunCommandResult, TaskLogsResult, TaskRecord } from "./types";
+import "./styles.css";
+
+const projectTypes: Array<{ value: ProjectType; label: string }> = [
+  { value: "web_app", label: "网页应用" },
+  { value: "agent", label: "智能体" },
+  { value: "workflow", label: "工作流" },
+  { value: "skill", label: "技能" }
+];
+
+const statusLabels: Record<TaskRecord["status"], string> = {
+  pending: "待执行",
+  running: "运行中",
+  succeeded: "已完成",
+  failed: "失败"
+};
+
+const verificationLabels: Record<TaskRecord["verificationStatus"], string> = {
+  not_run: "未验证",
+  passed: "验证通过",
+  failed: "验证失败"
+};
+
+const formatLogs = (logs: unknown): string => {
+  if (logs === null || logs === undefined) {
+    return "";
+  }
+  if (typeof logs === "string") {
+    return logs;
+  }
+  return JSON.stringify(logs, null, 2);
+};
+
+export default function App() {
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [selectedProject, setSelectedProject] = useState<ProjectRecord | null>(null);
+  const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [projectName, setProjectName] = useState("");
+  const [projectType, setProjectType] = useState<ProjectType>("web_app");
+  const [prompt, setPrompt] = useState("");
+  const [command, setCommand] = useState("printf hello-from-vibe-work");
+  const [execution, setExecution] = useState<RunCommandResult | null>(null);
+  const [taskLogs, setTaskLogs] = useState<TaskLogsResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const selectedTask = tasks[0] ?? null;
+  const canCreate = projectName.trim().length > 0 && prompt.trim().length > 0 && !busy;
+  const logsText = useMemo(() => formatLogs(taskLogs?.logs), [taskLogs]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listProjects()
+      .then((records) => {
+        if (cancelled) {
+          return;
+        }
+        setProjects(records);
+        if (records[0]) {
+          setSelectedProject(records[0]);
+          return listProjectTasks(records[0].projectId).then((nextTasks) => {
+            if (!cancelled) {
+              setTasks(nextTasks);
+            }
+          });
+        }
+      })
+      .catch((loadError: Error) => {
+        if (!cancelled) {
+          setError(loadError.message);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectProject = async (project: ProjectRecord) => {
+    setSelectedProject(project);
+    setExecution(null);
+    setTaskLogs(null);
+    setError(null);
+    setTasks(await listProjectTasks(project.projectId));
+  };
+
+  const createProject = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canCreate) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setExecution(null);
+    setTaskLogs(null);
+
+    try {
+      const result = await createProjectWithInitialTask({
+        name: projectName.trim(),
+        type: projectType,
+        prompt: prompt.trim()
+      });
+      setProjects((current) => [result.project, ...current.filter((project) => project.projectId !== result.project.projectId)]);
+      setSelectedProject(result.project);
+      setTasks([result.task]);
+      setProjectName("");
+      setPrompt("");
+    } catch (createError) {
+      setError((createError as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runSelectedTask = async () => {
+    if (!selectedTask) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setTaskLogs(null);
+
+    try {
+      const result = await runTaskCommand(selectedTask.taskId, command);
+      setExecution(result);
+      setTasks((current) => current.map((task) => (task.taskId === result.task.taskId ? result.task : task)));
+      if (result.task.sandboxId) {
+        setTaskLogs(await readTaskLogs(result.task.taskId));
+      }
+    } catch (runError) {
+      setError((runError as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="workbench-shell">
+      <aside className="project-rail" aria-label="项目列表">
+        <div className="brand">
+          <Folder aria-hidden="true" size={22} />
+          <span>vibe_work</span>
+        </div>
+        <div className="rail-header">
+          <span>项目</span>
+          <button className="icon-button" type="button" aria-label="刷新项目" onClick={() => listProjects().then(setProjects)}>
+            <RefreshCw aria-hidden="true" size={16} />
+          </button>
+        </div>
+        <div className="project-list">
+          {projects.map((project) => (
+            <button
+              className={`project-item ${selectedProject?.projectId === project.projectId ? "is-active" : ""}`}
+              type="button"
+              key={project.projectId}
+              onClick={() => void selectProject(project)}
+            >
+              <span>{project.name}</span>
+              <small>{projectTypes.find((type) => type.value === project.type)?.label ?? project.type}</small>
+            </button>
+          ))}
+          {projects.length === 0 ? <p className="empty-state">暂无项目</p> : null}
+        </div>
+      </aside>
+
+      <section className="compose-panel" aria-label="项目创建">
+        <div className="section-title">
+          <Plus aria-hidden="true" size={18} />
+          <h1>新建项目</h1>
+        </div>
+        <form className="project-form" onSubmit={(event) => void createProject(event)}>
+          <label>
+            <span>项目名称</span>
+            <input value={projectName} onChange={(event) => setProjectName(event.target.value)} />
+          </label>
+          <fieldset>
+            <legend>应用类型</legend>
+            <div className="type-segments">
+              {projectTypes.map((type) => (
+                <button
+                  className={projectType === type.value ? "is-selected" : ""}
+                  type="button"
+                  key={type.value}
+                  onClick={() => setProjectType(type.value)}
+                >
+                  {type.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label>
+            <span>自然语言需求</span>
+            <textarea value={prompt} rows={8} onChange={(event) => setPrompt(event.target.value)} />
+          </label>
+          <button className="primary-button" type="submit" disabled={!canCreate}>
+            <Plus aria-hidden="true" size={16} />
+            创建项目
+          </button>
+        </form>
+      </section>
+
+      <section className="workspace-panel" aria-label="项目工作台">
+        <div className="workspace-heading">
+          <div>
+            <p className="eyebrow">Workspace</p>
+            <h2>{selectedProject?.name ?? "等待项目"}</h2>
+          </div>
+          <div className="action-row">
+            <button className="secondary-button" type="button" disabled>
+              <Eye aria-hidden="true" size={16} />
+              预览
+            </button>
+            <button className="secondary-button" type="button" disabled>
+              <Rocket aria-hidden="true" size={16} />
+              部署
+            </button>
+          </div>
+        </div>
+
+        {selectedProject ? <p className="project-prompt">{selectedProject.prompt}</p> : <p className="project-prompt">选择或创建一个项目。</p>}
+
+        <div className="workspace-grid">
+          <section className="tool-panel" aria-label="任务">
+            <div className="tool-title">
+              <ScrollText aria-hidden="true" size={17} />
+              <h3>任务</h3>
+            </div>
+            {tasks.map((task) => (
+              <article className="task-row" key={task.taskId}>
+                <div>
+                  <strong>{task.title}</strong>
+                  <p>{task.prompt}</p>
+                </div>
+                <div className="badge-row">
+                  <span className={`status-badge status-${task.status}`}>{statusLabels[task.status]}</span>
+                  <span className={`status-badge verify-${task.verificationStatus}`}>{verificationLabels[task.verificationStatus]}</span>
+                </div>
+              </article>
+            ))}
+            {tasks.length === 0 ? <p className="empty-state">暂无任务</p> : null}
+          </section>
+
+          <section className="tool-panel" aria-label="命令">
+            <div className="tool-title">
+              <Terminal aria-hidden="true" size={17} />
+              <h3>执行</h3>
+            </div>
+            <label>
+              <span>命令</span>
+              <input value={command} onChange={(event) => setCommand(event.target.value)} />
+            </label>
+            <button className="primary-button" type="button" disabled={!selectedTask || busy} onClick={() => void runSelectedTask()}>
+              <Play aria-hidden="true" size={16} />
+              运行任务
+            </button>
+          </section>
+        </div>
+
+        {error ? <div className="error-banner">{error}</div> : null}
+
+        <section className="terminal-panel" aria-label="执行输出">
+          <div className="terminal-title">stdout</div>
+          <pre>{execution?.execution.stdout || " "}</pre>
+          {execution?.execution.stderr ? (
+            <>
+              <div className="terminal-title">stderr</div>
+              <pre>{execution.execution.stderr}</pre>
+            </>
+          ) : null}
+        </section>
+
+        <section className="terminal-panel" aria-label="日志">
+          <div className="terminal-title">logs</div>
+          <pre>{logsText || " "}</pre>
+        </section>
+      </section>
+    </main>
+  );
+}

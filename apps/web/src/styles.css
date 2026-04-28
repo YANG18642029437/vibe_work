@@ -1,0 +1,414 @@
+:root {
+  color: #18202f;
+  background: #f6f7f9;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  letter-spacing: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  letter-spacing: 0;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.workbench-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(300px, 430px) minmax(420px, 1fr);
+  min-height: 100vh;
+}
+
+.project-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  border-right: 1px solid #d9dee7;
+  background: #111827;
+  color: #f7f8fb;
+}
+
+.brand,
+.section-title,
+.tool-title,
+.rail-header,
+.action-row,
+.badge-row {
+  display: flex;
+  align-items: center;
+}
+
+.brand {
+  gap: 10px;
+  height: 36px;
+  font-weight: 700;
+}
+
+.rail-header {
+  justify-content: space-between;
+  color: #aeb8ca;
+  font-size: 13px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  color: #dce3ef;
+  background: #1e293b;
+}
+
+.project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.project-item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 62px;
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #e9eef7;
+  text-align: left;
+  background: #1f2937;
+}
+
+.project-item span,
+.project-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-item small {
+  color: #9aa6b7;
+}
+
+.project-item.is-active {
+  border-color: #60a5fa;
+  background: #26364c;
+}
+
+.compose-panel,
+.workspace-panel {
+  min-width: 0;
+  padding: 24px;
+}
+
+.compose-panel {
+  border-right: 1px solid #d9dee7;
+  background: #ffffff;
+}
+
+.section-title,
+.tool-title {
+  gap: 9px;
+  margin-bottom: 18px;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 20px;
+}
+
+h2 {
+  font-size: 26px;
+}
+
+h3 {
+  font-size: 15px;
+}
+
+.project-form,
+.tool-panel {
+  display: grid;
+  gap: 16px;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+input,
+textarea {
+  width: 100%;
+  border: 1px solid #cfd6e2;
+  border-radius: 8px;
+  color: #18202f;
+  background: #ffffff;
+}
+
+input {
+  height: 40px;
+  padding: 0 11px;
+}
+
+textarea {
+  min-height: 180px;
+  resize: vertical;
+  padding: 11px;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 8px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.type-segments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.type-segments button,
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.type-segments button {
+  border: 1px solid #cfd6e2;
+  color: #334155;
+  background: #f8fafc;
+}
+
+.type-segments button.is-selected {
+  border-color: #2563eb;
+  color: #0f3ea8;
+  background: #e9f1ff;
+}
+
+.primary-button {
+  border: 1px solid #166534;
+  color: #ffffff;
+  background: #168344;
+}
+
+.secondary-button {
+  min-width: 92px;
+  border: 1px solid #cfd6e2;
+  color: #334155;
+  background: #ffffff;
+}
+
+.workspace-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: #f6f7f9;
+}
+
+.workspace-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin-bottom: 4px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.action-row,
+.badge-row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.project-prompt {
+  max-width: 920px;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.2fr) minmax(260px, 0.8fr);
+  gap: 16px;
+}
+
+.tool-panel,
+.terminal-panel {
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.tool-panel {
+  padding: 16px;
+}
+
+.task-row {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid #e0e5ee;
+  border-radius: 8px;
+  background: #fbfcfe;
+}
+
+.task-row p {
+  margin-top: 5px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.status-pending,
+.verify-not_run {
+  color: #475569;
+  background: #e2e8f0;
+}
+
+.status-running {
+  color: #0f3ea8;
+  background: #dbeafe;
+}
+
+.status-succeeded,
+.verify-passed {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.status-failed,
+.verify-failed {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.terminal-panel {
+  overflow: hidden;
+}
+
+.terminal-title {
+  padding: 10px 14px;
+  border-bottom: 1px solid #243041;
+  color: #cbd5e1;
+  background: #111827;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+pre {
+  min-height: 118px;
+  max-height: 260px;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  color: #dbeafe;
+  background: #0f172a;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.empty-state {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.error-banner {
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #991b1b;
+  background: #fff1f2;
+  font-weight: 650;
+}
+
+@media (max-width: 1080px) {
+  .workbench-shell {
+    grid-template-columns: 220px minmax(320px, 1fr);
+  }
+
+  .workspace-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .workbench-shell,
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .project-rail {
+    min-height: auto;
+  }
+
+  .compose-panel {
+    border-right: 0;
+  }
+
+  .workspace-heading {
+    flex-direction: column;
+  }
+}

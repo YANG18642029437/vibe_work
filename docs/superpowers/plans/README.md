@@ -12,3 +12,4 @@
 - `2026-04-28-task-run-command.md`：Task 最小命令执行编排执行计划。
 - `2026-04-28-task-logs-snapshot.md`：Task 执行日志快照 API 执行计划。
 - `2026-04-28-user-facing-product-scope.md`：用户交互前后端产品范围执行计划。
+- `2026-04-28-web-workbench-foundation.md`：用户前端工作台基础壳执行计划。

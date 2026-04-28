@@ -104,6 +104,13 @@
    - 总结文档：`docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
    - 已更新 `vibe-work-agent` heartbeat automation prompt，明确不能只做 Runtime Agent、底层 sandbox 或后端 API。
    - 已更新 `AGENTS.md`、`README.md` 和 Coze 风格路线图，下一阶段优先进入 `apps/web` 用户前端工作台基础壳。
+18. 已落地 `apps/web` 用户前端工作台基础壳：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-web-workbench-foundation-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-web-workbench-foundation.md`
+   - 总结文档：`docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
+   - package：`apps/web`
+   - 能力：项目列表、项目创建、应用类型切换、自然语言需求输入、初始 task 创建、任务状态、命令运行入口、stdout/stderr/logs 面板、预览入口和部署入口。
+   - 验证：前端测试、前端构建、control-plane 测试、control-plane 构建、runtime-agent Go 测试均已通过；Vite `/api` proxy 已通过 HTTP smoke 创建 project 和 initial task。
 
 ### 最近一次主监督 Agent dry run
 
@@ -175,6 +182,60 @@ git push origin codex/coze-mvp-foundation
 ### 最近一次验证
 
 日期：2026-04-28
+
+本阶段验证 `apps/web` 用户前端工作台基础壳：
+
+```bash
+pnpm --filter @vibe-work/web test
+```
+
+结果：exit code 0，`Test Files 2 passed`、`Tests 2 passed`。
+
+```bash
+pnpm --filter @vibe-work/web build
+```
+
+结果：exit code 0，`tsc -p tsconfig.json && vite build` 成功。
+
+```bash
+pnpm --filter @vibe-work/control-plane test
+```
+
+结果：exit code 0，`tests 27`、`pass 27`、`fail 0`。
+
+```bash
+pnpm --filter @vibe-work/control-plane build
+```
+
+结果：exit code 0，`tsc -p tsconfig.json` 执行成功。
+
+```bash
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：exit code 0，输出 `ok vibe.work/runtime-agent (cached)`。
+
+本地页面验证：
+
+```bash
+CONTROL_PLANE_PORT=8337 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+pnpm --filter @vibe-work/web dev --host 127.0.0.1 --port 5173
+```
+
+Browser Use 的 IAB 后端本轮未暴露可连接实例；已使用 React Testing Library + jsdom 与 Vite `/api` proxy HTTP smoke 进行等价验证。HTTP smoke 通过 Vite proxy 创建 project 和 initial task，返回：
+
+```json
+{
+  "projectName": "前端主路径验证",
+  "taskTitle": "生成初始版本",
+  "projectsTotal": 1,
+  "tasksTotal": 1,
+  "proxyWorked": true
+}
+```
+
+本阶段未修改 runtime-agent 或 K8s sandbox 执行链路，因此不新增 Docker/K8s 级验证。
 
 本阶段验证用户交互前后端产品范围治理文档与自动化 prompt 更新：
 
@@ -269,13 +330,12 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 
 结果：等待 GC 后再次查询 sandbox 返回 404 / `SANDBOX_NOT_FOUND`；control-plane 日志记录 `scanned=1 expired=1 deleted=1 failed=0`。
 
-### 下一步（优先推进用户前端工作台）
+### 下一步（优先补齐工作区文件视图）
 
-1. 为 `apps/web` 用户前端工作台基础壳新增设计文档、执行 plan 和总结文档。
-2. 实现项目列表、项目创建表单、自然语言需求输入和项目工作台骨架。
-3. 前端接入已有 Project / Task / Task run / Task logs API，完成从页面创建项目到运行 task、查看日志的主路径。
-4. 启动本地前端页面并用 Browser Use 或等价方式验证页面主路径。
-5. 随后补充 Task 工作区文件快照 API，并在页面展示文件列表和文件内容。
+1. 增加 Task 工作区文件快照 API：按 task 读取绑定 sandbox 的文件列表和指定文件内容。
+2. 将文件视图接入 `apps/web`，让用户在页面查看 sandbox workspace。
+3. 增加 preview API 与页面预览入口的真实状态。
+4. 增加 deploy API 的本地占位执行记录。
 
 ## 二、重点约束
 
@@ -288,6 +348,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 ## 三、仓库关键路径
 
 - `apps/control-plane/`
+- `apps/web/`
 - `apps/runtime-agent/`
 - `deploy/k8s/`
 - `examples/demo.sh`
@@ -297,6 +358,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 - `docs/summaries/2026-04-28-task-run-command-summary.md`
 - `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
+- `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
 
 ## 四、建议接手动作（命令）

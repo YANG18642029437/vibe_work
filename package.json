@@ -8,6 +8,9 @@
     "dev:control-plane": "pnpm --filter @vibe-work/control-plane dev",
     "build:control-plane": "pnpm --filter @vibe-work/control-plane build",
     "start:control-plane": "pnpm --filter @vibe-work/control-plane start",
+    "dev:web": "pnpm --filter @vibe-work/web dev",
+    "build:web": "pnpm --filter @vibe-work/web build",
+    "test:web": "pnpm --filter @vibe-work/web test",
     "demo": "bash ./examples/demo.sh"
   }
 }

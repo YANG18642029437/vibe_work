@@ -1,0 +1,64 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+
+const project = {
+  projectId: "project_web",
+  name: "销售助手",
+  type: "web_app",
+  prompt: "创建一个销售线索跟进系统",
+  createdAt: "2026-04-28T09:00:00.000Z",
+  updatedAt: "2026-04-28T09:00:00.000Z"
+};
+
+const task = {
+  taskId: "task_initial",
+  projectId: "project_web",
+  title: "生成初始版本",
+  status: "pending",
+  prompt: "创建一个销售线索跟进系统",
+  planPath: null,
+  summaryPath: null,
+  sandboxId: null,
+  verificationStatus: "not_run",
+  commitHash: null,
+  createdAt: "2026-04-28T09:00:01.000Z",
+  updatedAt: "2026-04-28T09:00:01.000Z"
+};
+
+describe("web workbench", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("creates a project with an initial task from the page", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/projects" && init?.method === undefined) {
+        return new Response(JSON.stringify({ projects: [] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects" && init?.method === "POST") {
+        return new Response(JSON.stringify({ project }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/tasks" && init?.method === "POST") {
+        return new Response(JSON.stringify({ task }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
+        return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await userEvent.type(screen.getByLabelText("项目名称"), "销售助手");
+    await userEvent.type(screen.getByLabelText("自然语言需求"), "创建一个销售线索跟进系统");
+    await userEvent.click(screen.getByRole("button", { name: "创建项目" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "销售助手" })).toBeTruthy();
+      expect(screen.getByText("生成初始版本")).toBeTruthy();
+    });
+  });
+});

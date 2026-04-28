@@ -1,0 +1,64 @@
+export type ProjectType = "web_app" | "mobile_app" | "mini_app" | "agent" | "workflow" | "skill";
+
+export type TaskStatus = "pending" | "running" | "succeeded" | "failed";
+
+export type VerificationStatus = "not_run" | "passed" | "failed";
+
+export interface ProjectRecord {
+  projectId: string;
+  name: string;
+  type: ProjectType;
+  prompt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskRecord {
+  taskId: string;
+  projectId: string;
+  title: string;
+  status: TaskStatus;
+  prompt: string;
+  planPath: string | null;
+  summaryPath: string | null;
+  sandboxId: string | null;
+  verificationStatus: VerificationStatus;
+  commitHash: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProjectInput {
+  name: string;
+  type: ProjectType;
+  prompt: string;
+}
+
+export interface CreateProjectResult {
+  project: ProjectRecord;
+  task: TaskRecord;
+}
+
+export interface RunCommandResult {
+  task: TaskRecord;
+  sandbox: {
+    sandboxId: string;
+    created: boolean;
+  };
+  execution: {
+    command: string;
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+    durationMs: number;
+    truncated: boolean;
+  };
+}
+
+export interface TaskLogsResult {
+  task: TaskRecord;
+  sandbox: {
+    sandboxId: string;
+  };
+  logs: unknown;
+}

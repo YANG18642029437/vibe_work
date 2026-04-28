@@ -1,0 +1,61 @@
+import type { CreateProjectInput, CreateProjectResult, ProjectRecord, RunCommandResult, TaskLogsResult, TaskRecord } from "./types";
+
+const apiBase = import.meta.env.VITE_CONTROL_PLANE_BASE_URL ?? "/api";
+
+const apiUrl = (path: string): string => `${apiBase.replace(/\/$/, "")}${path}`;
+
+const requestJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const response = await fetch(apiUrl(path), {
+    ...init,
+    headers: {
+      ...(init?.body ? { "content-type": "application/json" } : {}),
+      ...init?.headers
+    }
+  });
+
+  const payload = (await response.json()) as T & { code?: string; message?: string };
+  if (!response.ok) {
+    throw new Error(payload.message ?? payload.code ?? `request failed: ${response.status}`);
+  }
+
+  return payload;
+};
+
+export const listProjects = async (): Promise<ProjectRecord[]> => {
+  const payload = await requestJson<{ projects: ProjectRecord[] }>("/projects");
+  return payload.projects;
+};
+
+export const listProjectTasks = async (projectId: string): Promise<TaskRecord[]> => {
+  const payload = await requestJson<{ tasks: TaskRecord[] }>(`/projects/${projectId}/tasks`);
+  return payload.tasks;
+};
+
+export const createProjectWithInitialTask = async (input: CreateProjectInput): Promise<CreateProjectResult> => {
+  const projectPayload = await requestJson<{ project: ProjectRecord }>("/projects", {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+
+  const taskPayload = await requestJson<{ task: TaskRecord }>(`/projects/${projectPayload.project.projectId}/tasks`, {
+    method: "POST",
+    body: JSON.stringify({
+      title: "生成初始版本",
+      prompt: input.prompt
+    })
+  });
+
+  return {
+    project: projectPayload.project,
+    task: taskPayload.task
+  };
+};
+
+export const runTaskCommand = async (taskId: string, command: string): Promise<RunCommandResult> =>
+  requestJson<RunCommandResult>(`/tasks/${taskId}/run-command`, {
+    method: "POST",
+    body: JSON.stringify({ command })
+  });
+
+export const readTaskLogs = async (taskId: string): Promise<TaskLogsResult> =>
+  requestJson<TaskLogsResult>(`/tasks/${taskId}/logs?limit=50`);
