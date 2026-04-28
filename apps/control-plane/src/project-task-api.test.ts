@@ -69,6 +69,157 @@ test("project and task APIs create and read ledger records", async () => {
   }
 });
 
+test("PATCH /tasks/:id updates execution metadata", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const createProject = await server.inject({
+      method: "POST",
+      url: "/projects",
+      payload: {
+        name: "网页应用实验",
+        type: "web_app",
+        prompt: "创建一个任务管理网页应用"
+      }
+    });
+    const project = createProject.json().project;
+    const createTask = await server.inject({
+      method: "POST",
+      url: `/projects/${project.projectId}/tasks`,
+      payload: {
+        title: "生成初始版本",
+        prompt: "按项目需求生成第一版实现"
+      }
+    });
+    const task = createTask.json().task;
+
+    const response = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        status: "running",
+        planPath: "docs/superpowers/plans/demo.md",
+        summaryPath: "docs/summaries/demo-summary.md",
+        sandboxId: "sandbox_123",
+        verificationStatus: "passed",
+        commitHash: "abc1234"
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const updated = response.json().task;
+    assert.equal(updated.taskId, task.taskId);
+    assert.equal(updated.status, "running");
+    assert.equal(updated.planPath, "docs/superpowers/plans/demo.md");
+    assert.equal(updated.summaryPath, "docs/summaries/demo-summary.md");
+    assert.equal(updated.sandboxId, "sandbox_123");
+    assert.equal(updated.verificationStatus, "passed");
+    assert.equal(updated.commitHash, "abc1234");
+    assert.notEqual(updated.updatedAt, task.updatedAt);
+  } finally {
+    await server.close();
+  }
+});
+
+test("PATCH /tasks/:id rejects invalid status", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const createProject = await server.inject({
+      method: "POST",
+      url: "/projects",
+      payload: {
+        name: "网页应用实验",
+        type: "web_app",
+        prompt: "创建一个任务管理网页应用"
+      }
+    });
+    const project = createProject.json().project;
+    const createTask = await server.inject({
+      method: "POST",
+      url: `/projects/${project.projectId}/tasks`,
+      payload: {
+        title: "生成初始版本",
+        prompt: "按项目需求生成第一版实现"
+      }
+    });
+    const task = createTask.json().task;
+
+    const response = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        status: "paused"
+      }
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "INVALID_REQUEST");
+  } finally {
+    await server.close();
+  }
+});
+
+test("PATCH /tasks/:id rejects empty payload", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const createProject = await server.inject({
+      method: "POST",
+      url: "/projects",
+      payload: {
+        name: "网页应用实验",
+        type: "web_app",
+        prompt: "创建一个任务管理网页应用"
+      }
+    });
+    const project = createProject.json().project;
+    const createTask = await server.inject({
+      method: "POST",
+      url: `/projects/${project.projectId}/tasks`,
+      payload: {
+        title: "生成初始版本",
+        prompt: "按项目需求生成第一版实现"
+      }
+    });
+    const task = createTask.json().task;
+
+    const response = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {}
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "INVALID_REQUEST");
+  } finally {
+    await server.close();
+  }
+});
+
+test("PATCH /tasks/:id returns TASK_NOT_FOUND for missing task", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const response = await server.inject({
+      method: "PATCH",
+      url: "/tasks/task_missing",
+      payload: {
+        status: "running"
+      }
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.json().error.code, "TASK_NOT_FOUND");
+  } finally {
+    await server.close();
+  }
+});
+
 test("project API rejects invalid project type", async () => {
   const server = buildServer(testConfig);
   await server.ready();

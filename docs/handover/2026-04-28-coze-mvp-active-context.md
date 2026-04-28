@@ -75,6 +75,13 @@
    - 总结文档：`docs/summaries/2026-04-28-project-task-ledger-summary.md`
    - API：`POST /projects`、`GET /projects`、`GET /projects/:id`、`POST /projects/:id/tasks`、`GET /projects/:id/tasks`、`GET /tasks/:id`
    - 测试：control-plane 当前 `tests 11 / pass 11`。
+14. 已为 `control-plane` 增加 Task 执行元数据 API：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-execution-metadata-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-execution-metadata.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-execution-metadata-summary.md`
+   - API：`PATCH /tasks/:id`
+   - 可更新字段：`status`、`planPath`、`summaryPath`、`sandboxId`、`verificationStatus`、`commitHash`
+   - 测试：control-plane 当前 `tests 17 / pass 17`。
 
 ### 最近一次主监督 Agent dry run
 
@@ -142,13 +149,13 @@ git push origin codex/coze-mvp-foundation
 
 日期：2026-04-28
 
-本阶段验证 `control-plane` TTL GC：
+本阶段验证 `control-plane` Task 执行元数据 API：
 
 ```bash
 pnpm --filter @vibe-work/control-plane test
 ```
 
-结果：exit code 0，`tests 5`、`pass 5`、`fail 0`。
+结果：exit code 0，`tests 17`、`pass 17`、`fail 0`。
 
 ```bash
 pnpm --filter @vibe-work/control-plane build
@@ -162,6 +169,8 @@ PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
 ```
 
 结果：exit code 0，输出 `ok vibe.work/runtime-agent (cached)`。
+
+说明：本阶段只更新 Project / Task 账本元数据，不触碰 sandbox 创建、runtime-agent 调用、Docker 镜像或 K8s 清理链路，因此没有新增 Docker/K8s 级验证；最近一次完整 sandbox 链路验证仍为下方 TTL GC K8s smoke test。
 
 ```bash
 cd apps/runtime-agent
@@ -189,7 +198,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 
 ### 下一步（可选增强，不影响当前闭环）
 
-1. 增加任务执行编排：task 绑定 sandbox、plan、执行日志、验证结果、summary 和 commit hash。
+1. 增加任务执行编排：task 创建后自动绑定 sandbox、执行最小命令、读取日志，并回写 verification、summary 和 commit hash。
 2. 增加持久化 sandbox / project / task 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
 3. 补充 control-plane 最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
 4. 增加 namespace 中历史 sandbox 的 label/annotation 扫描，清理 control-plane 重启后遗留的 sandbox。

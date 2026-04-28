@@ -8,3 +8,4 @@
 - `2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
 - `2026-04-28-control-plane-ttl-gc.md`：control-plane sandbox TTL 自动 GC 执行计划。
 - `2026-04-28-project-task-ledger.md`：Project / Task 账本 API 执行计划。
+- `2026-04-28-task-execution-metadata.md`：Task 执行元数据 API 执行计划。

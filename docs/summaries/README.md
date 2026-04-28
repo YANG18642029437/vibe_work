@@ -9,3 +9,4 @@
 - `2026-04-28-coze-style-roadmap-summary.md`：Coze Code 首页观察和 Coze 风格最终目标路线图总结。
 - `2026-04-28-control-plane-ttl-gc-summary.md`：control-plane sandbox TTL 自动 GC 完成总结。
 - `2026-04-28-project-task-ledger-summary.md`：Project / Task 账本 API 完成总结。
+- `2026-04-28-task-execution-metadata-summary.md`：Task 执行元数据 API 完成总结。

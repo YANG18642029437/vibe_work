@@ -5,7 +5,7 @@ import { SandboxGarbageCollector } from "./gc.js";
 import { K8sSandboxManager } from "./k8s.js";
 import { ProjectTaskStore } from "./project-task-store.js";
 import { SandboxStore } from "./sandbox-store.js";
-import type { ProjectType } from "./types.js";
+import type { ProjectType, TaskStatus, VerificationStatus } from "./types.js";
 
 interface CreateSandboxRequest {
   image?: string;
@@ -33,7 +33,19 @@ interface CreateTaskRequest {
   prompt?: string;
 }
 
+interface UpdateTaskRequest {
+  status?: unknown;
+  planPath?: unknown;
+  summaryPath?: unknown;
+  sandboxId?: unknown;
+  verificationStatus?: unknown;
+  commitHash?: unknown;
+}
+
 const projectTypes = new Set<ProjectType>(["web_app", "mobile_app", "mini_app", "agent", "workflow", "skill"]);
+const taskStatuses = new Set<TaskStatus>(["pending", "running", "succeeded", "failed"]);
+const verificationStatuses = new Set<VerificationStatus>(["not_run", "passed", "failed"]);
+const taskUpdateFields = ["status", "planPath", "summaryPath", "sandboxId", "verificationStatus", "commitHash"] as const;
 
 const parseQueryPath = (query: unknown): string => {
   if (!query || typeof query !== "object") {
@@ -59,6 +71,21 @@ const parseOptionalLimit = (query: unknown): number | undefined => {
 const parseProjectType = (value: unknown): ProjectType => {
   ensure(typeof value === "string" && projectTypes.has(value as ProjectType), "INVALID_REQUEST", "type must be one of web_app, mobile_app, mini_app, agent, workflow, skill", 400);
   return value as ProjectType;
+};
+
+const parseTaskStatus = (value: unknown): TaskStatus => {
+  ensure(typeof value === "string" && taskStatuses.has(value as TaskStatus), "INVALID_REQUEST", "status must be one of pending, running, succeeded, failed", 400);
+  return value as TaskStatus;
+};
+
+const parseVerificationStatus = (value: unknown): VerificationStatus => {
+  ensure(typeof value === "string" && verificationStatuses.has(value as VerificationStatus), "INVALID_REQUEST", "verificationStatus must be one of not_run, passed, failed", 400);
+  return value as VerificationStatus;
+};
+
+const parseNullableString = (value: unknown, fieldName: string): string | null => {
+  ensure(value === null || typeof value === "string", "INVALID_REQUEST", `${fieldName} must be a string or null`, 400);
+  return value as string | null;
 };
 
 export const buildServer = (config: AppConfig): FastifyInstance => {
@@ -156,6 +183,41 @@ export const buildServer = (config: AppConfig): FastifyInstance => {
       throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
     }
     return { task };
+  });
+
+  server.patch("/tasks/:id", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const payload = (request.body ?? {}) as UpdateTaskRequest;
+    ensure(
+      taskUpdateFields.some((field) => Object.prototype.hasOwnProperty.call(payload, field)),
+      "INVALID_REQUEST",
+      "at least one task execution metadata field is required",
+      400
+    );
+
+    const update: Parameters<ProjectTaskStore["updateTask"]>[1] = {};
+    if (Object.prototype.hasOwnProperty.call(payload, "status")) {
+      update.status = parseTaskStatus(payload.status);
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "planPath")) {
+      update.planPath = parseNullableString(payload.planPath, "planPath");
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "summaryPath")) {
+      update.summaryPath = parseNullableString(payload.summaryPath, "summaryPath");
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "sandboxId")) {
+      update.sandboxId = parseNullableString(payload.sandboxId, "sandboxId");
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "verificationStatus")) {
+      update.verificationStatus = parseVerificationStatus(payload.verificationStatus);
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "commitHash")) {
+      update.commitHash = parseNullableString(payload.commitHash, "commitHash");
+    }
+
+    return {
+      task: projectTaskStore.updateTask(taskId, update)
+    };
   });
 
   server.addHook("onReady", async () => {

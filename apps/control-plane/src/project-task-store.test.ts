@@ -45,6 +45,50 @@ test("ProjectTaskStore creates tasks for a project", () => {
   assert.deepEqual(store.listTasksByProject(project.projectId), [task]);
 });
 
+test("ProjectTaskStore updateTask updates execution metadata", () => {
+  const store = new ProjectTaskStore();
+  const project = store.createProject({
+    name: "网页应用实验",
+    type: "web_app",
+    prompt: "创建一个任务管理网页应用"
+  });
+  const task = store.createTask(project.projectId, {
+    title: "生成初始版本",
+    prompt: "按项目需求生成第一版实现"
+  });
+
+  const updated = store.updateTask(task.taskId, {
+    status: "running",
+    planPath: "docs/superpowers/plans/demo.md",
+    summaryPath: "docs/summaries/demo-summary.md",
+    sandboxId: "sandbox_123",
+    verificationStatus: "passed",
+    commitHash: "abc1234"
+  });
+
+  assert.equal(updated.taskId, task.taskId);
+  assert.equal(updated.status, "running");
+  assert.equal(updated.planPath, "docs/superpowers/plans/demo.md");
+  assert.equal(updated.summaryPath, "docs/summaries/demo-summary.md");
+  assert.equal(updated.sandboxId, "sandbox_123");
+  assert.equal(updated.verificationStatus, "passed");
+  assert.equal(updated.commitHash, "abc1234");
+  assert.notEqual(updated.updatedAt, task.updatedAt);
+  assert.equal(store.getTask(task.taskId), updated);
+});
+
+test("ProjectTaskStore updateTask rejects missing task", () => {
+  const store = new ProjectTaskStore();
+
+  assert.throws(
+    () =>
+      store.updateTask("task_missing", {
+        status: "running"
+      }),
+    (error) => error instanceof AppError && error.code === "TASK_NOT_FOUND"
+  );
+});
+
 test("ProjectTaskStore rejects task creation for missing project", () => {
   const store = new ProjectTaskStore();
 
