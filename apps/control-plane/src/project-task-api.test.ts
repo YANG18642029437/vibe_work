@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AppConfig } from "./config.js";
 import { buildServer } from "./server.js";
+import { SandboxStore } from "./sandbox-store.js";
+import type { SandboxRecord } from "./types.js";
 
 const testConfig: AppConfig = {
   host: "127.0.0.1",
@@ -15,6 +17,41 @@ const testConfig: AppConfig = {
   maxLogsLimit: 20,
   defaultTTLSeconds: 60,
   sandboxGcIntervalMs: 0
+};
+
+const createFakeSandboxRecord = (sandboxId = "sandbox_fake"): SandboxRecord => ({
+  sandboxId,
+  podName: `pod-${sandboxId}`,
+  serviceName: `svc-${sandboxId}`,
+  namespace: "vibe-work-test",
+  image: "runtime:local",
+  createdAt: new Date().toISOString(),
+  ttlSeconds: 60
+});
+
+const createProjectAndTask = async (server: ReturnType<typeof buildServer>) => {
+  const createProject = await server.inject({
+    method: "POST",
+    url: "/projects",
+    payload: {
+      name: "网页应用实验",
+      type: "web_app",
+      prompt: "创建一个任务管理网页应用"
+    }
+  });
+  const project = createProject.json().project;
+  const createTask = await server.inject({
+    method: "POST",
+    url: `/projects/${project.projectId}/tasks`,
+    payload: {
+      title: "生成初始版本",
+      prompt: "按项目需求生成第一版实现"
+    }
+  });
+  return {
+    project,
+    task: createTask.json().task
+  };
 };
 
 test("project and task APIs create and read ledger records", async () => {
@@ -64,6 +101,231 @@ test("project and task APIs create and read ledger records", async () => {
     const readTask = await server.inject({ method: "GET", url: `/tasks/${createdTask.taskId}` });
     assert.equal(readTask.statusCode, 200);
     assert.equal(readTask.json().task.taskId, createdTask.taskId);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/run-command creates sandbox and marks task succeeded", async () => {
+  const calls: string[] = [];
+  const fakeManager = {
+    async createSandbox() {
+      calls.push("createSandbox");
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        exitCode: 0,
+        stdout: "hello-from-task",
+        stderr: "",
+        durationMs: 3,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/run-command`,
+      payload: {
+        command: "printf hello-from-task",
+        image: "runtime:local",
+        ttlSeconds: 60,
+        timeoutMs: 1000
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.status, "succeeded");
+    assert.equal(body.task.verificationStatus, "passed");
+    assert.equal(body.task.sandboxId, "sandbox_fake");
+    assert.equal(body.sandbox.sandboxId, "sandbox_fake");
+    assert.equal(body.sandbox.created, true);
+    assert.equal(body.execution.command, "printf hello-from-task");
+    assert.equal(body.execution.stdout, "hello-from-task");
+    assert.deepEqual(calls, ["createSandbox", "POST /exec"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/run-command marks task failed when command exits non-zero", async () => {
+  const fakeManager = {
+    async createSandbox() {
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime() {
+      return {
+        exitCode: 2,
+        stdout: "",
+        stderr: "boom",
+        durationMs: 5,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/run-command`,
+      payload: {
+        command: "exit 2"
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.status, "failed");
+    assert.equal(body.task.verificationStatus, "failed");
+    assert.equal(body.execution.exitCode, 2);
+    assert.equal(body.execution.stderr, "boom");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/run-command reuses existing sandbox", async () => {
+  const calls: string[] = [];
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_existing"));
+  const fakeManager = {
+    async createSandbox() {
+      calls.push("createSandbox");
+      return createFakeSandboxRecord();
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        exitCode: 0,
+        stdout: "reused",
+        stderr: "",
+        durationMs: 2,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxStore, sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/run-command`,
+      payload: {
+        sandboxId: "sandbox_existing",
+        command: "printf reused"
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.status, "succeeded");
+    assert.equal(body.task.sandboxId, "sandbox_existing");
+    assert.equal(body.sandbox.created, false);
+    assert.equal(body.execution.stdout, "reused");
+    assert.deepEqual(calls, ["POST /exec"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/run-command rejects missing command", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/run-command`,
+      payload: {}
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "INVALID_REQUEST");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/run-command returns TASK_NOT_FOUND for missing task", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const response = await server.inject({
+      method: "POST",
+      url: "/tasks/task_missing/run-command",
+      payload: {
+        command: "printf hello"
+      }
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.json().error.code, "TASK_NOT_FOUND");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/run-command returns SANDBOX_NOT_FOUND for missing sandbox", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/run-command`,
+      payload: {
+        sandboxId: "sandbox_missing",
+        command: "printf hello"
+      }
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.json().error.code, "SANDBOX_NOT_FOUND");
   } finally {
     await server.close();
   }

@@ -4,8 +4,22 @@ import { AppError, asAppError, ensure } from "./errors.js";
 import { SandboxGarbageCollector } from "./gc.js";
 import { K8sSandboxManager } from "./k8s.js";
 import { ProjectTaskStore } from "./project-task-store.js";
+import type { RuntimeRequestOptions } from "./runtime-client.js";
 import { SandboxStore } from "./sandbox-store.js";
-import type { ProjectType, TaskStatus, VerificationStatus } from "./types.js";
+import type { ProjectType, SandboxRecord, SandboxStatus, TaskStatus, VerificationStatus } from "./types.js";
+
+interface SandboxManager {
+  createSandbox(image?: string, ttlSeconds?: number): Promise<SandboxRecord>;
+  readSandboxStatus(record: SandboxRecord): Promise<SandboxStatus>;
+  callRuntime<T>(record: SandboxRecord, path: string, options: RuntimeRequestOptions): Promise<T>;
+  deleteSandbox(record: SandboxRecord): Promise<void>;
+}
+
+interface ServerDependencies {
+  sandboxStore?: SandboxStore;
+  projectTaskStore?: ProjectTaskStore;
+  sandboxManager?: SandboxManager;
+}
 
 interface CreateSandboxRequest {
   image?: string;
@@ -40,6 +54,22 @@ interface UpdateTaskRequest {
   sandboxId?: unknown;
   verificationStatus?: unknown;
   commitHash?: unknown;
+}
+
+interface RunTaskCommandRequest {
+  sandboxId?: unknown;
+  command?: unknown;
+  image?: unknown;
+  ttlSeconds?: unknown;
+  timeoutMs?: unknown;
+}
+
+interface RuntimeExecResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  durationMs: number;
+  truncated: boolean;
 }
 
 const projectTypes = new Set<ProjectType>(["web_app", "mobile_app", "mini_app", "agent", "workflow", "skill"]);
@@ -88,14 +118,24 @@ const parseNullableString = (value: unknown, fieldName: string): string | null =
   return value as string | null;
 };
 
-export const buildServer = (config: AppConfig): FastifyInstance => {
+const parseNonEmptyString = (value: unknown, fieldName: string): string => {
+  ensure(typeof value === "string" && value.length > 0, "INVALID_REQUEST", `${fieldName} must be a non-empty string`, 400);
+  return value as string;
+};
+
+const parsePositiveInteger = (value: unknown, fieldName: string): number => {
+  ensure(Number.isInteger(value) && (value as number) > 0, "INVALID_REQUEST", `${fieldName} must be a positive integer`, 400);
+  return value as number;
+};
+
+export const buildServer = (config: AppConfig, dependencies: ServerDependencies = {}): FastifyInstance => {
   const server = Fastify({
     logger: true
   });
 
-  const sandboxStore = new SandboxStore();
-  const projectTaskStore = new ProjectTaskStore();
-  const sandboxManager = new K8sSandboxManager(config);
+  const sandboxStore = dependencies.sandboxStore ?? new SandboxStore();
+  const projectTaskStore = dependencies.projectTaskStore ?? new ProjectTaskStore();
+  const sandboxManager = dependencies.sandboxManager ?? new K8sSandboxManager(config);
   const sandboxGc = new SandboxGarbageCollector({
     intervalMs: config.sandboxGcIntervalMs,
     store: sandboxStore,
@@ -218,6 +258,76 @@ export const buildServer = (config: AppConfig): FastifyInstance => {
     return {
       task: projectTaskStore.updateTask(taskId, update)
     };
+  });
+
+  server.post("/tasks/:id/run-command", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
+    }
+
+    const payload = (request.body ?? {}) as RunTaskCommandRequest;
+    const command = parseNonEmptyString(payload.command, "command");
+    const timeoutMs = payload.timeoutMs === undefined ? config.defaultExecTimeoutMs : parsePositiveInteger(payload.timeoutMs, "timeoutMs");
+    const image = payload.image === undefined ? undefined : parseNonEmptyString(payload.image, "image");
+    const ttlSeconds = payload.ttlSeconds === undefined ? undefined : parsePositiveInteger(payload.ttlSeconds, "ttlSeconds");
+    const requestedSandboxId = payload.sandboxId === undefined ? undefined : parseNonEmptyString(payload.sandboxId, "sandboxId");
+
+    let record: SandboxRecord | undefined;
+    let createdSandbox = false;
+
+    try {
+      if (requestedSandboxId !== undefined) {
+        record = resolveSandboxRecord(requestedSandboxId);
+      } else {
+        record = await sandboxManager.createSandbox(image, ttlSeconds);
+        sandboxStore.save(record);
+        createdSandbox = true;
+      }
+
+      projectTaskStore.updateTask(task.taskId, {
+        status: "running",
+        sandboxId: record.sandboxId,
+        verificationStatus: "not_run"
+      });
+
+      const execution = await sandboxManager.callRuntime<RuntimeExecResult>(record, "/exec", {
+        method: "POST",
+        timeoutMs,
+        body: {
+          command,
+          timeoutMs
+        }
+      });
+      const succeeded = execution.exitCode === 0;
+      const updatedTask = projectTaskStore.updateTask(task.taskId, {
+        status: succeeded ? "succeeded" : "failed",
+        verificationStatus: succeeded ? "passed" : "failed",
+        sandboxId: record.sandboxId
+      });
+
+      return {
+        task: updatedTask,
+        sandbox: {
+          sandboxId: record.sandboxId,
+          created: createdSandbox
+        },
+        execution: {
+          command,
+          ...execution
+        }
+      };
+    } catch (error) {
+      if (!(error instanceof AppError && error.code === "SANDBOX_NOT_FOUND")) {
+        projectTaskStore.updateTask(task.taskId, {
+          status: "failed",
+          sandboxId: record?.sandboxId ?? task.sandboxId,
+          verificationStatus: "failed"
+        });
+      }
+      throw error;
+    }
   });
 
   server.addHook("onReady", async () => {

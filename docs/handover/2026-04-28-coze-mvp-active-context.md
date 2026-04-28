@@ -82,6 +82,14 @@
    - API：`PATCH /tasks/:id`
    - 可更新字段：`status`、`planPath`、`summaryPath`、`sandboxId`、`verificationStatus`、`commitHash`
    - 测试：control-plane 当前 `tests 17 / pass 17`。
+15. 已为 `control-plane` 增加 Task 最小命令执行编排：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-run-command-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-run-command.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-run-command-summary.md`
+   - API：`POST /tasks/:id/run-command`
+   - 关键能力：创建或复用 sandbox，调用 runtime-agent `/exec`，按 `exitCode` 回写 task `status` 和 `verificationStatus`。
+   - 测试：control-plane 当前 `tests 23 / pass 23`。
+   - K8s smoke：已通过真实 runtime-agent 镜像执行 `printf hello-from-task` 并删除 sandbox。
 
 ### 最近一次主监督 Agent dry run
 
@@ -149,13 +157,13 @@ git push origin codex/coze-mvp-foundation
 
 日期：2026-04-28
 
-本阶段验证 `control-plane` Task 执行元数据 API：
+本阶段验证 `control-plane` Task 最小命令执行编排：
 
 ```bash
 pnpm --filter @vibe-work/control-plane test
 ```
 
-结果：exit code 0，`tests 17`、`pass 17`、`fail 0`。
+结果：exit code 0，`tests 23`、`pass 23`、`fail 0`。
 
 ```bash
 pnpm --filter @vibe-work/control-plane build
@@ -170,14 +178,31 @@ PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
 
 结果：exit code 0，输出 `ok vibe.work/runtime-agent (cached)`。
 
-说明：本阶段只更新 Project / Task 账本元数据，不触碰 sandbox 创建、runtime-agent 调用、Docker 镜像或 K8s 清理链路，因此没有新增 Docker/K8s 级验证；最近一次完整 sandbox 链路验证仍为下方 TTL GC K8s smoke test。
-
 ```bash
 cd apps/runtime-agent
 docker build -t vibe-work-runtime-agent:local .
 ```
 
 结果：exit code 0，镜像 `vibe-work-runtime-agent:local` 构建成功。
+
+Task run-command K8s smoke test：
+
+```bash
+CONTROL_PLANE_PORT=8337 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+```
+
+随后通过 HTTP 创建 project、task，并调用 `POST /tasks/:id/run-command`：
+
+```json
+{
+  "image": "vibe-work-runtime-agent:local",
+  "ttlSeconds": 120,
+  "timeoutMs": 5000,
+  "command": "printf hello-from-task"
+}
+```
+
+结果：exit code 0，返回 `task.status=succeeded`、`verificationStatus=passed`、`execution.stdout=hello-from-task`、`execution.exitCode=0`；生成 sandbox `27d9f39b`，随后 `DELETE /sandboxes/27d9f39b` 返回 `deleted=true`。
 
 ```bash
 CONTROL_PLANE_URL=http://127.0.0.1:8337 RUNTIME_IMAGE=vibe-work-runtime-agent:local pnpm demo
@@ -198,7 +223,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 
 ### 下一步（可选增强，不影响当前闭环）
 
-1. 增加任务执行编排：task 创建后自动绑定 sandbox、执行最小命令、读取日志，并回写 verification、summary 和 commit hash。
+1. 增加任务执行日志快照 API：按 task 读取其绑定 sandbox 的 runtime-agent logs 和最近执行结果。
 2. 增加持久化 sandbox / project / task 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
 3. 补充 control-plane 最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
 4. 增加 namespace 中历史 sandbox 的 label/annotation 扫描，清理 control-plane 重启后遗留的 sandbox。
@@ -220,6 +245,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 - `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`
 - `docs/summaries/2026-04-28-project-task-ledger-summary.md`
+- `docs/summaries/2026-04-28-task-run-command-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
 
 ## 四、建议接手动作（命令）
