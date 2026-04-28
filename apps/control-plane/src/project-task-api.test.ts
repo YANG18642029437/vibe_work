@@ -738,7 +738,12 @@ test("POST /tasks/:id/deploy creates deployment record for bound sandbox", async
       method: "PATCH",
       url: `/tasks/${task.taskId}`,
       payload: {
-        sandboxId: "sandbox_deploy"
+        sandboxId: "sandbox_deploy",
+        status: "succeeded",
+        verificationStatus: "passed",
+        planPath: "docs/superpowers/plans/deploy-audit-plan.md",
+        summaryPath: "docs/summaries/deploy-audit-summary.md",
+        commitHash: "commit_for_deploy_audit"
       }
     });
     assert.equal(updateTask.statusCode, 200);
@@ -761,6 +766,11 @@ test("POST /tasks/:id/deploy creates deployment record for bound sandbox", async
     assert.equal(body.deployment.message, "deployment placeholder completed");
     assert.equal(Array.isArray(body.deployment.logs), true);
     assert.equal(body.deployment.logs.length > 0, true);
+    assert.equal(body.deployment.taskSnapshot.taskStatus, "succeeded");
+    assert.equal(body.deployment.taskSnapshot.verificationStatus, "passed");
+    assert.equal(body.deployment.taskSnapshot.planPath, "docs/superpowers/plans/deploy-audit-plan.md");
+    assert.equal(body.deployment.taskSnapshot.summaryPath, "docs/summaries/deploy-audit-summary.md");
+    assert.equal(body.deployment.taskSnapshot.commitHash, "commit_for_deploy_audit");
   } finally {
     await server.close();
   }
@@ -846,7 +856,12 @@ test("GET /tasks/:id/deployments returns deployment history ordered by latest fi
       method: "PATCH",
       url: `/tasks/${task.taskId}`,
       payload: {
-        sandboxId: "sandbox_deploy_history"
+        sandboxId: "sandbox_deploy_history",
+        status: "running",
+        verificationStatus: "not_run",
+        planPath: "docs/superpowers/plans/deploy-history-first.md",
+        summaryPath: null,
+        commitHash: "commit_deploy_history_first"
       }
     });
     assert.equal(updateTask.statusCode, 200);
@@ -857,6 +872,19 @@ test("GET /tasks/:id/deployments returns deployment history ordered by latest fi
     });
     assert.equal(firstDeployment.statusCode, 200);
     const firstId = firstDeployment.json().deployment.deploymentId;
+
+    const updateTaskSecond = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        status: "succeeded",
+        verificationStatus: "passed",
+        planPath: "docs/superpowers/plans/deploy-history-second.md",
+        summaryPath: "docs/summaries/deploy-history-second-summary.md",
+        commitHash: "commit_deploy_history_second"
+      }
+    });
+    assert.equal(updateTaskSecond.statusCode, 200);
 
     const secondDeployment = await server.inject({
       method: "POST",
@@ -876,6 +904,10 @@ test("GET /tasks/:id/deployments returns deployment history ordered by latest fi
     assert.equal(historyBody.deployments.length, 2);
     assert.equal(historyBody.deployments[0].deploymentId, secondId);
     assert.equal(historyBody.deployments[1].deploymentId, firstId);
+    assert.equal(historyBody.deployments[0].taskSnapshot.commitHash, "commit_deploy_history_second");
+    assert.equal(historyBody.deployments[0].taskSnapshot.planPath, "docs/superpowers/plans/deploy-history-second.md");
+    assert.equal(historyBody.deployments[1].taskSnapshot.commitHash, "commit_deploy_history_first");
+    assert.equal(historyBody.deployments[1].taskSnapshot.planPath, "docs/superpowers/plans/deploy-history-first.md");
   } finally {
     await server.close();
   }

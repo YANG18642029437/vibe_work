@@ -16,5 +16,6 @@
 - `2026-04-28-task-html-preview-summary.md`：Task HTML 预览入口完成总结。
 - `2026-04-28-task-deploy-placeholder-summary.md`：Task 部署入口占位执行记录完成总结。
 - `2026-04-28-task-deploy-history-summary.md`：Task 部署历史列表完成总结。
+- `2026-04-28-task-deploy-audit-summary.md`：Task 部署审计快照完成总结。
 - `2026-04-28-user-facing-product-scope-summary.md`：用户交互前后端产品范围治理总结。
 - `2026-04-28-web-workbench-foundation-summary.md`：用户前端工作台基础壳完成总结。

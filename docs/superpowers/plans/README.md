@@ -17,3 +17,4 @@
 - `2026-04-28-task-html-preview.md`：Task HTML 预览入口执行计划。
 - `2026-04-28-task-deploy-placeholder.md`：Task 部署入口占位执行记录执行计划。
 - `2026-04-28-task-deploy-history.md`：Task 部署历史列表执行计划。
+- `2026-04-28-task-deploy-audit.md`：Task 部署审计快照执行计划。

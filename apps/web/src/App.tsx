@@ -55,6 +55,8 @@ const formatLogs = (logs: unknown): string => {
   return JSON.stringify(logs, null, 2);
 };
 
+const formatNullableText = (value: string | null): string => value ?? "未设置";
+
 export default function App() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProject, setSelectedProject] = useState<ProjectRecord | null>(null);
@@ -463,6 +465,16 @@ export default function App() {
               </div>
               <p>{latestDeployment.message}</p>
               <pre className="deploy-logs">{latestDeployment.logs.join("\n")}</pre>
+              <div className="deploy-audit">
+                <div className="terminal-title">交付快照</div>
+                <div className="deploy-audit-grid">
+                  <p>task: {statusLabels[latestDeployment.taskSnapshot.taskStatus]}</p>
+                  <p>verify: {verificationLabels[latestDeployment.taskSnapshot.verificationStatus]}</p>
+                  <p>commit: {formatNullableText(latestDeployment.taskSnapshot.commitHash)}</p>
+                  <p>plan: {formatNullableText(latestDeployment.taskSnapshot.planPath)}</p>
+                  <p>summary: {formatNullableText(latestDeployment.taskSnapshot.summaryPath)}</p>
+                </div>
+              </div>
             </div>
           ) : (
             <p className="empty-state">{deployBusy ? "部署中..." : "暂无部署记录"}</p>
@@ -481,6 +493,7 @@ export default function App() {
                     </div>
                     <p>{record.createdAt}</p>
                     <p>{record.target}</p>
+                    <p>commit: {formatNullableText(record.taskSnapshot.commitHash)}</p>
                   </article>
                 ))}
               </div>

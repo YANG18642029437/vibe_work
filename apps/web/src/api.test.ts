@@ -163,6 +163,13 @@ describe("control-plane api client", () => {
               message: "deployment placeholder completed",
               logs: ["publish placeholder release"],
               previewPath: "index.html",
+              taskSnapshot: {
+                taskStatus: "succeeded",
+                verificationStatus: "passed",
+                planPath: "docs/superpowers/plans/demo-plan.md",
+                summaryPath: "docs/summaries/demo-summary.md",
+                commitHash: "commit_from_deploy_api"
+              },
               createdAt: "2026-04-28T11:30:00.000Z",
               updatedAt: "2026-04-28T11:30:00.000Z"
             }
@@ -184,6 +191,13 @@ describe("control-plane api client", () => {
               message: "deployment placeholder completed",
               logs: ["publish placeholder release"],
               previewPath: "index.html",
+              taskSnapshot: {
+                taskStatus: "succeeded",
+                verificationStatus: "passed",
+                planPath: "docs/superpowers/plans/demo-plan.md",
+                summaryPath: "docs/summaries/demo-summary.md",
+                commitHash: "commit_from_deploy_api"
+              },
               createdAt: "2026-04-28T11:30:00.000Z",
               updatedAt: "2026-04-28T11:30:00.000Z"
             }
@@ -205,6 +219,13 @@ describe("control-plane api client", () => {
                 message: "deployment placeholder completed",
                 logs: ["publish placeholder release"],
                 previewPath: "index.html",
+                taskSnapshot: {
+                  taskStatus: "succeeded",
+                  verificationStatus: "passed",
+                  planPath: "docs/superpowers/plans/demo-plan.md",
+                  summaryPath: "docs/summaries/demo-summary.md",
+                  commitHash: "commit_from_deploy_api_2"
+                },
                 createdAt: "2026-04-28T11:40:00.000Z",
                 updatedAt: "2026-04-28T11:40:00.000Z"
               },
@@ -217,6 +238,13 @@ describe("control-plane api client", () => {
                 message: "deployment placeholder completed",
                 logs: ["snapshot workspace metadata"],
                 previewPath: "index.html",
+                taskSnapshot: {
+                  taskStatus: "running",
+                  verificationStatus: "not_run",
+                  planPath: "docs/superpowers/plans/demo-plan-1.md",
+                  summaryPath: null,
+                  commitHash: "commit_from_deploy_api_1"
+                },
                 createdAt: "2026-04-28T11:30:00.000Z",
                 updatedAt: "2026-04-28T11:30:00.000Z"
               }
@@ -236,9 +264,11 @@ describe("control-plane api client", () => {
     const history = await readTaskDeploymentHistory("task_initial");
 
     expect(created.deployment.deploymentId).toBe("deploy_1");
+    expect(created.deployment.taskSnapshot.commitHash).toBe("commit_from_deploy_api");
     expect(latest.deployment.status).toBe("ready");
     expect(history.deployments).toHaveLength(2);
     expect(history.deployments[0].deploymentId).toBe("deploy_2");
+    expect(history.deployments[0].taskSnapshot.commitHash).toBe("commit_from_deploy_api_2");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

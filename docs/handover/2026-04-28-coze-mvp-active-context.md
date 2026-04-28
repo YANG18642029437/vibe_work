@@ -139,6 +139,13 @@
    - control-plane API：`GET /tasks/:id/deployments`（新增）、`GET /tasks/:id/deployments/latest`（兼容）。
    - web 能力：部署面板新增“部署历史（N）”，支持 task 切换自动刷新与部署后自动刷新。
    - 验证：control-plane 测试 `41/41` 通过，web 测试 `6/6` 通过，构建通过，Docker/K8s smoke 已验证 deploy 两次后历史顺序正确且 latest 匹配。
+23. 已完成 Task 部署审计快照：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-task-deploy-audit-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-deploy-audit.md`
+   - 总结文档：`docs/summaries/2026-04-28-task-deploy-audit-summary.md`
+   - control-plane API：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`、`GET /tasks/:id/deployments` 均已附带 `taskSnapshot`。
+   - web 能力：部署面板新增“交付快照”，展示 task status / verification / commit / plan / summary；部署历史同步展示 commit。
+   - 验证：control-plane 测试 `41/41` 通过，web 测试 `6/6` 通过，构建通过，Docker/K8s smoke 已验证 snapshot 字段匹配并完成 sandbox 清理。
 
 ### 最近一次主监督 Agent dry run
 
@@ -602,12 +609,85 @@ sandbox 删除成功：`DELETE /sandboxes/886358aa` 返回 200。
 
 Browser Use IAB 后端本轮仍未暴露可连接实例；已通过 React Testing Library 覆盖“部署后显示部署历史列表”路径。
 
-### 下一步（优先补齐 AI 任务入口和部署审计）
+### 最近一次验证（Task 部署审计快照）
 
-1. 将 deploy 历史与 task summary/commit 绑定，形成发布审计链路。
-2. 增强预览能力：支持刷新、指定入口文件、静态资源相对路径或后续端口代理。
-3. 继续收敛 AI/自然语言任务入口：从“手写命令”过渡到主 Agent 自动计划与执行。
-4. 增加 deployment 详情 API（按 deploymentId 读取）与 artifact 摘要信息。
+日期：2026-04-28
+
+```bash
+git diff --check
+pnpm --filter @vibe-work/control-plane test
+pnpm --filter @vibe-work/control-plane build
+pnpm --filter @vibe-work/web test
+pnpm --filter @vibe-work/web build
+cd apps/runtime-agent
+PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
+```
+
+结果：
+
+- `git diff --check`：exit code 0
+- `control-plane`：`tests 41`、`pass 41`、`fail 0`
+- `web`：`Test Files 2 passed`、`Tests 6 passed`
+- `control-plane build` / `web build` / `runtime-agent go test` 均 exit code 0
+
+Docker/K8s smoke：
+
+```bash
+cd apps/runtime-agent
+docker build -t vibe-work-runtime-agent:local .
+cd ../..
+CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/control-plane start
+```
+
+随后执行 HTTP 链路：
+
+1. `POST /projects`
+2. `POST /projects/:id/tasks`
+3. `POST /tasks/:id/run-command`（绑定 sandbox）
+4. `PATCH /tasks/:id`（写入 plan/summary/verification/commit）
+5. `POST /tasks/:id/deploy`
+6. `GET /tasks/:id/deployments/latest`
+7. `GET /tasks/:id/deployments?limit=10`
+8. `DELETE /sandboxes/:sandboxId`
+
+关键输出：
+
+```json
+{
+  "projectId": "project_43294b206805",
+  "taskId": "task_a7e0485fd1a8",
+  "sandboxId": "2330c192",
+  "runExitCode": 0,
+  "deploymentId": "deploy_333ab6917dbf",
+  "snapshot": {
+    "taskStatus": "succeeded",
+    "verificationStatus": "passed",
+    "planPath": "docs/superpowers/plans/2026-04-28-task-deploy-audit.md",
+    "summaryPath": "docs/summaries/2026-04-28-task-deploy-audit-summary.md",
+    "commitHash": "smoke-commit-001"
+  },
+  "historyCount": 1,
+  "checks": {
+    "deploySnapshotCommit": true,
+    "latestSnapshotCommit": true,
+    "historySnapshotCommit": true,
+    "planPathMatch": true,
+    "summaryPathMatch": true
+  }
+}
+```
+
+说明：脚本里的首次 `DELETE` 因客户端附带空 JSON content-type 返回 500，随后用 `curl -X DELETE /sandboxes/2330c192` 成功清理，sandbox 已删除。
+
+页面可用性等价验证：
+
+Browser Use IAB 后端本轮仍未暴露可连接实例；已通过 React Testing Library 覆盖“部署后展示交付快照与历史 commit”路径。
+
+### 下一步（优先补齐 AI 任务入口与部署详情）
+
+1. 继续收敛 AI/自然语言任务入口：从“手写命令”过渡到主 Agent 自动计划与执行。
+2. 增加 deployment 详情 API（按 deploymentId 读取）与 artifact 摘要信息。
+3. 增强预览能力：支持刷新、指定入口文件、静态资源相对路径或后续端口代理。
 
 ## 二、重点约束
 
@@ -633,6 +713,7 @@ Browser Use IAB 后端本轮仍未暴露可连接实例；已通过 React Testin
 - `docs/summaries/2026-04-28-task-html-preview-summary.md`
 - `docs/summaries/2026-04-28-task-deploy-placeholder-summary.md`
 - `docs/summaries/2026-04-28-task-deploy-history-summary.md`
+- `docs/summaries/2026-04-28-task-deploy-audit-summary.md`
 - `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
 - `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`

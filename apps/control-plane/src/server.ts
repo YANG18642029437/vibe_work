@@ -91,6 +91,13 @@ interface DeploymentRecord {
   message: string;
   logs: string[];
   previewPath: string;
+  taskSnapshot: {
+    taskStatus: TaskStatus;
+    verificationStatus: VerificationStatus;
+    planPath: string | null;
+    summaryPath: string | null;
+    commitHash: string | null;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -476,6 +483,13 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
       message: "deployment placeholder completed",
       logs: ["validate sandbox binding", "snapshot workspace metadata", "publish placeholder release"],
       previewPath: "index.html",
+      taskSnapshot: {
+        taskStatus: task.status,
+        verificationStatus: task.verificationStatus,
+        planPath: task.planPath,
+        summaryPath: task.summaryPath,
+        commitHash: task.commitHash
+      },
       createdAt: now,
       updatedAt: now
     };

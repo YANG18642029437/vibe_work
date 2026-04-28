@@ -309,6 +309,24 @@ legend {
   background: #f8fafc;
 }
 
+.deploy-audit {
+  overflow: hidden;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+}
+
+.deploy-audit-grid {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: #f8fafc;
+}
+
+.deploy-audit-grid p {
+  color: #334155;
+  font-size: 12px;
+}
+
 .deploy-history {
   overflow: hidden;
   border: 1px solid #d9dee7;

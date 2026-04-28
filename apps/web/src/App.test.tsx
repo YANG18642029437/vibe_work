@@ -163,6 +163,13 @@ describe("web workbench", () => {
               message: "deployment placeholder completed",
               logs: ["publish placeholder release"],
               previewPath: "index.html",
+              taskSnapshot: {
+                taskStatus: "succeeded",
+                verificationStatus: "passed",
+                planPath: "docs/superpowers/plans/deploy-audit-plan.md",
+                summaryPath: "docs/summaries/deploy-audit-summary.md",
+                commitHash: "commit_from_deploy_panel"
+              },
               createdAt: "2026-04-28T11:40:00.000Z",
               updatedAt: "2026-04-28T11:40:00.000Z"
             }
@@ -185,6 +192,13 @@ describe("web workbench", () => {
                     message: "deployment placeholder completed",
                     logs: ["publish placeholder release"],
                     previewPath: "index.html",
+                    taskSnapshot: {
+                      taskStatus: "succeeded",
+                      verificationStatus: "passed",
+                      planPath: "docs/superpowers/plans/deploy-audit-plan.md",
+                      summaryPath: "docs/summaries/deploy-audit-summary.md",
+                      commitHash: "commit_from_deploy_panel"
+                    },
                     createdAt: "2026-04-28T11:40:00.000Z",
                     updatedAt: "2026-04-28T11:40:00.000Z"
                   }
@@ -226,6 +240,8 @@ describe("web workbench", () => {
       expect(screen.getByText("publish placeholder release")).toBeTruthy();
       expect(screen.getByText("部署历史（1）")).toBeTruthy();
       expect(screen.getAllByText("deploy_1").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText(/commit_from_deploy_panel/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/docs\/summaries\/deploy-audit-summary\.md/)).toBeTruthy();
     });
   });
 });

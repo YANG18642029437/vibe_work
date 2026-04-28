@@ -114,6 +114,13 @@ export interface TaskDeploymentRecord {
   message: string;
   logs: string[];
   previewPath: string;
+  taskSnapshot: {
+    taskStatus: TaskStatus;
+    verificationStatus: VerificationStatus;
+    planPath: string | null;
+    summaryPath: string | null;
+    commitHash: string | null;
+  };
   createdAt: string;
   updatedAt: string;
 }
