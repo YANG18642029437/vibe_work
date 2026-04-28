@@ -5,3 +5,4 @@
 ## 当前文档
 
 - `2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent、定时任务、文档闭环和验证留痕机制设置总结。
+- `2026-04-28-control-plane-ttl-gc-summary.md`：control-plane sandbox TTL 自动 GC 完成总结。

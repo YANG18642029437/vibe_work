@@ -107,8 +107,21 @@ export class K8sSandboxManager {
       ttlSeconds: resolvedTTL
     };
 
-    await this.waitRuntimeReady(record);
-    return record;
+    try {
+      await this.waitRuntimeReady(record);
+      return record;
+    } catch (error) {
+      try {
+        await this.deleteSandbox(record);
+      } catch (cleanupError) {
+        throw new AppError(
+          "SANDBOX_CREATE_FAILED",
+          `sandbox readiness failed and cleanup failed: ${String(error)}; cleanup error: ${String(cleanupError)}`,
+          500
+        );
+      }
+      throw error;
+    }
   }
 
   public async readSandboxStatus(record: SandboxRecord): Promise<SandboxStatus> {

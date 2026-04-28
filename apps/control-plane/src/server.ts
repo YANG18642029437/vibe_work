@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { AppConfig } from "./config.js";
 import { AppError, asAppError, ensure } from "./errors.js";
+import { SandboxGarbageCollector } from "./gc.js";
 import { K8sSandboxManager } from "./k8s.js";
 import { SandboxStore } from "./sandbox-store.js";
 
@@ -47,6 +48,12 @@ export const buildServer = (config: AppConfig): FastifyInstance => {
 
   const sandboxStore = new SandboxStore();
   const sandboxManager = new K8sSandboxManager(config);
+  const sandboxGc = new SandboxGarbageCollector({
+    intervalMs: config.sandboxGcIntervalMs,
+    store: sandboxStore,
+    sandboxManager,
+    logger: server.log
+  });
 
   const resolveSandboxRecord = (sandboxId: string) => {
     const record = sandboxStore.get(sandboxId);
@@ -60,6 +67,14 @@ export const buildServer = (config: AppConfig): FastifyInstance => {
     status: "ok",
     service: "control-plane"
   }));
+
+  server.addHook("onReady", async () => {
+    sandboxGc.start();
+  });
+
+  server.addHook("onClose", async () => {
+    sandboxGc.stop();
+  });
 
   server.post("/sandboxes", async (request) => {
     const payload = (request.body ?? {}) as CreateSandboxRequest;

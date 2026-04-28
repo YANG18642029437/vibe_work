@@ -57,6 +57,12 @@
    - 执行 plan：`docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`
    - 总结文档：`docs/summaries/2026-04-28-agent-supervision-governance-summary.md`
    - summary 索引：`docs/summaries/README.md`
+11. 已为 `control-plane` 增加 sandbox TTL 自动 GC：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-control-plane-ttl-gc-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-control-plane-ttl-gc.md`
+   - 总结文档：`docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
+   - 关键能力：按 `createdAt + ttlSeconds` 自动删除过期 sandbox；删除失败时保留记录等待下一轮重试。
+   - 已修复创建失败 orphan 风险：Pod/Service 已创建但 readiness 失败时，会 best-effort 清理已创建资源。
 
 ### 最近一次主监督 Agent dry run
 
@@ -107,6 +113,14 @@ git push origin codex/coze-mvp-foundation
 
 日期：2026-04-28
 
+本阶段验证 `control-plane` TTL GC：
+
+```bash
+pnpm --filter @vibe-work/control-plane test
+```
+
+结果：exit code 0，`tests 5`、`pass 5`、`fail 0`。
+
 ```bash
 pnpm --filter @vibe-work/control-plane build
 ```
@@ -120,11 +134,35 @@ PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
 
 结果：exit code 0，输出 `ok vibe.work/runtime-agent (cached)`。
 
+```bash
+cd apps/runtime-agent
+docker build -t vibe-work-runtime-agent:local .
+```
+
+结果：exit code 0，镜像 `vibe-work-runtime-agent:local` 构建成功。
+
+```bash
+CONTROL_PLANE_URL=http://127.0.0.1:8337 RUNTIME_IMAGE=vibe-work-runtime-agent:local pnpm demo
+```
+
+结果：exit code 0，create -> write -> exec -> logs -> delete 全链路通过。
+
+TTL GC K8s smoke test：
+
+```bash
+CONTROL_PLANE_PORT=8337 SANDBOX_GC_INTERVAL_MS=1000 pnpm --filter @vibe-work/control-plane start
+curl -sS -X POST http://127.0.0.1:8337/sandboxes \
+  -H 'content-type: application/json' \
+  -d '{"image":"vibe-work-runtime-agent:local","ttlSeconds":1}'
+```
+
+结果：等待 GC 后再次查询 sandbox 返回 404 / `SANDBOX_NOT_FOUND`；control-plane 日志记录 `scanned=1 expired=1 deleted=1 failed=0`。
+
 ### 下一步（可选增强，不影响当前闭环）
 
-1. 为 `control-plane` 增加自动 GC（按 `ttlSeconds` 定时清理长时间未销毁的 sandbox）。
-2. 增加持久化 sandbox 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
-3. 补充最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
+1. 增加持久化 sandbox 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
+2. 补充 control-plane 最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
+3. 增加 namespace 中历史 sandbox 的 label/annotation 扫描，清理 control-plane 重启后遗留的 sandbox。
 
 ## 二、重点约束
 
@@ -140,6 +178,7 @@ PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
 - `apps/runtime-agent/`
 - `deploy/k8s/`
 - `examples/demo.sh`
+- `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
 
 ## 四、建议接手动作（命令）
@@ -187,7 +226,7 @@ CONTROL_PLANE_URL=http://127.0.0.1:8337 RUNTIME_IMAGE=vibe-work-runtime-agent:lo
 
 ## 五、已知风险
 
-1. 当前 sandbox 生命周期由内存记录管理，control-plane 重启后会丢失映射（符合 MVP 预期，后续可改为持久化）。
+1. 当前 sandbox 生命周期由内存记录管理，control-plane 重启后会丢失映射；TTL GC 只能清理内存中可见的 sandbox（符合 MVP 预期，后续可改为持久化或 K8s label 扫描）。创建阶段 readiness 失败已做 best-effort cleanup，但如果 cleanup 本身失败，仍需人工或后续 K8s label 扫描兜底。
 2. 路径防护为“绝对路径 + 相对路径约束”的最小实现，未做 symlink 级别强化。
 3. k8s proxy 路径在不同发行版/网关配置下可能有行为差异；当前已做多路径回退，但仍建议在目标集群做一次 smoke test。
 

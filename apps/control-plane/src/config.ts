@@ -9,6 +9,7 @@ export interface AppConfig {
   defaultExecTimeoutMs: number;
   maxLogsLimit: number;
   defaultTTLSeconds: number;
+  sandboxGcIntervalMs: number;
 }
 
 const readNumber = (name: string, fallback: number): number => {
@@ -30,5 +31,6 @@ export const loadConfig = (): AppConfig => ({
   sandboxPollIntervalMs: readNumber("SANDBOX_POLL_INTERVAL_MS", 2_000),
   defaultExecTimeoutMs: readNumber("DEFAULT_EXEC_TIMEOUT_MS", 15_000),
   maxLogsLimit: readNumber("MAX_LOGS_LIMIT", 200),
-  defaultTTLSeconds: readNumber("DEFAULT_TTL_SECONDS", 3600)
+  defaultTTLSeconds: readNumber("DEFAULT_TTL_SECONDS", 3600),
+  sandboxGcIntervalMs: readNumber("SANDBOX_GC_INTERVAL_MS", 60_000)
 });

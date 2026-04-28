@@ -11,6 +11,10 @@ export class SandboxStore {
     return this.sandboxes.get(sandboxId);
   }
 
+  public list(): SandboxRecord[] {
+    return Array.from(this.sandboxes.values());
+  }
+
   public remove(sandboxId: string): void {
     this.sandboxes.delete(sandboxId);
   }

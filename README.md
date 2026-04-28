@@ -27,10 +27,13 @@ TypeScript/Node 控制面
 - `AGENTS.md`：项目执行规则和维护边界。
 - `docs/superpowers/specs/2026-04-28-runtime-sandbox-design.md`：K8s Sandbox MVP 设计文档。
 - `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`：主监督 Agent、定时任务、文档闭环和验证留痕机制设计文档。
+- `docs/superpowers/specs/2026-04-28-control-plane-ttl-gc-design.md`：control-plane sandbox TTL 自动 GC 设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
+- `docs/superpowers/plans/2026-04-28-control-plane-ttl-gc.md`：control-plane sandbox TTL 自动 GC 执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
+- `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`：control-plane sandbox TTL 自动 GC 完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
 - `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
@@ -45,6 +48,7 @@ TypeScript/Node 控制面
 
 - `runtime-agent` API 路由已落地：`/healthz`、`/files/write`、`/files/read`、`/files/list`、`/exec`、`/logs`
 - `control-plane` API 路由已落地：`/sandboxes`、`/sandboxes/:id/*`
+- `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - 已补充 K8s 资源模板与 demo 脚本
 
 仍待完成内容见 `docs/handover/2026-04-28-coze-mvp-active-context.md`。
@@ -54,3 +58,4 @@ TypeScript/Node 控制面
 - 已通过本地端到端 demo（create -> write -> exec -> logs -> delete）。
 - 控制面已改为通过 kube-apiserver proxy 调用 runtime-agent，避免本地 k8s 对 Pod/NodePort 直连限制带来的阻塞。
 - 已创建主监督 Agent heartbeat automation：`vibe-work-agent`，配置为每 5 分钟唤醒当前线程检查上下文、推进任务并维护文档/测试记录；当前已完成 automation card 渲染检查和等价 dry run，下一次实际 heartbeat 触发后继续在 handover 中留痕。
+- 已通过 TTL GC K8s smoke test：创建 `ttlSeconds=1` 的 sandbox 后，后台 GC 删除成功，再查询返回 `SANDBOX_NOT_FOUND`。

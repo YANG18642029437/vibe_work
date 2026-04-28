@@ -11,6 +11,7 @@ K8s sandbox 控制面（TypeScript + Fastify）。
 - `SANDBOX_NAMESPACE`（默认 `vibe-work`）
 - `RUNTIME_AGENT_PORT`（默认 `8080`）
 - `RUNTIME_AGENT_IMAGE`（默认 `vibe-work-runtime-agent:local`）
+- `SANDBOX_GC_INTERVAL_MS`（默认 `60000`，小于等于 `0` 时禁用后台 TTL GC）
 
 ## 本地运行
 
