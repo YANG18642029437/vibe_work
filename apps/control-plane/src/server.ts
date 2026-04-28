@@ -3,7 +3,9 @@ import type { AppConfig } from "./config.js";
 import { AppError, asAppError, ensure } from "./errors.js";
 import { SandboxGarbageCollector } from "./gc.js";
 import { K8sSandboxManager } from "./k8s.js";
+import { ProjectTaskStore } from "./project-task-store.js";
 import { SandboxStore } from "./sandbox-store.js";
+import type { ProjectType } from "./types.js";
 
 interface CreateSandboxRequest {
   image?: string;
@@ -19,6 +21,19 @@ interface ExecRequest {
   command?: string;
   timeoutMs?: number;
 }
+
+interface CreateProjectRequest {
+  name?: string;
+  type?: string;
+  prompt?: string;
+}
+
+interface CreateTaskRequest {
+  title?: string;
+  prompt?: string;
+}
+
+const projectTypes = new Set<ProjectType>(["web_app", "mobile_app", "mini_app", "agent", "workflow", "skill"]);
 
 const parseQueryPath = (query: unknown): string => {
   if (!query || typeof query !== "object") {
@@ -41,12 +56,18 @@ const parseOptionalLimit = (query: unknown): number | undefined => {
   return Number.isNaN(parsed) ? undefined : parsed;
 };
 
+const parseProjectType = (value: unknown): ProjectType => {
+  ensure(typeof value === "string" && projectTypes.has(value as ProjectType), "INVALID_REQUEST", "type must be one of web_app, mobile_app, mini_app, agent, workflow, skill", 400);
+  return value as ProjectType;
+};
+
 export const buildServer = (config: AppConfig): FastifyInstance => {
   const server = Fastify({
     logger: true
   });
 
   const sandboxStore = new SandboxStore();
+  const projectTaskStore = new ProjectTaskStore();
   const sandboxManager = new K8sSandboxManager(config);
   const sandboxGc = new SandboxGarbageCollector({
     intervalMs: config.sandboxGcIntervalMs,
@@ -67,6 +88,75 @@ export const buildServer = (config: AppConfig): FastifyInstance => {
     status: "ok",
     service: "control-plane"
   }));
+
+  server.post("/projects", async (request) => {
+    const payload = (request.body ?? {}) as CreateProjectRequest;
+    const name = payload.name;
+    const prompt = payload.prompt;
+    if (typeof name !== "string" || name.length === 0) {
+      throw new AppError("INVALID_REQUEST", "name is required", 400);
+    }
+    if (typeof prompt !== "string" || prompt.length === 0) {
+      throw new AppError("INVALID_REQUEST", "prompt is required", 400);
+    }
+
+    const project = projectTaskStore.createProject({
+      name,
+      type: parseProjectType(payload.type),
+      prompt
+    });
+
+    return { project };
+  });
+
+  server.get("/projects", async () => ({
+    projects: projectTaskStore.listProjects()
+  }));
+
+  server.get("/projects/:id", async (request) => {
+    const projectId = (request.params as { id: string }).id;
+    const project = projectTaskStore.getProject(projectId);
+    if (!project) {
+      throw new AppError("PROJECT_NOT_FOUND", `project ${projectId} does not exist`, 404);
+    }
+    return { project };
+  });
+
+  server.post("/projects/:id/tasks", async (request) => {
+    const projectId = (request.params as { id: string }).id;
+    const payload = (request.body ?? {}) as CreateTaskRequest;
+    const title = payload.title;
+    const prompt = payload.prompt;
+    if (typeof title !== "string" || title.length === 0) {
+      throw new AppError("INVALID_REQUEST", "title is required", 400);
+    }
+    if (typeof prompt !== "string" || prompt.length === 0) {
+      throw new AppError("INVALID_REQUEST", "prompt is required", 400);
+    }
+
+    const task = projectTaskStore.createTask(projectId, {
+      title,
+      prompt
+    });
+
+    return { task };
+  });
+
+  server.get("/projects/:id/tasks", async (request) => {
+    const projectId = (request.params as { id: string }).id;
+    return {
+      tasks: projectTaskStore.listTasksByProject(projectId)
+    };
+  });
+
+  server.get("/tasks/:id", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
+    }
+    return { task };
+  });
 
   server.addHook("onReady", async () => {
     sandboxGc.start();

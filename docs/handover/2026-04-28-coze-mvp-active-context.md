@@ -69,6 +69,12 @@
    - 执行 plan：`docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`
    - 总结文档：`docs/summaries/2026-04-28-coze-style-roadmap-summary.md`
    - 下一阶段：项目/任务账本 API。
+13. 已为 `control-plane` 增加 Project / Task 账本 API：
+   - 设计文档：`docs/superpowers/specs/2026-04-28-project-task-ledger-design.md`
+   - 执行 plan：`docs/superpowers/plans/2026-04-28-project-task-ledger.md`
+   - 总结文档：`docs/summaries/2026-04-28-project-task-ledger-summary.md`
+   - API：`POST /projects`、`GET /projects`、`GET /projects/:id`、`POST /projects/:id/tasks`、`GET /projects/:id/tasks`、`GET /tasks/:id`
+   - 测试：control-plane 当前 `tests 11 / pass 11`。
 
 ### 最近一次主监督 Agent dry run
 
@@ -183,8 +189,8 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 
 ### 下一步（可选增强，不影响当前闭环）
 
-1. 增加项目/任务账本 API，形成 Coze 风格工作台的后端基础。
-2. 增加持久化 sandbox 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
+1. 增加任务执行编排：task 绑定 sandbox、plan、执行日志、验证结果、summary 和 commit hash。
+2. 增加持久化 sandbox / project / task 映射（当前为内存态，重启后丢失，属 MVP 可接受行为）。
 3. 补充 control-plane 最小集成测试（针对 `POST /sandboxes` 和 `POST /sandboxes/:id/exec`）。
 4. 增加 namespace 中历史 sandbox 的 label/annotation 扫描，清理 control-plane 重启后遗留的 sandbox。
 
@@ -204,6 +210,7 @@ curl -sS -X POST http://127.0.0.1:8337/sandboxes \
 - `examples/demo.sh`
 - `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`
+- `docs/summaries/2026-04-28-project-task-ledger-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
 
 ## 四、建议接手动作（命令）

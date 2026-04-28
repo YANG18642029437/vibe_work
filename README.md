@@ -29,10 +29,12 @@ TypeScript/Node 控制面
 - `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`：主监督 Agent、定时任务、文档闭环和验证留痕机制设计文档。
 - `docs/superpowers/specs/2026-04-28-coze-style-roadmap-design.md`：Coze 风格最终目标路线图设计文档。
 - `docs/superpowers/specs/2026-04-28-control-plane-ttl-gc-design.md`：control-plane sandbox TTL 自动 GC 设计文档。
+- `docs/superpowers/specs/2026-04-28-project-task-ledger-design.md`：Project / Task 账本 API 设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
 - `docs/superpowers/plans/2026-04-28-control-plane-ttl-gc.md`：control-plane sandbox TTL 自动 GC 执行计划。
+- `docs/superpowers/plans/2026-04-28-project-task-ledger.md`：Project / Task 账本 API 执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -52,6 +54,7 @@ TypeScript/Node 控制面
 
 - `runtime-agent` API 路由已落地：`/healthz`、`/files/write`、`/files/read`、`/files/list`、`/exec`、`/logs`
 - `control-plane` API 路由已落地：`/sandboxes`、`/sandboxes/:id/*`
+- `control-plane` Project / Task 账本 API 已落地：`/projects`、`/projects/:id/tasks`、`/tasks/:id`
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并确定下一阶段优先补项目/任务账本 API。

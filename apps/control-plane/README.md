@@ -23,6 +23,12 @@ CONTROL_PLANE_PORT=8337 pnpm --filter @vibe-work/control-plane start
 
 启动后可用接口：
 
+- `POST /projects`
+- `GET /projects`
+- `GET /projects/:id`
+- `POST /projects/:id/tasks`
+- `GET /projects/:id/tasks`
+- `GET /tasks/:id`
 - `POST /sandboxes`
 - `GET /sandboxes/:id`
 - `DELETE /sandboxes/:id`
