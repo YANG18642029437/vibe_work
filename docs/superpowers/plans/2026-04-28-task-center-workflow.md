@@ -110,7 +110,7 @@ PATH="/Users/yangyongxiang/Desktop/dev/go1.22.9/bin:$PATH" go test ./...
 
 新增 summary，并更新 README/索引/handover。
 
-- [ ] **Step 4: 提交并 push**
+- [x] **Step 4: 提交并 push**
 
 ```bash
 git add README.md apps/web/src/App.tsx apps/web/src/App.test.tsx apps/web/src/api.ts apps/web/src/api.test.ts docs/superpowers/specs/2026-04-28-task-center-workflow-design.md docs/superpowers/plans/2026-04-28-task-center-workflow.md docs/superpowers/plans/README.md docs/summaries/2026-04-28-task-center-workflow-summary.md docs/summaries/README.md docs/handover/2026-04-28-coze-mvp-active-context.md
