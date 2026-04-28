@@ -19,6 +19,9 @@
 
 - 修改代码前先查看本文档、`README.md` 和 `docs/superpowers/specs/` 下的设计文档。
 - 实现前必须先完成设计文档和实施计划，避免边写边扩散范围。
+- 每个需求必须遵守主监督 Agent 与交付治理闭环：设计文档、执行 plan、总结文档、测试/验证记录和 handover 留痕；涉及 sandbox 执行链路的代码变更必须执行 Docker 或 K8s 级验证，除非在总结文档中明确记录无法执行原因和替代验证。
+- 每个阶段完成后必须执行 `git commit` 并 `git push` 到当前远端分支；如果因网络、权限或远端状态无法推送，必须在总结文档和 handover 中记录原因、当前 commit hash 和恢复推送命令。
+- 子智能体只能处理边界清晰且互不冲突的任务，结果必须由主监督 Agent 复核 diff、文档和测试记录后再视为完成。
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
@@ -32,8 +35,10 @@
 ## 目录约定
 
 - `docs/superpowers/specs/`：设计文档。
+- `docs/superpowers/plans/`：执行计划文档。
 - `docs/research/`：外部产品、竞品和参考系统的体验总结与调研记录。
 - `docs/handover/`：可中断接手文档，记录当前进度、阻塞点、下一步操作命令。
+- `docs/summaries/`：需求完成总结、验证记录和下一步建议。
 - `apps/control-plane/`：TypeScript/Node 控制面。
 - `apps/runtime-agent/`：Go runtime-agent。
 - `deploy/k8s/`：K8s 清单或模板。

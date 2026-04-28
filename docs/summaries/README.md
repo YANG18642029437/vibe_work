@@ -1,0 +1,7 @@
+# summaries 文档
+
+用于记录每个需求完成后的结果、验证命令、阻塞点和下一步建议。
+
+## 当前文档
+
+- `2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent、定时任务、文档闭环和验证留痕机制设置总结。
