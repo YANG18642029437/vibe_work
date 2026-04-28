@@ -84,6 +84,7 @@ describe("web workbench", () => {
       }
     };
 
+    let deploymentCreated = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/projects" && init?.method === undefined) {
         return new Response(JSON.stringify({ projects: [project] }), { status: 200, headers: { "content-type": "application/json" } });
@@ -149,6 +150,7 @@ describe("web workbench", () => {
         );
       }
       if (url === "/api/tasks/task_initial/deploy" && init?.method === "POST") {
+        deploymentCreated = true;
         return new Response(
           JSON.stringify({
             task: runTask.task,
@@ -164,6 +166,30 @@ describe("web workbench", () => {
               createdAt: "2026-04-28T11:40:00.000Z",
               updatedAt: "2026-04-28T11:40:00.000Z"
             }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_initial/deployments?limit=20") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            deployments: deploymentCreated
+              ? [
+                  {
+                    deploymentId: "deploy_1",
+                    taskId: "task_initial",
+                    sandboxId: "sandbox_1",
+                    target: "k8s-sandbox",
+                    status: "ready",
+                    message: "deployment placeholder completed",
+                    logs: ["publish placeholder release"],
+                    previewPath: "index.html",
+                    createdAt: "2026-04-28T11:40:00.000Z",
+                    updatedAt: "2026-04-28T11:40:00.000Z"
+                  }
+                ]
+              : []
           }),
           { status: 200, headers: { "content-type": "application/json" } }
         );
@@ -198,6 +224,8 @@ describe("web workbench", () => {
     await waitFor(() => {
       expect(screen.getByText("deployment placeholder completed")).toBeTruthy();
       expect(screen.getByText("publish placeholder release")).toBeTruthy();
+      expect(screen.getByText("部署历史（1）")).toBeTruthy();
+      expect(screen.getAllByText("deploy_1").length).toBeGreaterThanOrEqual(2);
     });
   });
 });

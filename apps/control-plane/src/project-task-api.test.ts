@@ -834,6 +834,133 @@ test("GET /tasks/:id/deployments/latest returns DEPLOYMENT_NOT_FOUND without rec
   }
 });
 
+test("GET /tasks/:id/deployments returns deployment history ordered by latest first", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_history"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy_history"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const firstDeployment = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/deploy`
+    });
+    assert.equal(firstDeployment.statusCode, 200);
+    const firstId = firstDeployment.json().deployment.deploymentId;
+
+    const secondDeployment = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/deploy`
+    });
+    assert.equal(secondDeployment.statusCode, 200);
+    const secondId = secondDeployment.json().deployment.deploymentId;
+
+    const historyResponse = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments`
+    });
+
+    assert.equal(historyResponse.statusCode, 200);
+    const historyBody = historyResponse.json();
+    assert.equal(historyBody.task.taskId, task.taskId);
+    assert.equal(historyBody.deployments.length, 2);
+    assert.equal(historyBody.deployments[0].deploymentId, secondId);
+    assert.equal(historyBody.deployments[1].deploymentId, firstId);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/deployments applies limit query", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_limit"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy_limit"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    await server.inject({ method: "POST", url: `/tasks/${task.taskId}/deploy` });
+    await server.inject({ method: "POST", url: `/tasks/${task.taskId}/deploy` });
+
+    const historyResponse = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments?limit=1`
+    });
+
+    assert.equal(historyResponse.statusCode, 200);
+    assert.equal(historyResponse.json().deployments.length, 1);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/deployments returns empty array without record", async () => {
+  const sandboxStore = new SandboxStore();
+  sandboxStore.save(createFakeSandboxRecord("sandbox_deploy_empty"));
+  const server = buildServer(testConfig, { sandboxStore });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const updateTask = await server.inject({
+      method: "PATCH",
+      url: `/tasks/${task.taskId}`,
+      payload: {
+        sandboxId: "sandbox_deploy_empty"
+      }
+    });
+    assert.equal(updateTask.statusCode, 200);
+
+    const historyResponse = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments`
+    });
+
+    assert.equal(historyResponse.statusCode, 200);
+    assert.equal(Array.isArray(historyResponse.json().deployments), true);
+    assert.equal(historyResponse.json().deployments.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /tasks/:id/deployments rejects task without sandbox", async () => {
+  const server = buildServer(testConfig);
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const historyResponse = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/deployments`
+    });
+
+    assert.equal(historyResponse.statusCode, 409);
+    assert.equal(historyResponse.json().error.code, "TASK_SANDBOX_NOT_BOUND");
+  } finally {
+    await server.close();
+  }
+});
+
 test("POST /tasks/:id/deploy rejects task without sandbox", async () => {
   const server = buildServer(testConfig);
   await server.ready();

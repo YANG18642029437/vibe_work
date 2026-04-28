@@ -99,6 +99,7 @@ const projectTypes = new Set<ProjectType>(["web_app", "mobile_app", "mini_app", 
 const taskStatuses = new Set<TaskStatus>(["pending", "running", "succeeded", "failed"]);
 const verificationStatuses = new Set<VerificationStatus>(["not_run", "passed", "failed"]);
 const deployTargets = new Set<DeploymentRecord["target"]>(["k8s-sandbox"]);
+const maxDeploymentHistoryLimit = 50;
 const taskUpdateFields = ["status", "planPath", "summaryPath", "sandboxId", "verificationStatus", "commitHash"] as const;
 
 const parseQueryPath = (query: unknown): string => {
@@ -181,7 +182,7 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
   const sandboxStore = dependencies.sandboxStore ?? new SandboxStore();
   const projectTaskStore = dependencies.projectTaskStore ?? new ProjectTaskStore();
   const sandboxManager = dependencies.sandboxManager ?? new K8sSandboxManager(config);
-  const latestDeployments = new Map<string, DeploymentRecord>();
+  const deploymentHistory = new Map<string, DeploymentRecord[]>();
   const sandboxGc = new SandboxGarbageCollector({
     intervalMs: config.sandboxGcIntervalMs,
     store: sandboxStore,
@@ -478,7 +479,8 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
       createdAt: now,
       updatedAt: now
     };
-    latestDeployments.set(taskId, deployment);
+    const history = deploymentHistory.get(taskId) ?? [];
+    deploymentHistory.set(taskId, [deployment, ...history]);
 
     return {
       task,
@@ -486,10 +488,23 @@ export const buildServer = (config: AppConfig, dependencies: ServerDependencies 
     };
   });
 
+  server.get("/tasks/:id/deployments", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const { task } = resolveTaskWithSandbox(taskId);
+    const limit = parseOptionalLimit(request.query);
+    const clampedLimit = Math.max(1, Math.min(limit ?? 20, maxDeploymentHistoryLimit));
+    const deployments = (deploymentHistory.get(taskId) ?? []).slice(0, clampedLimit);
+
+    return {
+      task,
+      deployments
+    };
+  });
+
   server.get("/tasks/:id/deployments/latest", async (request) => {
     const taskId = (request.params as { id: string }).id;
     const { task } = resolveTaskWithSandbox(taskId);
-    const deployment = latestDeployments.get(taskId);
+    const deployment = (deploymentHistory.get(taskId) ?? [])[0];
     if (!deployment) {
       throw new AppError("DEPLOYMENT_NOT_FOUND", `deployment for task ${taskId} does not exist`, 404);
     }

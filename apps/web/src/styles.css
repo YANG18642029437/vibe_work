@@ -309,6 +309,35 @@ legend {
   background: #f8fafc;
 }
 
+.deploy-history {
+  overflow: hidden;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.deploy-history-list {
+  display: grid;
+  gap: 8px;
+  max-height: 220px;
+  padding: 10px;
+  overflow: auto;
+}
+
+.deploy-history-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #d9dee7;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.deploy-history-item p {
+  color: #64748b;
+  font-size: 12px;
+}
+
 .preview-frame {
   width: 100%;
   min-height: 320px;

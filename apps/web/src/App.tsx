@@ -6,6 +6,7 @@ import {
   listProjectTasks,
   listProjects,
   listTaskFiles,
+  readTaskDeploymentHistory,
   readTaskFile,
   readTaskLogs,
   readTaskPreview,
@@ -15,6 +16,7 @@ import type {
   ProjectRecord,
   ProjectType,
   RunCommandResult,
+  TaskDeploymentRecord,
   TaskDeploymentResult,
   TaskLogsResult,
   TaskPreviewResult,
@@ -71,6 +73,7 @@ export default function App() {
   const [taskPreview, setTaskPreview] = useState<TaskPreviewResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [taskDeployment, setTaskDeployment] = useState<TaskDeploymentResult | null>(null);
+  const [deploymentHistory, setDeploymentHistory] = useState<TaskDeploymentRecord[]>([]);
   const [deployBusy, setDeployBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,6 +81,7 @@ export default function App() {
   const selectedTask = tasks[0] ?? null;
   const canCreate = projectName.trim().length > 0 && prompt.trim().length > 0 && !busy;
   const logsText = useMemo(() => formatLogs(taskLogs?.logs), [taskLogs]);
+  const latestDeployment = taskDeployment?.deployment ?? deploymentHistory[0] ?? null;
 
   const resetWorkspaceFiles = () => {
     setWorkspaceRootPath(".");
@@ -94,6 +98,7 @@ export default function App() {
 
   const resetDeployment = () => {
     setTaskDeployment(null);
+    setDeploymentHistory([]);
     setDeployBusy(false);
   };
 
@@ -148,13 +153,39 @@ export default function App() {
     setDeployBusy(true);
     setError(null);
     try {
-      setTaskDeployment(await deployTask(selectedTask.taskId));
+      const deploymentResult = await deployTask(selectedTask.taskId);
+      setTaskDeployment(deploymentResult);
+      const historyResult = await readTaskDeploymentHistory(selectedTask.taskId);
+      setDeploymentHistory(historyResult.deployments);
     } catch (deployError) {
       setError((deployError as Error).message);
     } finally {
       setDeployBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!selectedTask?.sandboxId) {
+      setTaskDeployment(null);
+      setDeploymentHistory([]);
+      return;
+    }
+    let cancelled = false;
+    readTaskDeploymentHistory(selectedTask.taskId)
+      .then((historyResult) => {
+        if (!cancelled) {
+          setDeploymentHistory(historyResult.deployments);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDeploymentHistory([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTask?.taskId, selectedTask?.sandboxId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -421,21 +452,40 @@ export default function App() {
             <Rocket aria-hidden="true" size={17} />
             <h3>部署</h3>
           </div>
-          {taskDeployment ? (
+          {latestDeployment ? (
             <div className="deploy-grid">
-              <p className="files-meta">{taskDeployment.deployment.deploymentId}</p>
+              <p className="files-meta">{latestDeployment.deploymentId}</p>
               <div className="badge-row">
-                <span className={`status-badge status-${taskDeployment.deployment.status === "ready" ? "succeeded" : "failed"}`}>
-                  {taskDeployment.deployment.status === "ready" ? "已部署" : "部署失败"}
+                <span className={`status-badge status-${latestDeployment.status === "ready" ? "succeeded" : "failed"}`}>
+                  {latestDeployment.status === "ready" ? "已部署" : "部署失败"}
                 </span>
-                <span className="status-badge verify-not_run">{taskDeployment.deployment.target}</span>
+                <span className="status-badge verify-not_run">{latestDeployment.target}</span>
               </div>
-              <p>{taskDeployment.deployment.message}</p>
-              <pre className="deploy-logs">{taskDeployment.deployment.logs.join("\n")}</pre>
+              <p>{latestDeployment.message}</p>
+              <pre className="deploy-logs">{latestDeployment.logs.join("\n")}</pre>
             </div>
           ) : (
             <p className="empty-state">{deployBusy ? "部署中..." : "暂无部署记录"}</p>
           )}
+          {deploymentHistory.length > 0 ? (
+            <div className="deploy-history">
+              <div className="terminal-title">部署历史（{deploymentHistory.length}）</div>
+              <div className="deploy-history-list">
+                {deploymentHistory.map((record) => (
+                  <article key={record.deploymentId} className="deploy-history-item">
+                    <div className="badge-row">
+                      <strong>{record.deploymentId}</strong>
+                      <span className={`status-badge status-${record.status === "ready" ? "succeeded" : "failed"}`}>
+                        {record.status === "ready" ? "ready" : "failed"}
+                      </span>
+                    </div>
+                    <p>{record.createdAt}</p>
+                    <p>{record.target}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </section>
 
         <section className="files-panel" aria-label="工作区文件">

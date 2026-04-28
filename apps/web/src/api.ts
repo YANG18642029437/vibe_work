@@ -5,6 +5,7 @@ import type {
   RunCommandResult,
   TaskFileContentResult,
   TaskFilesResult,
+  TaskDeploymentHistoryResult,
   TaskDeploymentResult,
   TaskLogsResult,
   TaskPreviewResult,
@@ -88,3 +89,6 @@ export const deployTask = async (taskId: string, target = "k8s-sandbox"): Promis
 
 export const readLatestTaskDeployment = async (taskId: string): Promise<TaskDeploymentResult> =>
   requestJson<TaskDeploymentResult>(`/tasks/${taskId}/deployments/latest`);
+
+export const readTaskDeploymentHistory = async (taskId: string, limit = 20): Promise<TaskDeploymentHistoryResult> =>
+  requestJson<TaskDeploymentHistoryResult>(`/tasks/${taskId}/deployments?limit=${limit}`);

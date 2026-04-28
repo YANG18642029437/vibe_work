@@ -122,3 +122,8 @@ export interface TaskDeploymentResult {
   task: TaskRecord;
   deployment: TaskDeploymentRecord;
 }
+
+export interface TaskDeploymentHistoryResult {
+  task: TaskRecord;
+  deployments: TaskDeploymentRecord[];
+}

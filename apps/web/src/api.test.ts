@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProjectWithInitialTask, deployTask, listTaskFiles, readLatestTaskDeployment, readTaskFile, readTaskPreview } from "./api";
+import { createProjectWithInitialTask, deployTask, listTaskFiles, readLatestTaskDeployment, readTaskDeploymentHistory, readTaskFile, readTaskPreview } from "./api";
 
 describe("control-plane api client", () => {
   afterEach(() => {
@@ -191,6 +191,40 @@ describe("control-plane api client", () => {
           { status: 200, headers: { "content-type": "application/json" } }
         );
       }
+      if (url === "/api/tasks/task_initial/deployments?limit=20") {
+        return new Response(
+          JSON.stringify({
+            task: { taskId: "task_initial", sandboxId: "sandbox_1" },
+            deployments: [
+              {
+                deploymentId: "deploy_2",
+                taskId: "task_initial",
+                sandboxId: "sandbox_1",
+                target: "k8s-sandbox",
+                status: "ready",
+                message: "deployment placeholder completed",
+                logs: ["publish placeholder release"],
+                previewPath: "index.html",
+                createdAt: "2026-04-28T11:40:00.000Z",
+                updatedAt: "2026-04-28T11:40:00.000Z"
+              },
+              {
+                deploymentId: "deploy_1",
+                taskId: "task_initial",
+                sandboxId: "sandbox_1",
+                target: "k8s-sandbox",
+                status: "ready",
+                message: "deployment placeholder completed",
+                logs: ["snapshot workspace metadata"],
+                previewPath: "index.html",
+                createdAt: "2026-04-28T11:30:00.000Z",
+                updatedAt: "2026-04-28T11:30:00.000Z"
+              }
+            ]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
 
       return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
     });
@@ -199,9 +233,12 @@ describe("control-plane api client", () => {
 
     const created = await deployTask("task_initial");
     const latest = await readLatestTaskDeployment("task_initial");
+    const history = await readTaskDeploymentHistory("task_initial");
 
     expect(created.deployment.deploymentId).toBe("deploy_1");
     expect(latest.deployment.status).toBe("ready");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(history.deployments).toHaveLength(2);
+    expect(history.deployments[0].deploymentId).toBe("deploy_2");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
