@@ -66,6 +66,7 @@
 - `docs/superpowers/specs/2026-04-29-runtime-panel-event-linkage-design.md`：项目对话事件驱动运行面板联动设计文档。
 - `docs/superpowers/specs/2026-04-29-control-plane-rich-conversation-events-design.md`：Java control-plane 富对话事件产出设计文档。
 - `docs/superpowers/specs/2026-04-29-task-file-read-event-sync-design.md`：Task 文件读取事件同步设计文档。
+- `docs/superpowers/specs/2026-04-29-pi-agent-code-reference-integration-design.md`：pi-agent 结构化 code_reference 集成设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -103,6 +104,7 @@
 - `docs/superpowers/plans/2026-04-29-runtime-panel-event-linkage.md`：项目对话事件驱动运行面板联动执行计划。
 - `docs/superpowers/plans/2026-04-29-control-plane-rich-conversation-events.md`：Java control-plane 富对话事件产出执行计划。
 - `docs/superpowers/plans/2026-04-29-task-file-read-event-sync.md`：Task 文件读取事件同步执行计划。
+- `docs/superpowers/plans/2026-04-29-pi-agent-code-reference-integration.md`：pi-agent 结构化 code_reference 集成执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -140,6 +142,7 @@
 - `docs/summaries/2026-04-29-runtime-panel-event-linkage-summary.md`：项目对话事件驱动运行面板联动完成总结。
 - `docs/summaries/2026-04-29-control-plane-rich-conversation-events-summary.md`：Java control-plane 富对话事件产出完成总结。
 - `docs/summaries/2026-04-29-task-file-read-event-sync-summary.md`：Task 文件读取事件同步完成总结。
+- `docs/summaries/2026-04-29-pi-agent-code-reference-integration-summary.md`：pi-agent 结构化 code_reference 集成完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -196,6 +199,7 @@ cp .env.example .env
 - `control-plane-java` 已新增 HTTP 公共工具类 `HttpClientSupport`，并将 `AiPlanningSupport` 外部 AI 调用迁移为统一工具类调用。
 - `apps/pi-agent` 已新增 headless planning API：`GET /healthz`、`POST /v1/planning/build`，支持 rule-based / mock / OpenAI-compatible provider fallback。
 - `control-plane-java` 已新增 `PiAgentPlanningClient`，当 `PI_AGENT_ENABLED=true` 时 `ai-plan/ai-run` 优先通过 `apps/pi-agent` 获取 planning，Java 只保留 rule-based 兜底。
+- `control-plane-java` 已支持消费 `pi-agent` 结构化 `codeReferences`，规划阶段 `code_reference` 事件优先由 `pi-agent` 提供文件引用，不再只依赖 command 猜测。
 - `runtime-agent` 已增加 workspace 可写性探测与 `/tmp/workspace` 回退，修复部分 sandbox 场景下的写入权限问题。
 - 已新增根目录 `.env` 统一配置入口（本地使用）与 `.env.example` 模板（可提交），并为常用启动脚本接入自动加载。
 - 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。
@@ -240,6 +244,7 @@ cp .env.example .env
 - 已通过 runtime-panel-event-linkage 前端与 Java 回归：`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run build:control-plane-java`、`git diff --check`；`pnpm run test:control-plane-java` 在沙箱内首次受限后，提权重跑通过。
 - 已通过 control-plane-rich-conversation-events 前端与 Java 回归：`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`git diff --check` 通过，覆盖后端富事件写入与前端语义化 kind 渲染。
 - 已通过 task-file-read-event-sync 前端与 Java 回归：`pnpm run test:control-plane-java`、`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run build:control-plane-java`、`git diff --check` 通过，覆盖 `files/read` 产出 `file_read_event` 与前端即时刷新对话流。
+- 已通过 pi-agent-code-reference-integration 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `codeReferences -> PiAgentPlanningClient -> code_reference` 事件链路。
 - 已通过 task-deploy-audit Docker/K8s smoke：任务执行后回写 task 元数据再 deploy，`deployment.taskSnapshot` 与 latest/history 的 `commitHash/planPath/summaryPath` 均匹配预期并完成 sandbox 清理。
 - 已通过 task-deployment-detail Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments/:deploymentId` 返回目标记录详情，且 `taskSnapshot.commitHash` 与第二次 deploy 回写值一致。
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。

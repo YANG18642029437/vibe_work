@@ -108,6 +108,39 @@ class ProjectTaskControllerTest {
     }
 
     @Test
+    void projectAiChatUsesStructuredCodeReferencesFromPlanning() {
+        ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
+        TaskExecutionBiz taskExecutionBiz = mock(TaskExecutionBiz.class);
+        TaskConversationService taskConversationService = mock(TaskConversationService.class);
+        AiPlanningSupport aiPlanningSupport = mock(AiPlanningSupport.class);
+        ProjectTaskController controller = newController(projectTaskService, taskExecutionBiz, taskConversationService, aiPlanningSupport);
+
+        ProjectEntity project = project();
+        TaskEntity pendingTask = task("pending", null);
+        AiPlanningSupport.AiPlanning planning = new AiPlanningSupport.AiPlanning(
+            "pi-rule-based",
+            "生成一个 html 首页",
+            "custom_strategy",
+            List.of("step-1"),
+            "printf done",
+            List.of(new AiPlanningSupport.CodeReference("src/main.ts", "pi_agent_planning"))
+        );
+        when(projectTaskService.getProject("project_1")).thenReturn(project);
+        when(projectTaskService.createTask(eq("project_1"), contains("生成一个 html 首页"), eq("生成一个 html 首页"))).thenReturn(pendingTask);
+        when(aiPlanningSupport.build(pendingTask, "生成一个 html 首页")).thenReturn(planning);
+        when(projectTaskService.listTasksByProject("project_1")).thenReturn(List.of(pendingTask));
+
+        controller.projectAiChat(
+            "project_1",
+            new ProjectAiChatRequest("生成一个 html 首页", "plan", null, null, null, null)
+        );
+
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("code_reference"), contains("path=src/main.ts"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("code_reference"), contains("source=pi_agent_planning"));
+        verify(taskExecutionBiz, never()).executeTaskCommand(eq("task_chat"), eq(planning.command()), eq(1000), eq(null), eq(null), eq(null), eq("assistant"));
+    }
+
+    @Test
     void readTaskFileAppendsFileReadConversationEvent() {
         ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
         TaskExecutionBiz taskExecutionBiz = mock(TaskExecutionBiz.class);

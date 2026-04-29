@@ -47,7 +47,8 @@ public class PiAgentPlanningClient {
         if (steps.isEmpty()) {
             throw new IllegalStateException("pi-agent planning steps are empty");
         }
-        return new AiPlanningSupport.AiPlanning(mode, prompt, strategy, steps, command);
+        List<AiPlanningSupport.CodeReference> codeReferences = readCodeReferences(payload.path("codeReferences"));
+        return new AiPlanningSupport.AiPlanning(mode, prompt, strategy, steps, command, codeReferences);
     }
 
     private void putText(ObjectNode node, String field, String value) {
@@ -78,5 +79,21 @@ public class PiAgentPlanningClient {
             }
         }
         return steps;
+    }
+
+    private List<AiPlanningSupport.CodeReference> readCodeReferences(JsonNode node) {
+        List<AiPlanningSupport.CodeReference> references = new ArrayList<>();
+        if (!node.isArray()) {
+            return references;
+        }
+        for (JsonNode item : node) {
+            String path = readText(item, "path", null);
+            if (path == null) {
+                continue;
+            }
+            String source = readText(item, "source", "pi_agent_planning");
+            references.add(new AiPlanningSupport.CodeReference(path, source == null ? "pi_agent_planning" : source));
+        }
+        return references;
     }
 }

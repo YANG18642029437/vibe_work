@@ -497,23 +497,14 @@ public class ProjectTaskController {
         );
         taskConversationService.append(taskId, "assistant", "planning_result", "strategy=" + planning.strategy() + " | command=" + planning.command());
         taskConversationService.append(taskId, "assistant", "command_suggestion", planning.command());
-
-        String referencedPath = inferReferencedPath(planning.command());
-        if (referencedPath != null) {
-            taskConversationService.append(taskId, "assistant", "code_reference", "path=" + referencedPath + " | source=planning.command");
+        for (AiPlanningSupport.CodeReference reference : planning.codeReferences()) {
+            taskConversationService.append(
+                taskId,
+                "assistant",
+                "code_reference",
+                "path=" + reference.path() + " | source=" + reference.source()
+            );
         }
-    }
-
-    private String inferReferencedPath(String command) {
-        if (command == null || command.isBlank()) {
-            return null;
-        }
-        for (String candidate : List.of("index.html", "README.md", "package.json")) {
-            if (command.contains(candidate)) {
-                return candidate;
-            }
-        }
-        return null;
     }
 
     private Map<String, Object> planningView(AiPlanningSupport.AiPlanning planning) {

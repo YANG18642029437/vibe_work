@@ -7,6 +7,8 @@
 - `GET /healthz`
 - `POST /v1/planning/build`
 
+`/v1/planning/build` 的响应会包含结构化 `codeReferences`（如 `index.html`、`src/main.ts`），供 Java control-plane 写入 `code_reference` 对话事件。
+
 ## 本地运行
 
 ```bash

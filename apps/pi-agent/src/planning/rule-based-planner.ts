@@ -16,6 +16,7 @@ export const buildRuleBasedPlanning = (prompt: string, latencyMs = 0): PlanningB
       strategy: "html_scaffold",
       steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
       command: HTML_SCAFFOLD_COMMAND,
+      codeReferences: [{ path: "index.html", source: "rule_based_template" }],
       latencyMs
     };
   }
@@ -27,6 +28,7 @@ export const buildRuleBasedPlanning = (prompt: string, latencyMs = 0): PlanningB
       strategy: "ts_scaffold",
       steps: ["分析自然语言目标", "识别为 TypeScript 脚手架场景", "生成 src/main.ts 初始化命令"],
       command: TS_SCAFFOLD_COMMAND,
+      codeReferences: [{ path: "src/main.ts", source: "rule_based_template" }],
       latencyMs
     };
   }
@@ -37,6 +39,7 @@ export const buildRuleBasedPlanning = (prompt: string, latencyMs = 0): PlanningB
     strategy: "readme_seed",
     steps: ["分析自然语言目标", "未命中特定模板", "生成 README 占位命令"],
     command: README_SEED_COMMAND,
+    codeReferences: [{ path: "README.md", source: "rule_based_template" }],
     latencyMs
   };
 };
@@ -47,6 +50,7 @@ export const buildMockPlanning = (prompt: string, latencyMs = 0): PlanningBuildR
   strategy: "mock_planning",
   steps: ["接收 mock 请求", "生成固定命令"],
   command: "printf '# Mock Planning\\n' > README.md",
+  codeReferences: [{ path: "README.md", source: "mock_template" }],
   provider: "mock",
   model: "mock",
   latencyMs

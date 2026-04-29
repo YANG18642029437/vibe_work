@@ -19,13 +19,25 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AiPlanningSupport {
 
+    public record CodeReference(String path, String source) {
+    }
+
     public record AiPlanning(
         String mode,
         String prompt,
         String strategy,
         List<String> steps,
-        String command
+        String command,
+        List<CodeReference> codeReferences
     ) {
+        public AiPlanning(String mode, String prompt, String strategy, List<String> steps, String command) {
+            this(mode, prompt, strategy, steps, command, List.of());
+        }
+
+        public AiPlanning {
+            List<CodeReference> normalizedReferences = normalizeCodeReferences(codeReferences);
+            codeReferences = normalizedReferences.isEmpty() ? inferCodeReferencesFromCommand(command) : normalizedReferences;
+        }
     }
 
     private static final List<String> HTML_PROMPT_KEYWORDS = List.of("html", "网页", "页面", "preview", "landing");
@@ -232,6 +244,39 @@ public class AiPlanningSupport {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private static List<CodeReference> normalizeCodeReferences(List<CodeReference> references) {
+        if (references == null || references.isEmpty()) {
+            return List.of();
+        }
+        List<CodeReference> output = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (CodeReference reference : references) {
+            if (reference == null || reference.path() == null || reference.path().isBlank()) {
+                continue;
+            }
+            String path = reference.path().trim();
+            String source = (reference.source() == null || reference.source().isBlank()) ? "pi_agent_planning" : reference.source().trim();
+            String key = path + "::" + source;
+            if (seen.add(key)) {
+                output.add(new CodeReference(path, source));
+            }
+        }
+        return output;
+    }
+
+    static List<CodeReference> inferCodeReferencesFromCommand(String command) {
+        if (command == null || command.isBlank()) {
+            return List.of();
+        }
+        List<CodeReference> output = new ArrayList<>();
+        for (String candidate : List.of("index.html", "README.md", "package.json", "src/main.ts")) {
+            if (command.contains(candidate)) {
+                output.add(new CodeReference(candidate, "planning.command"));
+            }
+        }
+        return output;
     }
 
     private String extractChatContent(JsonNode payload) {

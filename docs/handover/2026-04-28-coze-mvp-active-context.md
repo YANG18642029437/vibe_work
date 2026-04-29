@@ -4,6 +4,33 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（pi-agent 结构化 code_reference 集成）
+
+1. `apps/pi-agent` 的 `POST /v1/planning/build` 已支持结构化 `codeReferences`：
+   - rule-based/mock 规划会返回默认引用（如 `index.html`、`src/main.ts`、`README.md`）。
+   - provider 模式可解析 LLM 输出的 `codeReferences`；若缺失会回退 command 推断。
+2. Java `AiPlanning` 已新增 `codeReferences` 字段并保持旧构造兼容。
+3. Java `PiAgentPlanningClient` 已支持读取 `codeReferences`。
+4. `ProjectTaskController` 规划事件写入已优先使用结构化引用生成 `code_reference`，不再只依赖 command 猜测。
+5. 新增/更新测试：
+   - `apps/pi-agent/src/planning.test.ts`：断言 `codeReferences`。
+   - `AiPlanningSupportTest`：断言 `pi-agent` 引用解析。
+   - `ProjectTaskControllerTest`：新增 structured reference 事件断言。
+6. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent build`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent test`（首次沙箱内因 `tsx` IPC pipe `EPERM` 失败，提权重跑通过）
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-code-reference-integration-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-code-reference-integration.md`
+- 总结：`docs/summaries/2026-04-29-pi-agent-code-reference-integration-summary.md`
+
 ## 2026-04-29 最新进展（Task 文件读取事件同步）
 
 1. Java control-plane 已在 `GET /tasks/{id}/files/read` 成功路径写入对话事件：

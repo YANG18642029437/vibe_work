@@ -38,6 +38,7 @@ test("POST /v1/planning/build returns rule-based html planning", async () => {
     assert.equal(body.strategy, "html_scaffold");
     assert.match(body.command, /index\.html/);
     assert.ok(body.steps.length >= 1);
+    assert.equal(body.codeReferences[0]?.path, "index.html");
   } finally {
     await server.close();
   }
@@ -66,6 +67,7 @@ test("POST /v1/planning/build uses task context for rule-based planning", async 
     assert.equal(body.prompt, "实现当前任务");
     assert.equal(body.strategy, "html_scaffold");
     assert.match(body.command, /index\.html/);
+    assert.equal(body.codeReferences[0]?.path, "index.html");
   } finally {
     await server.close();
   }

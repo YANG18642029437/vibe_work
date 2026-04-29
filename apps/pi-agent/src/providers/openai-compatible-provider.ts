@@ -7,12 +7,16 @@ const SYSTEM_PROMPT = `
 {
   "strategy": "short_snake_case_strategy",
   "steps": ["步骤1", "步骤2", "步骤3"],
-  "command": "一条可直接执行的 shell 命令"
+  "command": "一条可直接执行的 shell 命令",
+  "codeReferences": [
+    { "path": "index.html", "source": "pi_agent_llm" }
+  ]
 }
 约束：
 1) command 必须是单条命令；
 2) 不要包含反引号；
-3) command 不能为空。
+3) command 不能为空；
+4) codeReferences 可选，但若给出必须是数组，path 不能为空。
 `;
 
 const stripJsonFence = (value: string): string => {
@@ -68,6 +72,26 @@ const extractChatContent = (payload: unknown): string => {
     return "";
   }
   return content.map((item) => ((item as Record<string, unknown>).text ?? "") as string).join("");
+};
+
+const readCodeReferences = (value: unknown): { path: string; source: string }[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return null;
+      }
+      const node = item as Record<string, unknown>;
+      const path = typeof node.path === "string" ? node.path.trim() : "";
+      const source = typeof node.source === "string" && node.source.trim().length > 0 ? node.source.trim() : "pi_agent_llm";
+      if (!path) {
+        return null;
+      }
+      return { path, source };
+    })
+    .filter((item): item is { path: string; source: string } => item !== null);
 };
 
 export class OpenAiCompatibleProvider {
@@ -169,6 +193,7 @@ export class OpenAiCompatibleProvider {
       strategy,
       steps: steps.length > 0 ? steps : ["分析自然语言目标", "生成执行命令", "返回执行计划"],
       command,
+      codeReferences: readCodeReferences(parsed.codeReferences),
       provider: this.config.provider,
       model: this.config.model
     };

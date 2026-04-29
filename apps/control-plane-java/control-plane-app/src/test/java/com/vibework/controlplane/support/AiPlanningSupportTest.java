@@ -48,6 +48,9 @@ class AiPlanningSupportTest {
                   "strategy": "html_scaffold",
                   "steps": ["pi-agent 规划"],
                   "command": "printf '<!doctype html><html><body><h1>PI Agent</h1></body></html>' > index.html",
+                  "codeReferences": [
+                    { "path": "index.html", "source": "pi_agent_planning" }
+                  ],
                   "provider": "pi-agent",
                   "model": "rule-based",
                   "latencyMs": 3
@@ -76,6 +79,8 @@ class AiPlanningSupportTest {
             assertEquals("pi-rule-based", planning.mode());
             assertEquals("html_scaffold", planning.strategy());
             assertEquals("printf '<!doctype html><html><body><h1>PI Agent</h1></body></html>' > index.html", planning.command());
+            assertEquals(1, planning.codeReferences().size());
+            assertEquals("index.html", planning.codeReferences().get(0).path());
             assertEquals("project_1", objectMapper.readTree(requestBody.get()).path("projectId").asText());
             assertEquals("task_1", objectMapper.readTree(requestBody.get()).path("taskId").asText());
             assertEquals("首页生成", objectMapper.readTree(requestBody.get()).path("context").path("taskTitle").asText());
