@@ -17,11 +17,13 @@ import {
   runTaskCommand,
   runTaskWithAi
 } from "@/lib/workbench/api";
+import { suggestRuntimePanelTabByMessages } from "@/lib/workbench/conversation-events";
 import { formatLogs } from "@/lib/workbench/formatters";
 import type {
   AiRunResult,
   ProjectRecord,
   ProjectType,
+  RuntimePanelTab,
   RunCommandResult,
   TaskConversationMessage,
   TaskDeploymentRecord,
@@ -63,6 +65,7 @@ export const useWorkbenchPage = () => {
   const [selectedDeploymentDetail, setSelectedDeploymentDetail] = useState<TaskDeploymentRecord | null>(null);
   const [deploymentDetailBusy, setDeploymentDetailBusy] = useState(false);
   const [deployBusy, setDeployBusy] = useState(false);
+  const [runtimePanelTab, setRuntimePanelTab] = useState<RuntimePanelTab>("preview");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -139,12 +142,17 @@ export const useWorkbenchPage = () => {
   const refreshTaskConversations = async (taskId: string) => {
     const conversationResult = await readTaskConversations(taskId);
     setConversationMessages(conversationResult.messages);
+    const suggestedTab = suggestRuntimePanelTabByMessages(conversationResult.messages);
+    if (suggestedTab) {
+      setRuntimePanelTab(suggestedTab);
+    }
   };
 
   const openTaskPreview = async () => {
     if (!selectedTask?.sandboxId) {
       return;
     }
+    setRuntimePanelTab("preview");
     setPreviewBusy(true);
     setError(null);
     try {
@@ -160,6 +168,7 @@ export const useWorkbenchPage = () => {
     if (!selectedTask?.sandboxId) {
       return;
     }
+    setRuntimePanelTab("deploy");
     setDeployBusy(true);
     setError(null);
     try {
@@ -258,6 +267,7 @@ export const useWorkbenchPage = () => {
       setAiPlanning(null);
       setPlanPendingTaskId(null);
       setConversationMessages([]);
+      setRuntimePanelTab("preview");
       return;
     }
     setAiPrompt("");
@@ -282,6 +292,7 @@ export const useWorkbenchPage = () => {
       const nextTasks = await listProjectTasks(project.projectId);
       setTasks(nextTasks);
       setSelectedTaskId(nextTasks[0]?.taskId ?? null);
+      setRuntimePanelTab("preview");
       setNewTaskTitle("");
       setNewTaskPrompt("");
     } catch (selectError) {
@@ -315,6 +326,7 @@ export const useWorkbenchPage = () => {
       setSelectedProject(result.project);
       setTasks([result.task]);
       setSelectedTaskId(result.task.taskId);
+      setRuntimePanelTab("preview");
       setConversationMessages([]);
       setProjectName("");
       setPrompt("");
@@ -341,6 +353,7 @@ export const useWorkbenchPage = () => {
       });
       setTasks((current) => [nextTask, ...current.filter((task) => task.taskId !== nextTask.taskId)]);
       setSelectedTaskId(nextTask.taskId);
+      setRuntimePanelTab("preview");
       setExecution(null);
       setTaskLogs(null);
       setAiPlanning(null);
@@ -361,6 +374,7 @@ export const useWorkbenchPage = () => {
 
   const selectTask = (taskId: string) => {
     setSelectedTaskId(taskId);
+    setRuntimePanelTab("preview");
     setExecution(null);
     setTaskLogs(null);
     setAiPlanning(null);
@@ -392,6 +406,7 @@ export const useWorkbenchPage = () => {
         setTaskLogs(await readTaskLogs(result.task.taskId));
         await refreshWorkspaceFiles(result.task.taskId);
       }
+      setRuntimePanelTab("output");
       setPlanPendingTaskId(null);
       await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
@@ -425,6 +440,7 @@ export const useWorkbenchPage = () => {
         setTaskLogs(await readTaskLogs(result.task.taskId));
         await refreshWorkspaceFiles(result.task.taskId);
       }
+      setRuntimePanelTab("output");
       setPlanPendingTaskId(null);
       await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
@@ -498,6 +514,7 @@ export const useWorkbenchPage = () => {
         setTaskLogs(await readTaskLogs(result.task.taskId));
         await refreshWorkspaceFiles(result.task.taskId);
       }
+      setRuntimePanelTab("output");
       await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
       setError((runError as Error).message);
@@ -547,6 +564,7 @@ export const useWorkbenchPage = () => {
     selectedDeploymentId,
     deploymentDetailBusy,
     deployBusy,
+    runtimePanelTab,
     workspaceRootPath,
     workspaceFiles,
     selectedFilePath,
@@ -563,6 +581,7 @@ export const useWorkbenchPage = () => {
     setNewTaskPrompt,
     setAiPrompt,
     setCommand,
+    setRuntimePanelTab,
     selectProject,
     createProject,
     createFollowupTask,

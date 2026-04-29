@@ -4,6 +4,7 @@ import { ProjectRuntimePanel } from "@/components/workbench/project-runtime-pane
 import type {
   AiRunResult,
   ProjectRecord,
+  RuntimePanelTab,
   RunCommandResult,
   TaskConversationMessage,
   TaskDeploymentRecord,
@@ -29,6 +30,7 @@ interface ProjectWorkbenchPanelProps {
   selectedDeploymentId: string | null;
   deploymentDetailBusy: boolean;
   deployBusy: boolean;
+  runtimePanelTab: RuntimePanelTab;
   workspaceRootPath: string;
   workspaceFiles: WorkspaceFileItem[];
   selectedFilePath: string | null;
@@ -38,6 +40,7 @@ interface ProjectWorkbenchPanelProps {
   busy: boolean;
   onOpenPreview: () => void;
   onDeployTask: () => void;
+  onRuntimePanelTabChange: (value: RuntimePanelTab) => void;
   onAiPromptChange: (value: string) => void;
   onCommandChange: (value: string) => void;
   onRunTask: () => void;
@@ -66,6 +69,7 @@ export const ProjectWorkbenchPanel = ({
   selectedDeploymentId,
   deploymentDetailBusy,
   deployBusy,
+  runtimePanelTab,
   workspaceRootPath,
   workspaceFiles,
   selectedFilePath,
@@ -75,6 +79,7 @@ export const ProjectWorkbenchPanel = ({
   busy,
   onOpenPreview,
   onDeployTask,
+  onRuntimePanelTabChange,
   onAiPromptChange,
   onCommandChange,
   onRunTask,
@@ -125,6 +130,8 @@ export const ProjectWorkbenchPanel = ({
       selectedDeploymentId={selectedDeploymentId}
       deploymentDetailBusy={deploymentDetailBusy}
       deployBusy={deployBusy}
+      activeTab={runtimePanelTab}
+      onActiveTabChange={onRuntimePanelTabChange}
       onOpenPreview={onOpenPreview}
       onDeployTask={onDeployTask}
       onSelectDeployment={onSelectDeployment}

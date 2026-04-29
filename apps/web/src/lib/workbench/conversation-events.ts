@@ -1,4 +1,4 @@
-import type { ConversationEvent, ConversationEventType, TaskConversationMessage } from "@/types/workbench";
+import type { ConversationEvent, ConversationEventType, RuntimePanelTab, TaskConversationMessage } from "@/types/workbench";
 
 const eventCopy: Record<ConversationEventType, { title: string; description: string }> = {
   user_message: {
@@ -50,6 +50,11 @@ const resultLooksLikeTest = (content: string): boolean => {
   );
 };
 
+const resultLooksLikeDeployment = (content: string): boolean => {
+  const normalized = content.toLowerCase();
+  return ["deploy", "deployment", "publish", "release", "发布", "上线"].some((keyword) => normalized.includes(keyword));
+};
+
 export const parseKeyValueContent = (content: string): Record<string, string> => {
   const metadata: Record<string, string> = {};
   content
@@ -81,6 +86,9 @@ const eventTypeFromMessage = (message: TaskConversationMessage): ConversationEve
     return "runtime_command";
   }
   if (message.kind === "result") {
+    if (resultLooksLikeDeployment(message.content)) {
+      return "deployment_event";
+    }
     return resultLooksLikeTest(message.content) ? "test_result" : "runtime_output";
   }
   return message.role === "user" ? "user_message" : "assistant_thought";
@@ -106,3 +114,17 @@ export const toConversationEvent = (message: TaskConversationMessage): Conversat
 };
 
 export const toConversationEvents = (messages: TaskConversationMessage[]): ConversationEvent[] => messages.map(toConversationEvent);
+
+export const suggestRuntimePanelTabByMessages = (messages: TaskConversationMessage[]): RuntimePanelTab | null => {
+  const latestEvent = toConversationEvents(messages).at(-1);
+  if (!latestEvent) {
+    return null;
+  }
+  if (latestEvent.type === "deployment_event") {
+    return "deploy";
+  }
+  if (latestEvent.type === "runtime_output" || latestEvent.type === "test_result" || latestEvent.type === "runtime_command") {
+    return "output";
+  }
+  return null;
+};

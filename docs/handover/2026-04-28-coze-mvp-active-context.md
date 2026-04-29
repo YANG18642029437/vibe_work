@@ -4,6 +4,38 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（项目对话事件驱动运行面板联动）
+
+1. `apps/web` 运行面板 tab 已从组件内部状态改为页面级受控状态：
+   - 新增 `RuntimePanelTab`（`preview/deploy/output/logs`）。
+   - `useWorkbenchPage` 统一持有 `runtimePanelTab`。
+2. 对话事件新增运行面板联动建议：
+   - `runtime_output/test_result/runtime_command` -> `output` tab。
+   - `deployment_event` -> `deploy` tab。
+   - 在 `refreshTaskConversations` 后依据最新事件自动切换。
+3. 事件映射新增部署识别：
+   - `result` 含 `deploy/deployment/publish/release/发布/上线` 关键词时映射为 `deployment_event`。
+4. 交互联动补强：
+   - 预览按钮 -> `preview` tab
+   - 部署按钮 -> `deploy` tab
+   - 执行完成 -> `output` tab
+5. 已补齐前端测试断言：
+   - AI 执行后自动选中 `输出` tab。
+   - 项目对话中出现部署事件后自动选中 `部署` tab。
+6. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test -- App.test.tsx`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`git diff --check`
+   - `pnpm run test:control-plane-java` 首次在沙箱内失败（端口绑定/JVM attach 受限），提权重跑后通过。
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-runtime-panel-event-linkage-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-runtime-panel-event-linkage.md`
+- 总结：`docs/summaries/2026-04-29-runtime-panel-event-linkage-summary.md`
+
 ## 2026-04-29 最新进展（项目对话事件流展示）
 
 1. `apps/web` 项目对话面板已从原始 `role/kind/content` 平铺展示，改为结构化对话事件流：

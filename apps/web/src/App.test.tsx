@@ -253,6 +253,7 @@ describe("web workbench", () => {
       expect(screen.getByText("planning_result")).toBeTruthy();
       expect(screen.getByText("runtime_command")).toBeTruthy();
       expect(screen.getByText("runtime_output")).toBeTruthy();
+      expect(screen.getByRole("tab", { name: "输出" }).getAttribute("aria-selected")).toBe("true");
       expect(screen.getByText("# Follow-up task")).toBeTruthy();
       expect(screen.getByText(/followup exec completed/)).toBeTruthy();
       expect(screen.getByText(/exitCode=0/)).toBeTruthy();
@@ -330,6 +331,14 @@ describe("web workbench", () => {
                 kind: "result",
                 content: "exitCode=0 | stdout=project chat completed | stderr=<empty>",
                 createdAt: "2026-04-29T06:00:03.000Z"
+              },
+              {
+                messageId: "msg_project_chat_3",
+                taskId: "task_project_chat",
+                role: "system",
+                kind: "result",
+                content: "deployment ready | target=k8s-sandbox | message=发布完成",
+                createdAt: "2026-04-29T06:00:04.000Z"
               }
             ]
           }),
@@ -400,7 +409,9 @@ describe("web workbench", () => {
       );
       expect(screen.getByText("当前任务：AI 对话：补全登录页")).toBeTruthy();
       expect(screen.getByText("user_message")).toBeTruthy();
-      expect(screen.getByText("runtime_output")).toBeTruthy();
+      expect(screen.getAllByText("runtime_output").length).toBeGreaterThan(0);
+      expect(screen.getByText("deployment_event")).toBeTruthy();
+      expect(screen.getByRole("tab", { name: "部署" }).getAttribute("aria-selected")).toBe("true");
       expect(screen.getAllByText(/project chat completed/).length).toBeGreaterThan(0);
       expect(screen.getByText(/project chat log completed/)).toBeTruthy();
       expect(screen.getByText("<h1>Login</h1>")).toBeTruthy();

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Eye, Rocket, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { statusLabels, verificationLabels } from "@/lib/workbench/constants";
 import { formatNullableText } from "@/lib/workbench/formatters";
-import type { RunCommandResult, TaskDeploymentRecord, TaskPreviewResult, TaskRecord } from "@/types/workbench";
+import type { RunCommandResult, RuntimePanelTab, TaskDeploymentRecord, TaskPreviewResult, TaskRecord } from "@/types/workbench";
 
 interface ProjectRuntimePanelProps {
   selectedTask: TaskRecord | null;
@@ -20,6 +19,8 @@ interface ProjectRuntimePanelProps {
   selectedDeploymentId: string | null;
   deploymentDetailBusy: boolean;
   deployBusy: boolean;
+  activeTab: RuntimePanelTab;
+  onActiveTabChange: (value: RuntimePanelTab) => void;
   onOpenPreview: () => void;
   onDeployTask: () => void;
   onSelectDeployment: (taskId: string, deploymentId: string) => void;
@@ -36,6 +37,8 @@ export const ProjectRuntimePanel = ({
   selectedDeploymentId,
   deploymentDetailBusy,
   deployBusy,
+  activeTab,
+  onActiveTabChange,
   onOpenPreview,
   onDeployTask,
   onSelectDeployment
@@ -51,6 +54,8 @@ export const ProjectRuntimePanel = ({
     selectedDeploymentId={selectedDeploymentId}
     deploymentDetailBusy={deploymentDetailBusy}
     deployBusy={deployBusy}
+    activeTab={activeTab}
+    onActiveTabChange={onActiveTabChange}
     onOpenPreview={onOpenPreview}
     onDeployTask={onDeployTask}
     onSelectDeployment={onSelectDeployment}
@@ -68,19 +73,19 @@ const ProjectRuntimePanelContent = ({
   selectedDeploymentId,
   deploymentDetailBusy,
   deployBusy,
+  activeTab,
+  onActiveTabChange,
   onOpenPreview,
   onDeployTask,
   onSelectDeployment
 }: ProjectRuntimePanelProps) => {
-  const [activeTab, setActiveTab] = useState("preview");
-
   const openPreview = () => {
-    setActiveTab("preview");
+    onActiveTabChange("preview");
     onOpenPreview();
   };
 
   const deployTask = () => {
-    setActiveTab("deploy");
+    onActiveTabChange("deploy");
     onDeployTask();
   };
 
@@ -109,7 +114,7 @@ const ProjectRuntimePanelContent = ({
           </div>
         </CardHeader>
         <CardContent className="min-h-0 pt-0">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="min-h-0">
+          <Tabs value={activeTab} onValueChange={(value) => onActiveTabChange(value as RuntimePanelTab)} className="min-h-0">
           <TabsList className="w-full justify-start">
             <TabsTrigger value="preview">预览</TabsTrigger>
             <TabsTrigger value="deploy">部署</TabsTrigger>

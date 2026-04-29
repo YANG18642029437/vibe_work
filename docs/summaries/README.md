@@ -39,3 +39,4 @@
 - `2026-04-29-project-ai-chat-entry-summary.md`：项目级 AI 对话入口完成总结。
 - `2026-04-29-remove-ts-control-plane-summary.md`：移除 TypeScript control-plane 完成总结。
 - `2026-04-29-project-conversation-event-stream-summary.md`：项目对话事件流展示完成总结。
+- `2026-04-29-runtime-panel-event-linkage-summary.md`：项目对话事件驱动运行面板联动完成总结。

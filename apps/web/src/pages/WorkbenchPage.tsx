@@ -65,6 +65,7 @@ export const WorkbenchPage = () => {
           selectedDeploymentId={workbench.selectedDeploymentId}
           deploymentDetailBusy={workbench.deploymentDetailBusy}
           deployBusy={workbench.deployBusy}
+          runtimePanelTab={workbench.runtimePanelTab}
           workspaceRootPath={workbench.workspaceRootPath}
           workspaceFiles={workbench.workspaceFiles}
           selectedFilePath={workbench.selectedFilePath}
@@ -78,6 +79,7 @@ export const WorkbenchPage = () => {
           onDeployTask={() => {
             void workbench.deploySelectedTask();
           }}
+          onRuntimePanelTabChange={workbench.setRuntimePanelTab}
           onAiPromptChange={workbench.setAiPrompt}
           onCommandChange={workbench.setCommand}
           onRunTask={() => {

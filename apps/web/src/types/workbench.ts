@@ -147,6 +147,8 @@ export interface ConversationEvent {
   metadata?: Record<string, string>;
 }
 
+export type RuntimePanelTab = "preview" | "deploy" | "output" | "logs";
+
 export interface TaskConversationResult {
   task: TaskRecord;
   messages: TaskConversationMessage[];

@@ -62,6 +62,7 @@
 - `docs/superpowers/specs/2026-04-29-project-conversation-workspace-design.md`：项目对话式工作台结构重构设计文档。
 - `docs/superpowers/specs/2026-04-29-project-ai-chat-entry-design.md`：项目级 AI 对话入口设计文档。
 - `docs/superpowers/specs/2026-04-29-project-conversation-event-stream-design.md`：项目对话事件流展示设计文档。
+- `docs/superpowers/specs/2026-04-29-runtime-panel-event-linkage-design.md`：项目对话事件驱动运行面板联动设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -96,6 +97,7 @@
 - `docs/superpowers/plans/2026-04-29-project-conversation-workspace.md`：项目对话式工作台结构重构执行计划。
 - `docs/superpowers/plans/2026-04-29-project-ai-chat-entry.md`：项目级 AI 对话入口执行计划。
 - `docs/superpowers/plans/2026-04-29-project-conversation-event-stream.md`：项目对话事件流展示执行计划。
+- `docs/superpowers/plans/2026-04-29-runtime-panel-event-linkage.md`：项目对话事件驱动运行面板联动执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -130,6 +132,7 @@
 - `docs/summaries/2026-04-29-project-ai-chat-entry-summary.md`：项目级 AI 对话入口完成总结。
 - `docs/summaries/2026-04-29-remove-ts-control-plane-summary.md`：移除 TypeScript control-plane 完成总结。
 - `docs/summaries/2026-04-29-project-conversation-event-stream-summary.md`：项目对话事件流展示完成总结。
+- `docs/summaries/2026-04-29-runtime-panel-event-linkage-summary.md`：项目对话事件驱动运行面板联动完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -203,6 +206,7 @@ cp .env.example .env
 - `apps/web` 已完成项目对话式工作台结构重构：项目侧边栏承载项目/后台任务流水，主区域拆分为项目对话、工作区文件和运行面板，运行面板使用 shadcn Tabs 展示预览/部署/输出/日志。
 - `apps/web` 项目对话面板已启用项目级 `发送` 入口：无需先手动创建 task，可直接触发 AI 对话并回写任务流水、文件、日志和对话。
 - `apps/web` 项目对话面板已启用结构化对话事件流：将 prompt/plan/command/result 渲染为 `user_message`、`planning_result`、`runtime_command`、`runtime_output`、`test_result` 等事件卡片。
+- `apps/web` 运行面板已启用事件联动：对话最新事件为 `runtime_output/test_result` 时自动切到“输出”tab，部署相关事件自动切到“部署”tab。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
 - `apps/web` 已完成参考 `skill-hub-admin` 的文件拆分规范对齐：`App` 入口壳 + `pages/hooks/lib/types/components` 分层，并新增 `apps/web/README.md` 约束开发规范。
 - 已完成前后端模块拆分：Java control-plane 拆分为 Maven 多模块，web 工作台拆分为 panel 组件与常量/格式化模块。
@@ -223,6 +227,7 @@ cp .env.example .env
 - 已通过 task-deploy Docker/K8s smoke：任务执行后调用 `POST /tasks/:id/deploy` 与 `GET /tasks/:id/deployments/latest`，返回 `ready` 且 latest 记录匹配，随后删除 sandbox。
 - 已通过 task-deploy-history Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments` 返回 2 条且顺序正确，`GET /tasks/:id/deployments/latest` 与历史首条一致，随后删除 sandbox。
 - 已通过 project-conversation-event-stream 前端与 Java 回归：`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`，并通过 `curl` 验证本地 Java `/healthz` 与 Vite `/api/projects` 代理链路。
+- 已通过 runtime-panel-event-linkage 前端与 Java 回归：`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run build:control-plane-java`、`git diff --check`；`pnpm run test:control-plane-java` 在沙箱内首次受限后，提权重跑通过。
 - 已通过 task-deploy-audit Docker/K8s smoke：任务执行后回写 task 元数据再 deploy，`deployment.taskSnapshot` 与 latest/history 的 `commitHash/planPath/summaryPath` 均匹配预期并完成 sandbox 清理。
 - 已通过 task-deployment-detail Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments/:deploymentId` 返回目标记录详情，且 `taskSnapshot.commitHash` 与第二次 deploy 回写值一致。
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。
