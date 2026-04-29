@@ -1,0 +1,198 @@
+# OpenSandbox Agent Session 无 Task 架构设计
+
+更新时间：2026-04-30
+
+## 背景
+
+项目后续主链路将从自研 K8s sandbox + runtime-agent + task 执行流，切换到 OpenSandbox + 容器内 Codex/Claude runner。用户明确要求新设计中删除 task 概念，不需要通过 task 做兼容层。
+
+本设计只记录需求层结论，不进入代码实现计划。
+
+## 核心结论
+
+1. 产品层和新 API 不再出现 task。
+2. `runtime-agent` 可进入废弃路线，由 OpenSandbox `execd`、files、command stream 和端口暴露能力接管。
+3. `pi-agent` 暂时保留代码和配置，但不进入主链路。
+4. control-plane 不保存 `agent_messages` 和 `agent_events`。
+5. Codex/Claude 的消息、事件、transcript 以容器内数据为准。
+6. control-plane 只保存项目、agent session、sandbox 路由句柄和部署记录等元数据。
+
+## 目标架构
+
+```text
+apps/web
+  -> apps/control-plane-java
+     -> OpenSandbox lifecycle / command / files / ports
+        -> sandbox container
+           -> execd
+           -> codex CLI / claude runner
+           -> /workspace
+           -> /workspace/.codex/sessions 或 /workspace/.agent/sessions
+     -> PostgreSQL
+        -> projects
+        -> agent_sessions
+        -> deployments
+```
+
+## 数据所有权
+
+### control-plane 保存
+
+- 项目元数据。
+- agent session 路由元数据。
+- OpenSandbox sandbox id、workspace path、状态、过期时间。
+- Codex/Claude 外部会话 ID，例如 Codex `session_id` 或 app-server thread id。
+- 部署记录和预览/发布地址。
+
+### 容器内保存
+
+- Codex/Claude 原始 transcript。
+- 模型流式输出和工具执行细节。
+- 生成或修改的项目文件。
+- 后续如需恢复历史，由 control-plane 通过 OpenSandbox 读取容器内 transcript 或由 Codex app-server resume 返回历史。
+
+### 明确不保存
+
+- 不新增 `agent_messages` 表。
+- 不新增 `agent_events` 表。
+- 不把 Codex/Claude transcript 复制到 Java 数据库。
+- 不把 provider API key 明文写入数据库。
+
+## 表设计
+
+### projects
+
+项目表，表示用户创建的一个工作区。
+
+| 字段 | 作用 |
+|---|---|
+| `id` | 项目唯一 ID |
+| `name` | 项目名称 |
+| `description` | 项目描述 |
+| `workspace_key` | 工作空间标识，用于 OpenSandbox workspace 或持久目录 |
+| `status` | `active`、`archived` 等项目状态 |
+| `created_at` | 创建时间 |
+| `updated_at` | 更新时间 |
+
+### agent_sessions
+
+核心会话表，是新架构的工作单元。它只保存连接和恢复所需的元数据，不保存聊天内容。
+
+| 字段 | 作用 |
+|---|---|
+| `id` | 本系统 agent session ID，前端和 API 使用 |
+| `project_id` | 归属项目 |
+| `provider` | `codex`、`claude` |
+| `runner_mode` | `codex_exec_resume`、`codex_app_server`、`claude_sdk` |
+| `sandbox_id` | OpenSandbox 返回的 sandbox ID |
+| `workspace_path` | 容器内工作目录，例如 `/workspace` |
+| `external_session_id` | Codex/Claude 自己的 session/thread ID |
+| `sandbox_status` | `creating`、`ready`、`expired`、`deleted`、`failed` |
+| `session_status` | `ready`、`running`、`disconnected`、`failed`、`terminated` |
+| `expires_at` | sandbox 过期时间 |
+| `last_active_at` | 最近连接、执行或心跳时间 |
+| `env_fingerprint` | 注入环境的摘要，用于排查配置变化，不保存明文 key |
+| `created_at` | 创建时间 |
+| `updated_at` | 更新时间 |
+
+`external_session_id` 是恢复连续对话的关键字段。MVP 使用 `codex exec + resume` 时，第一轮执行完成后提取 Codex session id 并保存，下一轮用该值执行 `codex exec resume <external_session_id>`。
+
+### deployments
+
+部署记录表，直接绑定 `project_id + agent_session_id`。
+
+| 字段 | 作用 |
+|---|---|
+| `id` | 部署记录 ID |
+| `project_id` | 归属项目 |
+| `agent_session_id` | 触发部署的 agent session |
+| `sandbox_id` | 部署来源 sandbox |
+| `status` | `pending`、`running`、`success`、`failed` |
+| `source_ref` | 来源引用，例如 commit hash、workspace path 或快照 ID |
+| `preview_url` | 预览地址 |
+| `deploy_url` | 正式部署地址 |
+| `logs` | 部署日志摘要或 JSON |
+| `created_at` | 创建时间 |
+| `updated_at` | 更新时间 |
+
+## API 方向
+
+```text
+POST   /projects
+GET    /projects
+GET    /projects/{projectId}
+
+POST   /projects/{projectId}/agent-sessions
+GET    /projects/{projectId}/agent-sessions
+GET    /agent-sessions/{sessionId}
+DELETE /agent-sessions/{sessionId}
+
+POST   /agent-sessions/{sessionId}/messages
+GET    /agent-sessions/{sessionId}/events/stream
+
+GET    /agent-sessions/{sessionId}/files
+GET    /agent-sessions/{sessionId}/files/read
+POST   /agent-sessions/{sessionId}/files/write
+
+GET    /agent-sessions/{sessionId}/logs
+GET    /agent-sessions/{sessionId}/preview
+POST   /agent-sessions/{sessionId}/deployments
+```
+
+`POST /agent-sessions/{sessionId}/messages` 负责把用户输入发给容器内 runner。它可以同步返回 accepted，也可以返回本轮 run id；实际过程由 SSE 推送。
+
+## Runner 策略
+
+### MVP：`codex exec + resume`
+
+第一轮：
+
+```bash
+codex exec --json --skip-git-repo-check -C /workspace "<user prompt>"
+```
+
+后续轮次：
+
+```bash
+codex exec resume <external_session_id> --json --skip-git-repo-check "<user prompt>"
+```
+
+该模式每轮进程可退出，但通过 Codex session id 保持上下文连续，更适合先与 OpenSandbox command API 打通。
+
+### 后续增强：`codex app-server`
+
+当需要真正进程级双向长连接时，切到：
+
+```text
+codex app-server --listen stdio://
+thread/start 或 thread/resume
+turn/start / turn/steer
+```
+
+该模式参考 `yepanywhere`，适合更完整的批准流、实时 steer、进程 liveness 管理和多路重连合流。
+
+## 密钥与安全
+
+- 前端不接触 provider key。
+- control-plane 从 `.env`、K8s Secret 或部署环境读取 `OPENAI_API_KEY`、`OPENAI_BASE_URL`、`OPENAI_MODEL`、`OPEN_SANDBOX_API_KEY`。
+- 创建 OpenSandbox sandbox 时将 provider 配置作为容器 env 注入。
+- 数据库只保存 `env_fingerprint`，不保存明文 key。
+- 日志与 SSE payload 必须过滤 `OPENAI_API_KEY`、`OPEN_SANDBOX_API_KEY`、`X-EXECD-ACCESS-TOKEN` 等敏感值。
+
+## SSE 设计入口
+
+SSE 只负责把容器内 Codex/Claude 的实时输出转发到页面，不负责成为新的持久事件源。这里的 event 是传输事件，不对应数据库 `agent_events` 表。断线恢复优先通过容器内 transcript 或 Codex/Claude resume 能力完成。
+
+后续需要单独细化：
+
+1. `codex exec --json` 输出如何归一化成前端事件。
+2. control-plane 是否需要短时内存 replay buffer。
+3. 页面刷新后如何从容器内 transcript 恢复历史。
+4. OpenSandbox command stream 与浏览器 SSE 的背压、断开和取消策略。
+
+## 验收标准
+
+1. 新需求设计中不再依赖 task。
+2. control-plane 只保存 session 路由元数据，不保存 Codex/Claude 消息表。
+3. 第一版能通过 `agent_session -> OpenSandbox -> codex exec/resume -> SSE -> 页面` 跑通连续对话。
+4. sandbox 销毁后，系统明确知道该 session 是否还能恢复；恢复能力依赖持久 workspace 或外部 session id。

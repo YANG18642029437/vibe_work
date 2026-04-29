@@ -9,3 +9,7 @@
 - `docs/AI_CONTEXT.md`
 - `docs/domains/README.md`
 - `docs/archive/2026-04/superpowers/specs/`
+
+当前临时设计：
+
+- `2026-04-30-opensandbox-agent-session-no-task-design.md`：OpenSandbox Agent Session 无 Task 架构设计，明确 Codex/Claude 消息与事件保存在容器内，control-plane 只保存路由元数据。
