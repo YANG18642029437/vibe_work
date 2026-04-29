@@ -37,6 +37,7 @@ apps/web
 
 - `docs/AI_CONTEXT.md`：AI 快速加载上下文。
 - `docs/domains/`：长期主题文档，默认从这里读项目能力。
+- `docs/research/README.md`：外部参考与竞品调研索引。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：活跃接手上下文。
 - `docs/archive/2026-04/`：历史 spec / plan / summary / research 原始归档，只在审计或追溯时读取。
 - `docs/superpowers/specs/`、`docs/superpowers/plans/`、`docs/summaries/`：后续新阶段可临时落地细分文档，阶段完成后应合并回 `docs/domains/` 并归档。
