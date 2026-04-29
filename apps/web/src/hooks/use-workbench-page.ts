@@ -114,6 +114,7 @@ export const useWorkbenchPage = () => {
     try {
       const fileResult = await readTaskFile(taskId, filePath);
       setSelectedFileContent(fileResult.file.content);
+      await refreshTaskConversations(taskId).catch(() => undefined);
     } catch (openError) {
       setError((openError as Error).message);
     } finally {

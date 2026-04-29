@@ -4,6 +4,29 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Task 文件读取事件同步）
+
+1. Java control-plane 已在 `GET /tasks/{id}/files/read` 成功路径写入对话事件：
+   - `role=assistant`
+   - `kind=file_read_event`
+   - `content=path=<path> | source=workspace.file_open`
+2. `apps/web` 在 `openWorkspaceFile` 成功后新增 conversation 刷新，用户点击文件后左侧对话流可即时看到文件读取事件。
+3. 已新增 Java 单测：
+   - `readTaskFileAppendsFileReadConversationEvent`
+4. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test -- App.test.tsx`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-task-file-read-event-sync-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-task-file-read-event-sync.md`
+- 总结：`docs/summaries/2026-04-29-task-file-read-event-sync-summary.md`
+
 ## 2026-04-29 最新进展（项目对话事件驱动运行面板联动）
 
 1. `apps/web` 运行面板 tab 已从组件内部状态改为页面级受控状态：

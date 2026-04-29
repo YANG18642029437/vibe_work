@@ -293,6 +293,7 @@ public class ProjectTaskController {
         ensurePath(path);
         TaskExecutionBiz.TaskWithSandbox pair = taskExecutionBiz.resolveTaskWithSandbox(taskId);
         JsonNode file = sandboxService.callRuntime(pair.sandbox(), "/files/read?path=" + encode(path), "GET", null, null);
+        taskConversationService.append(taskId, "assistant", "file_read_event", "path=" + path + " | source=workspace.file_open");
         return Map.of(
             "task", taskView(pair.task()),
             "sandbox", Map.of("sandboxId", pair.sandbox().getSandboxId()),

@@ -5,15 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vibework.controlplane.biz.TaskExecutionBiz;
 import com.vibework.controlplane.config.VibeWorkProperties;
 import com.vibework.controlplane.domain.entity.ProjectEntity;
+import com.vibework.controlplane.domain.entity.SandboxEntity;
 import com.vibework.controlplane.domain.entity.TaskEntity;
 import com.vibework.controlplane.dto.ProjectAiChatRequest;
 import com.vibework.controlplane.service.DeploymentService;
@@ -104,11 +107,49 @@ class ProjectTaskControllerTest {
         verify(taskExecutionBiz, never()).executeTaskCommand(eq("task_chat"), eq(planning.command()), eq(1000), eq(null), eq(null), eq(null), eq("assistant"));
     }
 
+    @Test
+    void readTaskFileAppendsFileReadConversationEvent() {
+        ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
+        TaskExecutionBiz taskExecutionBiz = mock(TaskExecutionBiz.class);
+        TaskConversationService taskConversationService = mock(TaskConversationService.class);
+        AiPlanningSupport aiPlanningSupport = mock(AiPlanningSupport.class);
+        SandboxService sandboxService = mock(SandboxService.class);
+        ProjectTaskController controller = newController(
+            projectTaskService,
+            taskExecutionBiz,
+            taskConversationService,
+            aiPlanningSupport,
+            sandboxService
+        );
+
+        TaskEntity task = task("succeeded", "sandbox_task");
+        SandboxEntity sandbox = SandboxEntity.builder().sandboxId("sandbox_task").namespace("default").podName("sandbox-pod").build();
+        JsonNode fileNode = new ObjectMapper().valueToTree(Map.of("path", "README.md", "content", "# hello"));
+
+        when(taskExecutionBiz.resolveTaskWithSandbox("task_chat")).thenReturn(new TaskExecutionBiz.TaskWithSandbox(task, sandbox));
+        when(sandboxService.callRuntime(eq(sandbox), eq("/files/read?path=README.md"), eq("GET"), isNull(), isNull())).thenReturn(fileNode);
+
+        Map<String, Object> response = controller.readTaskFile("task_chat", "README.md");
+
+        assertNotNull(response.get("file"));
+        verify(taskConversationService).append("task_chat", "assistant", "file_read_event", "path=README.md | source=workspace.file_open");
+    }
+
     private ProjectTaskController newController(
         ProjectTaskService projectTaskService,
         TaskExecutionBiz taskExecutionBiz,
         TaskConversationService taskConversationService,
         AiPlanningSupport aiPlanningSupport
+    ) {
+        return newController(projectTaskService, taskExecutionBiz, taskConversationService, aiPlanningSupport, mock(SandboxService.class));
+    }
+
+    private ProjectTaskController newController(
+        ProjectTaskService projectTaskService,
+        TaskExecutionBiz taskExecutionBiz,
+        TaskConversationService taskConversationService,
+        AiPlanningSupport aiPlanningSupport,
+        SandboxService sandboxService
     ) {
         VibeWorkProperties properties = new VibeWorkProperties();
         properties.setDefaultExecTimeoutMs(1000);
@@ -116,7 +157,7 @@ class ProjectTaskControllerTest {
             properties,
             projectTaskService,
             taskExecutionBiz,
-            mock(SandboxService.class),
+            sandboxService,
             mock(DeploymentService.class),
             taskConversationService,
             aiPlanningSupport,

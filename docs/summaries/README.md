@@ -41,3 +41,4 @@
 - `2026-04-29-project-conversation-event-stream-summary.md`：项目对话事件流展示完成总结。
 - `2026-04-29-runtime-panel-event-linkage-summary.md`：项目对话事件驱动运行面板联动完成总结。
 - `2026-04-29-control-plane-rich-conversation-events-summary.md`：Java control-plane 富对话事件产出完成总结。
+- `2026-04-29-task-file-read-event-sync-summary.md`：Task 文件读取事件同步完成总结。
