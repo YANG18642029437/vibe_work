@@ -119,6 +119,7 @@
 - `docs/summaries/2026-04-29-task-ai-plan-entry-summary.md`：Task AI 先规划后执行入口完成总结。
 - `docs/summaries/2026-04-29-pi-agent-integration-summary.md`：`pi-agent` 独立 Agent 服务接入完成总结。
 - `docs/summaries/2026-04-29-task-plan-confirm-run-summary.md`：Task 计划确认后执行模式完成总结。
+- `docs/summaries/2026-04-29-coze-project-workspace-experience-summary.md`：Coze 项目内部对话式编程工作台体验总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
