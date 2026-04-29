@@ -1,4 +1,4 @@
-import type { ProjectType, TaskRecord } from "./types";
+import type { ProjectType, TaskRecord } from "@/types/workbench";
 
 export const projectTypes: Array<{ value: ProjectType; label: string }> = [
   { value: "web_app", label: "网页应用" },

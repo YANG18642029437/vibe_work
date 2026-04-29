@@ -29,3 +29,4 @@
 - `2026-04-29-java-ai-provider-integration-summary.md`：Java AI Provider 接入与 sandbox 写权限修复总结（OpenAI Compatible）。
 - `2026-04-29-env-centralization-summary.md`：配置集中管理总结（`.env`）。
 - `2026-04-29-mybatis-plus-sql-convention-summary.md`：Java MyBatis-Plus SQL 规范落地总结。
+- `2026-04-29-web-structure-convention-reference-summary.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）完成总结。

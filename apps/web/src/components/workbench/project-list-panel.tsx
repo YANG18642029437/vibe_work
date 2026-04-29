@@ -1,8 +1,8 @@
 import { Folder, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { projectTypes } from "@/workbench-constants";
-import type { ProjectRecord } from "@/types";
+import { projectTypes } from "@/lib/workbench/constants";
+import type { ProjectRecord } from "@/types/workbench";
 
 interface ProjectListPanelProps {
   projects: ProjectRecord[];

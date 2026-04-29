@@ -6,14 +6,14 @@ import type {
   RunCommandResult,
   TaskConversationResult,
   TaskDeploymentDetailResult,
-  TaskFileContentResult,
-  TaskFilesResult,
   TaskDeploymentHistoryResult,
   TaskDeploymentResult,
+  TaskFileContentResult,
+  TaskFilesResult,
   TaskLogsResult,
   TaskPreviewResult,
   TaskRecord
-} from "./types";
+} from "@/types/workbench";
 
 const apiBase = import.meta.env.VITE_CONTROL_PLANE_BASE_URL ?? "/api";
 

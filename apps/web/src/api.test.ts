@@ -11,7 +11,7 @@ import {
   readTaskConversations,
   readTaskPreview,
   runTaskWithAi
-} from "./api";
+} from "@/lib/workbench/api";
 
 describe("control-plane api client", () => {
   afterEach(() => {

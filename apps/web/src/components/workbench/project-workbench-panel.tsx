@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { statusLabels, taskBadgeVariant, verificationLabels, verifyBadgeVariant } from "@/workbench-constants";
-import { formatNullableText } from "@/workbench-formatters";
+import { statusLabels, taskBadgeVariant, verificationLabels, verifyBadgeVariant } from "@/lib/workbench/constants";
+import { formatNullableText } from "@/lib/workbench/formatters";
 import type {
   AiRunResult,
   ProjectRecord,
@@ -18,7 +18,7 @@ import type {
   TaskPreviewResult,
   TaskRecord,
   WorkspaceFileItem
-} from "@/types";
+} from "@/types/workbench";
 
 interface ProjectWorkbenchPanelProps {
   selectedProject: ProjectRecord | null;

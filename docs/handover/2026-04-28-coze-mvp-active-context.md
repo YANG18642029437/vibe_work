@@ -4,6 +4,34 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Web 文件拆分规范对齐）
+
+1. 已按参考项目 `/Users/yangyongxiang/Desktop/code/my_workspace/skills_hub/skill-hub-admin` 完成 `apps/web` 前端拆分规范对齐。
+2. 已完成结构重构：
+   - `App.tsx` 收敛为入口壳。
+   - 新增 `pages/WorkbenchPage.tsx` 页面编排层。
+   - 新增 `hooks/use-workbench-page.ts` 业务状态与副作用编排层。
+   - 新增 `lib/workbench/api.ts`、`constants.ts`、`formatters.ts`。
+   - 新增 `types/workbench.ts`。
+3. 组件与测试已迁移到新目录引用：
+   - `components/workbench/*`
+   - `src/api.test.ts`
+4. 已清理旧聚合文件，避免双轨并存：
+   - `src/api.ts`
+   - `src/types.ts`
+   - `src/workbench-constants.ts`
+   - `src/workbench-formatters.ts`
+5. 已新增 `apps/web/README.md`，固化目录分层与开发约束。
+6. 本机验证已通过：
+   - `pnpm --filter @vibe-work/web test`
+   - `pnpm --filter @vibe-work/web build`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-web-structure-convention-reference-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-web-structure-convention-reference.md`
+- 总结：`docs/summaries/2026-04-29-web-structure-convention-reference-summary.md`
+
 ## 2026-04-29 最新进展（MyBatis-Plus SQL 规范）
 
 1. 已新增项目级规则：复杂 SQL 必须落在 `resources/mapper/*.xml`，禁止在 Java 代码中堆砌 SQL。

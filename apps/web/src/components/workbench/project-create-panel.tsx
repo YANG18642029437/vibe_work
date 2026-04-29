@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { projectTypes } from "@/workbench-constants";
-import type { ProjectType } from "@/types";
+import { projectTypes } from "@/lib/workbench/constants";
+import type { ProjectType } from "@/types/workbench";
 
 interface ProjectCreatePanelProps {
   projectName: string;

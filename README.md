@@ -54,6 +54,7 @@
 - `docs/superpowers/specs/2026-04-29-java-ai-provider-integration-design.md`：Java AI Provider 接入与 sandbox 写权限修复设计文档（OpenAI Compatible）。
 - `docs/superpowers/specs/2026-04-29-env-centralization-design.md`：配置集中管理设计文档（`.env`）。
 - `docs/superpowers/specs/2026-04-29-mybatis-plus-sql-convention-design.md`：Java MyBatis-Plus SQL 规范设计文档。
+- `docs/superpowers/specs/2026-04-29-web-structure-convention-reference-design.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -80,6 +81,7 @@
 - `docs/superpowers/plans/2026-04-29-java-ai-provider-integration.md`：Java AI Provider 接入执行计划（OpenAI Compatible）。
 - `docs/superpowers/plans/2026-04-29-env-centralization.md`：配置集中管理执行计划（`.env`）。
 - `docs/superpowers/plans/2026-04-29-mybatis-plus-sql-convention.md`：Java MyBatis-Plus SQL 规范执行计划。
+- `docs/superpowers/plans/2026-04-29-web-structure-convention-reference.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -104,12 +106,14 @@
 - `docs/summaries/2026-04-29-java-ai-provider-integration-summary.md`：Java AI Provider 接入与 sandbox 写权限修复总结。
 - `docs/summaries/2026-04-29-env-centralization-summary.md`：配置集中管理总结（`.env`）。
 - `docs/summaries/2026-04-29-mybatis-plus-sql-convention-summary.md`：Java MyBatis-Plus SQL 规范落地总结。
+- `docs/summaries/2026-04-29-web-structure-convention-reference-summary.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
 - `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
 - `apps/control-plane-java/`：Java 控制面（JDK 21）多模块实现，包含 `common/postgres-mybatis/redis/sandbox-core/k8s/app`。
 - `apps/web/`：React + Vite + shadcn 用户前端工作台，负责项目创建、任务/对话、日志、预览和部署入口。
+- `apps/web/README.md`：前端目录分层与开发规范（参考 `skill-hub-admin`）。
 - `apps/runtime-agent/`：Go runtime-agent，负责容器内文件操作、命令执行、日志返回。
 - `deploy/k8s/`：K8s 命名空间与 sandbox Pod 示例清单。
 - `examples/demo.sh`：端到端 MVP 演示脚本。
@@ -166,6 +170,7 @@ cp .env.example .env
 - `control-plane` 已启用 Task 对话时间线 API：`GET /tasks/:id/conversations`，可回看 prompt/plan/command/result。
 - `apps/web` 用户前端工作台已启用 AI 对话面板：按 task 展示 prompt/plan/command/result 时间线。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
+- `apps/web` 已完成参考 `skill-hub-admin` 的文件拆分规范对齐：`App` 入口壳 + `pages/hooks/lib/types/components` 分层，并新增 `apps/web/README.md` 约束开发规范。
 - 已完成前后端模块拆分：control-plane 路由/执行编排拆分为多模块，web 工作台拆分为 panel 组件与常量/格式化模块。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并已推进到 task 级 sandbox 命令执行编排。
