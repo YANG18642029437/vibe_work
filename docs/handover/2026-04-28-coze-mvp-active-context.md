@@ -4,6 +4,30 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（项目对话入口收敛与实时刷新）
+
+1. 对话区主路径已收敛到单主入口：
+   - 主界面常驻仅 `发送`。
+   - `计划确认执行`仅在 `planPending` 条件下展示。
+2. 调试能力已收纳到 `高级调试` 折叠区：
+   - `仅生成计划`
+   - `执行命令`
+   - 命令输入框
+3. 发送路径统一为项目级 `ai-chat`（`mode=run`），贴近 Coze 项目内连续对话入口。
+4. 执行过程已增加实时刷新：
+   - `busy` 期间每 1s 轮询 `GET /tasks/{id}/conversations`，持续更新对话事件与面板联动。
+5. 本阶段验证状态：
+   - 通过：`pnpm --filter @vibe-work/web test -- App.test.tsx`
+   - 通过：`pnpm --filter @vibe-work/web test`
+   - 通过：`pnpm --filter @vibe-work/web build`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-entry-simplification-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-entry-simplification.md`
+- 总结：`docs/summaries/2026-04-29-project-conversation-entry-simplification-summary.md`
+
 ## 2026-04-29 最新进展（pi-agent AgentSession Runtime 重构）
 
 1. 已按 `pi-mono/packages/coding-agent` 的 `AgentSession / AgentSessionRuntime / sdk` 抽象继续重构 `apps/pi-agent`：

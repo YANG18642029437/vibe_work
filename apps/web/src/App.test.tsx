@@ -194,8 +194,19 @@ describe("web workbench", () => {
       if (url === "/api/projects/project_web/tasks" && init?.method === "POST") {
         return new Response(JSON.stringify({ task: followupTask }), { status: 200, headers: { "content-type": "application/json" } });
       }
-      if (url === "/api/tasks/task_followup/ai-run" && init?.method === "POST") {
-        return new Response(JSON.stringify(followupAiRun), { status: 200, headers: { "content-type": "application/json" } });
+      if (url === "/api/projects/project_web/ai-chat" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            project,
+            task: followupAiRun.task,
+            tasks: [followupAiRun.task, task],
+            mode: "run",
+            planning: followupAiRun.planning,
+            sandbox: followupAiRun.sandbox,
+            execution: followupAiRun.execution
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
       }
       if (url === "/api/tasks/task_followup/logs?limit=50") {
         return new Response(
@@ -270,10 +281,18 @@ describe("web workbench", () => {
       expect(screen.getByText("当前任务：补全报表")).toBeTruthy();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "AI 执行" }));
+    await userEvent.clear(screen.getByLabelText("AI 输入"));
+    await userEvent.type(screen.getByLabelText("AI 输入"), "增加周报导出页面");
+    await userEvent.click(screen.getByRole("button", { name: "发送" }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_followup/ai-run", expect.anything());
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/projects/project_web/ai-chat",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ prompt: "增加周报导出页面", mode: "run" })
+        })
+      );
       expect(screen.getByText("assistant_thought")).toBeTruthy();
       expect(screen.getByText("planning_result")).toBeTruthy();
       expect(screen.getByText("command_suggestion")).toBeTruthy();
@@ -527,7 +546,8 @@ describe("web workbench", () => {
 
     await userEvent.clear(screen.getByLabelText("AI 输入"));
     await userEvent.type(screen.getByLabelText("AI 输入"), "生成一个预览页面");
-    await userEvent.click(screen.getByRole("button", { name: "AI 生成计划" }));
+    await userEvent.click(screen.getByText("高级调试"));
+    await userEvent.click(screen.getByRole("button", { name: "仅生成计划" }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_initial/ai-plan", expect.anything());
@@ -538,7 +558,7 @@ describe("web workbench", () => {
 
     expect(fetchMock).not.toHaveBeenCalledWith("/api/tasks/task_initial/run-command", expect.anything());
 
-    await userEvent.click(screen.getByRole("button", { name: "确认并执行计划" }));
+    await userEvent.click(screen.getByRole("button", { name: "执行已生成计划" }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_initial/run-command", expect.anything());
@@ -616,8 +636,19 @@ describe("web workbench", () => {
       if (url === "/api/tasks/task_initial/run-command" && init?.method === "POST") {
         return new Response(JSON.stringify(runTask), { status: 200, headers: { "content-type": "application/json" } });
       }
-      if (url === "/api/tasks/task_initial/ai-run" && init?.method === "POST") {
-        return new Response(JSON.stringify(aiRunTask), { status: 200, headers: { "content-type": "application/json" } });
+      if (url === "/api/projects/project_web/ai-chat" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            project,
+            task: aiRunTask.task,
+            tasks: [aiRunTask.task],
+            mode: "run",
+            planning: aiRunTask.planning,
+            sandbox: aiRunTask.sandbox,
+            execution: aiRunTask.execution
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
       }
       if (url === "/api/tasks/task_initial/logs?limit=50") {
         return new Response(
@@ -789,7 +820,9 @@ describe("web workbench", () => {
       expect(screen.getByText("生成初始版本")).toBeTruthy();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "AI 执行" }));
+    await userEvent.clear(screen.getByLabelText("AI 输入"));
+    await userEvent.type(screen.getByLabelText("AI 输入"), "生成一个预览页面");
+    await userEvent.click(screen.getByRole("button", { name: "发送" }));
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /README\.md/ })).toBeTruthy();

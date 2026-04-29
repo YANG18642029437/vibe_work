@@ -43,11 +43,10 @@ interface ProjectWorkbenchPanelProps {
   onRuntimePanelTabChange: (value: RuntimePanelTab) => void;
   onAiPromptChange: (value: string) => void;
   onCommandChange: (value: string) => void;
+  onSendMessage: () => void;
   onRunTask: () => void;
-  onSendProjectMessage: () => void;
   onConfirmPlannedTaskExecution: () => void;
   onPlanTaskWithAi: () => void;
-  onRunTaskWithAi: () => void;
   onSelectDeployment: (taskId: string, deploymentId: string) => void;
   onOpenWorkspaceFile: (taskId: string, filePath: string) => void;
 }
@@ -82,11 +81,10 @@ export const ProjectWorkbenchPanel = ({
   onRuntimePanelTabChange,
   onAiPromptChange,
   onCommandChange,
+  onSendMessage,
   onRunTask,
-  onSendProjectMessage,
   onConfirmPlannedTaskExecution,
   onPlanTaskWithAi,
-  onRunTaskWithAi,
   onSelectDeployment,
   onOpenWorkspaceFile
 }: ProjectWorkbenchPanelProps) => (
@@ -102,11 +100,10 @@ export const ProjectWorkbenchPanel = ({
       busy={busy}
       onAiPromptChange={onAiPromptChange}
       onCommandChange={onCommandChange}
+      onSendMessage={onSendMessage}
       onRunTask={onRunTask}
-      onSendProjectMessage={onSendProjectMessage}
       onConfirmPlannedTaskExecution={onConfirmPlannedTaskExecution}
       onPlanTaskWithAi={onPlanTaskWithAi}
-      onRunTaskWithAi={onRunTaskWithAi}
     />
 
     <ProjectFileExplorer

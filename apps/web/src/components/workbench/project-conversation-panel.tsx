@@ -21,11 +21,10 @@ interface ProjectConversationPanelProps {
   busy: boolean;
   onAiPromptChange: (value: string) => void;
   onCommandChange: (value: string) => void;
+  onSendMessage: () => void;
   onRunTask: () => void;
-  onSendProjectMessage: () => void;
   onConfirmPlannedTaskExecution: () => void;
   onPlanTaskWithAi: () => void;
-  onRunTaskWithAi: () => void;
 }
 
 export const ProjectConversationPanel = ({
@@ -39,11 +38,10 @@ export const ProjectConversationPanel = ({
   busy,
   onAiPromptChange,
   onCommandChange,
+  onSendMessage,
   onRunTask,
-  onSendProjectMessage,
   onConfirmPlannedTaskExecution,
-  onPlanTaskWithAi,
-  onRunTaskWithAi
+  onPlanTaskWithAi
 }: ProjectConversationPanelProps) => (
   <section className="flex min-h-[720px] flex-col rounded-xl border border-border bg-muted/30" aria-label="项目对话">
     <header className="flex flex-col gap-3 border-b border-border bg-background p-4">
@@ -115,32 +113,40 @@ export const ProjectConversationPanel = ({
             onChange={(event) => onAiPromptChange(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-2 text-sm">
-          <span>命令</span>
-          <Input value={command} onChange={(event) => onCommandChange(event.target.value)} />
-        </label>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" disabled={!selectedProject || aiPrompt.trim().length === 0 || busy} onClick={onSendProjectMessage}>
+          <Button
+            type="button"
+            disabled={!selectedProject || aiPrompt.trim().length === 0 || busy}
+            onClick={onSendMessage}
+          >
             <Send data-icon="inline-start" />
             发送
           </Button>
-          <Button type="button" variant="outline" disabled={!selectedTask || busy} onClick={onPlanTaskWithAi}>
-            <Sparkles data-icon="inline-start" />
-            AI 生成计划
-          </Button>
-          <Button type="button" disabled={!selectedTask || !planPending || busy} onClick={onConfirmPlannedTaskExecution}>
+          <Button type="button" disabled={!selectedTask || !planPending || busy} onClick={onConfirmPlannedTaskExecution} variant="outline">
             <Play data-icon="inline-start" />
-            确认并执行计划
+            执行已生成计划
           </Button>
-          <Button type="button" variant="outline" disabled={!selectedTask || busy} onClick={onRunTaskWithAi}>
-            <Send data-icon="inline-start" />
-            AI 执行
-          </Button>
-          <Button type="button" variant="secondary" disabled={!selectedTask || busy} onClick={onRunTask}>
-            <Play data-icon="inline-start" />
-            运行任务
-          </Button>
+          {busy ? <Badge variant="secondary">实时更新中</Badge> : null}
         </div>
+        <details className="rounded-lg border border-border bg-background p-3 text-xs">
+          <summary className="cursor-pointer select-none text-muted-foreground">高级调试</summary>
+          <div className="mt-3 flex flex-col gap-3">
+            <label className="flex flex-col gap-2 text-sm">
+              <span>命令</span>
+              <Input value={command} onChange={(event) => onCommandChange(event.target.value)} />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" disabled={!selectedTask || busy} onClick={onPlanTaskWithAi}>
+                <Sparkles data-icon="inline-start" />
+                仅生成计划
+              </Button>
+              <Button type="button" size="sm" variant="secondary" disabled={!selectedTask || busy} onClick={onRunTask}>
+                <Play data-icon="inline-start" />
+                执行命令
+              </Button>
+            </div>
+          </div>
+        </details>
         <Separator />
         <div className="flex items-center justify-between rounded-lg border border-border bg-muted px-3 py-2 text-xs">
           <span>{planPending ? "计划待确认：可编辑命令后执行" : "暂无待确认计划"}</span>

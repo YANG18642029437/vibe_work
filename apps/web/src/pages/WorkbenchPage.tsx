@@ -82,20 +82,17 @@ export const WorkbenchPage = () => {
           onRuntimePanelTabChange={workbench.setRuntimePanelTab}
           onAiPromptChange={workbench.setAiPrompt}
           onCommandChange={workbench.setCommand}
+          onSendMessage={() => {
+            void workbench.sendConversationMessage();
+          }}
           onRunTask={() => {
             void workbench.runSelectedTask();
-          }}
-          onSendProjectMessage={() => {
-            void workbench.sendProjectMessageWithAi();
           }}
           onConfirmPlannedTaskExecution={() => {
             void workbench.confirmPlannedTaskExecution();
           }}
           onPlanTaskWithAi={() => {
             void workbench.planSelectedTaskWithAi();
-          }}
-          onRunTaskWithAi={() => {
-            void workbench.runSelectedTaskWithAi();
           }}
           onSelectDeployment={(taskId, deploymentId) => {
             void workbench.selectTaskDeployment(taskId, deploymentId);

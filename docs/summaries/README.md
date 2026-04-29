@@ -46,3 +46,4 @@
 - `2026-04-29-pi-agent-session-transcript-bootstrap-summary.md`：pi-agent session/transcript 启动闭环完成总结。
 - `2026-04-29-pi-agent-coding-agent-bootstrap-summary.md`：pi-agent coding-agent bootstrap 重构完成总结。
 - `2026-04-29-pi-agent-agent-session-runtime-refactor-summary.md`：pi-agent AgentSession Runtime 重构完成总结。
+- `2026-04-29-project-conversation-entry-simplification-summary.md`：项目对话入口收敛与实时刷新完成总结。

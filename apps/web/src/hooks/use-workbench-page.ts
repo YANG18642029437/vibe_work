@@ -278,6 +278,30 @@ export const useWorkbenchPage = () => {
     });
   }, [selectedTask?.taskId]);
 
+  useEffect(() => {
+    if (!busy || !selectedTask?.taskId) {
+      return;
+    }
+    let cancelled = false;
+    let refreshing = false;
+    const timer = window.setInterval(() => {
+      if (cancelled || refreshing) {
+        return;
+      }
+      refreshing = true;
+      refreshTaskConversations(selectedTask.taskId)
+        .catch(() => undefined)
+        .finally(() => {
+          refreshing = false;
+        });
+    }, 1000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [busy, selectedTask?.taskId]);
+
   const selectProject = async (project: ProjectRecord) => {
     setSelectedProject(project);
     setExecution(null);
@@ -540,6 +564,13 @@ export const useWorkbenchPage = () => {
     await runSelectedTask();
   };
 
+  const sendConversationMessage = async () => {
+    if (!selectedProject || aiPrompt.trim().length === 0) {
+      return;
+    }
+    await sendProjectMessageWithAi();
+  };
+
   return {
     projects,
     selectedProject,
@@ -592,6 +623,7 @@ export const useWorkbenchPage = () => {
     planSelectedTaskWithAi,
     runSelectedTaskWithAi,
     sendProjectMessageWithAi,
+    sendConversationMessage,
     openTaskPreview,
     deploySelectedTask,
     selectTaskDeployment,
