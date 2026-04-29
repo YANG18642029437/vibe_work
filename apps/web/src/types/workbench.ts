@@ -117,7 +117,20 @@ export interface TaskConversationMessage {
   messageId: string;
   taskId: string;
   role: "user" | "assistant" | "system";
-  kind: "prompt" | "plan" | "command" | "result";
+  kind:
+    | "prompt"
+    | "plan"
+    | "command"
+    | "result"
+    | "assistant_thought"
+    | "file_read_event"
+    | "planning_result"
+    | "code_reference"
+    | "command_suggestion"
+    | "runtime_command"
+    | "runtime_output"
+    | "test_result"
+    | "deployment_event";
   content: string;
   createdAt: string;
 }

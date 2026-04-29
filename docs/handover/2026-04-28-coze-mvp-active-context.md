@@ -1160,6 +1160,49 @@ CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/contro
 
 本轮可用工具集中未检索到 Browser Use 可调用接口；已通过 React Testing Library 覆盖创建项目、AI 执行、预览、部署、文件展示主路径，并完成前端构建与 Docker/K8s 执行链路 smoke。
 
+### 最近一次验证（Java control-plane 富对话事件产出）
+
+日期：2026-04-29
+
+本轮目标：把项目内 AI 规划从旧 `prompt/plan/command/result` 进一步升级为更接近 Coze 对话式编程的语义化事件流。Java control-plane 在 `ai-chat`、`ai-run`、`ai-plan` 中统一写入：
+
+- `assistant_thought`
+- `planning_result`
+- `command_suggestion`
+- `code_reference`
+
+前端已支持后端直接返回这些 kind，并保留旧消息映射兼容。
+
+已执行最小回归：
+
+```bash
+bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test -- App.test.tsx
+bash ./scripts/with-env.sh pnpm run test:control-plane-java
+```
+
+结果：
+
+- `App.test.tsx`：5 tests passed。
+- `control-plane-java`：6 tests passed，Maven reactor build success。
+
+已执行完整回归：
+
+```bash
+bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test
+bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build
+bash ./scripts/with-env.sh pnpm run test:control-plane-java
+bash ./scripts/with-env.sh pnpm run build:control-plane-java
+git diff --check
+```
+
+结果：
+
+- `web test`：2 test files passed，13 tests passed。
+- `web build`：TypeScript + Vite build success。
+- `control-plane-java test`：6 tests passed，Maven reactor build success。
+- `control-plane-java build`：Maven package success。
+- `git diff --check`：exit code 0。
+
 ### 下一步（继续向 Coze 风格产品体验收敛）
 
 1. 在 Task 对话时间线基础上增加“计划确认后执行”模式，支持编辑命令再运行。

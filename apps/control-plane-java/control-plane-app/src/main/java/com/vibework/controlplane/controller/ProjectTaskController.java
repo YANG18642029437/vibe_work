@@ -115,8 +115,7 @@ public class ProjectTaskController {
 
         TaskEntity task = projectTaskService.createTask(projectId, deriveTaskTitleFromPrompt(normalizedPrompt), normalizedPrompt);
         AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(task, normalizedPrompt);
-        taskConversationService.append(task.getTaskId(), "user", "prompt", normalizedPrompt);
-        taskConversationService.append(task.getTaskId(), "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
+        appendPlanningConversationEvents(task.getTaskId(), normalizedPrompt, planning);
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("project", projectView(project));
@@ -229,8 +228,7 @@ public class ProjectTaskController {
         TaskEntity task = projectTaskService.getTask(taskId);
         String prompt = resolveAiPrompt(task, request);
         AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(task, prompt);
-        taskConversationService.append(taskId, "user", "prompt", prompt);
-        taskConversationService.append(taskId, "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
+        appendPlanningConversationEvents(taskId, prompt, planning);
 
         Integer timeoutMs = request == null || request.timeoutMs() == null ? properties.getDefaultExecTimeoutMs() : request.timeoutMs();
         if (timeoutMs <= 0) {
@@ -271,8 +269,7 @@ public class ProjectTaskController {
         TaskEntity task = projectTaskService.getTask(taskId);
         String prompt = resolveAiPrompt(task, request);
         AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(task, prompt);
-        taskConversationService.append(taskId, "user", "prompt", prompt);
-        taskConversationService.append(taskId, "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
+        appendPlanningConversationEvents(taskId, prompt, planning);
         return Map.of(
             "task", taskView(task),
             "planning", planningView(planning)
@@ -487,6 +484,35 @@ public class ProjectTaskController {
             throw new AppException("INVALID_REQUEST", "prompt is required", 400);
         }
         return prompt;
+    }
+
+    private void appendPlanningConversationEvents(String taskId, String prompt, AiPlanningSupport.AiPlanning planning) {
+        taskConversationService.append(taskId, "user", "prompt", prompt);
+        taskConversationService.append(
+            taskId,
+            "assistant",
+            "assistant_thought",
+            "prompt=" + prompt + " | strategy=" + planning.strategy() + " | mode=" + planning.mode()
+        );
+        taskConversationService.append(taskId, "assistant", "planning_result", "strategy=" + planning.strategy() + " | command=" + planning.command());
+        taskConversationService.append(taskId, "assistant", "command_suggestion", planning.command());
+
+        String referencedPath = inferReferencedPath(planning.command());
+        if (referencedPath != null) {
+            taskConversationService.append(taskId, "assistant", "code_reference", "path=" + referencedPath + " | source=planning.command");
+        }
+    }
+
+    private String inferReferencedPath(String command) {
+        if (command == null || command.isBlank()) {
+            return null;
+        }
+        for (String candidate : List.of("index.html", "README.md", "package.json")) {
+            if (command.contains(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private Map<String, Object> planningView(AiPlanningSupport.AiPlanning planning) {

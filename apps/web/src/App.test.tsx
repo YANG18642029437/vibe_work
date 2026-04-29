@@ -142,25 +142,49 @@ describe("web workbench", () => {
                 messageId: "msg_2",
                 taskId: "task_followup",
                 role: "assistant",
-                kind: "plan",
-                content: "strategy=html_scaffold | command=printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
+                kind: "assistant_thought",
+                content: "prompt=增加周报导出页面 | strategy=html_scaffold | mode=rule-based",
                 createdAt: "2026-04-28T13:00:11.000Z"
               },
               {
                 messageId: "msg_3",
                 taskId: "task_followup",
                 role: "assistant",
-                kind: "command",
-                content: "printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
+                kind: "planning_result",
+                content: "strategy=html_scaffold | command=printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
                 createdAt: "2026-04-28T13:00:12.000Z"
               },
               {
                 messageId: "msg_4",
                 taskId: "task_followup",
+                role: "assistant",
+                kind: "command_suggestion",
+                content: "printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
+                createdAt: "2026-04-28T13:00:13.000Z"
+              },
+              {
+                messageId: "msg_5",
+                taskId: "task_followup",
+                role: "assistant",
+                kind: "code_reference",
+                content: "path=index.html | source=planning.command",
+                createdAt: "2026-04-28T13:00:14.000Z"
+              },
+              {
+                messageId: "msg_6",
+                taskId: "task_followup",
+                role: "assistant",
+                kind: "command",
+                content: "printf '<!doctype html><html><body><h1>Followup</h1></body></html>' > index.html",
+                createdAt: "2026-04-28T13:00:15.000Z"
+              },
+              {
+                messageId: "msg_7",
+                taskId: "task_followup",
                 role: "system",
                 kind: "result",
                 content: "exitCode=0 | stdout=<empty> | stderr=<empty>",
-                createdAt: "2026-04-28T13:00:13.000Z"
+                createdAt: "2026-04-28T13:00:16.000Z"
               }
             ]
           }),
@@ -250,7 +274,10 @@ describe("web workbench", () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_followup/ai-run", expect.anything());
+      expect(screen.getByText("assistant_thought")).toBeTruthy();
       expect(screen.getByText("planning_result")).toBeTruthy();
+      expect(screen.getByText("command_suggestion")).toBeTruthy();
+      expect(screen.getByText("code_reference")).toBeTruthy();
       expect(screen.getByText("runtime_command")).toBeTruthy();
       expect(screen.getByText("runtime_output")).toBeTruthy();
       expect(screen.getByRole("tab", { name: "输出" }).getAttribute("aria-selected")).toBe("true");

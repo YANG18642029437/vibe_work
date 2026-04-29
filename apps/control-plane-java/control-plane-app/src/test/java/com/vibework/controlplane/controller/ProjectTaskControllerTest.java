@@ -65,7 +65,10 @@ class ProjectTaskControllerTest {
         assertNotNull(response.get("execution"));
         assertEquals(1, ((List<?>) response.get("tasks")).size());
         verify(taskConversationService).append("task_chat", "user", "prompt", "生成一个 html 首页");
-        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("plan"), contains("html_scaffold"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("assistant_thought"), contains("html_scaffold"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("planning_result"), contains("html_scaffold"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("command_suggestion"), contains("index.html"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("code_reference"), contains("index.html"));
     }
 
     @Test
@@ -93,6 +96,11 @@ class ProjectTaskControllerTest {
         assertFalse(response.containsKey("execution"));
         assertFalse(response.containsKey("sandbox"));
         assertEquals(1, ((List<?>) response.get("tasks")).size());
+        verify(taskConversationService).append("task_chat", "user", "prompt", "生成一个 html 首页");
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("assistant_thought"), contains("html_scaffold"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("planning_result"), contains("html_scaffold"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("command_suggestion"), contains("index.html"));
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("code_reference"), contains("index.html"));
         verify(taskExecutionBiz, never()).executeTaskCommand(eq("task_chat"), eq(planning.command()), eq(1000), eq(null), eq(null), eq(null), eq("assistant"));
     }
 

@@ -38,3 +38,4 @@
 - `2026-04-29-project-ai-chat-entry.md`：项目级 AI 对话入口执行计划。
 - `2026-04-29-project-conversation-event-stream.md`：项目对话事件流展示执行计划。
 - `2026-04-29-runtime-panel-event-linkage.md`：项目对话事件驱动运行面板联动执行计划。
+- `2026-04-29-control-plane-rich-conversation-events.md`：Java control-plane 富对话事件产出执行计划。

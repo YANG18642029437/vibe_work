@@ -55,6 +55,18 @@ const resultLooksLikeDeployment = (content: string): boolean => {
   return ["deploy", "deployment", "publish", "release", "发布", "上线"].some((keyword) => normalized.includes(keyword));
 };
 
+const semanticEventTypes = new Set<ConversationEventType>([
+  "assistant_thought",
+  "file_read_event",
+  "planning_result",
+  "code_reference",
+  "command_suggestion",
+  "runtime_command",
+  "runtime_output",
+  "test_result",
+  "deployment_event"
+]);
+
 export const parseKeyValueContent = (content: string): Record<string, string> => {
   const metadata: Record<string, string> = {};
   content
@@ -76,6 +88,9 @@ export const parseKeyValueContent = (content: string): Record<string, string> =>
 };
 
 const eventTypeFromMessage = (message: TaskConversationMessage): ConversationEventType => {
+  if (semanticEventTypes.has(message.kind as ConversationEventType)) {
+    return message.kind as ConversationEventType;
+  }
   if (message.kind === "prompt") {
     return "user_message";
   }
@@ -97,7 +112,8 @@ const eventTypeFromMessage = (message: TaskConversationMessage): ConversationEve
 export const toConversationEvent = (message: TaskConversationMessage): ConversationEvent => {
   const type = eventTypeFromMessage(message);
   const copy = eventCopy[type];
-  const metadata = message.kind === "plan" || message.kind === "result" ? parseKeyValueContent(message.content) : undefined;
+  const parsedMetadata = parseKeyValueContent(message.content);
+  const metadata = Object.keys(parsedMetadata).length > 0 ? parsedMetadata : undefined;
 
   return {
     id: message.messageId,
@@ -109,7 +125,7 @@ export const toConversationEvent = (message: TaskConversationMessage): Conversat
     createdAt: message.createdAt,
     role: message.role,
     rawKind: message.kind,
-    metadata: metadata && Object.keys(metadata).length > 0 ? metadata : undefined
+    metadata
   };
 };
 
