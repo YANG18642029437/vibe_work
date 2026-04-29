@@ -229,6 +229,14 @@ describe("web workbench", () => {
       expect(screen.getByText("生成初始版本")).toBeTruthy();
     });
 
+    expect(screen.getByRole("region", { name: "项目对话" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "工作区文件" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "运行面板" })).toBeTruthy();
+    expect(screen.getByText("后台任务流水")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "添加上下文" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "上下文设置" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "语音输入" })).toBeNull();
+
     await userEvent.type(screen.getByLabelText("任务标题"), "补全报表");
     await userEvent.type(screen.getByLabelText("任务需求"), "增加周报导出页面");
     await userEvent.click(screen.getByRole("button", { name: "创建任务" }));
@@ -611,6 +619,7 @@ describe("web workbench", () => {
     await userEvent.click(screen.getByRole("button", { name: "部署" }));
 
     await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "部署" }).getAttribute("aria-selected")).toBe("true");
       expect(screen.getByText("deployment placeholder completed")).toBeTruthy();
       expect(screen.getByText("publish placeholder release")).toBeTruthy();
       expect(screen.getByText("部署历史（2）")).toBeTruthy();

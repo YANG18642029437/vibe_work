@@ -59,6 +59,7 @@
 - `docs/superpowers/specs/2026-04-29-task-ai-plan-entry-design.md`：Task AI 先规划后执行入口设计文档。
 - `docs/superpowers/specs/2026-04-29-pi-agent-integration-design.md`：`pi-agent` 独立 Agent 服务接入设计文档。
 - `docs/superpowers/specs/2026-04-29-task-plan-confirm-run-design.md`：Task 计划确认后执行模式设计文档。
+- `docs/superpowers/specs/2026-04-29-project-conversation-workspace-design.md`：项目对话式工作台结构重构设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -90,6 +91,7 @@
 - `docs/superpowers/plans/2026-04-29-task-ai-plan-entry.md`：Task AI 先规划后执行入口执行计划。
 - `docs/superpowers/plans/2026-04-29-pi-agent-integration.md`：`pi-agent` 独立 Agent 服务接入执行计划。
 - `docs/superpowers/plans/2026-04-29-task-plan-confirm-run.md`：Task 计划确认后执行模式执行计划。
+- `docs/superpowers/plans/2026-04-29-project-conversation-workspace.md`：项目对话式工作台结构重构执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -120,6 +122,7 @@
 - `docs/summaries/2026-04-29-pi-agent-integration-summary.md`：`pi-agent` 独立 Agent 服务接入完成总结。
 - `docs/summaries/2026-04-29-task-plan-confirm-run-summary.md`：Task 计划确认后执行模式完成总结。
 - `docs/summaries/2026-04-29-coze-project-workspace-experience-summary.md`：Coze 项目内部对话式编程工作台体验总结。
+- `docs/summaries/2026-04-29-project-conversation-workspace-summary.md`：项目对话式工作台结构重构完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -190,6 +193,7 @@ cp .env.example .env
 - `apps/web` 用户前端工作台已启用任务中心迭代：支持创建后续 task、切换当前 task，并按选中 task 执行 AI/命令链路。
 - `control-plane` 已启用 Task 对话时间线 API：`GET /tasks/:id/conversations`，可回看 prompt/plan/command/result。
 - `apps/web` 用户前端工作台已启用 AI 对话面板：按 task 展示 prompt/plan/command/result 时间线。
+- `apps/web` 已完成项目对话式工作台结构重构：项目侧边栏承载项目/后台任务流水，主区域拆分为项目对话、工作区文件和运行面板，运行面板使用 shadcn Tabs 展示预览/部署/输出/日志。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
 - `apps/web` 已完成参考 `skill-hub-admin` 的文件拆分规范对齐：`App` 入口壳 + `pages/hooks/lib/types/components` 分层，并新增 `apps/web/README.md` 约束开发规范。
 - 已完成前后端模块拆分：control-plane 路由/执行编排拆分为多模块，web 工作台拆分为 panel 组件与常量/格式化模块。

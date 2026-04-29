@@ -1,5 +1,6 @@
 import { ProjectCreatePanel } from "@/components/workbench/project-create-panel";
 import { ProjectListPanel } from "@/components/workbench/project-list-panel";
+import { ProjectTaskRail } from "@/components/workbench/project-task-rail";
 import { ProjectWorkbenchPanel } from "@/components/workbench/project-workbench-panel";
 import { useWorkbenchPage } from "@/hooks/use-workbench-page";
 
@@ -8,36 +9,48 @@ export const WorkbenchPage = () => {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <div className="grid min-h-screen grid-cols-1 gap-4 p-4 xl:grid-cols-[260px_420px_minmax(640px,1fr)]">
-        <ProjectListPanel
-          projects={workbench.projects}
-          selectedProjectId={workbench.selectedProject?.projectId ?? null}
-          onSelectProject={(project) => {
-            void workbench.selectProject(project);
-          }}
-          onRefreshProjects={workbench.refreshProjects}
-        />
+      <div className="grid min-h-screen grid-cols-1 gap-4 p-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className="flex min-h-0 flex-col gap-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto" aria-label="项目侧边栏">
+          <ProjectListPanel
+            projects={workbench.projects}
+            selectedProjectId={workbench.selectedProject?.projectId ?? null}
+            onSelectProject={(project) => {
+              void workbench.selectProject(project);
+            }}
+            onRefreshProjects={workbench.refreshProjects}
+          />
 
-        <ProjectCreatePanel
-          projectName={workbench.projectName}
-          projectType={workbench.projectType}
-          prompt={workbench.prompt}
-          canCreate={workbench.canCreate}
-          onProjectNameChange={workbench.setProjectName}
-          onProjectTypeChange={workbench.setProjectType}
-          onPromptChange={workbench.setPrompt}
-          onSubmit={(event) => {
-            void workbench.createProject(event);
-          }}
-        />
+          <ProjectCreatePanel
+            projectName={workbench.projectName}
+            projectType={workbench.projectType}
+            prompt={workbench.prompt}
+            canCreate={workbench.canCreate}
+            onProjectNameChange={workbench.setProjectName}
+            onProjectTypeChange={workbench.setProjectType}
+            onPromptChange={workbench.setPrompt}
+            onSubmit={(event) => {
+              void workbench.createProject(event);
+            }}
+          />
+
+          <ProjectTaskRail
+            selectedTask={workbench.selectedTask}
+            tasks={workbench.tasks}
+            newTaskTitle={workbench.newTaskTitle}
+            newTaskPrompt={workbench.newTaskPrompt}
+            canCreateTask={workbench.canCreateTask}
+            onCreateTask={(event) => {
+              void workbench.createFollowupTask(event);
+            }}
+            onNewTaskTitleChange={workbench.setNewTaskTitle}
+            onNewTaskPromptChange={workbench.setNewTaskPrompt}
+            onSelectTask={workbench.selectTask}
+          />
+        </aside>
 
         <ProjectWorkbenchPanel
           selectedProject={workbench.selectedProject}
           selectedTask={workbench.selectedTask}
-          tasks={workbench.tasks}
-          newTaskTitle={workbench.newTaskTitle}
-          newTaskPrompt={workbench.newTaskPrompt}
-          canCreateTask={workbench.canCreateTask}
           aiPrompt={workbench.aiPrompt}
           command={workbench.command}
           aiPlanning={workbench.aiPlanning}
@@ -65,12 +78,6 @@ export const WorkbenchPage = () => {
           onDeployTask={() => {
             void workbench.deploySelectedTask();
           }}
-          onCreateTask={(event) => {
-            void workbench.createFollowupTask(event);
-          }}
-          onNewTaskTitleChange={workbench.setNewTaskTitle}
-          onNewTaskPromptChange={workbench.setNewTaskPrompt}
-          onSelectTask={workbench.selectTask}
           onAiPromptChange={workbench.setAiPrompt}
           onCommandChange={workbench.setCommand}
           onRunTask={() => {

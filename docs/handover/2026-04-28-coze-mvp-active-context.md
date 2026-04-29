@@ -26,6 +26,40 @@
 - 计划：`docs/superpowers/plans/2026-04-29-task-plan-confirm-run.md`
 - 总结：`docs/summaries/2026-04-29-task-plan-confirm-run-summary.md`
 
+## 2026-04-29 最新进展（项目对话式工作台结构重构）
+
+1. 已按 Coze 项目观察结论重构 `apps/web` 主体验：
+   - 左侧项目侧边栏：项目列表、项目创建、后台任务流水。
+   - 主区域三栏：项目对话、工作区文件、运行面板。
+2. 已拆分前端组件：
+   - `project-task-rail.tsx`
+   - `project-conversation-panel.tsx`
+   - `project-file-explorer.tsx`
+   - `project-runtime-panel.tsx`
+   - `project-workbench-panel.tsx` 收敛为组合组件。
+3. 已通过 shadcn CLI 新增 `tabs` 组件，并在运行面板中提供 `预览 / 部署 / 输出 / 日志` tabs。
+4. 已按 TDD 增加结构断言：
+   - `项目对话`
+   - `工作区文件`
+   - `运行面板`
+   - `后台任务流水`
+5. 已完成代码审查修复：
+   - 删除无实际行为的对话输入区占位按钮。
+   - `预览` / `部署` 操作会同步切换运行面板 tab。
+   - 新增回归断言覆盖占位按钮不存在和部署后 tab 选中。
+6. 本机验证已通过：
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test -- App.test.tsx`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - `git diff --check`
+   - Browser Use 打开 `http://localhost:5173/`，确认三栏工作台和运行面板 tabs 可见。
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-workspace-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-workspace.md`
+- 总结：`docs/summaries/2026-04-29-project-conversation-workspace-summary.md`
+
 ## 2026-04-29 最新进展（pi-agent 独立 AI planning 服务）
 
 1. 已新增 `apps/pi-agent` headless planning 服务：
