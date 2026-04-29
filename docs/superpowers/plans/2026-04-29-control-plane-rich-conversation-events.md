@@ -83,7 +83,7 @@ git diff --check
 ```
 
 - [x] 更新 README、plans/summaries 索引、handover。
-- [ ] 提交并推送：
+- [x] 提交并推送：
 
 ```bash
 git add -A

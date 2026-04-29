@@ -1203,6 +1203,11 @@ git diff --check
 - `control-plane-java build`：Maven package success。
 - `git diff --check`：exit code 0。
 
+提交记录：
+
+- commit：`25a4300`（`feat: emit rich planning conversation events`）
+- 分支：`codex/coze-mvp-foundation`
+
 ### 下一步（继续向 Coze 风格产品体验收敛）
 
 1. 在 Task 对话时间线基础上增加“计划确认后执行”模式，支持编辑命令再运行。

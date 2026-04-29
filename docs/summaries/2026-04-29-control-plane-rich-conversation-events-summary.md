@@ -29,6 +29,11 @@
 - 不让 Java 直接持有 provider key；planning 仍通过 `AiPlanningSupport` / `pi-agent` 链路获得。
 - 旧 conversation 记录仍可被前端映射为对话事件。
 
+## 提交记录
+
+- commit：`25a4300`（`feat: emit rich planning conversation events`）
+- 分支：`codex/coze-mvp-foundation`
+
 ## 验证记录
 
 已完成的最小回归：
