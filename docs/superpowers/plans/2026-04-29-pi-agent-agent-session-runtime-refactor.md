@@ -13,7 +13,7 @@
 - [x] Step 3：更新测试覆盖 runtime turn 事件
 - [x] Step 4：清理被替代旧模块
 - [x] Step 5：更新文档索引与总结
-- [ ] Step 6：全链路验证、commit、push
+- [x] Step 6：全链路验证、commit、push
 
 ## Step 1：新增 runtime 抽象文件
 

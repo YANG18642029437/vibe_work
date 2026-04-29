@@ -32,7 +32,7 @@
 
 提交记录：
 
-- commit：待本阶段提交后回填
+- commit：`06c79e6`（`refactor: align pi-agent runtime with coding-agent sessions`）
 - 分支：`codex/coze-mvp-foundation`
 
 ## 2026-04-29 最新进展（pi-agent coding-agent bootstrap 重构）
