@@ -27,3 +27,4 @@
 - `2026-04-28-task-conversation-timeline-summary.md`：Task 对话时间线完成总结。
 - `2026-04-29-java-multi-module-architecture-summary.md`：Java 后端多模块改造（PostgreSQL + MyBatis-Plus / Redis / Sandbox / K8s / Lombok）完成总结。
 - `2026-04-29-java-ai-provider-integration-summary.md`：Java AI Provider 接入与 sandbox 写权限修复总结（OpenAI Compatible）。
+- `2026-04-29-env-centralization-summary.md`：配置集中管理总结（`.env`）。

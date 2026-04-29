@@ -5,12 +5,13 @@
   "description": "Coze 风格云端 AI Agent + K8s Sandbox MVP",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "dev:control-plane": "pnpm --filter @vibe-work/control-plane dev",
-    "build:control-plane": "pnpm --filter @vibe-work/control-plane build",
-    "start:control-plane": "pnpm --filter @vibe-work/control-plane start",
-    "dev:web": "pnpm --filter @vibe-work/web dev",
-    "build:web": "pnpm --filter @vibe-work/web build",
-    "test:web": "pnpm --filter @vibe-work/web test",
-    "demo": "bash ./examples/demo.sh"
+    "dev:control-plane": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane dev",
+    "build:control-plane": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane build",
+    "start:control-plane": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane start",
+    "start:control-plane-java": "bash ./scripts/start-control-plane-java.sh",
+    "dev:web": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/web dev",
+    "build:web": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build",
+    "test:web": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test",
+    "demo": "bash ./scripts/with-env.sh bash ./examples/demo.sh"
   }
 }

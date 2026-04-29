@@ -27,3 +27,4 @@
 - `2026-04-29-java-control-plane-migration.md`：Java control-plane 初始迁移执行计划。
 - `2026-04-29-java-multi-module-architecture.md`：Java 多模块架构改造（PostgreSQL + MyBatis-Plus / Redis / Sandbox / K8s / Lombok）执行计划。
 - `2026-04-29-java-ai-provider-integration.md`：Java AI Provider 接入执行计划（OpenAI Compatible）。
+- `2026-04-29-env-centralization.md`：配置集中管理执行计划（`.env`）。

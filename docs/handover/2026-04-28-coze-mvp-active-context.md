@@ -4,6 +4,27 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（`.env` 配置集中管理）
+
+1. 新增根目录配置模板：
+   - `.env.example`（可提交）
+   - `.env`（本地使用，不提交）
+2. `.gitignore` 已新增：
+   - `.env`
+   - `.env.*`
+   - `!.env.example`
+3. 新增统一加载脚本：
+   - `scripts/with-env.sh`
+   - `scripts/start-control-plane-java.sh`
+4. 常用入口已接入 `.env`：
+   - `package.json`：`dev/start/build control-plane`、`dev:web`、`demo`
+   - `examples/demo.sh`：直接调用时也会读 `.env`
+   - `apps/web/vite.config.ts`：支持 `VITE_PROXY_TARGET`
+5. 文档已补齐：
+   - 设计：`docs/superpowers/specs/2026-04-29-env-centralization-design.md`
+   - 计划：`docs/superpowers/plans/2026-04-29-env-centralization.md`
+   - 总结：`docs/summaries/2026-04-29-env-centralization-summary.md`
+
 ## 2026-04-29 最新进展（Java AI Provider + Sandbox 写权限修复）
 
 1. `POST /tasks/:id/ai-run` 已接入 OpenAI Compatible provider：

@@ -10,3 +10,6 @@ coverage/
 tmp/
 apps/runtime-agent/runtime-agent
 **/target/
+.env
+.env.*
+!.env.example
