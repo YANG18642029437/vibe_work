@@ -162,7 +162,9 @@ test("POST /v1/planning/build exposes coding-agent runtime metadata and pi-style
       resource.type === "system_prompt" && resource.loaded
     )));
     assert.ok(body.runtime.events.some((event: { type: string }) => event.type === "session_start"));
+    assert.ok(body.runtime.events.some((event: { type: string }) => event.type === "turn_start"));
     assert.ok(body.runtime.events.some((event: { type: string }) => event.type === "planning_result"));
+    assert.ok(body.runtime.events.some((event: { type: string }) => event.type === "turn_end"));
 
     const transcriptPath = path.join(transcriptDir, `${sessionKey}.jsonl`);
     const transcriptContent = await readFile(transcriptPath, "utf8");

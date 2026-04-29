@@ -43,3 +43,4 @@
 - `2026-04-29-pi-agent-code-reference-integration.md`：pi-agent 结构化 code_reference 集成执行计划。
 - `2026-04-29-pi-agent-session-transcript-bootstrap.md`：pi-agent session/transcript 启动闭环执行计划。
 - `2026-04-29-pi-agent-coding-agent-bootstrap.md`：pi-agent coding-agent bootstrap 重构执行计划。
+- `2026-04-29-pi-agent-agent-session-runtime-refactor.md`：pi-agent AgentSession Runtime 重构执行计划。

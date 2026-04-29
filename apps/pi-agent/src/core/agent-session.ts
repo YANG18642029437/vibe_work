@@ -1,4 +1,4 @@
-import type { PiAgentConfig } from "../config.js";
+import { randomUUID } from "node:crypto";
 import type {
   PlanningBuildRequest,
   PlanningBuildResponse,
@@ -11,73 +11,99 @@ import { EventBus } from "./event-bus.js";
 import { ResourceLoader } from "./resource-loader.js";
 import { ToolRegistry } from "./tool-registry.js";
 
-export interface CodingAgentPlanningContext {
-  planningInput: string;
+interface PlanningTurn {
+  eventBus: EventBus<PlanningRuntimeEvent>;
+  prompt: string;
   resources: PlanningRuntimeResource[];
   session: ResolvedSession;
+  startedAt: number;
   tools: string[];
-  events: PlanningRuntimeEvent[];
+  turnId: string;
 }
 
-export class CodingAgentHost {
-  private readonly resourceLoader: ResourceLoader;
-  private readonly sessionManager: SessionManager;
-  private readonly toolRegistry = new ToolRegistry();
+export interface PlanningTurnStart {
+  planningInput: string;
+  turn: PlanningTurn;
+}
 
-  constructor(private readonly config: PiAgentConfig) {
-    this.resourceLoader = new ResourceLoader(config.resourceDir);
-    this.sessionManager = new SessionManager(config.transcriptDir);
-  }
+const createTurnId = (): string => randomUUID().slice(0, 8);
 
-  async beginPlanning(request: PlanningBuildRequest, sessionKey: string): Promise<CodingAgentPlanningContext> {
+export class AgentSession {
+  constructor(
+    private readonly sessionKey: string,
+    private readonly sessionManager: SessionManager,
+    private readonly resourceLoader: ResourceLoader,
+    private readonly toolRegistry: ToolRegistry
+  ) {}
+
+  async startTurn(request: PlanningBuildRequest): Promise<PlanningTurnStart> {
     const eventBus = new EventBus<PlanningRuntimeEvent>();
-    const session = await this.sessionManager.resolve(sessionKey);
+    const session = await this.sessionManager.resolve(this.sessionKey);
+    const systemPrompt = await this.resourceLoader.loadSystemPrompt();
+    const tools = this.toolRegistry.listPlanningTools();
+    const turnId = createTurnId();
+    const startedAt = Date.now();
+
     eventBus.emit({
       type: "session_start",
       sessionId: session.sessionId,
       sessionKey: session.sessionKey
     });
-
-    const systemPrompt = await this.resourceLoader.loadSystemPrompt();
     eventBus.emit({
       type: "resource_loaded",
       name: "system_prompt",
       path: systemPrompt.resource.path,
       loaded: systemPrompt.resource.loaded
     });
-
-    const tools = this.toolRegistry.listPlanningTools();
     eventBus.emit({
       type: "tool_registry_ready",
       tools
     });
+    eventBus.emit({
+      type: "turn_start",
+      turnId,
+      sessionId: session.sessionId,
+      sessionKey: session.sessionKey
+    });
+
+    const turn: PlanningTurn = {
+      eventBus,
+      prompt: request.prompt,
+      resources: [systemPrompt.resource],
+      session,
+      startedAt,
+      tools,
+      turnId
+    };
 
     return {
       planningInput: buildPlanningInput(request, systemPrompt.content, tools),
-      resources: [systemPrompt.resource],
-      session,
-      tools,
-      events: eventBus.drain()
+      turn
     };
   }
 
-  async completePlanning(context: CodingAgentPlanningContext, planning: PlanningBuildResponse): Promise<PlanningRuntimeMetadata> {
-    await this.sessionManager.appendPlanning(context.session, planning.prompt, planning);
-    const events: PlanningRuntimeEvent[] = [
-      ...context.events,
-      {
-        type: "planning_result",
-        sessionId: context.session.sessionId,
-        sessionKey: context.session.sessionKey,
-        strategy: planning.strategy
-      }
-    ];
+  async finishTurn(turn: PlanningTurn, planning: PlanningBuildResponse): Promise<PlanningRuntimeMetadata> {
+    await this.sessionManager.appendPlanning(turn.session, turn.prompt, planning);
+    turn.eventBus.emit({
+      type: "planning_result",
+      sessionId: turn.session.sessionId,
+      sessionKey: turn.session.sessionKey,
+      strategy: planning.strategy,
+      turnId: turn.turnId
+    });
+    turn.eventBus.emit({
+      type: "turn_end",
+      sessionId: turn.session.sessionId,
+      sessionKey: turn.session.sessionKey,
+      turnId: turn.turnId,
+      latencyMs: Math.max(0, Date.now() - turn.startedAt)
+    });
     return {
-      sessionId: context.session.sessionId,
-      sessionKey: context.session.sessionKey,
-      events,
-      resources: context.resources,
-      tools: context.tools
+      sessionId: turn.session.sessionId,
+      sessionKey: turn.session.sessionKey,
+      events: turn.eventBus.drain(),
+      resources: turn.resources,
+      tools: turn.tools
     };
   }
 }

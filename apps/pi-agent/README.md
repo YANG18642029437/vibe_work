@@ -16,15 +16,26 @@
 - `runtime.tools`
 - `runtime.events`
 
-## coding-agent bootstrap
+## coding-agent runtime 对齐
 
 `apps/pi-agent` 参考 `pi-mono/packages/coding-agent` 的边界进行小闭环拆分：
 
-- `src/core/coding-agent-host.ts`：headless Agent Host，编排 session、resource、tool 和 event。
+- `src/core/agent-session.ts`：单 session 生命周期对象，负责 turn 开始/结束、planning 输入构建与 runtime event 汇总。
+- `src/core/agent-session-runtime.ts`：runtime 编排层，负责 `sessionKey -> AgentSession` 映射与 `runPlanning` 生命周期驱动。
+- `src/core/sdk.ts`：工厂层，统一装配 runtime 依赖。
 - `src/core/resource-loader.ts`：加载 `pi-resources/SYSTEM.md`，后续扩展 prompts/skills/extensions。
 - `src/core/tool-registry.ts`：暴露 coding-agent 风格工具集合 metadata（`read/grep/find/ls/bash/write`）。
 - `src/core/event-bus.ts`：收集 runtime events。
 - `src/sessions/session-manager.ts`：写入 pi-style JSONL session header 与 entry tree。
+
+`/v1/planning/build` 的 runtime events 已包含：
+
+- `session_start`
+- `resource_loaded`
+- `tool_registry_ready`
+- `turn_start`
+- `planning_result`
+- `turn_end`
 
 ## 本地运行
 

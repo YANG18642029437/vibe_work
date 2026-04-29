@@ -45,3 +45,4 @@
 - `2026-04-29-pi-agent-code-reference-integration-summary.md`：pi-agent 结构化 code_reference 集成完成总结。
 - `2026-04-29-pi-agent-session-transcript-bootstrap-summary.md`：pi-agent session/transcript 启动闭环完成总结。
 - `2026-04-29-pi-agent-coding-agent-bootstrap-summary.md`：pi-agent coding-agent bootstrap 重构完成总结。
+- `2026-04-29-pi-agent-agent-session-runtime-refactor-summary.md`：pi-agent AgentSession Runtime 重构完成总结。

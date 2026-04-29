@@ -69,6 +69,7 @@
 - `docs/superpowers/specs/2026-04-29-pi-agent-code-reference-integration-design.md`：pi-agent 结构化 code_reference 集成设计文档。
 - `docs/superpowers/specs/2026-04-29-pi-agent-session-transcript-bootstrap-design.md`：pi-agent session/transcript 启动闭环设计文档。
 - `docs/superpowers/specs/2026-04-29-pi-agent-coding-agent-bootstrap-design.md`：pi-agent coding-agent bootstrap 重构设计文档。
+- `docs/superpowers/specs/2026-04-29-pi-agent-agent-session-runtime-refactor-design.md`：pi-agent AgentSession Runtime 重构设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -109,6 +110,7 @@
 - `docs/superpowers/plans/2026-04-29-pi-agent-code-reference-integration.md`：pi-agent 结构化 code_reference 集成执行计划。
 - `docs/superpowers/plans/2026-04-29-pi-agent-session-transcript-bootstrap.md`：pi-agent session/transcript 启动闭环执行计划。
 - `docs/superpowers/plans/2026-04-29-pi-agent-coding-agent-bootstrap.md`：pi-agent coding-agent bootstrap 重构执行计划。
+- `docs/superpowers/plans/2026-04-29-pi-agent-agent-session-runtime-refactor.md`：pi-agent AgentSession Runtime 重构执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -149,6 +151,7 @@
 - `docs/summaries/2026-04-29-pi-agent-code-reference-integration-summary.md`：pi-agent 结构化 code_reference 集成完成总结。
 - `docs/summaries/2026-04-29-pi-agent-session-transcript-bootstrap-summary.md`：pi-agent session/transcript 启动闭环完成总结。
 - `docs/summaries/2026-04-29-pi-agent-coding-agent-bootstrap-summary.md`：pi-agent coding-agent bootstrap 重构完成总结。
+- `docs/summaries/2026-04-29-pi-agent-agent-session-runtime-refactor-summary.md`：pi-agent AgentSession Runtime 重构完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -255,6 +258,7 @@ cp .env.example .env
 - 已通过 pi-agent-code-reference-integration 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `codeReferences -> PiAgentPlanningClient -> code_reference` 事件链路。
 - 已通过 pi-agent-session-transcript-bootstrap 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `sessionKey -> transcript JSONL -> Java 请求透传` 链路。
 - 已通过 pi-agent-coding-agent-bootstrap 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `CodingAgentHost -> runtime metadata -> pi-style session entries` 链路。
+- 已通过 pi-agent-agent-session-runtime-refactor 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `AgentSessionRuntime -> turn lifecycle events -> planning/runtime metadata` 链路。
 - 已通过 task-deploy-audit Docker/K8s smoke：任务执行后回写 task 元数据再 deploy，`deployment.taskSnapshot` 与 latest/history 的 `commitHash/planPath/summaryPath` 均匹配预期并完成 sandbox 清理。
 - 已通过 task-deployment-detail Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments/:deploymentId` 返回目标记录详情，且 `taskSnapshot.commitHash` 与第二次 deploy 回写值一致。
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。

@@ -12,7 +12,7 @@ export interface PlanningRuntimeResource {
 }
 
 export interface PlanningRuntimeEvent {
-  type: "session_start" | "resource_loaded" | "tool_registry_ready" | "planning_result";
+  type: "session_start" | "resource_loaded" | "tool_registry_ready" | "turn_start" | "planning_result" | "turn_end";
   sessionId?: string;
   sessionKey?: string;
   name?: string;
@@ -20,6 +20,8 @@ export interface PlanningRuntimeEvent {
   loaded?: boolean;
   tools?: string[];
   strategy?: string;
+  turnId?: string;
+  latencyMs?: number;
 }
 
 export interface PlanningRuntimeMetadata {

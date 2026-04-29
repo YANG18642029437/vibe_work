@@ -1,52 +1,42 @@
 import type { PiAgentConfig } from "../config.js";
-import { CodingAgentHost } from "../core/coding-agent-host.js";
+import type { AgentSessionRuntime } from "../core/agent-session-runtime.js";
+import { createAgentSessionRuntime } from "../core/sdk.js";
 import { createPlanningProvider } from "../providers/provider-registry.js";
 import { PiAgentError, ensurePlanningResponse, normalizeSessionKey, type PlanningBuildRequest, type PlanningBuildResponse } from "./planning-schema.js";
 import { buildMockPlanning, buildRuleBasedPlanning } from "./rule-based-planner.js";
 
 export class PlanningService {
-  private readonly codingAgentHost: CodingAgentHost;
+  private readonly agentSessionRuntime: AgentSessionRuntime;
 
   constructor(private readonly config: PiAgentConfig) {
-    this.codingAgentHost = new CodingAgentHost(config);
+    this.agentSessionRuntime = createAgentSessionRuntime(config);
   }
 
   async buildPlanning(request: PlanningBuildRequest): Promise<PlanningBuildResponse> {
-    const startedAt = Date.now();
     const sessionKey = resolveSessionKey(request);
-    const runtimeContext = await this.codingAgentHost.beginPlanning(request, sessionKey);
-    const planningInput = runtimeContext.planningInput;
-    let planning: PlanningBuildResponse;
-    if (this.config.mode === "mock") {
-      planning = { ...buildMockPlanning(request.prompt, Date.now() - startedAt), sessionKey };
-      planning.runtime = await this.codingAgentHost.completePlanning(runtimeContext, planning);
-      return planning;
-    }
+    return this.agentSessionRuntime.runPlanning(request, sessionKey, async (planningInput) => {
+      const startedAt = Date.now();
+      if (this.config.mode === "mock") {
+        return { ...buildMockPlanning(request.prompt, Date.now() - startedAt), sessionKey };
+      }
 
-    if (this.config.mode === "llm") {
-      const provider = createPlanningProvider(this.config);
-      if (provider?.isEnabled()) {
-        try {
-          const providerPlanning = await provider.buildPlanning(planningInput);
-          planning = ensurePlanningResponse(providerPlanning, sessionKey, request.prompt, Date.now() - startedAt);
-          planning.runtime = await this.codingAgentHost.completePlanning(runtimeContext, planning);
-          return planning;
-        } catch (error) {
-          if (error instanceof PiAgentError && error.code === "PI_PROVIDER_DISABLED") {
-            planning = buildRuleBasedFallback(request, sessionKey, planningInput, Date.now() - startedAt);
-            planning.runtime = await this.codingAgentHost.completePlanning(runtimeContext, planning);
-            return planning;
+      if (this.config.mode === "llm") {
+        const provider = createPlanningProvider(this.config);
+        if (provider?.isEnabled()) {
+          try {
+            const providerPlanning = await provider.buildPlanning(planningInput);
+            return ensurePlanningResponse(providerPlanning, sessionKey, request.prompt, Date.now() - startedAt);
+          } catch (error) {
+            if (error instanceof PiAgentError && error.code === "PI_PROVIDER_DISABLED") {
+              return buildRuleBasedFallback(request, sessionKey, planningInput, Date.now() - startedAt);
+            }
+            return buildRuleBasedFallback(request, sessionKey, planningInput, Date.now() - startedAt);
           }
-          planning = buildRuleBasedFallback(request, sessionKey, planningInput, Date.now() - startedAt);
-          planning.runtime = await this.codingAgentHost.completePlanning(runtimeContext, planning);
-          return planning;
         }
       }
-    }
 
-    planning = buildRuleBasedFallback(request, sessionKey, planningInput, Date.now() - startedAt);
-    planning.runtime = await this.codingAgentHost.completePlanning(runtimeContext, planning);
-    return planning;
+      return buildRuleBasedFallback(request, sessionKey, planningInput, Date.now() - startedAt);
+    });
   }
 }
 

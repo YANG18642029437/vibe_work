@@ -4,6 +4,37 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（pi-agent AgentSession Runtime 重构）
+
+1. 已按 `pi-mono/packages/coding-agent` 的 `AgentSession / AgentSessionRuntime / sdk` 抽象继续重构 `apps/pi-agent`：
+   - 新增 `apps/pi-agent/src/core/agent-session.ts`
+   - 新增 `apps/pi-agent/src/core/agent-session-runtime.ts`
+   - 新增 `apps/pi-agent/src/core/sdk.ts`
+2. `PlanningService` 调用链已从 `CodingAgentHost` 改为 `AgentSessionRuntime.runPlanning(...)`。
+3. runtime event 已扩展 `turn_start`、`turn_end`，并与既有 `session_start/resource_loaded/tool_registry_ready/planning_result` 组成完整 turn 生命周期。
+4. 已清理被替代模块：
+   - 删除 `apps/pi-agent/src/core/coding-agent-host.ts`
+   - 删除 `apps/pi-agent/src/sessions/transcript-store.ts`
+5. 当前验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent build`
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-agent-session-runtime-refactor-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-agent-session-runtime-refactor.md`
+- 总结：`docs/summaries/2026-04-29-pi-agent-agent-session-runtime-refactor-summary.md`
+
+提交记录：
+
+- commit：待本阶段提交后回填
+- 分支：`codex/coze-mvp-foundation`
+
 ## 2026-04-29 最新进展（pi-agent coding-agent bootstrap 重构）
 
 1. 已参考 `https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent` 抽取 headless 小闭环边界：
