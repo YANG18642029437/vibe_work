@@ -20,6 +20,7 @@ import com.vibework.controlplane.domain.entity.SandboxEntity;
 import com.vibework.controlplane.domain.entity.TaskConversationEntity;
 import com.vibework.controlplane.domain.entity.TaskEntity;
 import com.vibework.controlplane.dto.ProjectAiChatRequest;
+import com.vibework.controlplane.dto.WriteFileRequest;
 import com.vibework.controlplane.service.DeploymentService;
 import com.vibework.controlplane.service.ProjectTaskService;
 import com.vibework.controlplane.service.SandboxService;
@@ -167,6 +168,43 @@ class ProjectTaskControllerTest {
 
         assertNotNull(response.get("file"));
         verify(taskConversationService).append("task_chat", "assistant", "file_read_event", "path=README.md | source=workspace.file_open");
+    }
+
+    @Test
+    void writeTaskFileCallsRuntimeAndAppendsConversationEvents() {
+        ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
+        TaskExecutionBiz taskExecutionBiz = mock(TaskExecutionBiz.class);
+        TaskConversationService taskConversationService = mock(TaskConversationService.class);
+        AiPlanningSupport aiPlanningSupport = mock(AiPlanningSupport.class);
+        SandboxService sandboxService = mock(SandboxService.class);
+        ProjectTaskController controller = newController(
+            projectTaskService,
+            taskExecutionBiz,
+            taskConversationService,
+            aiPlanningSupport,
+            sandboxService
+        );
+
+        TaskEntity task = task("succeeded", "sandbox_task");
+        SandboxEntity sandbox = SandboxEntity.builder().sandboxId("sandbox_task").namespace("default").podName("sandbox-pod").build();
+        JsonNode fileNode = new ObjectMapper().valueToTree(Map.of("path", "/workspace/src/main.ts", "written", true));
+
+        when(taskExecutionBiz.resolveTaskWithSandbox("task_chat")).thenReturn(new TaskExecutionBiz.TaskWithSandbox(task, sandbox));
+        when(
+            sandboxService.callRuntime(
+                eq(sandbox),
+                eq("/files/write"),
+                eq("POST"),
+                isNull(),
+                eq(Map.of("path", "src/main.ts", "content", "console.log('hello');"))
+            )
+        ).thenReturn(fileNode);
+
+        Map<String, Object> response = controller.writeTaskFile("task_chat", new WriteFileRequest("src/main.ts", "console.log('hello');"));
+
+        assertNotNull(response.get("file"));
+        verify(taskConversationService).append("task_chat", "assistant", "runtime_command", "write_file path=src/main.ts | source=workspace.editor");
+        verify(taskConversationService).append("task_chat", "system", "runtime_output", "path=/workspace/src/main.ts | written=true");
     }
 
     @Test

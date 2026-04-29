@@ -31,6 +31,35 @@
 - 计划：`docs/superpowers/plans/2026-04-29-project-conversation-sse-live-stream.md`
 - 总结：`docs/summaries/2026-04-29-project-conversation-sse-live-stream-summary.md`
 
+## 2026-04-29 最新进展（Task 工作空间存储管理）
+
+1. Java control-plane 已新增 task 维度文件写入接口：
+   - `POST /tasks/{id}/files/write`
+   - 通过 `taskExecutionBiz.resolveTaskWithSandbox` 绑定 sandbox，并调用 runtime-agent `/files/write`
+2. 写入成功后追加对话事件：
+   - `runtime_command`: `write_file path=...`
+   - `runtime_output`: `path=... | written=true/false`
+3. Web 工作台文件面板已升级：
+   - 文件内容改为可编辑 `Textarea`
+   - 新增 `保存`
+   - 新增“新建文件路径 + 新建”
+4. Web hook 已新增：
+   - `saveWorkspaceFile`
+   - `createWorkspaceFile`
+   - 写入后刷新文件列表、当前文件和 conversations
+5. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-task-workspace-storage-management-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-task-workspace-storage-management.md`
+- 总结：`docs/summaries/2026-04-29-task-workspace-storage-management-summary.md`
+
 ## 2026-04-29 最新进展（项目对话入口收敛与实时刷新）
 
 1. 对话区主路径已收敛到单主入口：

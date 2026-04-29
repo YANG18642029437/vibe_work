@@ -15,6 +15,7 @@ import com.vibework.controlplane.dto.DeployTaskRequest;
 import com.vibework.controlplane.dto.ProjectAiChatRequest;
 import com.vibework.controlplane.dto.RunTaskCommandRequest;
 import com.vibework.controlplane.dto.RunTaskWithAiRequest;
+import com.vibework.controlplane.dto.WriteFileRequest;
 import com.vibework.controlplane.exception.AppException;
 import com.vibework.controlplane.service.DeploymentService;
 import com.vibework.controlplane.service.ProjectTaskService;
@@ -290,6 +291,33 @@ public class ProjectTaskController {
             "task", taskView(pair.task()),
             "sandbox", Map.of("sandboxId", pair.sandbox().getSandboxId()),
             "files", files
+        );
+    }
+
+    @PostMapping("/tasks/{id}/files/write")
+    public Map<String, Object> writeTaskFile(@PathVariable("id") String taskId, @RequestBody WriteFileRequest request) {
+        if (request == null || request.path() == null || request.path().isBlank()) {
+            throw new AppException("INVALID_REQUEST", "path is required", 400);
+        }
+        if (request.content() == null) {
+            throw new AppException("INVALID_REQUEST", "content must be a string", 400);
+        }
+        TaskExecutionBiz.TaskWithSandbox pair = taskExecutionBiz.resolveTaskWithSandbox(taskId);
+        JsonNode file = sandboxService.callRuntime(
+            pair.sandbox(),
+            "/files/write",
+            "POST",
+            null,
+            Map.of("path", request.path(), "content", request.content())
+        );
+        String writtenPath = file.path("path").asText(request.path());
+        boolean written = file.path("written").asBoolean(false);
+        taskConversationService.append(taskId, "assistant", "runtime_command", "write_file path=" + request.path() + " | source=workspace.editor");
+        taskConversationService.append(taskId, "system", "runtime_output", "path=" + writtenPath + " | written=" + written);
+        return Map.of(
+            "task", taskView(pair.task()),
+            "sandbox", Map.of("sandboxId", pair.sandbox().getSandboxId()),
+            "file", file
         );
     }
 

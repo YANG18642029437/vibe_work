@@ -600,6 +600,9 @@ describe("web workbench", () => {
     };
 
     let deploymentCreated = false;
+    let readmeContent = "# Sales assistant";
+    let notesFileCreated = false;
+    let notesFileContent = "";
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/projects" && init?.method === undefined) {
         return new Response(JSON.stringify({ projects: [project] }), { status: 200, headers: { "content-type": "application/json" } });
@@ -667,10 +670,16 @@ describe("web workbench", () => {
             sandbox: { sandboxId: "sandbox_1" },
             files: {
               path: "/workspace",
-              items: [
-                { name: "README.md", isDir: false, size: 21, modTime: "2026-04-28T10:00:00Z" },
-                { name: "src", isDir: true, size: 0, modTime: "2026-04-28T10:00:00Z" }
-              ]
+              items: notesFileCreated
+                ? [
+                    { name: "README.md", isDir: false, size: readmeContent.length, modTime: "2026-04-28T10:00:00Z" },
+                    { name: "NOTES.md", isDir: false, size: notesFileContent.length, modTime: "2026-04-28T10:00:01Z" },
+                    { name: "src", isDir: true, size: 0, modTime: "2026-04-28T10:00:00Z" }
+                  ]
+                : [
+                    { name: "README.md", isDir: false, size: readmeContent.length, modTime: "2026-04-28T10:00:00Z" },
+                    { name: "src", isDir: true, size: 0, modTime: "2026-04-28T10:00:00Z" }
+                  ]
             }
           }),
           { status: 200, headers: { "content-type": "application/json" } }
@@ -683,7 +692,41 @@ describe("web workbench", () => {
             sandbox: { sandboxId: "sandbox_1" },
             file: {
               path: "/workspace/README.md",
-              content: "# Sales assistant"
+              content: readmeContent
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_initial/files/read?path=NOTES.md") {
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            sandbox: { sandboxId: "sandbox_1" },
+            file: {
+              path: "/workspace/NOTES.md",
+              content: notesFileContent
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_initial/files/write" && init?.method === "POST") {
+        const body = JSON.parse(init.body as string) as { path: string; content: string };
+        if (body.path === "README.md") {
+          readmeContent = body.content;
+        }
+        if (body.path === "NOTES.md") {
+          notesFileCreated = true;
+          notesFileContent = body.content;
+        }
+        return new Response(
+          JSON.stringify({
+            task: runTask.task,
+            sandbox: { sandboxId: "sandbox_1" },
+            file: {
+              path: `/workspace/${body.path}`,
+              written: true
             }
           }),
           { status: 200, headers: { "content-type": "application/json" } }
@@ -826,9 +869,25 @@ describe("web workbench", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /README\.md/ })).toBeTruthy();
-      expect(screen.getByText("# Sales assistant")).toBeTruthy();
+      expect(screen.getByDisplayValue("# Sales assistant")).toBeTruthy();
       expect(screen.getByText(/html_scaffold/)).toBeTruthy();
       expect(screen.getAllByText(/index\.html/).length).toBeGreaterThanOrEqual(1);
+    });
+
+    const editor = screen.getByDisplayValue("# Sales assistant");
+    await userEvent.clear(editor);
+    await userEvent.type(editor, "# Sales assistant v2");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("# Sales assistant v2")).toBeTruthy();
+    });
+
+    await userEvent.type(screen.getByPlaceholderText("新建文件路径，例如 src/main.ts"), "NOTES.md");
+    await userEvent.click(screen.getByRole("button", { name: "新建" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /NOTES\.md/ })).toBeTruthy();
     });
 
     await userEvent.click(screen.getByRole("button", { name: "预览" }));
@@ -858,5 +917,7 @@ describe("web workbench", () => {
       expect(screen.getAllByText(/commit_from_deploy_panel_second/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/docs\/summaries\/deploy-audit-summary-second\.md/)).toBeTruthy();
     });
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_initial/files/write", expect.anything());
   });
 });

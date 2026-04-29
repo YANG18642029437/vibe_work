@@ -12,6 +12,7 @@ import type {
   TaskDeploymentHistoryResult,
   TaskDeploymentResult,
   TaskFileContentResult,
+  TaskFileWriteResult,
   TaskFilesResult,
   TaskLogsResult,
   TaskPreviewResult,
@@ -173,6 +174,12 @@ export const listTaskFiles = async (taskId: string, path = "."): Promise<TaskFil
 
 export const readTaskFile = async (taskId: string, path: string): Promise<TaskFileContentResult> =>
   requestJson<TaskFileContentResult>(`/tasks/${taskId}/files/read?path=${encodeURIComponent(path)}`);
+
+export const writeTaskFile = async (taskId: string, path: string, content: string): Promise<TaskFileWriteResult> =>
+  requestJson<TaskFileWriteResult>(`/tasks/${taskId}/files/write`, {
+    method: "POST",
+    body: JSON.stringify({ path, content })
+  });
 
 export const readTaskPreview = async (taskId: string, path = "index.html"): Promise<TaskPreviewResult> =>
   requestJson<TaskPreviewResult>(`/tasks/${taskId}/preview?path=${encodeURIComponent(path)}`);

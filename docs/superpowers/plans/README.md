@@ -46,3 +46,4 @@
 - `2026-04-29-pi-agent-agent-session-runtime-refactor.md`：pi-agent AgentSession Runtime 重构执行计划。
 - `2026-04-29-project-conversation-entry-simplification.md`：项目对话入口收敛与实时刷新执行计划。
 - `2026-04-29-project-conversation-sse-live-stream.md`：项目对话 SSE 实时流执行计划。
+- `2026-04-29-task-workspace-storage-management.md`：Task 工作空间存储管理执行计划。

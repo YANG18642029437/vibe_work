@@ -14,6 +14,7 @@ import {
   readTaskPreview,
   runProjectAiChat,
   subscribeTaskConversations,
+  writeTaskFile,
   runTaskWithAiPlan,
   runTaskCommand,
   runTaskWithAi
@@ -83,6 +84,7 @@ export const useWorkbenchPage = () => {
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [selectedFileContent, setSelectedFileContent] = useState<string>("");
   const [fileBusy, setFileBusy] = useState(false);
+  const [fileWriteBusy, setFileWriteBusy] = useState(false);
   const [taskPreview, setTaskPreview] = useState<TaskPreviewResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [taskDeployment, setTaskDeployment] = useState<TaskDeploymentResult | null>(null);
@@ -115,6 +117,7 @@ export const useWorkbenchPage = () => {
     setSelectedFilePath(null);
     setSelectedFileContent("");
     setFileBusy(false);
+    setFileWriteBusy(false);
   };
 
   const resetPreview = () => {
@@ -152,21 +155,63 @@ export const useWorkbenchPage = () => {
     }
   };
 
-  const refreshWorkspaceFiles = async (taskId: string) => {
+  const refreshWorkspaceFiles = async (taskId: string, preferredFilePath?: string) => {
     setFileBusy(true);
     try {
       const filesResult = await listTaskFiles(taskId);
       setWorkspaceRootPath(filesResult.files.path);
       setWorkspaceFiles(filesResult.files.items);
+      const preferredRegularFile =
+        preferredFilePath && filesResult.files.items.some((item) => !item.isDir && item.name === preferredFilePath) ? preferredFilePath : null;
       const firstRegularFile = filesResult.files.items.find((item) => !item.isDir);
-      if (!firstRegularFile) {
+      const targetFilePath = preferredRegularFile ?? firstRegularFile?.name ?? null;
+      if (!targetFilePath) {
         setSelectedFilePath(null);
         setSelectedFileContent("");
         return;
       }
-      await openWorkspaceFile(taskId, firstRegularFile.name);
+      await openWorkspaceFile(taskId, targetFilePath);
     } finally {
       setFileBusy(false);
+    }
+  };
+
+  const saveWorkspaceFile = async () => {
+    if (!selectedTask || !selectedFilePath) {
+      return;
+    }
+    setFileWriteBusy(true);
+    setError(null);
+    try {
+      await writeTaskFile(selectedTask.taskId, selectedFilePath, selectedFileContent);
+      await refreshWorkspaceFiles(selectedTask.taskId, selectedFilePath);
+      await refreshTaskConversations(selectedTask.taskId);
+    } catch (saveError) {
+      setError((saveError as Error).message);
+    } finally {
+      setFileWriteBusy(false);
+    }
+  };
+
+  const createWorkspaceFile = async (path: string) => {
+    if (!selectedTask) {
+      return;
+    }
+    const normalizedPath = path.trim();
+    if (normalizedPath.length === 0) {
+      setError("文件路径不能为空");
+      return;
+    }
+    setFileWriteBusy(true);
+    setError(null);
+    try {
+      await writeTaskFile(selectedTask.taskId, normalizedPath, "");
+      await refreshWorkspaceFiles(selectedTask.taskId, normalizedPath);
+      await refreshTaskConversations(selectedTask.taskId);
+    } catch (createError) {
+      setError((createError as Error).message);
+    } finally {
+      setFileWriteBusy(false);
     }
   };
 
@@ -685,6 +730,7 @@ export const useWorkbenchPage = () => {
     selectedFilePath,
     selectedFileContent,
     fileBusy,
+    fileWriteBusy,
     error,
     busy,
     canCreate,
@@ -696,6 +742,7 @@ export const useWorkbenchPage = () => {
     setNewTaskPrompt,
     setAiPrompt,
     setCommand,
+    setSelectedFileContent,
     setRuntimePanelTab,
     selectProject,
     createProject,
@@ -711,6 +758,8 @@ export const useWorkbenchPage = () => {
     deploySelectedTask,
     selectTaskDeployment,
     openWorkspaceFile,
+    createWorkspaceFile,
+    saveWorkspaceFile,
     refreshProjects
   };
 };

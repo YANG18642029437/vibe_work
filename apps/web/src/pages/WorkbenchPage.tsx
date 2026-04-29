@@ -71,6 +71,7 @@ export const WorkbenchPage = () => {
           selectedFilePath={workbench.selectedFilePath}
           selectedFileContent={workbench.selectedFileContent}
           fileBusy={workbench.fileBusy}
+          fileWriteBusy={workbench.fileWriteBusy}
           error={workbench.error}
           busy={workbench.busy}
           onOpenPreview={() => {
@@ -99,6 +100,13 @@ export const WorkbenchPage = () => {
           }}
           onOpenWorkspaceFile={(taskId, filePath) => {
             void workbench.openWorkspaceFile(taskId, filePath);
+          }}
+          onFileContentChange={workbench.setSelectedFileContent}
+          onSaveWorkspaceFile={() => {
+            void workbench.saveWorkspaceFile();
+          }}
+          onCreateWorkspaceFile={(path) => {
+            void workbench.createWorkspaceFile(path);
           }}
         />
       </div>

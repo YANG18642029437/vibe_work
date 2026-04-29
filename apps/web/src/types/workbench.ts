@@ -203,6 +203,17 @@ export interface TaskFileContentResult {
   };
 }
 
+export interface TaskFileWriteResult {
+  task: TaskRecord;
+  sandbox: {
+    sandboxId: string;
+  };
+  file: {
+    path: string;
+    written: boolean;
+  };
+}
+
 export interface TaskPreviewResult {
   task: TaskRecord;
   sandbox: {

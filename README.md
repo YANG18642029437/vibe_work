@@ -68,6 +68,7 @@
 - `docs/superpowers/specs/2026-04-29-runtime-panel-event-linkage-design.md`：项目对话事件驱动运行面板联动设计文档。
 - `docs/superpowers/specs/2026-04-29-control-plane-rich-conversation-events-design.md`：Java control-plane 富对话事件产出设计文档。
 - `docs/superpowers/specs/2026-04-29-task-file-read-event-sync-design.md`：Task 文件读取事件同步设计文档。
+- `docs/superpowers/specs/2026-04-29-task-workspace-storage-management-design.md`：Task 工作空间存储管理设计文档。
 - `docs/superpowers/specs/2026-04-29-pi-agent-code-reference-integration-design.md`：pi-agent 结构化 code_reference 集成设计文档。
 - `docs/superpowers/specs/2026-04-29-pi-agent-session-transcript-bootstrap-design.md`：pi-agent session/transcript 启动闭环设计文档。
 - `docs/superpowers/specs/2026-04-29-pi-agent-coding-agent-bootstrap-design.md`：pi-agent coding-agent bootstrap 重构设计文档。
@@ -110,6 +111,7 @@
 - `docs/superpowers/plans/2026-04-29-runtime-panel-event-linkage.md`：项目对话事件驱动运行面板联动执行计划。
 - `docs/superpowers/plans/2026-04-29-control-plane-rich-conversation-events.md`：Java control-plane 富对话事件产出执行计划。
 - `docs/superpowers/plans/2026-04-29-task-file-read-event-sync.md`：Task 文件读取事件同步执行计划。
+- `docs/superpowers/plans/2026-04-29-task-workspace-storage-management.md`：Task 工作空间存储管理执行计划。
 - `docs/superpowers/plans/2026-04-29-pi-agent-code-reference-integration.md`：pi-agent 结构化 code_reference 集成执行计划。
 - `docs/superpowers/plans/2026-04-29-pi-agent-session-transcript-bootstrap.md`：pi-agent session/transcript 启动闭环执行计划。
 - `docs/superpowers/plans/2026-04-29-pi-agent-coding-agent-bootstrap.md`：pi-agent coding-agent bootstrap 重构执行计划。
@@ -152,6 +154,7 @@
 - `docs/summaries/2026-04-29-runtime-panel-event-linkage-summary.md`：项目对话事件驱动运行面板联动完成总结。
 - `docs/summaries/2026-04-29-control-plane-rich-conversation-events-summary.md`：Java control-plane 富对话事件产出完成总结。
 - `docs/summaries/2026-04-29-task-file-read-event-sync-summary.md`：Task 文件读取事件同步完成总结。
+- `docs/summaries/2026-04-29-task-workspace-storage-management-summary.md`：Task 工作空间存储管理完成总结。
 - `docs/summaries/2026-04-29-pi-agent-code-reference-integration-summary.md`：pi-agent 结构化 code_reference 集成完成总结。
 - `docs/summaries/2026-04-29-pi-agent-session-transcript-bootstrap-summary.md`：pi-agent session/transcript 启动闭环完成总结。
 - `docs/summaries/2026-04-29-pi-agent-coding-agent-bootstrap-summary.md`：pi-agent coding-agent bootstrap 重构完成总结。
@@ -219,6 +222,7 @@ cp .env.example .env
 - 已新增根目录 `.env` 统一配置入口（本地使用）与 `.env.example` 模板（可提交），并为常用启动脚本接入自动加载。
 - 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。
 - `apps/web` 用户前端工作台已补齐文件视图：任务运行后自动刷新文件列表，支持点击文件读取内容。
+- `apps/web` 用户前端工作台已启用工作空间写入管理：支持编辑已打开文件并保存，支持输入路径新建文件，写入链路统一走 `POST /tasks/:id/files/write`。
 - `apps/web` 用户前端工作台已启用预览入口：有 sandbox 的 task 可点击“预览”，将 task preview API 返回的 HTML 渲染到 iframe。
 - `apps/web` 用户前端工作台已启用部署入口：有 sandbox 的 task 可点击“部署”，并展示部署占位状态和日志。
 - `apps/web` 用户前端工作台已启用部署历史列表：部署后显示“部署历史（N）”，并在 task 切换时自动刷新。
@@ -261,6 +265,7 @@ cp .env.example .env
 - 已通过 runtime-panel-event-linkage 前端与 Java 回归：`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run build:control-plane-java`、`git diff --check`；`pnpm run test:control-plane-java` 在沙箱内首次受限后，提权重跑通过。
 - 已通过 control-plane-rich-conversation-events 前端与 Java 回归：`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`git diff --check` 通过，覆盖后端富事件写入与前端语义化 kind 渲染。
 - 已通过 task-file-read-event-sync 前端与 Java 回归：`pnpm run test:control-plane-java`、`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run build:control-plane-java`、`git diff --check` 通过，覆盖 `files/read` 产出 `file_read_event` 与前端即时刷新对话流。
+- 已通过 task-workspace-storage-management 前后端回归：`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`git diff --check` 通过，覆盖 `tasks/{id}/files/write`、工作台“保存/新建文件”交互与对话事件回写。
 - 已通过 pi-agent-code-reference-integration 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `codeReferences -> PiAgentPlanningClient -> code_reference` 事件链路。
 - 已通过 pi-agent-session-transcript-bootstrap 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `sessionKey -> transcript JSONL -> Java 请求透传` 链路。
 - 已通过 pi-agent-coding-agent-bootstrap 前端与 Java 回归：`pnpm --filter @vibe-work/pi-agent test/build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`git diff --check` 通过，覆盖 `CodingAgentHost -> runtime metadata -> pi-style session entries` 链路。

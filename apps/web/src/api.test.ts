@@ -11,7 +11,8 @@ import {
   readTaskConversations,
   readTaskPreview,
   runTaskWithAiPlan,
-  runTaskWithAi
+  runTaskWithAi,
+  writeTaskFile
 } from "@/lib/workbench/api";
 
 describe("control-plane api client", () => {
@@ -172,6 +173,38 @@ describe("control-plane api client", () => {
     expect(files.files.items[0].name).toBe("README.md");
     expect(file.file.content).toBe("hello-from-readme");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("writes task workspace file through the API proxy", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/tasks/task_initial/files/write" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            task: { taskId: "task_initial", sandboxId: "sandbox_1" },
+            sandbox: { sandboxId: "sandbox_1" },
+            file: {
+              path: "/workspace/src/main.ts",
+              written: true
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await writeTaskFile("task_initial", "src/main.ts", "console.log('hello');");
+
+    expect(result.file.written).toBe(true);
+    expect(result.file.path).toContain("src/main.ts");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      path: "src/main.ts",
+      content: "console.log('hello');"
+    });
   });
 
   it("reads task html preview through the API proxy", async () => {

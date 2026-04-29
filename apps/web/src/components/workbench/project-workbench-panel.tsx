@@ -36,6 +36,7 @@ interface ProjectWorkbenchPanelProps {
   selectedFilePath: string | null;
   selectedFileContent: string;
   fileBusy: boolean;
+  fileWriteBusy: boolean;
   error: string | null;
   busy: boolean;
   onOpenPreview: () => void;
@@ -49,6 +50,9 @@ interface ProjectWorkbenchPanelProps {
   onPlanTaskWithAi: () => void;
   onSelectDeployment: (taskId: string, deploymentId: string) => void;
   onOpenWorkspaceFile: (taskId: string, filePath: string) => void;
+  onFileContentChange: (value: string) => void;
+  onSaveWorkspaceFile: () => void;
+  onCreateWorkspaceFile: (path: string) => void;
 }
 
 export const ProjectWorkbenchPanel = ({
@@ -74,6 +78,7 @@ export const ProjectWorkbenchPanel = ({
   selectedFilePath,
   selectedFileContent,
   fileBusy,
+  fileWriteBusy,
   error,
   busy,
   onOpenPreview,
@@ -86,7 +91,10 @@ export const ProjectWorkbenchPanel = ({
   onConfirmPlannedTaskExecution,
   onPlanTaskWithAi,
   onSelectDeployment,
-  onOpenWorkspaceFile
+  onOpenWorkspaceFile,
+  onFileContentChange,
+  onSaveWorkspaceFile,
+  onCreateWorkspaceFile
 }: ProjectWorkbenchPanelProps) => (
   <section className="grid min-h-0 gap-4 xl:grid-cols-[420px_320px_minmax(0,1fr)]" aria-label="项目工作台">
     <ProjectConversationPanel
@@ -113,7 +121,11 @@ export const ProjectWorkbenchPanel = ({
       selectedFilePath={selectedFilePath}
       selectedFileContent={selectedFileContent}
       fileBusy={fileBusy}
+      fileWriteBusy={fileWriteBusy}
       onOpenWorkspaceFile={onOpenWorkspaceFile}
+      onFileContentChange={onFileContentChange}
+      onSaveWorkspaceFile={onSaveWorkspaceFile}
+      onCreateWorkspaceFile={onCreateWorkspaceFile}
     />
 
     <ProjectRuntimePanel
