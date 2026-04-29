@@ -27,6 +27,11 @@
 - 计划：`docs/superpowers/plans/2026-04-29-task-file-read-event-sync.md`
 - 总结：`docs/summaries/2026-04-29-task-file-read-event-sync-summary.md`
 
+提交记录：
+
+- commit：`ec29c94`（`feat: sync file read conversation events`）
+- 分支：`codex/coze-mvp-foundation`
+
 ## 2026-04-29 最新进展（项目对话事件驱动运行面板联动）
 
 1. `apps/web` 运行面板 tab 已从组件内部状态改为页面级受控状态：

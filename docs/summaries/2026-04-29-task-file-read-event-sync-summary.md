@@ -45,3 +45,8 @@ git diff --check
 ## 结论
 
 `file_read_event` 已从“前端类型支持”升级为“后端真实产出 + 前端即时回显”。项目对话流在用户打开文件时可同步反映文件读取动作，更贴近 Coze 式对话编程体验。
+
+## 提交记录
+
+- commit：`ec29c94`（`feat: sync file read conversation events`）
+- 分支：`codex/coze-mvp-foundation`
