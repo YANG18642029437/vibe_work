@@ -20,7 +20,7 @@
 
 ## 助手工作规则
 
-- 修改代码前先查看本文档和 `docs/AI_CONTEXT.md`；只有当前任务需要细节时，再按 `docs/AI_CONTEXT.md` 的文档地图读取 `README.md`、相关 `docs/superpowers/specs/` 设计文档、计划和总结，避免全量加载 `docs`。
+- 修改代码前先查看本文档和 `docs/AI_CONTEXT.md`；只有当前任务需要细节时，再按 `docs/AI_CONTEXT.md` 的文档地图读取 `docs/domains/` 主题文档。历史 `spec/plan/summary/research` 明细在 `docs/archive/2026-04/`，除非要追溯原始验证记录，不要全量加载。
 - 实现前必须先完成设计文档和实施计划，避免边写边扩散范围。
 - 每个需求必须遵守主监督 Agent 与交付治理闭环：设计文档、执行 plan、总结文档、测试/验证记录和 handover 留痕；涉及 sandbox 执行链路的代码变更必须执行 Docker 或 K8s 级验证，除非在总结文档中明确记录无法执行原因和替代验证。
 - 每个阶段完成后必须执行 `git commit` 并 `git push` 到当前远端分支；如果因网络、权限或远端状态无法推送，必须在总结文档和 handover 中记录原因、当前 commit hash 和恢复推送命令。
@@ -46,6 +46,8 @@
 
 - `docs/superpowers/specs/`：设计文档。
 - `docs/superpowers/plans/`：执行计划文档。
+- `docs/domains/`：合并后的长期主题文档，优先作为 AI 和新会话加载入口。
+- `docs/archive/`：历史设计、计划、总结、调研原始明细归档，只在审计或追溯时读取。
 - `docs/research/`：外部产品、竞品和参考系统的体验总结与调研记录。
 - `docs/handover/`：可中断接手文档，记录当前进度、阻塞点、下一步操作命令。
 - `docs/summaries/`：需求完成总结、验证记录和下一步建议。

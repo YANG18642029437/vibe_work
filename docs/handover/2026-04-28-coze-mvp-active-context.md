@@ -4,6 +4,8 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+文档合并说明：2026-04 历史 `spec/plan/summary/research` 明细已合并到 `docs/domains/`，原始文件归档到 `docs/archive/2026-04/`。本文早期条目中的旧路径如果不可直接打开，请按同名文件到归档目录下查找。
+
 ## 2026-04-29 最新进展（项目对话 SSE 实时流）
 
 1. Java control-plane 已新增 conversation SSE 接口：
@@ -27,9 +29,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-sse-live-stream-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-sse-live-stream.md`
-- 总结：`docs/summaries/2026-04-29-project-conversation-sse-live-stream-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-project-conversation-sse-live-stream-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-project-conversation-sse-live-stream.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-project-conversation-sse-live-stream-summary.md`
 
 ## 2026-04-29 最新进展（Task 工作空间存储管理）
 
@@ -56,9 +58,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-task-workspace-storage-management-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-task-workspace-storage-management.md`
-- 总结：`docs/summaries/2026-04-29-task-workspace-storage-management-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-task-workspace-storage-management-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-task-workspace-storage-management.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-task-workspace-storage-management-summary.md`
 
 ## 2026-04-29 最新进展（项目对话入口收敛与实时刷新）
 
@@ -80,9 +82,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-entry-simplification-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-entry-simplification.md`
-- 总结：`docs/summaries/2026-04-29-project-conversation-entry-simplification-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-project-conversation-entry-simplification-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-project-conversation-entry-simplification.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-project-conversation-entry-simplification-summary.md`
 
 提交记录：
 
@@ -110,9 +112,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-agent-session-runtime-refactor-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-agent-session-runtime-refactor.md`
-- 总结：`docs/summaries/2026-04-29-pi-agent-agent-session-runtime-refactor-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-pi-agent-agent-session-runtime-refactor-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-pi-agent-agent-session-runtime-refactor.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-pi-agent-agent-session-runtime-refactor-summary.md`
 
 提交记录：
 
@@ -156,9 +158,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-coding-agent-bootstrap-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-coding-agent-bootstrap.md`
-- 总结：`docs/summaries/2026-04-29-pi-agent-coding-agent-bootstrap-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-pi-agent-coding-agent-bootstrap-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-pi-agent-coding-agent-bootstrap.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-pi-agent-coding-agent-bootstrap-summary.md`
 
 提交记录：
 
@@ -191,9 +193,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-session-transcript-bootstrap-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-session-transcript-bootstrap.md`
-- 总结：`docs/summaries/2026-04-29-pi-agent-session-transcript-bootstrap-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-pi-agent-session-transcript-bootstrap-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-pi-agent-session-transcript-bootstrap.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-pi-agent-session-transcript-bootstrap-summary.md`
 
 提交记录：
 
@@ -223,9 +225,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-code-reference-integration-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-code-reference-integration.md`
-- 总结：`docs/summaries/2026-04-29-pi-agent-code-reference-integration-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-pi-agent-code-reference-integration-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-pi-agent-code-reference-integration.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-pi-agent-code-reference-integration-summary.md`
 
 提交记录：
 
@@ -251,9 +253,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-task-file-read-event-sync-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-task-file-read-event-sync.md`
-- 总结：`docs/summaries/2026-04-29-task-file-read-event-sync-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-task-file-read-event-sync-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-task-file-read-event-sync.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-task-file-read-event-sync-summary.md`
 
 提交记录：
 
@@ -288,9 +290,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-runtime-panel-event-linkage-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-runtime-panel-event-linkage.md`
-- 总结：`docs/summaries/2026-04-29-runtime-panel-event-linkage-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-runtime-panel-event-linkage-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-runtime-panel-event-linkage.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-runtime-panel-event-linkage-summary.md`
 
 ## 2026-04-29 最新进展（项目对话事件流展示）
 
@@ -319,9 +321,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-event-stream-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-event-stream.md`
-- 总结：`docs/summaries/2026-04-29-project-conversation-event-stream-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-project-conversation-event-stream-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-project-conversation-event-stream.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-project-conversation-event-stream-summary.md`
 
 ## 2026-04-29 最新进展（Java-only 控制面 + 项目级 AI 对话）
 
@@ -357,9 +359,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-task-plan-confirm-run-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-task-plan-confirm-run.md`
-- 总结：`docs/summaries/2026-04-29-task-plan-confirm-run-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-task-plan-confirm-run-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-task-plan-confirm-run.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-task-plan-confirm-run-summary.md`
 
 ## 2026-04-29 最新进展（项目对话式工作台结构重构）
 
@@ -391,9 +393,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-workspace-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-workspace.md`
-- 总结：`docs/summaries/2026-04-29-project-conversation-workspace-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-project-conversation-workspace-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-project-conversation-workspace.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-project-conversation-workspace-summary.md`
 
 ## 2026-04-29 最新进展（pi-agent 独立 AI planning 服务）
 
@@ -417,9 +419,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-integration-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-integration.md`
-- 总结：`docs/summaries/2026-04-29-pi-agent-integration-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-pi-agent-integration-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-pi-agent-integration.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-pi-agent-integration-summary.md`
 
 2026-04-29 追加约束：后续 `apps/pi-agent` 架构演进必须以 `https://github.com/badlogic/pi-mono` 作为一手参考，并结合 `/Users/yangyongxiang/Downloads/coze-cli-source/lib/__templates__/pi-agent` 转化为本项目可验证的小闭环。已同步更新 `AGENTS.md`、`README.md`、`pi-agent` 设计文档、`pi-agent` 总结文档和 `vibe-work-agent` heartbeat prompt。重点参考边界包括 `pi-ai`、`pi-agent-core`、`pi-coding-agent`、resource loader、session/transcript、tool registry、streaming events；不得把 `pi-agent` 退化回 Java 内部 prompt/provider 代码，也不得一次性照搬完整复杂平台。
 
@@ -447,9 +449,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-task-ai-plan-entry-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-task-ai-plan-entry.md`
-- 总结：`docs/summaries/2026-04-29-task-ai-plan-entry-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-task-ai-plan-entry-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-task-ai-plan-entry.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-task-ai-plan-entry-summary.md`
 
 ## 2026-04-29 最新进展（Java HTTP 公共工具类）
 
@@ -466,9 +468,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-java-http-client-common-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-java-http-client-common.md`
-- 总结：`docs/summaries/2026-04-29-java-http-client-common-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-java-http-client-common-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-java-http-client-common.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-java-http-client-common-summary.md`
 
 ## 2026-04-29 最新进展（Web 文件拆分规范对齐）
 
@@ -494,9 +496,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-web-structure-convention-reference-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-web-structure-convention-reference.md`
-- 总结：`docs/summaries/2026-04-29-web-structure-convention-reference-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-web-structure-convention-reference-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-web-structure-convention-reference.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-web-structure-convention-reference-summary.md`
 
 ## 2026-04-29 最新进展（MyBatis-Plus SQL 规范）
 
@@ -516,9 +518,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-mybatis-plus-sql-convention-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-mybatis-plus-sql-convention.md`
-- 总结：`docs/summaries/2026-04-29-mybatis-plus-sql-convention-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-mybatis-plus-sql-convention-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-mybatis-plus-sql-convention.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-mybatis-plus-sql-convention-summary.md`
 
 ## 2026-04-29 最新进展（`.env` 配置集中管理）
 
@@ -537,9 +539,9 @@
    - `examples/demo.sh`：直接调用时也会读 `.env`
    - `apps/web/vite.config.ts`：支持 `VITE_PROXY_TARGET`
 5. 文档已补齐：
-   - 设计：`docs/superpowers/specs/2026-04-29-env-centralization-design.md`
-   - 计划：`docs/superpowers/plans/2026-04-29-env-centralization.md`
-   - 总结：`docs/summaries/2026-04-29-env-centralization-summary.md`
+   - 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-env-centralization-design.md`
+   - 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-env-centralization.md`
+   - 总结：`docs/archive/2026-04/summaries/2026-04-29-env-centralization-summary.md`
 
 ## 2026-04-29 最新进展（Java AI Provider + Sandbox 写权限修复）
 
@@ -561,9 +563,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-java-ai-provider-integration-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-java-ai-provider-integration.md`
-- 总结：`docs/summaries/2026-04-29-java-ai-provider-integration-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-java-ai-provider-integration-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-java-ai-provider-integration.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-java-ai-provider-integration-summary.md`
 
 ## 2026-04-29 最新进展（Java 多模块）
 
@@ -587,9 +589,9 @@
 
 相关文档：
 
-- 设计：`docs/superpowers/specs/2026-04-29-java-multi-module-architecture-design.md`
-- 计划：`docs/superpowers/plans/2026-04-29-java-multi-module-architecture.md`
-- 总结：`docs/summaries/2026-04-29-java-multi-module-architecture-summary.md`
+- 设计：`docs/archive/2026-04/superpowers/specs/2026-04-29-java-multi-module-architecture-design.md`
+- 计划：`docs/archive/2026-04/superpowers/plans/2026-04-29-java-multi-module-architecture.md`
+- 总结：`docs/archive/2026-04/summaries/2026-04-29-java-multi-module-architecture-summary.md`
 
 ## 一、当前进度
 
@@ -639,138 +641,138 @@
 9. `examples/demo.sh` 已在本地跑通完整闭环：
    - create sandbox -> write file -> exec -> logs -> delete sandbox
 10. 已建立主监督 Agent 与交付治理文档闭环：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`
    - plan 索引：`docs/superpowers/plans/README.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`
-   - 总结文档：`docs/summaries/2026-04-28-agent-supervision-governance-summary.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-agent-supervision-governance.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-agent-supervision-governance-summary.md`
    - summary 索引：`docs/summaries/README.md`
 11. 已为 `control-plane` 增加 sandbox TTL 自动 GC：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-control-plane-ttl-gc-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-control-plane-ttl-gc.md`
-   - 总结文档：`docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-control-plane-ttl-gc-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-control-plane-ttl-gc.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
    - 关键能力：按 `createdAt + ttlSeconds` 自动删除过期 sandbox；删除失败时保留记录等待下一轮重试。
    - 已修复创建失败 orphan 风险：Pod/Service 已创建但 readiness 失败时，会 best-effort 清理已创建资源。
 12. 已使用 Browser Use 观察 Coze Code 首页，并形成 Coze 风格目标路线图：
-   - 观察记录：`docs/research/2026-04-28-coze-code-home-observation.md`
-   - 设计文档：`docs/superpowers/specs/2026-04-28-coze-style-roadmap-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`
-   - 总结文档：`docs/summaries/2026-04-28-coze-style-roadmap-summary.md`
+   - 观察记录：`docs/archive/2026-04/research/2026-04-28-coze-code-home-observation.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-coze-style-roadmap-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-coze-style-roadmap.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-coze-style-roadmap-summary.md`
    - 下一阶段：项目/任务账本 API。
 13. 已为 `control-plane` 增加 Project / Task 账本 API：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-project-task-ledger-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-project-task-ledger.md`
-   - 总结文档：`docs/summaries/2026-04-28-project-task-ledger-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-project-task-ledger-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-project-task-ledger.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-project-task-ledger-summary.md`
    - API：`POST /projects`、`GET /projects`、`GET /projects/:id`、`POST /projects/:id/tasks`、`GET /projects/:id/tasks`、`GET /tasks/:id`
    - 测试：control-plane 当前 `tests 11 / pass 11`。
 14. 已为 `control-plane` 增加 Task 执行元数据 API：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-execution-metadata-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-execution-metadata.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-execution-metadata-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-execution-metadata-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-execution-metadata.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-execution-metadata-summary.md`
    - API：`PATCH /tasks/:id`
    - 可更新字段：`status`、`planPath`、`summaryPath`、`sandboxId`、`verificationStatus`、`commitHash`
    - 测试：control-plane 当前 `tests 17 / pass 17`。
 15. 已为 `control-plane` 增加 Task 最小命令执行编排：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-run-command-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-run-command.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-run-command-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-run-command-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-run-command.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-run-command-summary.md`
    - API：`POST /tasks/:id/run-command`
    - 关键能力：创建或复用 sandbox，调用 runtime-agent `/exec`，按 `exitCode` 回写 task `status` 和 `verificationStatus`。
    - 测试：control-plane 当前 `tests 23 / pass 23`。
    - K8s smoke：已通过真实 runtime-agent 镜像执行 `printf hello-from-task` 并删除 sandbox。
 16. 已为 `control-plane` 增加 Task 执行日志快照 API：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-logs-snapshot-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-logs-snapshot.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-logs-snapshot-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-logs-snapshot-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-logs-snapshot.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-logs-snapshot-summary.md`
    - API：`GET /tasks/:id/logs`
    - 关键能力：按 task 的 `sandboxId` 读取 runtime-agent `/logs`，支持 `limit`，并处理未绑定 sandbox。
    - 测试：control-plane 当前 `tests 27 / pass 27`。
    - K8s smoke：已通过真实 runtime-agent 镜像执行 `printf hello-log-snapshot`，再通过 task logs API 读到对应 exec 日志并删除 sandbox。
 17. 已将最终范围扩展为用户交互前后端产品：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`
-   - 总结文档：`docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-user-facing-product-scope.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-user-facing-product-scope-summary.md`
    - 已更新 `vibe-work-agent` heartbeat automation prompt，明确不能只做 Runtime Agent、底层 sandbox 或后端 API。
    - 已更新 `AGENTS.md`、`README.md` 和 Coze 风格路线图，下一阶段优先进入 `apps/web` 用户前端工作台基础壳。
 18. 已落地 `apps/web` 用户前端工作台基础壳：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-web-workbench-foundation-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-web-workbench-foundation.md`
-   - 总结文档：`docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-web-workbench-foundation-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-web-workbench-foundation.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-web-workbench-foundation-summary.md`
    - package：`apps/web`
    - 能力：项目列表、项目创建、应用类型切换、自然语言需求输入、初始 task 创建、任务状态、命令运行入口、stdout/stderr/logs 面板、预览入口和部署入口。
    - 验证：前端测试、前端构建、control-plane 测试、control-plane 构建、runtime-agent Go 测试均已通过；Vite `/api` proxy 已通过 HTTP smoke 创建 project 和 initial task。
 19. 已完成 Task 工作区文件视图：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-workspace-files-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-workspace-files.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-workspace-files-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-workspace-files-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-workspace-files.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-workspace-files-summary.md`
    - control-plane API：`GET /tasks/:id/files/list`、`GET /tasks/:id/files/read`
    - web 能力：任务执行成功后自动刷新 workspace 文件列表，自动读取首个普通文件内容，并支持点击文件切换内容。
    - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->files list/read->sandbox delete 全链路。
 20. 已完成 Task HTML 预览入口：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-html-preview-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-html-preview.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-html-preview-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-html-preview-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-html-preview.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-html-preview-summary.md`
    - control-plane API：`GET /tasks/:id/preview`
    - web 能力：有 sandbox 的 task 可点击“预览”，读取 `index.html` 并在 iframe 中展示；文件缺失时显示空状态。
    - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->preview->sandbox delete 全链路。
 21. 已完成 Task 部署入口占位执行记录：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-deploy-placeholder-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-deploy-placeholder.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-deploy-placeholder-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-deploy-placeholder-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-deploy-placeholder.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-deploy-placeholder-summary.md`
    - control-plane API：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`
    - web 能力：有 sandbox 的 task 可点击“部署”，展示部署占位状态、target、message 和 logs。
    - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 均通过；Docker/K8s smoke 已验证 task->run-command->deploy->deployments/latest->sandbox delete 全链路。
 22. 已完成 Task 部署历史列表：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-deploy-history-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-deploy-history.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-deploy-history-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-deploy-history-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-deploy-history.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-deploy-history-summary.md`
    - control-plane API：`GET /tasks/:id/deployments`（新增）、`GET /tasks/:id/deployments/latest`（兼容）。
    - web 能力：部署面板新增“部署历史（N）”，支持 task 切换自动刷新与部署后自动刷新。
    - 验证：control-plane 测试 `41/41` 通过，web 测试 `6/6` 通过，构建通过，Docker/K8s smoke 已验证 deploy 两次后历史顺序正确且 latest 匹配。
 23. 已完成 Task 部署审计快照：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-deploy-audit-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-deploy-audit.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-deploy-audit-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-deploy-audit-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-deploy-audit.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-deploy-audit-summary.md`
    - control-plane API：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`、`GET /tasks/:id/deployments` 均已附带 `taskSnapshot`。
    - web 能力：部署面板新增“交付快照”，展示 task status / verification / commit / plan / summary；部署历史同步展示 commit。
    - 验证：control-plane 测试 `41/41` 通过，web 测试 `6/6` 通过，构建通过，Docker/K8s smoke 已验证 snapshot 字段匹配并完成 sandbox 清理。
 24. 已完成 Task AI 自然语言执行入口：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-ai-run-entry-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-ai-run-entry.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-ai-run-entry-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-ai-run-entry-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-ai-run-entry.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-ai-run-entry-summary.md`
    - control-plane API：`POST /tasks/:id/ai-run`
    - web 能力：新增“AI 输入 + AI 执行”入口，展示 planning strategy/command，执行后刷新 logs 与 workspace。
    - 验证：control-plane 测试 `44/44` 通过，web 测试 `7/7` 通过，Docker/K8s smoke 已验证 ai-run -> files/read -> sandbox delete 全链路。
 25. 已完成 Web 前端结构优化（React + shadcn）：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-web-shadcn-optimization-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-web-shadcn-optimization.md`
-   - 总结文档：`docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-web-shadcn-optimization-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-web-shadcn-optimization.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-web-shadcn-optimization-summary.md`
    - 关键变更：完成 shadcn 组件迁移（Card/Button/Input/Textarea/Badge/Separator）、Tailwind v4 主题入口、删除旧 `styles.css`。
    - 验证：web 测试/构建通过，后端和 runtime-agent 回归通过。
 26. 已完成 Task 部署详情视图：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-deployment-detail-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-deployment-detail.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-deployment-detail-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-deployment-detail-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-deployment-detail.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-deployment-detail-summary.md`
    - control-plane API：新增 `GET /tasks/:id/deployments/:deploymentId`。
    - web 能力：部署历史记录支持点击并拉取目标 deployment 详情（message/logs/snapshot）。
    - 验证：control-plane 测试 `46/46` 通过，web 测试 `7/7` 通过，Docker/K8s smoke 已验证按 deploymentId 查询详情与 deploy-history 联动一致并完成 sandbox 清理。
 27. 已完成 Task 中心工作流（多任务创建与切换）：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-center-workflow-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-center-workflow.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-center-workflow-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-center-workflow-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-center-workflow.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-center-workflow-summary.md`
    - web 能力：支持同项目创建后续 task、任务列表切换当前 task、并按选中 task 执行 AI/命令链路。
    - 验证：web 测试 `9/9` 通过，web 构建通过，control-plane 和 runtime-agent 回归通过。
 28. 已完成前后端模块拆分（避免单文件堆积）：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-frontend-backend-modularization-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-frontend-backend-modularization.md`
-   - 总结文档：`docs/summaries/2026-04-28-frontend-backend-modularization-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-frontend-backend-modularization-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-frontend-backend-modularization.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-frontend-backend-modularization-summary.md`
    - 后端拆分：`server-context / parsers / ai-planning / deployments / task-execution / routes(task+sandbox)`，`server.ts` 收敛为装配入口。
    - 前端拆分：`project-list-panel / project-create-panel / project-workbench-panel / workbench-constants / workbench-formatters`，`App.tsx` 收敛为状态编排。
    - 关键行数变化：`apps/control-plane/src/server.ts 782 -> 66`；`apps/web/src/App.tsx 784 -> 477`。
    - 验证：control-plane 测试/构建、web 测试/构建、runtime-agent go test 通过；Docker/K8s smoke（task run-command -> files/read -> logs -> delete sandbox）通过。
 29. 已完成 Task 对话时间线（AI Conversation Timeline）：
-   - 设计文档：`docs/superpowers/specs/2026-04-28-task-conversation-timeline-design.md`
-   - 执行 plan：`docs/superpowers/plans/2026-04-28-task-conversation-timeline.md`
-   - 总结文档：`docs/summaries/2026-04-28-task-conversation-timeline-summary.md`
+   - 设计文档：`docs/archive/2026-04/superpowers/specs/2026-04-28-task-conversation-timeline-design.md`
+   - 执行 plan：`docs/archive/2026-04/superpowers/plans/2026-04-28-task-conversation-timeline.md`
+   - 总结文档：`docs/archive/2026-04/summaries/2026-04-28-task-conversation-timeline-summary.md`
    - control-plane API：新增 `GET /tasks/:id/conversations`，支持按 task 拉取 `prompt/plan/command/result`。
    - web 能力：工作台新增“AI 对话”面板；task 切换和执行后自动刷新对话时间线。
    - 验证：control-plane 测试 `48/48` 通过，web 测试 `10/10` 通过，Docker/K8s smoke 已验证 ai-run 后对话四段链路可回看并完成 sandbox 清理。
@@ -928,14 +930,14 @@ Docker/K8s smoke（已通过）：
 当前规则已固化到：
 
 - `AGENTS.md`
-- `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`
-- `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`
-- `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`
+- `docs/archive/2026-04/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`
+- `docs/archive/2026-04/superpowers/plans/2026-04-28-agent-supervision-governance.md`
+- `docs/archive/2026-04/summaries/2026-04-28-agent-supervision-governance-summary.md`
 
 本阶段完成验证后，需要执行：
 
 ```bash
-git add AGENTS.md README.md docs/handover/2026-04-28-coze-mvp-active-context.md docs/handover/README.md docs/summaries/2026-04-28-agent-supervision-governance-summary.md docs/summaries/README.md docs/superpowers/plans/2026-04-28-agent-supervision-governance.md docs/superpowers/plans/README.md docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md
+git add AGENTS.md README.md docs/handover/2026-04-28-coze-mvp-active-context.md docs/handover/README.md docs/archive/2026-04/summaries/2026-04-28-agent-supervision-governance-summary.md docs/summaries/README.md docs/archive/2026-04/superpowers/plans/2026-04-28-agent-supervision-governance.md docs/superpowers/plans/README.md docs/archive/2026-04/superpowers/specs/2026-04-28-agent-supervision-governance-design.md
 git commit -m "docs: add agent supervision governance"
 git push origin codex/coze-mvp-foundation
 ```
@@ -956,10 +958,10 @@ git push origin codex/coze-mvp-foundation
 
 - 更新 `vibe-work-agent` heartbeat automation prompt。
 - 更新 `AGENTS.md`。
-- 更新 `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`。
-- 新增 `docs/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`。
-- 新增 `docs/superpowers/plans/2026-04-28-user-facing-product-scope.md`。
-- 新增 `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`。
+- 更新 `docs/archive/2026-04/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`。
+- 新增 `docs/archive/2026-04/superpowers/specs/2026-04-28-user-facing-product-scope-design.md`。
+- 新增 `docs/archive/2026-04/superpowers/plans/2026-04-28-user-facing-product-scope.md`。
+- 新增 `docs/archive/2026-04/summaries/2026-04-28-user-facing-product-scope-summary.md`。
 - 更新 `README.md`、Coze 路线图、handover 和目录索引。
 
 ### 最近一次验证
@@ -1485,21 +1487,21 @@ git diff --check
 - `apps/runtime-agent/`
 - `deploy/k8s/`
 - `examples/demo.sh`
-- `docs/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
-- `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`
-- `docs/summaries/2026-04-28-project-task-ledger-summary.md`
-- `docs/summaries/2026-04-28-task-run-command-summary.md`
-- `docs/summaries/2026-04-28-task-logs-snapshot-summary.md`
-- `docs/summaries/2026-04-28-task-workspace-files-summary.md`
-- `docs/summaries/2026-04-28-task-html-preview-summary.md`
-- `docs/summaries/2026-04-28-task-deploy-placeholder-summary.md`
-- `docs/summaries/2026-04-28-task-deploy-history-summary.md`
-- `docs/summaries/2026-04-28-task-deploy-audit-summary.md`
-- `docs/summaries/2026-04-28-task-ai-run-entry-summary.md`
-- `docs/summaries/2026-04-28-web-shadcn-optimization-summary.md`
-- `docs/summaries/2026-04-28-task-conversation-timeline-summary.md`
-- `docs/summaries/2026-04-28-user-facing-product-scope-summary.md`
-- `docs/summaries/2026-04-28-web-workbench-foundation-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-control-plane-ttl-gc-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-coze-style-roadmap-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-project-task-ledger-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-run-command-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-logs-snapshot-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-workspace-files-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-html-preview-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-deploy-placeholder-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-deploy-history-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-deploy-audit-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-ai-run-entry-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-web-shadcn-optimization-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-task-conversation-timeline-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-user-facing-product-scope-summary.md`
+- `docs/archive/2026-04/summaries/2026-04-28-web-workbench-foundation-summary.md`
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`
 
 ## 四、建议接手动作（命令）
