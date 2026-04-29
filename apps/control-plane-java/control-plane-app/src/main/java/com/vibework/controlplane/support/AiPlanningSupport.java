@@ -3,15 +3,11 @@ package com.vibework.controlplane.support;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vibework.controlplane.config.VibeWorkProperties;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,10 +17,6 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class AiPlanningSupport {
-
-    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(5))
-        .build();
 
     public record AiPlanning(
         String mode,
@@ -128,15 +120,13 @@ public class AiPlanningSupport {
     }
 
     private JsonNode sendRemoteRequest(String endpoint, JsonNode requestBody) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
-            .timeout(Duration.ofMillis(Math.max(1_000, properties.getAiTimeoutMs())))
-            .header("Content-Type", "application/json")
-            .header("Authorization", "Bearer " + properties.getAiApiKey())
-            .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody), StandardCharsets.UTF_8))
-            .build();
-
-        HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        String responseBody = response.body() == null ? "" : response.body();
+        HttpClientSupport.HttpResponsePayload response = HttpClientSupport.postJson(
+            endpoint,
+            objectMapper.writeValueAsString(requestBody),
+            Duration.ofMillis(Math.max(1_000, properties.getAiTimeoutMs())),
+            Map.of("Authorization", "Bearer " + properties.getAiApiKey())
+        );
+        String responseBody = response.body();
         JsonNode payload = responseBody.isBlank() ? objectMapper.createObjectNode() : objectMapper.readTree(responseBody);
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             String detail = payload.path("error").path("message").asText("");

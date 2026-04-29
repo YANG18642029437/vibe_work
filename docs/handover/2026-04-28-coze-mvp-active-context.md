@@ -4,6 +4,25 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Java HTTP 公共工具类）
+
+1. 已在 `control-plane-common` 新增 HTTP 工具类：
+   - `com.vibework.controlplane.support.HttpClientSupport`
+2. 已完成调用迁移：
+   - `AiPlanningSupport#sendRemoteRequest` 改为调用 `HttpClientSupport.postJson(...)`
+   - 移除业务类中直接 `HttpClient/HttpRequest/HttpResponse` 请求拼装逻辑
+3. 本机验证已通过（JDK 21）：
+   - `JAVA_HOME=/Users/yangyongxiang/Desktop/dev/java21 PATH=/Users/yangyongxiang/Desktop/dev/java21/bin:$PATH mvn -pl control-plane-app -am test`
+   - `JAVA_HOME=/Users/yangyongxiang/Desktop/dev/java21 PATH=/Users/yangyongxiang/Desktop/dev/java21/bin:$PATH mvn -pl control-plane-app -am -DskipTests package`
+4. 说明：
+   - 本机默认 `JAVA_HOME` 仍是 JDK 17，若直接执行 Maven 会报 `release 21` 不支持；已通过显式切换 JDK 21 完成验证。
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-java-http-client-common-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-java-http-client-common.md`
+- 总结：`docs/summaries/2026-04-29-java-http-client-common-summary.md`
+
 ## 2026-04-29 最新进展（Web 文件拆分规范对齐）
 
 1. 已按参考项目 `/Users/yangyongxiang/Desktop/code/my_workspace/skills_hub/skill-hub-admin` 完成 `apps/web` 前端拆分规范对齐。
