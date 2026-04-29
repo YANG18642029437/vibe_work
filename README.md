@@ -57,6 +57,7 @@
 - `docs/superpowers/specs/2026-04-29-web-structure-convention-reference-design.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）设计文档。
 - `docs/superpowers/specs/2026-04-29-java-http-client-common-design.md`：Java HTTP 调用公共工具类抽离设计文档。
 - `docs/superpowers/specs/2026-04-29-task-ai-plan-entry-design.md`：Task AI 先规划后执行入口设计文档。
+- `docs/superpowers/specs/2026-04-29-pi-agent-integration-design.md`：`pi-agent` 独立 Agent 服务接入设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -86,6 +87,7 @@
 - `docs/superpowers/plans/2026-04-29-web-structure-convention-reference.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）执行计划。
 - `docs/superpowers/plans/2026-04-29-java-http-client-common.md`：Java HTTP 调用公共工具类抽离执行计划。
 - `docs/superpowers/plans/2026-04-29-task-ai-plan-entry.md`：Task AI 先规划后执行入口执行计划。
+- `docs/superpowers/plans/2026-04-29-pi-agent-integration.md`：`pi-agent` 独立 Agent 服务接入执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -113,11 +115,13 @@
 - `docs/summaries/2026-04-29-web-structure-convention-reference-summary.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）完成总结。
 - `docs/summaries/2026-04-29-java-http-client-common-summary.md`：Java HTTP 调用公共工具类抽离完成总结。
 - `docs/summaries/2026-04-29-task-ai-plan-entry-summary.md`：Task AI 先规划后执行入口完成总结。
+- `docs/summaries/2026-04-29-pi-agent-integration-summary.md`：`pi-agent` 独立 Agent 服务接入完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
 - `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
 - `apps/control-plane-java/`：Java 控制面（JDK 21）多模块实现，包含 `common/postgres-mybatis/redis/sandbox-core/k8s/app`。
+- `apps/pi-agent/`：独立 AI planning 服务，负责 `/healthz`、`/v1/planning/build`、provider 调用、prompt/schema/fallback 与后续 pi resources/runtime 扩展。
 - `apps/web/`：React + Vite + shadcn 用户前端工作台，负责项目创建、任务/对话、日志、预览和部署入口。
 - `apps/web/README.md`：前端目录分层与开发规范（参考 `skill-hub-admin`）。
 - `apps/runtime-agent/`：Go runtime-agent，负责容器内文件操作、命令执行、日志返回。
@@ -133,10 +137,11 @@
 cp .env.example .env
 ```
 
-2. 修改 `.env` 中本机配置（如 `DB_PASSWORD`、`JAVA_HOME`、`AI_API_KEY`）。
+2. 修改 `.env` 中本机配置（如 `DB_PASSWORD`、`JAVA_HOME`、`PI_AGENT_API_KEY`）。
 3. 常用命令会自动加载 `.env`：
    - `pnpm run start:control-plane`
    - `pnpm run start:control-plane-java`
+   - `pnpm run dev:pi-agent`
    - `pnpm run dev:web`
    - `pnpm run demo`
 
@@ -164,6 +169,8 @@ cp .env.example .env
 - `control-plane-java` 已完成多模块拆分：`control-plane-common`、`control-plane-postgres-mybatis`、`control-plane-redis`、`control-plane-sandbox-core`、`control-plane-k8s`、`control-plane-app`，并完成 PostgreSQL + MyBatis-Plus 替换与 Docker/K8s 链路验证。
 - `control-plane-java` 已增加 MyBatis-Plus SQL 规范：复杂查询优先迁移到 `resources/mapper/*.xml`，并已将 Deployment / TaskConversation 代表性复杂查询迁移到 XML。
 - `control-plane-java` 已新增 HTTP 公共工具类 `HttpClientSupport`，并将 `AiPlanningSupport` 外部 AI 调用迁移为统一工具类调用。
+- `apps/pi-agent` 已新增 headless planning API：`GET /healthz`、`POST /v1/planning/build`，支持 rule-based / mock / OpenAI-compatible provider fallback。
+- `control-plane-java` 已新增 `PiAgentPlanningClient`，当 `PI_AGENT_ENABLED=true` 时 `ai-plan/ai-run` 优先通过 `apps/pi-agent` 获取 planning，Java 只保留 rule-based 兜底。
 - `runtime-agent` 已增加 workspace 可写性探测与 `/tmp/workspace` 回退，修复部分 sandbox 场景下的写入权限问题。
 - 已新增根目录 `.env` 统一配置入口（本地使用）与 `.env.example` 模板（可提交），并为常用启动脚本接入自动加载。
 - 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。
@@ -201,3 +208,4 @@ cp .env.example .env
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。
 - 已通过 task-conversation-timeline Docker/K8s smoke：`POST /tasks/:id/ai-run` 后，`GET /tasks/:id/conversations` 返回 `prompt/plan/command/result` 四段消息并完成 sandbox 清理。
 - 已通过 task-ai-plan-entry 本机验证：`POST /tasks/:id/ai-plan` 对应的 TS/Java/Web 测试与构建通过（`control-plane test/build`、`web test/build`、`mvn test/package`）。
+- 已通过 pi-agent 本机验证：`pnpm --filter @vibe-work/pi-agent test/build`、Java `mvn test` 已通过，`PiAgentPlanningClient` 成功/失败回退测试通过。

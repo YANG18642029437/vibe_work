@@ -32,3 +32,4 @@
 - `2026-04-29-web-structure-convention-reference.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）执行计划。
 - `2026-04-29-java-http-client-common.md`：Java HTTP 调用公共工具类抽离执行计划。
 - `2026-04-29-task-ai-plan-entry.md`：Task AI 先规划后执行入口执行计划。
+- `2026-04-29-pi-agent-integration.md`：`pi-agent` 独立 AI planning 服务接入执行计划。

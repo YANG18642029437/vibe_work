@@ -5,7 +5,7 @@
 基于用户提供的配置接入本地 OpenAI 兼容网关：
 
 1. `AI_BASE_URL=http://127.0.0.1:8317/v1`
-2. `AI_API_KEY=your-api-key-1`
+2. `AI_API_KEY=<redacted>`
 3. `AI_MODEL=codex`
 
 并确保 `POST /tasks/:id/ai-run` 在远程模型不可用时可自动回退，不影响任务执行链路。
@@ -68,7 +68,7 @@ Java 服务启动环境变量（节选）：
 ```bash
 AI_ENABLED=true
 AI_BASE_URL=http://127.0.0.1:8317/v1
-AI_API_KEY=your-api-key-1
+AI_API_KEY=<redacted>
 AI_MODEL=codex
 ```
 

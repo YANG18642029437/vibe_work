@@ -167,7 +167,7 @@ public class ProjectTaskController {
     public Map<String, Object> runTaskWithAi(@PathVariable("id") String taskId, @RequestBody(required = false) RunTaskWithAiRequest request) {
         TaskEntity task = projectTaskService.getTask(taskId);
         String prompt = resolveAiPrompt(task, request);
-        AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(prompt);
+        AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(task, prompt);
         taskConversationService.append(taskId, "user", "prompt", prompt);
         taskConversationService.append(taskId, "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
 
@@ -209,7 +209,7 @@ public class ProjectTaskController {
     public Map<String, Object> planTaskWithAi(@PathVariable("id") String taskId, @RequestBody(required = false) RunTaskWithAiRequest request) {
         TaskEntity task = projectTaskService.getTask(taskId);
         String prompt = resolveAiPrompt(task, request);
-        AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(prompt);
+        AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(task, prompt);
         taskConversationService.append(taskId, "user", "prompt", prompt);
         taskConversationService.append(taskId, "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
         return Map.of(

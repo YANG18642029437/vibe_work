@@ -39,3 +39,6 @@ vibework:
   ai-api-key: ${AI_API_KEY:}
   ai-model: ${AI_MODEL:codex}
   ai-timeout-ms: ${AI_TIMEOUT_MS:15000}
+  pi-agent-enabled: ${PI_AGENT_ENABLED:false}
+  pi-agent-base-url: ${PI_AGENT_BASE_URL:http://127.0.0.1:8357}
+  pi-agent-timeout-ms: ${PI_AGENT_TIMEOUT_MS:15000}

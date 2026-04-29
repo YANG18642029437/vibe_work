@@ -11,7 +11,7 @@
 
 ## 项目定位
 
-`vibe_work` 是用于实现和验证“面向用户交互的 Coze Code 风格前后端产品 + 云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的本地实验项目。
+`vibe_work` 是用于实现和验证“面向用户交互的 Coze Code 风格前后端产品 + 独立 pi-agent AI 规划服务 + 云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的本地实验项目。
 
 第一阶段目标是构建一个 K8s 原生 sandbox MVP：控制面创建 Pod，Pod 内运行 runtime-agent，控制面通过 HTTP 调用 runtime-agent 完成文件操作、命令执行、日志读取和 sandbox 销毁。最终产品目标必须继续向用户可操作的前后端体验推进：项目创建、项目列表、自然语言/AI 对话入口、任务中心、工作区文件与日志视图、预览入口和部署入口。
 
@@ -30,6 +30,7 @@
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
 - Java + MyBatis-Plus 约束：简单 CRUD 可使用 BaseMapper/Wrapper；复杂 SQL（多条件动态拼接、多表/子查询、窗口/聚合、`limit/order` 组合等）必须落在 `resources/mapper/*.xml`，禁止在 Java 代码中堆砌 SQL 语句。
 - 本地开发、构建、测试与脚本执行时，优先使用仓库根目录 `.env` 作为配置来源；应先通过 `scripts/with-env.sh` 或等价方式加载 `.env`，仅在 `.env` 未定义某配置时回退系统环境变量。
+- AI planning 长期由 `apps/pi-agent` 负责；provider base URL、model、API key 等模型配置只进入 `pi-agent` 环境变量或本地 `.env`，Java control-plane 和前端不得直接持有 provider key。Java 仅通过 `PI_AGENT_BASE_URL` 调用 `pi-agent` 领域 API，并保留 rule-based 兜底。
 
 ## 输出规则
 
@@ -45,6 +46,7 @@
 - `docs/handover/`：可中断接手文档，记录当前进度、阻塞点、下一步操作命令。
 - `docs/summaries/`：需求完成总结、验证记录和下一步建议。
 - `apps/web/`：面向用户的前端工作台，用于项目创建、任务/对话、文件/日志、预览和部署入口。
+- `apps/pi-agent/`：独立 AI planning 服务，用于 `GET /healthz`、`POST /v1/planning/build`、provider 调用、prompt/schema/fallback 和后续 pi resources/runtime 扩展。
 - `apps/control-plane-java/`：Java 控制面主工程（JDK 21，多模块）。
   - `control-plane-app`：Spring Boot 启动与 API 聚合模块。
   - `control-plane-common`：通用配置、异常、工具模块。
@@ -70,6 +72,7 @@
       - `control-plane-sandbox-core`
       - `control-plane-k8s`
     - `runtime-agent`
+    - `pi-agent`
     - `web`
   - `deploy`
   - `docs`

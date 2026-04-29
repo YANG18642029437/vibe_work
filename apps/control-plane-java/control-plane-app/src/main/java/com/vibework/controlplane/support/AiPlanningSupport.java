@@ -3,6 +3,7 @@ package com.vibework.controlplane.support;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vibework.controlplane.config.VibeWorkProperties;
+import com.vibework.controlplane.domain.entity.TaskEntity;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -48,8 +49,26 @@ public class AiPlanningSupport {
 
     private final VibeWorkProperties properties;
     private final ObjectMapper objectMapper;
+    private final PiAgentPlanningClient piAgentPlanningClient;
 
     public AiPlanning build(String prompt) {
+        return build(null, prompt);
+    }
+
+    public AiPlanning build(TaskEntity task, String prompt) {
+        if (properties.isPiAgentEnabled()) {
+            try {
+                return piAgentPlanningClient.build(
+                    task == null ? null : task.getProjectId(),
+                    task == null ? null : task.getTaskId(),
+                    prompt,
+                    task == null ? Map.of() : Map.of("taskTitle", task.getTitle())
+                );
+            } catch (Exception exception) {
+                log.warn("pi-agent planning failed, fallback to rule-based: {}", exception.getMessage());
+                return buildRuleBased(prompt);
+            }
+        }
         if (isRemoteAiEnabled()) {
             try {
                 return buildFromRemote(prompt);

@@ -4,6 +4,32 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（pi-agent 独立 AI planning 服务）
+
+1. 已新增 `apps/pi-agent` headless planning 服务：
+   - `GET /healthz`
+   - `POST /v1/planning/build`
+   - `pi-resources/SYSTEM.md`
+   - rule-based / mock / OpenAI-compatible provider 结构。
+2. 已新增 Java `PiAgentPlanningClient`：
+   - `PI_AGENT_ENABLED=true` 时优先调用 `apps/pi-agent`；
+   - 请求携带 `projectId/taskId/context.taskTitle`；
+   - pi-agent 不可用时回退 Java 本地 rule-based。
+3. 已更新配置：
+   - Java control-plane 使用 `PI_AGENT_BASE_URL=http://127.0.0.1:8357`。
+   - pi-agent provider 使用 `PI_AGENT_API_BASE_URL=http://127.0.0.1:8317/v1` 与 `PI_AGENT_API_KEY`。
+   - `.env.example` 已将旧 Java `AI_*` 标记为 deprecated。
+4. 本机验证已通过：
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent test`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent build`
+   - `bash ./scripts/with-env.sh bash -lc 'cd apps/control-plane-java && mvn -pl control-plane-app -am test'`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-integration-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-integration.md`
+- 总结：`docs/summaries/2026-04-29-pi-agent-integration-summary.md`
+
 ## 2026-04-29 最新进展（Task AI 先规划后执行入口）
 
 1. TypeScript control-plane 已新增 `POST /tasks/:id/ai-plan`：

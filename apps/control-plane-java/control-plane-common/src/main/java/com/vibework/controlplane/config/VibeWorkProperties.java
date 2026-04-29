@@ -22,4 +22,7 @@ public class VibeWorkProperties {
     private String aiApiKey;
     private String aiModel = "codex";
     private int aiTimeoutMs = 15_000;
+    private boolean piAgentEnabled = false;
+    private String piAgentBaseUrl = "http://127.0.0.1:8357";
+    private int piAgentTimeoutMs = 15_000;
 }
