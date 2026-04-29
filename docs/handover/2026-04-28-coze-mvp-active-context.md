@@ -4,6 +4,37 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（项目对话事件流展示）
+
+1. `apps/web` 项目对话面板已从原始 `role/kind/content` 平铺展示，改为结构化对话事件流：
+   - `prompt -> user_message`
+   - `plan -> planning_result`
+   - `command -> runtime_command`
+   - `result -> runtime_output`
+   - 测试相关 result 自动识别为 `test_result`
+2. 已新增事件映射层与 UI 组件：
+   - `apps/web/src/lib/workbench/conversation-events.ts`
+   - `apps/web/src/components/workbench/conversation-event-card.tsx`
+3. 对话事件卡片会展示事件类型、中文标题、说明、metadata、原始内容和时间戳，`plan` 内容支持解析 `strategy` / `command`。
+4. 本阶段验证已通过：
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test -- App.test.tsx`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - `bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - `bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - `git diff --check`
+   - `curl -fsS http://127.0.0.1:8337/healthz`
+   - `curl -fsS http://localhost:5173/api/projects`
+5. 说明：
+   - 本阶段不改 Java API、数据库与 sandbox 执行链路，只做前端事件展示层。
+   - 后续应推进 SSE/轮询事件追加，并让 pi-agent/control-plane 生产 `assistant_thought`、`file_read_event`、`code_reference`、`deployment_event` 等真实事件。
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-event-stream-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-event-stream.md`
+- 总结：`docs/summaries/2026-04-29-project-conversation-event-stream-summary.md`
+
 ## 2026-04-29 最新进展（Java-only 控制面 + 项目级 AI 对话）
 
 1. 历史 `apps/control-plane`（TypeScript）已按用户要求删除，控制面统一为 Java：

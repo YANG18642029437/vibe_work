@@ -1,0 +1,108 @@
+import type { ConversationEvent, ConversationEventType, TaskConversationMessage } from "@/types/workbench";
+
+const eventCopy: Record<ConversationEventType, { title: string; description: string }> = {
+  user_message: {
+    title: "用户需求",
+    description: "项目上下文中的自然语言输入。"
+  },
+  assistant_thought: {
+    title: "思考过程",
+    description: "Agent 对需求和上下文的阶段性理解。"
+  },
+  file_read_event: {
+    title: "读取文件",
+    description: "Agent 读取项目文件以补充上下文。"
+  },
+  planning_result: {
+    title: "规划结果",
+    description: "pi-agent 或本地规划器生成的执行方案。"
+  },
+  code_reference: {
+    title: "代码引用",
+    description: "Agent 引用的关键代码或配置片段。"
+  },
+  command_suggestion: {
+    title: "命令建议",
+    description: "建议用户确认或后续执行的命令。"
+  },
+  runtime_command: {
+    title: "运行命令",
+    description: "发送到 sandbox runtime-agent 的命令。"
+  },
+  runtime_output: {
+    title: "运行输出",
+    description: "sandbox runtime-agent 返回的执行结果。"
+  },
+  test_result: {
+    title: "测试结果",
+    description: "测试或验证命令返回的结果。"
+  },
+  deployment_event: {
+    title: "部署事件",
+    description: "部署入口或部署历史产生的状态。"
+  }
+};
+
+const resultLooksLikeTest = (content: string): boolean => {
+  const normalized = content.toLowerCase();
+  return ["test", "tests", "passed", "failed", "vitest", "mvn", "build success", "build failure"].some((keyword) =>
+    normalized.includes(keyword)
+  );
+};
+
+export const parseKeyValueContent = (content: string): Record<string, string> => {
+  const metadata: Record<string, string> = {};
+  content
+    .split(" | ")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .forEach((part) => {
+      const separatorIndex = part.indexOf("=");
+      if (separatorIndex <= 0) {
+        return;
+      }
+      const key = part.slice(0, separatorIndex).trim();
+      const value = part.slice(separatorIndex + 1).trim();
+      if (key && value) {
+        metadata[key] = value;
+      }
+    });
+  return metadata;
+};
+
+const eventTypeFromMessage = (message: TaskConversationMessage): ConversationEventType => {
+  if (message.kind === "prompt") {
+    return "user_message";
+  }
+  if (message.kind === "plan") {
+    return "planning_result";
+  }
+  if (message.kind === "command") {
+    return "runtime_command";
+  }
+  if (message.kind === "result") {
+    return resultLooksLikeTest(message.content) ? "test_result" : "runtime_output";
+  }
+  return message.role === "user" ? "user_message" : "assistant_thought";
+};
+
+export const toConversationEvent = (message: TaskConversationMessage): ConversationEvent => {
+  const type = eventTypeFromMessage(message);
+  const copy = eventCopy[type];
+  const metadata = message.kind === "plan" || message.kind === "result" ? parseKeyValueContent(message.content) : undefined;
+
+  return {
+    id: message.messageId,
+    taskId: message.taskId,
+    type,
+    title: copy.title,
+    description: copy.description,
+    content: message.content,
+    createdAt: message.createdAt,
+    role: message.role,
+    rawKind: message.kind,
+    metadata: metadata && Object.keys(metadata).length > 0 ? metadata : undefined
+  };
+};
+
+export const toConversationEvents = (messages: TaskConversationMessage[]): ConversationEvent[] => messages.map(toConversationEvent);

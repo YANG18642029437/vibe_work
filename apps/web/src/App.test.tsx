@@ -250,6 +250,9 @@ describe("web workbench", () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_followup/ai-run", expect.anything());
+      expect(screen.getByText("planning_result")).toBeTruthy();
+      expect(screen.getByText("runtime_command")).toBeTruthy();
+      expect(screen.getByText("runtime_output")).toBeTruthy();
       expect(screen.getByText("# Follow-up task")).toBeTruthy();
       expect(screen.getByText(/followup exec completed/)).toBeTruthy();
       expect(screen.getByText(/exitCode=0/)).toBeTruthy();
@@ -396,6 +399,8 @@ describe("web workbench", () => {
         })
       );
       expect(screen.getByText("当前任务：AI 对话：补全登录页")).toBeTruthy();
+      expect(screen.getByText("user_message")).toBeTruthy();
+      expect(screen.getByText("runtime_output")).toBeTruthy();
       expect(screen.getAllByText(/project chat completed/).length).toBeGreaterThan(0);
       expect(screen.getByText(/project chat log completed/)).toBeTruthy();
       expect(screen.getByText("<h1>Login</h1>")).toBeTruthy();

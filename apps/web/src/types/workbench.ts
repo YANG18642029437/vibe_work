@@ -122,6 +122,31 @@ export interface TaskConversationMessage {
   createdAt: string;
 }
 
+export type ConversationEventType =
+  | "user_message"
+  | "assistant_thought"
+  | "file_read_event"
+  | "planning_result"
+  | "code_reference"
+  | "command_suggestion"
+  | "runtime_command"
+  | "runtime_output"
+  | "test_result"
+  | "deployment_event";
+
+export interface ConversationEvent {
+  id: string;
+  taskId: string;
+  type: ConversationEventType;
+  title: string;
+  description: string;
+  content: string;
+  createdAt: string;
+  role: TaskConversationMessage["role"];
+  rawKind: TaskConversationMessage["kind"];
+  metadata?: Record<string, string>;
+}
+
 export interface TaskConversationResult {
   task: TaskRecord;
   messages: TaskConversationMessage[];

@@ -5,7 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { ConversationEventCard } from "@/components/workbench/conversation-event-card";
 import { statusLabels, taskBadgeVariant, verificationLabels, verifyBadgeVariant } from "@/lib/workbench/constants";
+import { toConversationEvents } from "@/lib/workbench/conversation-events";
 import type { AiRunResult, ProjectRecord, TaskConversationMessage, TaskRecord } from "@/types/workbench";
 
 interface ProjectConversationPanelProps {
@@ -25,16 +27,6 @@ interface ProjectConversationPanelProps {
   onPlanTaskWithAi: () => void;
   onRunTaskWithAi: () => void;
 }
-
-const messageTone = (message: TaskConversationMessage): string => {
-  if (message.role === "user") {
-    return "bg-background";
-  }
-  if (message.kind === "result") {
-    return "bg-muted";
-  }
-  return "bg-card";
-};
 
 export const ProjectConversationPanel = ({
   selectedProject,
@@ -77,14 +69,7 @@ export const ProjectConversationPanel = ({
 
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
       {conversationMessages.length > 0 ? (
-        conversationMessages.map((message) => (
-          <article key={message.messageId} className={`rounded-lg border border-border p-3 text-xs ${messageTone(message)}`}>
-            <p className="mb-2 text-[11px] text-muted-foreground">
-              {message.role} · {message.kind} · {message.createdAt}
-            </p>
-            <pre className="whitespace-pre-wrap break-words">{message.content}</pre>
-          </article>
-        ))
+        toConversationEvents(conversationMessages).map((event) => <ConversationEventCard key={event.id} event={event} />)
       ) : (
         <Card>
           <CardHeader className="pb-2">
@@ -94,9 +79,7 @@ export const ProjectConversationPanel = ({
             </CardTitle>
             <CardDescription>欢迎使用扣子式编程，可以在此输入你的要求。</CardDescription>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            这里会显示 prompt、planning、command、result 等对话事件。
-          </CardContent>
+          <CardContent className="text-sm text-muted-foreground">这里会显示 user_message、planning_result、runtime_command、runtime_output 等对话事件。</CardContent>
         </Card>
       )}
 
