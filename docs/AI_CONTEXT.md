@@ -66,6 +66,7 @@ apps/web
 - 治理闭环：主监督 Agent、设计/计划/总结/handover、验证记录、阶段 commit/push 规则已建立。
 - Coze 调研：已观察 Coze Code 首页和项目工作台，并映射到项目创建、AI 对话、容器工作区、预览、部署、日志闭环。
 - Sandbox MVP：控制面创建 K8s Pod，Pod 内 runtime-agent 提供 `/healthz`、`/files/write`、`/files/read`、`/files/list`、`/exec`、`/logs`。
+- PV + Git 基础闭环：sandbox 按 `projectId` 复用 PVC 挂载 `/workspace`，新 sandbox 自动执行 git bootstrap。
 - Task 基础链路：Project/Task 账本、执行元数据、命令执行、日志快照、workspace 文件、HTML 预览、部署占位、部署历史、部署审计、部署详情。
 - 前端工作台：项目列表/创建、task 中心、AI 输入、文件视图、日志/输出、预览 iframe、部署入口、部署历史和详情。
 - Java 迁移：早期 TS control-plane 已移除，主后端迁移为 Java 多模块工程，包含 common、postgres-mybatis、redis、sandbox-core、k8s、app。
@@ -81,7 +82,7 @@ apps/web
 - 当前 SSE 推送的是 conversation 事件，不是 runtime stdout/stderr 逐行流式回传。
 - 部署仍是 MVP 占位记录，不是真实云发布系统。
 - sandbox Pod 可能因 TTL、调试或任务绑定而较多；清理前确认是否仍有 task 依赖。
-- runtime workspace 文件和日志跟 sandbox 生命周期强相关，sandbox 删除后不能假定仍可读取。
+- runtime 日志跟 sandbox 生命周期强相关；workspace 文件在同项目 PVC 上可复用，但仍缺少删除/重命名/快照管理。
 
 ## 常用命令
 

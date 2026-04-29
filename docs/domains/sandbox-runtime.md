@@ -9,6 +9,7 @@
 ```text
 Java control-plane
   -> Kubernetes API 创建 sandbox Pod
+  -> projectId 对应 PVC 挂载到 /workspace
   -> kube-apiserver proxy 调用 Pod 内 runtime-agent
   -> runtime-agent 操作 /tmp/workspace 或可写 workspace
 ```
@@ -41,13 +42,14 @@ Java control-plane
 - task preview smoke：生成 `index.html` 后 preview 返回 ready。
 - runtime workspace 可写性探测与 `/tmp/workspace` 回退已加入。
 - workspace storage management 文档已定义文件保存、新建文件路径和写入事件记录。
+- 已落地 `PV + Git` 基础闭环：sandbox 按 `projectId` 复用 PVC，并在新 sandbox 启动时自动执行 git bootstrap。
 
 ## 当前边界
 
-- sandbox 删除后，workspace 文件和 runtime 日志不可假定仍可读取。
+- sandbox 删除后，runtime 日志不可假定仍可读取；workspace 文件在同项目 PVC 下可复用。
 - 当前 preview 主要读取 `index.html`，不是完整开发服务器代理。
 - runtime stdout/stderr 还不是逐行事件流。
-- workspace 长期持久化、删除、重命名和版本快照仍未实现。
+- workspace 删除/重命名 API、版本快照和远端 Git 凭据托管仍未实现。
 
 ## 归档来源
 

@@ -44,6 +44,7 @@ apps/web
 ## 当前能力概览
 
 - K8s sandbox MVP：control-plane 创建 Pod，runtime-agent 在容器内提供文件、命令和日志 API。
+- PV + Git 工作空间基础闭环：sandbox 按项目复用 PVC 挂载 `/workspace`，新 sandbox 自动执行 git bootstrap。
 - Project / Task 账本：项目、任务、执行元数据、sandbox 绑定、验证状态、commit 和部署快照。
 - 用户工作台：项目创建、任务切换、AI 对话、文件、输出、日志、预览、部署历史和详情。
 - AI planning：`ai-plan`、`ai-run`、项目级 `ai-chat`、计划确认执行、Java fallback 和独立 pi-agent。

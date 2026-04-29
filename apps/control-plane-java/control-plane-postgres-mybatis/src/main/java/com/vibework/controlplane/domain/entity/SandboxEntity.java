@@ -32,6 +32,9 @@ public class SandboxEntity {
     @TableField("image")
     private String image;
 
+    @TableField("workspace_claim")
+    private String workspaceClaim;
+
     @TableField("created_at")
     private Instant createdAt;
 

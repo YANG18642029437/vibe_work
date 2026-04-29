@@ -17,6 +17,8 @@ public class VibeWorkProperties {
     private int defaultTtlSeconds = 3_600;
     private int sandboxGcIntervalMs = 60_000;
     private String kubectlBinary = "kubectl";
+    private String workspacePvcSize = "5Gi";
+    private String workspacePvcStorageClass = "";
     private boolean aiEnabled = false;
     private String aiBaseUrl = "http://127.0.0.1:8317/v1";
     private String aiApiKey;

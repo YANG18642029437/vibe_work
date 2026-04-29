@@ -28,11 +28,11 @@ public class SandboxServiceImpl implements SandboxService {
     private final VibeWorkProperties properties;
 
     @Override
-    public SandboxEntity createSandbox(String image, Integer ttlSeconds) {
+    public SandboxEntity createSandbox(String image, Integer ttlSeconds, String workspaceKey) {
         if (ttlSeconds != null && ttlSeconds <= 0) {
             throw new AppException("INVALID_REQUEST", "ttlSeconds must be a positive integer", 400);
         }
-        SandboxEntity sandbox = sandboxGateway.createSandbox(image, ttlSeconds);
+        SandboxEntity sandbox = sandboxGateway.createSandbox(image, ttlSeconds, workspaceKey);
         sandboxMapper.insert(sandbox);
         return sandbox;
     }

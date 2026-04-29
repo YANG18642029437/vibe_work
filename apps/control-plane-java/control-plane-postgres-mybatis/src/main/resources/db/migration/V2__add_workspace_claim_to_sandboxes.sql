@@ -1,0 +1,2 @@
+ALTER TABLE vw_sandboxes
+  ADD COLUMN IF NOT EXISTS workspace_claim VARCHAR(128) NULL;

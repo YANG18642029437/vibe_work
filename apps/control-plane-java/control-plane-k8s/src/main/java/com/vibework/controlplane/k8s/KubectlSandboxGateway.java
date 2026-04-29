@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -27,31 +28,18 @@ public class KubectlSandboxGateway implements SandboxGateway {
     private boolean namespaceReady = false;
 
     @Override
-    public SandboxEntity createSandbox(String image, Integer ttlSeconds) {
+    public SandboxEntity createSandbox(String image, Integer ttlSeconds, String workspaceKey) {
         ensureNamespaceExists();
         String sandboxId = UUID.randomUUID().toString().split("-")[0];
         String podName = "sandbox-" + sandboxId;
         String serviceName = "sandbox-" + sandboxId;
         String runtimeImage = image == null || image.isBlank() ? properties.getDefaultRuntimeImage() : image;
         int resolvedTtl = ttlSeconds == null ? properties.getDefaultTtlSeconds() : ttlSeconds;
+        String workspaceClaim = resolveWorkspaceClaimName(workspaceKey, sandboxId);
 
-        runOrThrow(
-            List.of(
-                properties.getKubectlBinary(),
-                "-n", properties.getNamespace(),
-                "run", podName,
-                "--image=" + runtimeImage,
-                "--restart=Never",
-                "--labels=app=vibe-work-sandbox,sandbox-id=" + sandboxId,
-                "--port=" + properties.getRuntimePort(),
-                "--env=RUNTIME_AGENT_PORT=" + properties.getRuntimePort(),
-                "--env=WORKSPACE_ROOT=/workspace"
-            ),
-            null,
-            Duration.ofSeconds(30),
-            "SANDBOX_CREATE_FAILED",
-            500
-        );
+        ensureWorkspaceClaimExists(properties.getNamespace(), workspaceClaim);
+
+        createSandboxPod(properties.getNamespace(), podName, sandboxId, runtimeImage, workspaceClaim);
 
         try {
             runOrThrow(
@@ -81,6 +69,7 @@ public class KubectlSandboxGateway implements SandboxGateway {
         sandbox.setImage(runtimeImage);
         sandbox.setCreatedAt(Instant.now());
         sandbox.setTtlSeconds(resolvedTtl);
+        sandbox.setWorkspaceClaim(workspaceClaim);
 
         try {
             waitRuntimeReady(sandbox);
@@ -109,6 +98,7 @@ public class KubectlSandboxGateway implements SandboxGateway {
         status.put("createdAt", sandbox.getCreatedAt().toString());
         status.put("image", sandbox.getImage());
         status.put("ttlSeconds", sandbox.getTtlSeconds());
+        status.put("workspaceClaim", sandbox.getWorkspaceClaim());
         return status;
     }
 
@@ -265,6 +255,136 @@ public class KubectlSandboxGateway implements SandboxGateway {
             "/api/v1/namespaces/" + namespace + "/services/" + serviceName + ":http/proxy" + normalized,
             "/api/v1/namespaces/" + namespace + "/services/" + serviceName + "/proxy" + normalized
         );
+    }
+
+    private void createSandboxPod(String namespace, String podName, String sandboxId, String runtimeImage, String workspaceClaim) {
+        runOrThrow(
+            List.of(
+                properties.getKubectlBinary(),
+                "-n", namespace,
+                "apply",
+                "-f", "-"
+            ),
+            buildSandboxPodManifest(namespace, podName, sandboxId, runtimeImage, workspaceClaim),
+            Duration.ofSeconds(30),
+            "SANDBOX_CREATE_FAILED",
+            500
+        );
+    }
+
+    private void ensureWorkspaceClaimExists(String namespace, String workspaceClaim) {
+        ProcessRunner.ProcessResult check = processRunner.run(
+            List.of(
+                properties.getKubectlBinary(),
+                "-n", namespace,
+                "get", "pvc", workspaceClaim,
+                "-o", "name"
+            ),
+            null,
+            Duration.ofSeconds(10)
+        );
+        if (check.exitCode() == 0) {
+            return;
+        }
+        runOrThrow(
+            List.of(
+                properties.getKubectlBinary(),
+                "-n", namespace,
+                "apply",
+                "-f", "-"
+            ),
+            buildWorkspacePvcManifest(namespace, workspaceClaim),
+            Duration.ofSeconds(30),
+            "SANDBOX_CREATE_FAILED",
+            500
+        );
+    }
+
+    private String buildWorkspacePvcManifest(String namespace, String workspaceClaim) {
+        StringBuilder builder = new StringBuilder();
+        builder.append("apiVersion: v1\n");
+        builder.append("kind: PersistentVolumeClaim\n");
+        builder.append("metadata:\n");
+        builder.append("  name: ").append(yamlQuote(workspaceClaim)).append('\n');
+        builder.append("  namespace: ").append(yamlQuote(namespace)).append('\n');
+        builder.append("spec:\n");
+        builder.append("  accessModes:\n");
+        builder.append("    - ReadWriteOnce\n");
+        String storageClass = properties.getWorkspacePvcStorageClass();
+        if (storageClass != null && !storageClass.isBlank()) {
+            builder.append("  storageClassName: ").append(yamlQuote(storageClass.trim())).append('\n');
+        }
+        builder.append("  resources:\n");
+        builder.append("    requests:\n");
+        builder.append("      storage: ").append(yamlQuote(properties.getWorkspacePvcSize())).append('\n');
+        return builder.toString();
+    }
+
+    private String buildSandboxPodManifest(String namespace, String podName, String sandboxId, String runtimeImage, String workspaceClaim) {
+        StringBuilder builder = new StringBuilder();
+        builder.append("apiVersion: v1\n");
+        builder.append("kind: Pod\n");
+        builder.append("metadata:\n");
+        builder.append("  name: ").append(yamlQuote(podName)).append('\n');
+        builder.append("  namespace: ").append(yamlQuote(namespace)).append('\n');
+        builder.append("  labels:\n");
+        builder.append("    app: ").append(yamlQuote("vibe-work-sandbox")).append('\n');
+        builder.append("    sandbox-id: ").append(yamlQuote(sandboxId)).append('\n');
+        builder.append("spec:\n");
+        builder.append("  restartPolicy: Never\n");
+        builder.append("  containers:\n");
+        builder.append("    - name: ").append(yamlQuote("runtime-agent")).append('\n');
+        builder.append("      image: ").append(yamlQuote(runtimeImage)).append('\n');
+        builder.append("      ports:\n");
+        builder.append("        - containerPort: ").append(properties.getRuntimePort()).append('\n');
+        builder.append("      env:\n");
+        builder.append("        - name: ").append(yamlQuote("RUNTIME_AGENT_PORT")).append('\n');
+        builder.append("          value: ").append(yamlQuote(String.valueOf(properties.getRuntimePort()))).append('\n');
+        builder.append("        - name: ").append(yamlQuote("WORKSPACE_ROOT")).append('\n');
+        builder.append("          value: ").append(yamlQuote("/workspace")).append('\n');
+        builder.append("      volumeMounts:\n");
+        builder.append("        - name: ").append(yamlQuote("workspace")).append('\n');
+        builder.append("          mountPath: ").append(yamlQuote("/workspace")).append('\n');
+        builder.append("  volumes:\n");
+        builder.append("    - name: ").append(yamlQuote("workspace")).append('\n');
+        builder.append("      persistentVolumeClaim:\n");
+        builder.append("        claimName: ").append(yamlQuote(workspaceClaim)).append('\n');
+        return builder.toString();
+    }
+
+    private String resolveWorkspaceClaimName(String workspaceKey, String fallbackId) {
+        String normalized = normalizeWorkspaceKey(workspaceKey, fallbackId);
+        return "vw-ws-" + normalized;
+    }
+
+    private String normalizeWorkspaceKey(String workspaceKey, String fallbackId) {
+        String base = workspaceKey == null ? "" : workspaceKey.trim().toLowerCase(Locale.ROOT);
+        base = base.replaceAll("[^a-z0-9-]+", "-");
+        base = base.replaceAll("-{2,}", "-");
+        base = trimHyphen(base);
+        if (base.isBlank()) {
+            base = "sandbox-" + fallbackId.toLowerCase(Locale.ROOT);
+        }
+        int maxLength = 56;
+        if (base.length() > maxLength) {
+            base = trimHyphen(base.substring(0, maxLength));
+        }
+        return base;
+    }
+
+    private String trimHyphen(String value) {
+        String trimmed = value;
+        while (trimmed.startsWith("-")) {
+            trimmed = trimmed.substring(1);
+        }
+        while (trimmed.endsWith("-")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
+    }
+
+    private String yamlQuote(String value) {
+        return "'" + value.replace("'", "''") + "'";
     }
 
     private void deleteSandboxQuietly(String namespace, String podName, String serviceName) {

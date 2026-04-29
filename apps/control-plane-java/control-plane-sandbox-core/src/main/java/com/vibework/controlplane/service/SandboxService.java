@@ -5,7 +5,10 @@ import com.vibework.controlplane.domain.entity.SandboxEntity;
 import java.util.Map;
 
 public interface SandboxService {
-    SandboxEntity createSandbox(String image, Integer ttlSeconds);
+    default SandboxEntity createSandbox(String image, Integer ttlSeconds) {
+        return createSandbox(image, ttlSeconds, null);
+    }
+    SandboxEntity createSandbox(String image, Integer ttlSeconds, String workspaceKey);
     SandboxEntity getSandbox(String sandboxId);
     Map<String, Object> readStatus(SandboxEntity sandbox);
     void deleteSandbox(String sandboxId);

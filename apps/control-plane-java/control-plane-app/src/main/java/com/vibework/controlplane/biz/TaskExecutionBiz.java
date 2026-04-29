@@ -79,7 +79,7 @@ public class TaskExecutionBiz {
             sandbox = sandboxService.getSandbox(requestedSandboxId);
             createdSandbox = false;
         } else {
-            sandbox = sandboxService.createSandbox(image, ttlSeconds);
+            sandbox = sandboxService.createSandbox(image, ttlSeconds, task.getProjectId());
             createdSandbox = true;
         }
 
@@ -95,6 +95,9 @@ public class TaskExecutionBiz {
                     false, null
                 )
             );
+            if (createdSandbox) {
+                bootstrapWorkspaceRepository(taskId, task.getProjectId(), sandbox, resolvedTimeoutMs);
+            }
             taskConversationService.append(
                 taskId,
                 commandRole == null || commandRole.isBlank() ? "user" : commandRole,
@@ -151,6 +154,58 @@ public class TaskExecutionBiz {
             );
             throw exception;
         }
+    }
+
+    private void bootstrapWorkspaceRepository(String taskId, String projectId, SandboxEntity sandbox, int timeoutMs) {
+        String branchName = sanitizeBranchName("project-" + projectId);
+        int bootstrapTimeoutMs = Math.max(timeoutMs, 5_000);
+        String command = "set -e;"
+            + " if ! command -v git >/dev/null 2>&1; then echo 'git command missing'; exit 21; fi;"
+            + " if [ ! -d .git ]; then git init -b main >/dev/null 2>&1; fi;"
+            + " git config user.name vibe-work-bot;"
+            + " git config user.email vibe-work-bot@local;"
+            + " git checkout -B " + quoteShell(branchName) + " >/dev/null 2>&1;"
+            + " if [ ! -f .gitignore ]; then printf '.pi-bot/\\n.env\\n' > .gitignore; fi;"
+            + " echo git_workspace_ready";
+        try {
+            JsonNode result = sandboxService.callRuntime(
+                sandbox,
+                "/exec",
+                "POST",
+                bootstrapTimeoutMs,
+                Map.of("command", command, "timeoutMs", bootstrapTimeoutMs)
+            );
+            int exitCode = result.path("exitCode").asInt(-1);
+            String stdoutPreview = preview(result.path("stdout").asText(""));
+            taskConversationService.append(
+                taskId,
+                "system",
+                "runtime_output",
+                "workspace_git_bootstrap branch=" + branchName + " | exitCode=" + exitCode + " | stdout=" + (stdoutPreview.isBlank() ? "<empty>" : stdoutPreview)
+            );
+        } catch (RuntimeException exception) {
+            taskConversationService.append(
+                taskId,
+                "system",
+                "runtime_output",
+                "workspace_git_bootstrap_failed reason=" + preview(exception.getMessage())
+            );
+        }
+    }
+
+    private String sanitizeBranchName(String value) {
+        String sanitized = value == null ? "" : value.trim().toLowerCase();
+        sanitized = sanitized.replaceAll("[^a-z0-9._/-]+", "-");
+        sanitized = sanitized.replaceAll("-{2,}", "-");
+        sanitized = sanitized.replaceAll("(^[./-]+)|([./-]+$)", "");
+        if (sanitized.isBlank()) {
+            return "project-main";
+        }
+        return sanitized.length() <= 63 ? sanitized : sanitized.substring(0, 63);
+    }
+
+    private String quoteShell(String value) {
+        return "'" + value.replace("'", "'\"'\"'") + "'";
     }
 
     private String preview(String value) {

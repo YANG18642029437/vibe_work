@@ -6,6 +6,37 @@
 
 文档合并说明：2026-04 历史 `spec/plan/summary/research` 明细已合并到 `docs/domains/`，原始文件归档到 `docs/archive/2026-04/`。本文早期条目中的旧路径如果不可直接打开，请按同名文件到归档目录下查找。
 
+## 2026-04-29 最新进展（PV + Git 工作空间基础闭环）
+
+1. Java control-plane sandbox 创建链路已支持 `workspaceKey`：
+   - `TaskExecutionBiz` 在创建 sandbox 时透传 `task.projectId`。
+2. K8s 网关已按 `workspaceKey` 生成并复用 PVC：
+   - `workspaceClaim` 命名规则：`vw-ws-<normalized-key>`。
+   - 自动 `kubectl get pvc` 检查，不存在时 `kubectl apply` 创建。
+   - Pod 创建改为 manifest apply，并挂载 PVC 到 `/workspace`。
+3. sandbox 元数据补充：
+   - `vw_sandboxes` 新增 `workspace_claim`（Flyway `V2` migration）。
+   - `SandboxEntity` 与状态读取已返回 `workspaceClaim`。
+4. 新建 sandbox 后会做 git bootstrap（best-effort）：
+   - 初始化仓库、配置 user、创建基础 `.gitignore`。
+   - 成功/失败写入 `runtime_output` 事件，不阻断主执行。
+5. runtime-agent 镜像已安装 `git`（`apk add --no-cache git`）。
+6. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`git diff --check`
+7. K8s smoke（本机）已验证同项目 PVC 复用：
+   - 两次 task 运行对应 sandbox 的 `workspaceClaim` 相同。
+   - 第二次 task 成功读取第一次 task 写入的 `persist.txt`（`stdoutMatched=true`）。
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-pv-git-workspace-foundation-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-pv-git-workspace-foundation.md`
+- 总结：`docs/summaries/2026-04-29-pv-git-workspace-foundation-summary.md`
+
 ## 2026-04-29 最新进展（项目对话 SSE 实时流）
 
 1. Java control-plane 已新增 conversation SSE 接口：
