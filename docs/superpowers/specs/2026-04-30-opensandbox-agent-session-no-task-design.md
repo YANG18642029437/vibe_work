@@ -16,6 +16,7 @@
 4. control-plane 不保存 `agent_messages` 和 `agent_events`。
 5. Codex/Claude 的消息、事件、transcript 以容器内数据为准。
 6. control-plane 只保存项目、agent session、sandbox 路由句柄和部署记录等元数据。
+7. 容器内新增轻量 `agent-bridge` 服务，参考 `yepanywhere` 的 Provider、Supervisor、Process 和 stream 设计，把 Codex/Claude 数据推流出来。
 
 ## 目标架构
 
@@ -25,7 +26,8 @@ apps/web
      -> OpenSandbox lifecycle / command / files / ports
         -> sandbox container
            -> execd
-           -> codex CLI / claude runner
+           -> agent-bridge
+              -> codex CLI / codex app-server / claude runner
            -> /workspace
            -> /workspace/.codex/sessions 或 /workspace/.agent/sessions
      -> PostgreSQL
@@ -41,6 +43,7 @@ apps/web
 - 项目元数据。
 - agent session 路由元数据。
 - OpenSandbox sandbox id、workspace path、状态、过期时间。
+- 容器内 `agent-bridge` 的 session id 和暴露端口/访问路径。
 - Codex/Claude 外部会话 ID，例如 Codex `session_id` 或 app-server thread id。
 - 部署记录和预览/发布地址。
 
@@ -48,6 +51,7 @@ apps/web
 
 - Codex/Claude 原始 transcript。
 - 模型流式输出和工具执行细节。
+- `agent-bridge` 的轻量 session index、短时 replay buffer 和运行态状态。
 - 生成或修改的项目文件。
 - 后续如需恢复历史，由 control-plane 通过 OpenSandbox 读取容器内 transcript 或由 Codex app-server resume 返回历史。
 
@@ -85,6 +89,8 @@ apps/web
 | `provider` | `codex`、`claude` |
 | `runner_mode` | `codex_exec_resume`、`codex_app_server`、`claude_sdk` |
 | `sandbox_id` | OpenSandbox 返回的 sandbox ID |
+| `bridge_session_id` | 容器内 `agent-bridge` session ID |
+| `bridge_port` | `agent-bridge` 在容器内监听的端口 |
 | `workspace_path` | 容器内工作目录，例如 `/workspace` |
 | `external_session_id` | Codex/Claude 自己的 session/thread ID |
 | `sandbox_status` | `creating`、`ready`、`expired`、`deleted`、`failed` |
@@ -96,6 +102,8 @@ apps/web
 | `updated_at` | 更新时间 |
 
 `external_session_id` 是恢复连续对话的关键字段。MVP 使用 `codex exec + resume` 时，第一轮执行完成后提取 Codex session id 并保存，下一轮用该值执行 `codex exec resume <external_session_id>`。
+
+`bridge_session_id` 是 control-plane 连接容器内 `agent-bridge` 的句柄。control-plane 不直接解析 Codex/Claude 的完整协议，而是通过该 ID 调用 bridge 的 message、stream、transcript API。
 
 ### deployments
 
@@ -141,6 +149,39 @@ POST   /agent-sessions/{sessionId}/deployments
 
 `POST /agent-sessions/{sessionId}/messages` 负责把用户输入发给容器内 runner。它可以同步返回 accepted，也可以返回本轮 run id；实际过程由 SSE 推送。
 
+## 容器内 Agent Bridge
+
+`agent-bridge` 是运行在 OpenSandbox 容器内的轻量服务。它不是完整 `yepanywhere` 产品，而是吸收 `yepanywhere` 的 agent host 思路，保留最小闭环。
+
+### 目标
+
+- 在容器内管理 Codex/Claude 会话生命周期。
+- 把 Codex/Claude 原始事件归一化为稳定的 bridge event。
+- 向 control-plane 暴露 SSE 或 WebSocket stream。
+- 把 transcript、session index 和短时 replay buffer 留在容器 workspace。
+- 支持后续从 `codex exec + resume` 平滑升级到 `codex app-server`。
+
+### 内部 API
+
+```text
+GET  /healthz
+
+POST /v1/sessions
+GET  /v1/sessions/{bridgeSessionId}
+
+POST /v1/sessions/{bridgeSessionId}/messages
+GET  /v1/sessions/{bridgeSessionId}/events/stream
+
+POST /v1/sessions/{bridgeSessionId}/interrupt
+POST /v1/sessions/{bridgeSessionId}/approvals/{approvalId}
+
+GET  /v1/sessions/{bridgeSessionId}/transcript
+```
+
+### 与 control-plane 的边界
+
+control-plane 负责 OpenSandbox 生命周期、鉴权、项目路由和页面 API；`agent-bridge` 负责容器内 Agent 会话、事件归一化和 transcript 读取。control-plane 可以转发 bridge 的 SSE，但不把 bridge event 写入数据库。
+
 ## Runner 策略
 
 ### MVP：`codex exec + resume`
@@ -171,6 +212,101 @@ turn/start / turn/steer
 
 该模式参考 `yepanywhere`，适合更完整的批准流、实时 steer、进程 liveness 管理和多路重连合流。
 
+## yepanywhere Codex 推流参考
+
+本设计参考 `https://github.com/kzahel/yepanywhere` 当前 `main` 分支（`efa8ced`）。`yepanywhere` 是 MIT 项目，README 明确其思路是复用 CLI 自己的持久化，不新建消息数据库；这与本项目“消息和事件留在容器内”的方向一致。
+
+### 推流链路
+
+`yepanywhere` 的 Codex 主路径不是简单 pty 输出转发，而是：
+
+```text
+CodexProvider
+  -> spawn("codex", ["app-server", "--listen", "stdio://"])
+  -> JSON-RPC initialize / initialized
+  -> thread/start 或 thread/resume
+  -> turn/start
+  -> nextNotification()
+  -> convertNotificationToSDKMessages()
+  -> Process.processMessages()
+  -> createSessionSubscription()
+  -> client stream
+```
+
+关键源码位置：
+
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/codex.ts:396`：启动 `codex app-server --listen stdio://`。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/codex.ts:1130`：`thread/resume`。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/codex.ts:1134`：`thread/start`。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/codex.ts:1212`：`turn/start`。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/codex.ts:1230`：等待 app-server notification。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/codex.ts:1603`：把 Codex notification 转成统一 SDK message。
+- `/tmp/yepanywhere-analysis/packages/server/src/supervisor/Process.ts:1451`：消费 provider iterator 并广播 message。
+- `/tmp/yepanywhere-analysis/packages/server/src/subscriptions.ts:98`：先订阅再快照，避免连接竞态。
+
+### Notification 到前端事件
+
+Codex app-server 的通知主要包括：
+
+- `item/started`
+- `item/completed`
+- `turn/completed`
+- `thread/tokenUsage/updated`
+- `error`
+
+`yepanywhere` 的处理方式是先把不同 Codex item 归一成内部 item：
+
+- `reasoning` -> assistant thinking message。
+- `agent_message` / `plan` -> assistant message。
+- `command_execution` -> Bash `tool_use`，完成时再追加 `tool_result`。
+- `file_change` -> Edit `tool_use`，完成时追加文件变更结果。
+- `mcp_tool_call` -> MCP tool use/result。
+
+随后 `Process` 做三件事：
+
+1. 给消息补 timestamp。
+2. 放入 15 到 30 秒的双桶 replay buffer。
+3. 对订阅者 emit `message`、`status`、`error`、`complete` 等 stream event。
+
+`createSessionSubscription()` 再做：
+
+1. 先订阅 process 事件。
+2. 发送 `connected`。
+3. replay `process.getMessageHistory()`。
+4. 持续转发 live message。
+5. 每 30 秒 heartbeat。
+
+### 对本项目的转化
+
+`agent-bridge` 应复用这个思路，但缩小范围：
+
+- 保留：Codex app-server JSON-RPC client、session process、短时 replay、heartbeat、approval、interrupt。
+- 保留：`connected -> replay -> live -> complete/error` 的 stream 顺序。
+- 保留：Codex item 到稳定 bridge event 的归一化层。
+- 删除：yepanywhere UI、relay、端到端加密、移动端通知、项目扫描、上传、设备控制。
+- 删除：服务端对消息的持久数据库；持久历史读取容器内 Codex transcript。
+
+建议 bridge event 不直接等同 yepanywhere SDKMessage，而是定义更薄的项目协议：
+
+```text
+connected
+session_started
+run_started
+assistant_message
+assistant_delta
+reasoning
+tool_started
+tool_output
+file_changed
+approval_requested
+status
+error
+complete
+heartbeat
+```
+
+其中 `assistant_message`、`tool_output`、`file_changed` 都来自 Codex/Claude 事件归一化；它们只作为 SSE 传输事件，不进入 Java 数据库。
+
 ## 密钥与安全
 
 - 前端不接触 provider key。
@@ -181,18 +317,28 @@ turn/start / turn/steer
 
 ## SSE 设计入口
 
-SSE 只负责把容器内 Codex/Claude 的实时输出转发到页面，不负责成为新的持久事件源。这里的 event 是传输事件，不对应数据库 `agent_events` 表。断线恢复优先通过容器内 transcript 或 Codex/Claude resume 能力完成。
+SSE 只负责把容器内 `agent-bridge` 的实时输出转发到页面，不负责成为新的持久事件源。这里的 event 是传输事件，不对应数据库 `agent_events` 表。断线恢复优先通过容器内 transcript、bridge replay buffer 或 Codex/Claude resume 能力完成。
+
+推荐链路：
+
+```text
+browser EventSource
+  -> control-plane /agent-sessions/{sessionId}/events/stream
+     -> OpenSandbox port/proxy
+        -> agent-bridge /v1/sessions/{bridgeSessionId}/events/stream
+           -> Codex/Claude live events
+```
 
 后续需要单独细化：
 
-1. `codex exec --json` 输出如何归一化成前端事件。
-2. control-plane 是否需要短时内存 replay buffer。
+1. `codex exec --json` 和 `codex app-server` 输出如何归一化成 bridge event。
+2. `agent-bridge` replay buffer 大小、TTL 和断线补发策略。
 3. 页面刷新后如何从容器内 transcript 恢复历史。
-4. OpenSandbox command stream 与浏览器 SSE 的背压、断开和取消策略。
+4. OpenSandbox proxy、control-plane SSE 与浏览器 EventSource 的背压、断开和取消策略。
 
 ## 验收标准
 
 1. 新需求设计中不再依赖 task。
 2. control-plane 只保存 session 路由元数据，不保存 Codex/Claude 消息表。
-3. 第一版能通过 `agent_session -> OpenSandbox -> codex exec/resume -> SSE -> 页面` 跑通连续对话。
+3. 第一版能通过 `agent_session -> OpenSandbox -> agent-bridge -> codex exec/resume -> SSE -> 页面` 跑通连续对话。
 4. sandbox 销毁后，系统明确知道该 session 是否还能恢复；恢复能力依赖持久 workspace 或外部 session id。
