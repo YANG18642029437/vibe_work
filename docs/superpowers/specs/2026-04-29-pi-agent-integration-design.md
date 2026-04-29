@@ -9,9 +9,9 @@
 3. `apps/runtime-agent` 在 sandbox 容器内执行文件操作、命令和日志读取。
 4. `POST /tasks/{id}/ai-run` 当前仍由 Java 内部 `AiPlanningSupport` 完成远程模型调用、JSON 解析和 rule-based fallback。
 
-用户希望将 AI 相关能力从 Java 控制面抽离，并参考从 Coze 拷出的 `coze-cli-source` 中 `pi-agent` 模板的设计，建立独立的 `pi-agent` 服务。
+用户希望将 AI 相关能力从 Java 控制面抽离，并参考从 Coze 拷出的 `coze-cli-source` 中 `pi-agent` 模板的设计，建立独立的 `pi-agent` 服务。后续 `pi-agent` 的架构演进必须补充一手参考 `https://github.com/badlogic/pi-mono`，把 `pi-mono` 的 Agent runtime、session、tools、resources 和 streaming event 概念转化为 `vibe_work` 可验证的小闭环。
 
-## 2. Coze pi-agent 模板观察结论
+## 2. pi-mono 与 Coze pi-agent 模板观察结论
 
 `/Users/yangyongxiang/Downloads/coze-cli-source/lib/__templates__/pi-agent` 展示的是一个完整的 Agent Host 模板，而不只是模型代理。它的主要设计点如下：
 
@@ -38,6 +38,22 @@
 
 对 `vibe_work` 的启发是：`pi-agent` 应该作为独立 Agent 服务存在，Java 控制面只通过领域 API 请求规划结果，不直接管理模型协议、prompt、provider key 或 Agent runtime。
 
+### 2.1 pi-mono 架构约束
+
+`https://github.com/badlogic/pi-mono` 是后续 `apps/pi-agent` runtime 化的一手架构参考。Coze 模板依赖的 `@mariozechner/pi-ai` 与 `@mariozechner/pi-coding-agent` 来自同一 Pi 体系，因此本项目不能只把 Coze 模板当作黑盒脚手架，而要显式保留 Pi 体系的边界：
+
+1. `pi-ai`：模型、provider、消息和流式响应的基础抽象参考。
+2. `pi-agent-core`：Agent runtime、resource、tool、session 等核心概念参考。
+3. `pi-coding-agent`：面向代码任务的 session、transcript、workspace、tool calling 和 coding loop 参考。
+4. `apps/pi-agent`：本项目自己的 Agent Host，负责把上述能力包装成稳定领域 API，而不是把 Pi 包的内部接口直接暴露给 Java 或前端。
+
+自动化和后续实现必须遵守：
+
+1. 涉及 `runtime/`、session、transcript、tool registry、resource loader、streaming events、Dashboard 的设计，先查 `pi-mono` 和 Coze `pi-agent` 模板，再写本项目设计/plan。
+2. 不允许把 provider/prompt/session/tools 重新散落回 Java control-plane。
+3. 不直接照搬完整 `pi-mono` 或 Coze 模板；每阶段只提取能被本项目 API、测试和页面验证闭环证明的最小能力。
+4. 对外长期保持 `apps/control-plane-java -> apps/pi-agent -> runtime/tools/provider` 的边界，前端不直接访问 provider 或 Pi runtime。
+
 ## 3. 目标
 
 1. 新增独立服务 `apps/pi-agent`。
@@ -46,11 +62,11 @@
    - 前端仍调用 `POST /tasks/{id}/ai-run`。
    - Java 仍负责 sandbox 执行、任务状态、日志、文件、预览和对话时间线持久化。
 4. `pi-agent` 第一阶段先提供 headless planning API。
-5. 后续逐步引入 `pi-coding-agent` runtime、resources、tools、session 和 Dashboard。
+5. 后续以 `pi-mono` 为一手参考，逐步引入 `pi-coding-agent` runtime、resources、tools、session、streaming events 和 Dashboard。
 
 ## 4. 非目标
 
-1. 第一阶段不直接搬运完整 Coze `pi-agent` 模板。
+1. 第一阶段不直接搬运完整 Coze `pi-agent` 模板或 `pi-mono` 仓库实现。
 2. 第一阶段不接飞书、微信或外部 channel。
 3. 第一阶段不做 Dashboard。
 4. 第一阶段不改变前端用户工作流。
@@ -96,6 +112,9 @@ apps/pi-agent/
       provider-registry.ts
     runtime/
       pi-runtime.ts
+    sessions/
+    tools/
+    events/
   pi-resources/
     SYSTEM.md
     prompts/
@@ -351,11 +370,13 @@ fallback 应优先收敛在 `apps/pi-agent` 内，而不是继续留在 Java 中
 
 工作：
 
-1. 引入 `@mariozechner/pi-coding-agent`。
-2. 封装 `PiAgentRuntime`。
-3. 支持 session key 和 transcript。
-4. 注入 tools。
-5. 支持 streaming 规划或执行过程事件。
+1. 以 `pi-mono` 为一手参考，确认 `@mariozechner/pi-ai`、`pi-agent-core`、`pi-coding-agent` 的包边界和可用 API。
+2. 引入 `@mariozechner/pi-coding-agent`。
+3. 封装 `PiAgentRuntime`。
+4. 支持 session key 和 transcript。
+5. 注入 tools。
+6. 支持 streaming 规划或执行过程事件。
+7. 将 Pi runtime 内部事件映射为本项目对话事件，例如 `assistant_thought`、`file_read_event`、`code_reference`、`command_suggestion`、`runtime_command`、`runtime_output`。
 
 验收：
 
@@ -470,4 +491,4 @@ Java PiAgentPlanningClient
 POST /tasks/{id}/ai-run 保持兼容
 ```
 
-完成后再评估是否引入完整 `pi-coding-agent` runtime。
+完成后再按 `pi-mono` 架构约束评估是否引入完整 `pi-coding-agent` runtime。

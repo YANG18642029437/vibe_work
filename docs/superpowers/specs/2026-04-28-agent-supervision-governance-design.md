@@ -19,6 +19,7 @@
 7. 用户默认只做最终验收，主监督 Agent 负责中间计划、执行、测试、总结、提交和推送。
 8. 最终项目效果对齐 Coze Code/Coze Coding；如缺少体验细节，主监督 Agent 使用 Browser Use 观察 `https://code.coze.cn/home` 后转化为本项目的最小可验证实现。
 9. 用户交互前端、项目创建、任务/对话、文件/日志、预览和部署入口都属于最终交付范围，不能只推进 Runtime Agent 或底层 API。
+10. 涉及 `apps/pi-agent` 架构演进时，主监督 Agent 必须把 `https://github.com/badlogic/pi-mono` 作为一手架构参考，并结合 Coze `pi-agent` 模板转化为本项目可验证的小闭环。
 
 ## 非目标
 
@@ -44,6 +45,7 @@
 6. 实现后运行测试，把结果写入总结和 handover。
 7. 阶段完成后提交并推送当前分支。
 8. 遇到 Coze 风格目标不清楚时，使用 Browser Use 观察 Coze，而不是把问题抛给用户做中间决策。
+9. 遇到 `pi-agent` runtime、session、tools、resources、streaming events 或 Dashboard 设计不清楚时，先阅读 `https://github.com/badlogic/pi-mono`、`/Users/yangyongxiang/Downloads/coze-cli-source/lib/__templates__/pi-agent` 和本项目 `pi-agent` 设计文档，再形成设计/plan。
 
 ### 子智能体
 

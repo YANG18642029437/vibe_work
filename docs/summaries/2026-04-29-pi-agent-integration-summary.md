@@ -26,6 +26,10 @@
    - 根脚本新增 `dev/build/test/start:pi-agent`
    - `.env.example` 新增 pi-agent 配置，并把旧 Java `AI_*` 标记为 deprecated
    - 更新 `AGENTS.md`、`README.md`、plans/summaries 索引和 handover
+4. 2026-04-29 追加 pi-mono 架构约束：
+   - `apps/pi-agent` 后续 runtime/session/tools/resources/Dashboard 演进必须以 `https://github.com/badlogic/pi-mono` 作为一手架构参考。
+   - Coze `pi-agent` 模板继续作为产品化 Agent Host 参考，两者都必须转化为本项目可验证的小闭环，不能直接照搬完整平台。
+   - 已同步更新 `AGENTS.md`、`README.md`、`pi-agent` 设计文档和 `vibe-work-agent` heartbeat prompt。
 
 ## 关键文件
 
@@ -118,4 +122,5 @@ CONTROL_PLANE_PORT=8342
 
 1. 将 `PI_AGENT_MODE=llm` 的 provider smoke 纳入可选验证，确认真实 API key 场景。
 2. 引入 `pi-resources/prompts`，把 planning prompt 从代码迁出。
-3. 为 Java controller 增加接口级测试，覆盖 `ai-plan/ai-run -> pi-agent` 响应兼容。
+3. 以 `pi-mono` 为一手参考，规划 `PiAgentRuntime`、session/transcript、tool registry、resource loader 和 streaming events 的最小落地路径。
+4. 为 Java controller 增加接口级测试，覆盖 `ai-plan/ai-run -> pi-agent` 响应兼容。

@@ -22,6 +22,7 @@
 
 - Coze Runtime：云端 Agent 与容器 runtime-agent 分离。
 - Coze Code / Coze Coding：项目创建、AI 对话、容器工作区、预览、部署和日志闭环。
+- pi-mono：`apps/pi-agent` 后续 runtime/session/tools/resources/Dashboard 架构的一手参考，重点关注 `@mariozechner/pi-ai`、`pi-agent-core`、`pi-coding-agent` 和 Agent Host 分层。
 - LinkWork：Workstation / Instance / Task，K8s 容器隔离，一岗位一镜像。
 - Gas Town：任务账本、工作流、长期 crew 与临时 worker 的协作思路。
 
@@ -137,7 +138,7 @@
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
 - `apps/control-plane-java/`：Java 控制面（JDK 21）多模块实现，包含 `common/postgres-mybatis/redis/sandbox-core/k8s/app`。
-- `apps/pi-agent/`：独立 AI planning 服务，负责 `/healthz`、`/v1/planning/build`、provider 调用、prompt/schema/fallback 与后续 pi resources/runtime 扩展。
+- `apps/pi-agent/`：独立 AI planning 服务，负责 `/healthz`、`/v1/planning/build`、provider 调用、prompt/schema/fallback 与后续对齐 pi-mono 的 pi resources/runtime/session/tools/Dashboard 扩展。
 - `apps/web/`：React + Vite + shadcn 用户前端工作台，负责项目创建、任务/对话、日志、预览和部署入口。
 - `apps/web/README.md`：前端目录分层与开发规范（参考 `skill-hub-admin`）。
 - `apps/runtime-agent/`：Go runtime-agent，负责容器内文件操作、命令执行、日志返回。

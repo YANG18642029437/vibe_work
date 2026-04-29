@@ -8,6 +8,9 @@
 - 关联参考目录：
   - `/Users/yangyongxiang/Desktop/code/github/LinkWork`
   - `/tmp/gastown-analysis`
+  - `/Users/yangyongxiang/Downloads/coze-cli-source`
+- 关联参考仓库：
+  - `https://github.com/badlogic/pi-mono`
 
 ## 项目定位
 
@@ -31,6 +34,7 @@
 - Java + MyBatis-Plus 约束：简单 CRUD 可使用 BaseMapper/Wrapper；复杂 SQL（多条件动态拼接、多表/子查询、窗口/聚合、`limit/order` 组合等）必须落在 `resources/mapper/*.xml`，禁止在 Java 代码中堆砌 SQL 语句。
 - 本地开发、构建、测试与脚本执行时，优先使用仓库根目录 `.env` 作为配置来源；应先通过 `scripts/with-env.sh` 或等价方式加载 `.env`，仅在 `.env` 未定义某配置时回退系统环境变量。
 - AI planning 长期由 `apps/pi-agent` 负责；provider base URL、model、API key 等模型配置只进入 `pi-agent` 环境变量或本地 `.env`，Java control-plane 和前端不得直接持有 provider key。Java 仅通过 `PI_AGENT_BASE_URL` 调用 `pi-agent` 领域 API，并保留 rule-based 兜底。
+- 涉及 `apps/pi-agent` 架构演进、runtime/session/tools/resources/Dashboard 或 Agent Host 能力时，必须把 `https://github.com/badlogic/pi-mono` 作为一手架构参考，并结合 `/Users/yangyongxiang/Downloads/coze-cli-source/lib/__templates__/pi-agent` 转化为本项目的小闭环实现。优先对齐 `pi-mono` 的包边界与概念：`pi-ai`、`pi-agent-core`、`pi-coding-agent`、resource loader、session/transcript、tool registry、streaming events；不得把 pi-agent 退化成散落在 Java 中的 prompt/provider 代码，也不得一次性照搬完整复杂平台。
 
 ## 输出规则
 

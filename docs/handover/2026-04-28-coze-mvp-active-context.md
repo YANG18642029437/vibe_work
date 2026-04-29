@@ -165,6 +165,8 @@
 - 计划：`docs/superpowers/plans/2026-04-29-pi-agent-integration.md`
 - 总结：`docs/summaries/2026-04-29-pi-agent-integration-summary.md`
 
+2026-04-29 追加约束：后续 `apps/pi-agent` 架构演进必须以 `https://github.com/badlogic/pi-mono` 作为一手参考，并结合 `/Users/yangyongxiang/Downloads/coze-cli-source/lib/__templates__/pi-agent` 转化为本项目可验证的小闭环。已同步更新 `AGENTS.md`、`README.md`、`pi-agent` 设计文档、`pi-agent` 总结文档和 `vibe-work-agent` heartbeat prompt。重点参考边界包括 `pi-ai`、`pi-agent-core`、`pi-coding-agent`、resource loader、session/transcript、tool registry、streaming events；不得把 `pi-agent` 退化回 Java 内部 prompt/provider 代码，也不得一次性照搬完整复杂平台。
+
 ## 2026-04-29 最新进展（Task AI 先规划后执行入口）
 
 1. TypeScript control-plane 已新增 `POST /tasks/:id/ai-plan`：
