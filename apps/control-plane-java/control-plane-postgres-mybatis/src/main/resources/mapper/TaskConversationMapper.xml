@@ -28,4 +28,15 @@
         ) recent_messages
         ORDER BY created_at ASC
     </select>
+
+    <select id="selectAfterIdByTaskId"
+            resultType="com.vibework.controlplane.domain.entity.TaskConversationEntity">
+        SELECT
+        <include refid="taskConversationColumns"/>
+        FROM vw_task_conversations
+        WHERE task_id = #{taskId}
+          AND id &gt; #{afterId}
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
 </mapper>

@@ -23,9 +23,13 @@ import com.vibework.controlplane.service.TaskConversationService;
 import com.vibework.controlplane.support.AiPlanningSupport;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +37,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 public class ProjectTaskController {
@@ -390,9 +395,33 @@ public class ProjectTaskController {
     @GetMapping("/tasks/{id}/conversations")
     public Map<String, Object> conversations(@PathVariable("id") String taskId, @RequestParam(value = "limit", required = false) Integer limit) {
         TaskEntity task = projectTaskService.getTask(taskId);
-        int clampedLimit = limit == null ? 100 : limit;
+        int clampedLimit = clampInt(limit, 1, 200, 100);
         List<Map<String, Object>> messages = taskConversationService.list(taskId, clampedLimit).stream().map(this::conversationView).toList();
         return Map.of("task", taskView(task), "messages", messages);
+    }
+
+    @GetMapping(value = "/tasks/{id}/conversations/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter conversationStream(
+        @PathVariable("id") String taskId,
+        @RequestParam(value = "afterId", required = false) Long afterId,
+        @RequestParam(value = "pollIntervalMs", required = false) Integer pollIntervalMs,
+        @RequestParam(value = "maxDurationMs", required = false) Long maxDurationMs
+    ) {
+        projectTaskService.getTask(taskId);
+
+        long initialCursor = Math.max(afterId == null ? 0L : afterId, 0L);
+        int resolvedPollIntervalMs = clampInt(pollIntervalMs, 200, 3000, 500);
+        long resolvedMaxDurationMs = clampLong(maxDurationMs, 10_000L, 120_000L, 60_000L);
+        SseEmitter emitter = new SseEmitter(resolvedMaxDurationMs + 5_000L);
+        AtomicBoolean closed = new AtomicBoolean(false);
+
+        Runnable close = () -> closed.set(true);
+        emitter.onCompletion(close);
+        emitter.onTimeout(close);
+        emitter.onError((error) -> close.run());
+
+        CompletableFuture.runAsync(() -> streamConversations(taskId, initialCursor, resolvedPollIntervalMs, resolvedMaxDurationMs, emitter, closed));
+        return emitter;
     }
 
     private Map<String, Object> projectView(ProjectEntity project) {
@@ -449,14 +478,15 @@ public class ProjectTaskController {
     }
 
     private Map<String, Object> conversationView(TaskConversationEntity conversation) {
-        return Map.of(
-            "messageId", conversation.getMessageId(),
-            "taskId", conversation.getTaskId(),
-            "role", conversation.getRole(),
-            "kind", conversation.getKind(),
-            "content", conversation.getContent(),
-            "createdAt", conversation.getCreatedAt().toString()
-        );
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", conversation.getId());
+        map.put("messageId", conversation.getMessageId());
+        map.put("taskId", conversation.getTaskId());
+        map.put("role", conversation.getRole());
+        map.put("kind", conversation.getKind());
+        map.put("content", conversation.getContent());
+        map.put("createdAt", conversation.getCreatedAt().toString());
+        return map;
     }
 
     private List<String> parseLogs(String logsJson) {
@@ -541,5 +571,72 @@ public class ProjectTaskController {
 
     private String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private void streamConversations(
+        String taskId,
+        long initialCursor,
+        int pollIntervalMs,
+        long maxDurationMs,
+        SseEmitter emitter,
+        AtomicBoolean closed
+    ) {
+        long cursor = initialCursor;
+        long deadline = System.currentTimeMillis() + maxDurationMs;
+        try {
+            emitter.send(SseEmitter.event().name("ready").data(Map.of("taskId", taskId, "cursor", cursor)));
+            while (!closed.get() && System.currentTimeMillis() < deadline) {
+                List<TaskConversationEntity> deltaMessages = taskConversationService.listAfterId(taskId, cursor, 100);
+                if (!deltaMessages.isEmpty()) {
+                    cursor = resolveCursor(deltaMessages, cursor);
+                    Map<String, Object> payload = new LinkedHashMap<>();
+                    payload.put("task", taskView(projectTaskService.getTask(taskId)));
+                    payload.put("messages", deltaMessages.stream().map(this::conversationView).toList());
+                    payload.put("cursor", cursor);
+                    emitter.send(SseEmitter.event().name("conversation").data(payload));
+                } else {
+                    emitter.send(SseEmitter.event().name("heartbeat").data(Map.of("taskId", taskId, "cursor", cursor)));
+                }
+                Thread.sleep(pollIntervalMs);
+            }
+            if (!closed.get()) {
+                emitter.complete();
+            }
+        } catch (InterruptedException interruptedException) {
+            Thread.currentThread().interrupt();
+            if (!closed.get()) {
+                emitter.completeWithError(interruptedException);
+            }
+        } catch (Exception exception) {
+            if (!closed.get()) {
+                emitter.completeWithError(exception);
+            }
+        }
+    }
+
+    private long resolveCursor(List<TaskConversationEntity> messages, long fallback) {
+        if (messages.isEmpty()) {
+            return fallback;
+        }
+        List<Long> ids = new ArrayList<>();
+        for (TaskConversationEntity message : messages) {
+            if (message.getId() != null) {
+                ids.add(message.getId());
+            }
+        }
+        if (ids.isEmpty()) {
+            return fallback;
+        }
+        return ids.get(ids.size() - 1);
+    }
+
+    private int clampInt(Integer value, int min, int max, int defaultValue) {
+        int resolved = value == null ? defaultValue : value;
+        return Math.max(min, Math.min(max, resolved));
+    }
+
+    private long clampLong(Long value, long min, long max, long defaultValue) {
+        long resolved = value == null ? defaultValue : value;
+        return Math.max(min, Math.min(max, resolved));
     }
 }

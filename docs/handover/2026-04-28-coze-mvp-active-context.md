@@ -4,6 +4,33 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（项目对话 SSE 实时流）
+
+1. Java control-plane 已新增 conversation SSE 接口：
+   - `GET /tasks/{id}/conversations/stream`
+   - 支持 `afterId` 游标增量推送
+   - 事件类型：`ready` / `conversation` / `heartbeat`
+2. Java conversation 列表响应已增加 `id` 字段（数据库主键），用于前端 cursor 续传。
+3. MyBatis 已新增增量查询：
+   - `TaskConversationMapper.selectAfterIdByTaskId`
+   - `TaskConversationService.listAfterId`
+4. `apps/web` 已接入 `EventSource` 订阅：
+   - 选中 task 后优先实时订阅对话事件
+   - 自动去重、更新 cursor、联动 runtime panel tab
+   - SSE 不可用时 busy 期间回退 1s 轮询
+5. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-project-conversation-sse-live-stream-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-project-conversation-sse-live-stream.md`
+- 总结：`docs/summaries/2026-04-29-project-conversation-sse-live-stream-summary.md`
+
 ## 2026-04-29 最新进展（项目对话入口收敛与实时刷新）
 
 1. 对话区主路径已收敛到单主入口：

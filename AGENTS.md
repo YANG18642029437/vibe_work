@@ -20,7 +20,7 @@
 
 ## 助手工作规则
 
-- 修改代码前先查看本文档、`README.md` 和 `docs/superpowers/specs/` 下的设计文档。
+- 修改代码前先查看本文档和 `docs/AI_CONTEXT.md`；只有当前任务需要细节时，再按 `docs/AI_CONTEXT.md` 的文档地图读取 `README.md`、相关 `docs/superpowers/specs/` 设计文档、计划和总结，避免全量加载 `docs`。
 - 实现前必须先完成设计文档和实施计划，避免边写边扩散范围。
 - 每个需求必须遵守主监督 Agent 与交付治理闭环：设计文档、执行 plan、总结文档、测试/验证记录和 handover 留痕；涉及 sandbox 执行链路的代码变更必须执行 Docker 或 K8s 级验证，除非在总结文档中明确记录无法执行原因和替代验证。
 - 每个阶段完成后必须执行 `git commit` 并 `git push` 到当前远端分支；如果因网络、权限或远端状态无法推送，必须在总结文档和 handover 中记录原因、当前 commit hash 和恢复推送命令。

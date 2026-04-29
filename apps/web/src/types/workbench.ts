@@ -114,6 +114,7 @@ export interface TaskLogsResult {
 }
 
 export interface TaskConversationMessage {
+  id?: number | null;
   messageId: string;
   taskId: string;
   role: "user" | "assistant" | "system";
@@ -165,6 +166,12 @@ export type RuntimePanelTab = "preview" | "deploy" | "output" | "logs";
 export interface TaskConversationResult {
   task: TaskRecord;
   messages: TaskConversationMessage[];
+}
+
+export interface TaskConversationStreamResult {
+  task: TaskRecord;
+  messages: TaskConversationMessage[];
+  cursor: number;
 }
 
 export interface WorkspaceFileItem {

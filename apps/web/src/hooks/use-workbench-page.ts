@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   createProjectTask,
   createProjectWithInitialTask,
@@ -13,6 +13,7 @@ import {
   readTaskLogs,
   readTaskPreview,
   runProjectAiChat,
+  subscribeTaskConversations,
   runTaskWithAiPlan,
   runTaskCommand,
   runTaskWithAi
@@ -34,6 +35,30 @@ import type {
   WorkspaceFileItem
 } from "@/types/workbench";
 
+const resolveConversationCursor = (messages: TaskConversationMessage[]): number =>
+  messages.reduce((cursor, message) => {
+    if (typeof message.id === "number" && message.id > cursor) {
+      return message.id;
+    }
+    return cursor;
+  }, 0);
+
+const normalizeConversationMessages = (messages: TaskConversationMessage[]): TaskConversationMessage[] => {
+  const deduped = new Map<string, TaskConversationMessage>();
+  messages.forEach((message) => {
+    const key = typeof message.id === "number" ? `id:${message.id}` : `messageId:${message.messageId}`;
+    deduped.set(key, message);
+  });
+  return [...deduped.values()].sort((left, right) => {
+    const leftId = typeof left.id === "number" ? left.id : Number.MAX_SAFE_INTEGER;
+    const rightId = typeof right.id === "number" ? right.id : Number.MAX_SAFE_INTEGER;
+    if (leftId !== rightId) {
+      return leftId - rightId;
+    }
+    return left.createdAt.localeCompare(right.createdAt);
+  });
+};
+
 export const useWorkbenchPage = () => {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProject, setSelectedProject] = useState<ProjectRecord | null>(null);
@@ -52,6 +77,7 @@ export const useWorkbenchPage = () => {
   const [execution, setExecution] = useState<RunCommandResult | null>(null);
   const [taskLogs, setTaskLogs] = useState<TaskLogsResult | null>(null);
   const [conversationMessages, setConversationMessages] = useState<TaskConversationMessage[]>([]);
+  const [conversationStreaming, setConversationStreaming] = useState(false);
   const [workspaceRootPath, setWorkspaceRootPath] = useState<string>(".");
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFileItem[]>([]);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
@@ -68,6 +94,8 @@ export const useWorkbenchPage = () => {
   const [runtimePanelTab, setRuntimePanelTab] = useState<RuntimePanelTab>("preview");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const conversationCursorRef = useRef(0);
+  const conversationMessagesRef = useRef<TaskConversationMessage[]>([]);
 
   const selectedTask = selectedTaskId ? tasks.find((task) => task.taskId === selectedTaskId) ?? tasks[0] ?? null : tasks[0] ?? null;
   const planPending = Boolean(selectedTask?.taskId && planPendingTaskId === selectedTask.taskId);
@@ -96,6 +124,8 @@ export const useWorkbenchPage = () => {
 
   const resetConversations = () => {
     setConversationMessages([]);
+    conversationCursorRef.current = 0;
+    conversationMessagesRef.current = [];
   };
 
   const resetDeployment = () => {
@@ -142,8 +172,11 @@ export const useWorkbenchPage = () => {
 
   const refreshTaskConversations = async (taskId: string) => {
     const conversationResult = await readTaskConversations(taskId);
-    setConversationMessages(conversationResult.messages);
-    const suggestedTab = suggestRuntimePanelTabByMessages(conversationResult.messages);
+    const normalizedMessages = normalizeConversationMessages(conversationResult.messages);
+    setConversationMessages(normalizedMessages);
+    const nextCursor = resolveConversationCursor(normalizedMessages);
+    conversationCursorRef.current = nextCursor;
+    const suggestedTab = suggestRuntimePanelTabByMessages(normalizedMessages);
     if (suggestedTab) {
       setRuntimePanelTab(suggestedTab);
     }
@@ -267,19 +300,69 @@ export const useWorkbenchPage = () => {
       setAiPrompt("");
       setAiPlanning(null);
       setPlanPendingTaskId(null);
-      setConversationMessages([]);
+      resetConversations();
       setRuntimePanelTab("preview");
       return;
     }
     setAiPrompt("");
     setAiPlanning(null);
+    conversationCursorRef.current = 0;
     void refreshTaskConversations(selectedTask.taskId).catch(() => {
-      setConversationMessages([]);
+      resetConversations();
     });
   }, [selectedTask?.taskId]);
 
   useEffect(() => {
-    if (!busy || !selectedTask?.taskId) {
+    if (!selectedTask?.taskId) {
+      setConversationStreaming(false);
+      return;
+    }
+    let disposed = false;
+    setConversationStreaming(false);
+    let streamSubscription: { close: () => void } | null = null;
+    try {
+      streamSubscription = subscribeTaskConversations(selectedTask.taskId, {
+        afterId: conversationCursorRef.current,
+        onConversation: (payload) => {
+          if (disposed) {
+            return;
+          }
+          const mergedMessages = normalizeConversationMessages([...conversationMessagesRef.current, ...payload.messages]);
+          const nextCursor = Math.max(payload.cursor ?? 0, resolveConversationCursor(mergedMessages));
+          setConversationMessages(mergedMessages);
+          conversationCursorRef.current = nextCursor;
+          conversationMessagesRef.current = mergedMessages;
+          const suggestedTab = suggestRuntimePanelTabByMessages(mergedMessages);
+          if (suggestedTab) {
+            setRuntimePanelTab(suggestedTab);
+          }
+          setConversationStreaming(true);
+        },
+        onError: () => {
+          if (disposed) {
+            return;
+          }
+          setConversationStreaming(false);
+        }
+      });
+      setConversationStreaming(true);
+    } catch (_error) {
+      setConversationStreaming(false);
+    }
+
+    return () => {
+      disposed = true;
+      setConversationStreaming(false);
+      streamSubscription?.close();
+    };
+  }, [selectedTask?.taskId]);
+
+  useEffect(() => {
+    conversationMessagesRef.current = conversationMessages;
+  }, [conversationMessages]);
+
+  useEffect(() => {
+    if (!busy || !selectedTask?.taskId || conversationStreaming) {
       return;
     }
     let cancelled = false;
@@ -300,7 +383,7 @@ export const useWorkbenchPage = () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [busy, selectedTask?.taskId]);
+  }, [busy, selectedTask?.taskId, conversationStreaming]);
 
   const selectProject = async (project: ProjectRecord) => {
     setSelectedProject(project);

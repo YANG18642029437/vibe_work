@@ -29,6 +29,7 @@
 ## 当前内容
 
 - `AGENTS.md`：项目执行规则和维护边界。
+- `docs/AI_CONTEXT.md`：AI 快速加载上下文，汇总当前架构、流程、风险和文档地图；新会话优先读取它以减少 token。
 - `docs/superpowers/specs/2026-04-28-runtime-sandbox-design.md`：K8s Sandbox MVP 设计文档。
 - `docs/superpowers/specs/2026-04-28-agent-supervision-governance-design.md`：主监督 Agent、定时任务、文档闭环和验证留痕机制设计文档。
 - `docs/superpowers/specs/2026-04-28-coze-style-roadmap-design.md`：Coze 风格最终目标路线图设计文档。
@@ -63,6 +64,7 @@
 - `docs/superpowers/specs/2026-04-29-project-conversation-workspace-design.md`：项目对话式工作台结构重构设计文档。
 - `docs/superpowers/specs/2026-04-29-project-ai-chat-entry-design.md`：项目级 AI 对话入口设计文档。
 - `docs/superpowers/specs/2026-04-29-project-conversation-event-stream-design.md`：项目对话事件流展示设计文档。
+- `docs/superpowers/specs/2026-04-29-project-conversation-sse-live-stream-design.md`：项目对话 SSE 实时流设计文档。
 - `docs/superpowers/specs/2026-04-29-runtime-panel-event-linkage-design.md`：项目对话事件驱动运行面板联动设计文档。
 - `docs/superpowers/specs/2026-04-29-control-plane-rich-conversation-events-design.md`：Java control-plane 富对话事件产出设计文档。
 - `docs/superpowers/specs/2026-04-29-task-file-read-event-sync-design.md`：Task 文件读取事件同步设计文档。
@@ -104,6 +106,7 @@
 - `docs/superpowers/plans/2026-04-29-project-conversation-workspace.md`：项目对话式工作台结构重构执行计划。
 - `docs/superpowers/plans/2026-04-29-project-ai-chat-entry.md`：项目级 AI 对话入口执行计划。
 - `docs/superpowers/plans/2026-04-29-project-conversation-event-stream.md`：项目对话事件流展示执行计划。
+- `docs/superpowers/plans/2026-04-29-project-conversation-sse-live-stream.md`：项目对话 SSE 实时流执行计划。
 - `docs/superpowers/plans/2026-04-29-runtime-panel-event-linkage.md`：项目对话事件驱动运行面板联动执行计划。
 - `docs/superpowers/plans/2026-04-29-control-plane-rich-conversation-events.md`：Java control-plane 富对话事件产出执行计划。
 - `docs/superpowers/plans/2026-04-29-task-file-read-event-sync.md`：Task 文件读取事件同步执行计划。
@@ -145,6 +148,7 @@
 - `docs/summaries/2026-04-29-project-ai-chat-entry-summary.md`：项目级 AI 对话入口完成总结。
 - `docs/summaries/2026-04-29-remove-ts-control-plane-summary.md`：移除 TypeScript control-plane 完成总结。
 - `docs/summaries/2026-04-29-project-conversation-event-stream-summary.md`：项目对话事件流展示完成总结。
+- `docs/summaries/2026-04-29-project-conversation-sse-live-stream-summary.md`：项目对话 SSE 实时流完成总结。
 - `docs/summaries/2026-04-29-runtime-panel-event-linkage-summary.md`：项目对话事件驱动运行面板联动完成总结。
 - `docs/summaries/2026-04-29-control-plane-rich-conversation-events-summary.md`：Java control-plane 富对话事件产出完成总结。
 - `docs/summaries/2026-04-29-task-file-read-event-sync-summary.md`：Task 文件读取事件同步完成总结。
@@ -230,6 +234,7 @@ cp .env.example .env
 - `apps/web` 项目对话面板已启用项目级 `发送` 入口：无需先手动创建 task，可直接触发 AI 对话并回写任务流水、文件、日志和对话。
 - `apps/web` 项目对话面板已启用结构化对话事件流：将 prompt/plan/command/result 渲染为 `user_message`、`planning_result`、`runtime_command`、`runtime_output`、`test_result` 等事件卡片。
 - `apps/web` 项目对话事件流已支持后端直接返回语义化 kind：`assistant_thought`、`command_suggestion`、`code_reference`、`file_read_event`、`runtime_output`、`test_result`、`deployment_event`。
+- `apps/web` 项目对话已接入 `EventSource` 实时订阅：优先通过 `GET /tasks/{id}/conversations/stream` 接收增量事件，SSE 不可用时 busy 期间回退轮询。
 - `control-plane-java` Task 文件读取链路已写入 `file_read_event`：`GET /tasks/{id}/files/read` 成功后追加 `path/source` 事件，支持项目对话回看文件读取动作。
 - `apps/web` 运行面板已启用事件联动：对话最新事件为 `runtime_output/test_result` 时自动切到“输出”tab，部署相关事件自动切到“部署”tab。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
@@ -252,6 +257,7 @@ cp .env.example .env
 - 已通过 task-deploy Docker/K8s smoke：任务执行后调用 `POST /tasks/:id/deploy` 与 `GET /tasks/:id/deployments/latest`，返回 `ready` 且 latest 记录匹配，随后删除 sandbox。
 - 已通过 task-deploy-history Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments` 返回 2 条且顺序正确，`GET /tasks/:id/deployments/latest` 与历史首条一致，随后删除 sandbox。
 - 已通过 project-conversation-event-stream 前端与 Java 回归：`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`，并通过 `curl` 验证本地 Java `/healthz` 与 Vite `/api/projects` 代理链路。
+- 已通过 project-conversation-sse-live-stream 前后端回归：`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`git diff --check`，覆盖 mapper 增量查询、SSE 接口编译链路与前端订阅兜底逻辑。
 - 已通过 runtime-panel-event-linkage 前端与 Java 回归：`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run build:control-plane-java`、`git diff --check`；`pnpm run test:control-plane-java` 在沙箱内首次受限后，提权重跑通过。
 - 已通过 control-plane-rich-conversation-events 前端与 Java 回归：`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run test:control-plane-java`、`pnpm run build:control-plane-java`、`git diff --check` 通过，覆盖后端富事件写入与前端语义化 kind 渲染。
 - 已通过 task-file-read-event-sync 前端与 Java 回归：`pnpm run test:control-plane-java`、`pnpm --filter @vibe-work/web test -- App.test.tsx`、`pnpm --filter @vibe-work/web test`、`pnpm --filter @vibe-work/web build`、`pnpm run build:control-plane-java`、`git diff --check` 通过，覆盖 `files/read` 产出 `file_read_event` 与前端即时刷新对话流。

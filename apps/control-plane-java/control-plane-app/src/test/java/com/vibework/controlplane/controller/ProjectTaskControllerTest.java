@@ -17,6 +17,7 @@ import com.vibework.controlplane.biz.TaskExecutionBiz;
 import com.vibework.controlplane.config.VibeWorkProperties;
 import com.vibework.controlplane.domain.entity.ProjectEntity;
 import com.vibework.controlplane.domain.entity.SandboxEntity;
+import com.vibework.controlplane.domain.entity.TaskConversationEntity;
 import com.vibework.controlplane.domain.entity.TaskEntity;
 import com.vibework.controlplane.dto.ProjectAiChatRequest;
 import com.vibework.controlplane.service.DeploymentService;
@@ -166,6 +167,35 @@ class ProjectTaskControllerTest {
 
         assertNotNull(response.get("file"));
         verify(taskConversationService).append("task_chat", "assistant", "file_read_event", "path=README.md | source=workspace.file_open");
+    }
+
+    @Test
+    void conversationsResponseContainsConversationIdCursorField() {
+        ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
+        TaskExecutionBiz taskExecutionBiz = mock(TaskExecutionBiz.class);
+        TaskConversationService taskConversationService = mock(TaskConversationService.class);
+        AiPlanningSupport aiPlanningSupport = mock(AiPlanningSupport.class);
+        ProjectTaskController controller = newController(projectTaskService, taskExecutionBiz, taskConversationService, aiPlanningSupport);
+
+        TaskEntity task = task("succeeded", "sandbox_task");
+        TaskConversationEntity conversation = TaskConversationEntity.builder()
+            .id(42L)
+            .messageId("msg_42")
+            .taskId("task_chat")
+            .role("assistant")
+            .kind("result")
+            .content("exitCode=0")
+            .createdAt(Instant.parse("2026-04-29T00:00:02Z"))
+            .build();
+        when(projectTaskService.getTask("task_chat")).thenReturn(task);
+        when(taskConversationService.list("task_chat", 100)).thenReturn(List.of(conversation));
+
+        Map<String, Object> response = controller.conversations("task_chat", 100);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> message = (Map<String, Object>) ((List<?>) response.get("messages")).get(0);
+        assertEquals(42L, message.get("id"));
+        assertEquals("msg_42", message.get("messageId"));
     }
 
     private ProjectTaskController newController(

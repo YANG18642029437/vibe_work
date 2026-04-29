@@ -36,4 +36,12 @@ public class TaskConversationServiceImpl implements TaskConversationService {
         int clampedLimit = Math.max(1, Math.min(limit, 200));
         return taskConversationMapper.selectRecentByTaskId(taskId, clampedLimit);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TaskConversationEntity> listAfterId(String taskId, long afterId, int limit) {
+        long clampedAfterId = Math.max(0L, afterId);
+        int clampedLimit = Math.max(1, Math.min(limit, 200));
+        return taskConversationMapper.selectAfterIdByTaskId(taskId, clampedAfterId, clampedLimit);
+    }
 }

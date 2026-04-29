@@ -7,6 +7,7 @@ import type {
   ProjectRecord,
   RunCommandResult,
   TaskConversationResult,
+  TaskConversationStreamResult,
   TaskDeploymentDetailResult,
   TaskDeploymentHistoryResult,
   TaskDeploymentResult,
@@ -105,6 +106,67 @@ export const readTaskLogs = async (taskId: string): Promise<TaskLogsResult> =>
 
 export const readTaskConversations = async (taskId: string, limit = 100): Promise<TaskConversationResult> =>
   requestJson<TaskConversationResult>(`/tasks/${taskId}/conversations?limit=${limit}`);
+
+export interface TaskConversationStreamSubscription {
+  close: () => void;
+}
+
+export interface SubscribeTaskConversationsOptions {
+  afterId?: number;
+  pollIntervalMs?: number;
+  maxDurationMs?: number;
+  onConversation: (payload: TaskConversationStreamResult) => void;
+  onError?: (error: Event) => void;
+}
+
+export const subscribeTaskConversations = (
+  taskId: string,
+  options: SubscribeTaskConversationsOptions
+): TaskConversationStreamSubscription => {
+  if (typeof window === "undefined" || typeof EventSource === "undefined") {
+    throw new Error("EventSource is not supported in this environment");
+  }
+
+  const streamPath = `/tasks/${taskId}/conversations/stream`;
+  const streamUrl = new URL(apiUrl(streamPath), window.location.origin);
+  if (options.afterId !== undefined && options.afterId > 0) {
+    streamUrl.searchParams.set("afterId", String(options.afterId));
+  }
+  if (options.pollIntervalMs !== undefined) {
+    streamUrl.searchParams.set("pollIntervalMs", String(options.pollIntervalMs));
+  }
+  if (options.maxDurationMs !== undefined) {
+    streamUrl.searchParams.set("maxDurationMs", String(options.maxDurationMs));
+  }
+
+  const source = new EventSource(streamUrl.toString());
+  const handleConversationEvent = (event: MessageEvent<string>) => {
+    if (!event.data) {
+      return;
+    }
+    try {
+      const payload = JSON.parse(event.data) as TaskConversationStreamResult;
+      if (Array.isArray(payload.messages)) {
+        options.onConversation(payload);
+      }
+    } catch (_error) {
+      // ignore malformed stream payloads
+    }
+  };
+
+  source.addEventListener("conversation", (event) => handleConversationEvent(event as MessageEvent<string>));
+  source.onerror = (event) => {
+    if (options.onError) {
+      options.onError(event);
+    }
+  };
+
+  return {
+    close: () => {
+      source.close();
+    }
+  };
+};
 
 export const listTaskFiles = async (taskId: string, path = "."): Promise<TaskFilesResult> =>
   requestJson<TaskFilesResult>(`/tasks/${taskId}/files/list?path=${encodeURIComponent(path)}`);

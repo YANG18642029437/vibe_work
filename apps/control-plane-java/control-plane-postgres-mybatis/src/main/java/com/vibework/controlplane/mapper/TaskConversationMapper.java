@@ -13,4 +13,10 @@ public interface TaskConversationMapper extends BaseMapper<TaskConversationEntit
         @Param("taskId") String taskId,
         @Param("limit") int limit
     );
+
+    List<TaskConversationEntity> selectAfterIdByTaskId(
+        @Param("taskId") String taskId,
+        @Param("afterId") long afterId,
+        @Param("limit") int limit
+    );
 }
