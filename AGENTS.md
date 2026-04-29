@@ -44,7 +44,14 @@
 - `docs/handover/`：可中断接手文档，记录当前进度、阻塞点、下一步操作命令。
 - `docs/summaries/`：需求完成总结、验证记录和下一步建议。
 - `apps/web/`：面向用户的前端工作台，用于项目创建、任务/对话、文件/日志、预览和部署入口。
-- `apps/control-plane/`：TypeScript/Node 控制面。
+- `apps/control-plane-java/`：Java 控制面主工程（JDK 21，多模块）。
+  - `control-plane-app`：Spring Boot 启动与 API 聚合模块。
+  - `control-plane-common`：通用配置、异常、工具模块。
+  - `control-plane-postgres-mybatis`：PostgreSQL + MyBatis-Plus 数据访问模块。
+  - `control-plane-redis`：Redis 集成模块。
+  - `control-plane-sandbox-core`：Sandbox 领域服务与接口模块。
+  - `control-plane-k8s`：K8s 适配实现模块。
+- `apps/control-plane/`：TypeScript/Node 控制面（历史 MVP 实现与兼容验证入口）。
 - `apps/runtime-agent/`：Go runtime-agent。
 - `deploy/k8s/`：K8s 清单或模板。
 - `examples/`：端到端演示脚本和样例任务。
@@ -53,6 +60,16 @@
 
 - `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work`
   - `apps`
+    - `control-plane`
+    - `control-plane-java`
+      - `control-plane-app`
+      - `control-plane-common`
+      - `control-plane-postgres-mybatis`
+      - `control-plane-redis`
+      - `control-plane-sandbox-core`
+      - `control-plane-k8s`
+    - `runtime-agent`
+    - `web`
   - `deploy`
   - `docs`
   - `examples`
