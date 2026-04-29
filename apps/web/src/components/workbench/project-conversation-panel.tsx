@@ -20,6 +20,7 @@ interface ProjectConversationPanelProps {
   onAiPromptChange: (value: string) => void;
   onCommandChange: (value: string) => void;
   onRunTask: () => void;
+  onSendProjectMessage: () => void;
   onConfirmPlannedTaskExecution: () => void;
   onPlanTaskWithAi: () => void;
   onRunTaskWithAi: () => void;
@@ -47,6 +48,7 @@ export const ProjectConversationPanel = ({
   onAiPromptChange,
   onCommandChange,
   onRunTask,
+  onSendProjectMessage,
   onConfirmPlannedTaskExecution,
   onPlanTaskWithAi,
   onRunTaskWithAi
@@ -135,6 +137,10 @@ export const ProjectConversationPanel = ({
           <Input value={command} onChange={(event) => onCommandChange(event.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" disabled={!selectedProject || aiPrompt.trim().length === 0 || busy} onClick={onSendProjectMessage}>
+            <Send data-icon="inline-start" />
+            发送
+          </Button>
           <Button type="button" variant="outline" disabled={!selectedTask || busy} onClick={onPlanTaskWithAi}>
             <Sparkles data-icon="inline-start" />
             AI 生成计划

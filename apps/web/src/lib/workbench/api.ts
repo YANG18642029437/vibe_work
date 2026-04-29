@@ -3,6 +3,7 @@ import type {
   AiRunResult,
   CreateProjectInput,
   CreateProjectResult,
+  ProjectAiChatResult,
   ProjectRecord,
   RunCommandResult,
   TaskConversationResult,
@@ -91,6 +92,12 @@ export const runTaskWithAiPlan = async (taskId: string, prompt?: string): Promis
   requestJson<AiPlanResult>(`/tasks/${taskId}/ai-plan`, {
     method: "POST",
     body: JSON.stringify(prompt ? { prompt } : {})
+  });
+
+export const runProjectAiChat = async (projectId: string, input: { prompt: string; mode?: "plan" | "run" }): Promise<ProjectAiChatResult> =>
+  requestJson<ProjectAiChatResult>(`/projects/${projectId}/ai-chat`, {
+    method: "POST",
+    body: JSON.stringify(input)
   });
 
 export const readTaskLogs = async (taskId: string): Promise<TaskLogsResult> =>

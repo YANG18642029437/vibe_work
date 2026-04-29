@@ -54,7 +54,6 @@
   - `control-plane-redis`：Redis 集成模块。
   - `control-plane-sandbox-core`：Sandbox 领域服务与接口模块。
   - `control-plane-k8s`：K8s 适配实现模块。
-- `apps/control-plane/`：TypeScript/Node 控制面（历史 MVP 实现与兼容验证入口）。
 - `apps/runtime-agent/`：Go runtime-agent。
 - `deploy/k8s/`：K8s 清单或模板。
 - `examples/`：端到端演示脚本和样例任务。
@@ -63,7 +62,6 @@
 
 - `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work`
   - `apps`
-    - `control-plane`
     - `control-plane-java`
       - `control-plane-app`
       - `control-plane-common`

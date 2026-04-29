@@ -12,6 +12,7 @@ import com.vibework.controlplane.domain.entity.TaskEntity;
 import com.vibework.controlplane.dto.CreateProjectRequest;
 import com.vibework.controlplane.dto.CreateTaskRequest;
 import com.vibework.controlplane.dto.DeployTaskRequest;
+import com.vibework.controlplane.dto.ProjectAiChatRequest;
 import com.vibework.controlplane.dto.RunTaskCommandRequest;
 import com.vibework.controlplane.dto.RunTaskWithAiRequest;
 import com.vibework.controlplane.exception.AppException;
@@ -92,6 +93,66 @@ public class ProjectTaskController {
     @GetMapping("/projects/{id}/tasks")
     public Map<String, Object> listTasks(@PathVariable("id") String projectId) {
         return Map.of("tasks", projectTaskService.listTasksByProject(projectId).stream().map(this::taskView).toList());
+    }
+
+    @PostMapping("/projects/{id}/ai-chat")
+    public Map<String, Object> projectAiChat(@PathVariable("id") String projectId, @RequestBody(required = false) ProjectAiChatRequest request) {
+        ProjectEntity project = projectTaskService.getProject(projectId);
+        String prompt = request == null ? null : request.prompt();
+        if (prompt == null || prompt.isBlank()) {
+            throw new AppException("INVALID_REQUEST", "prompt is required", 400);
+        }
+        String normalizedPrompt = prompt.trim();
+        String mode = resolveProjectAiChatMode(request.mode());
+        Integer timeoutMs = request.timeoutMs() == null ? properties.getDefaultExecTimeoutMs() : request.timeoutMs();
+        if (timeoutMs <= 0) {
+            throw new AppException("INVALID_REQUEST", "timeoutMs must be a positive integer", 400);
+        }
+        Integer ttlSeconds = request.ttlSeconds();
+        if (ttlSeconds != null && ttlSeconds <= 0) {
+            throw new AppException("INVALID_REQUEST", "ttlSeconds must be a positive integer", 400);
+        }
+
+        TaskEntity task = projectTaskService.createTask(projectId, deriveTaskTitleFromPrompt(normalizedPrompt), normalizedPrompt);
+        AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(task, normalizedPrompt);
+        taskConversationService.append(task.getTaskId(), "user", "prompt", normalizedPrompt);
+        taskConversationService.append(task.getTaskId(), "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("project", projectView(project));
+        response.put("mode", mode);
+        response.put("planning", planningView(planning));
+
+        if ("plan".equals(mode)) {
+            response.put("task", taskView(task));
+            response.put("tasks", projectTaskService.listTasksByProject(projectId).stream().map(this::taskView).toList());
+            return response;
+        }
+
+        TaskExecutionBiz.CommandExecutionResult result = taskExecutionBiz.executeTaskCommand(
+            task.getTaskId(),
+            planning.command(),
+            timeoutMs,
+            request.image(),
+            ttlSeconds,
+            request.sandboxId(),
+            "assistant"
+        );
+        response.put("task", taskView(result.task()));
+        response.put("tasks", projectTaskService.listTasksByProject(projectId).stream().map(this::taskView).toList());
+        response.put("sandbox", Map.of("sandboxId", result.sandboxId(), "created", result.created()));
+        response.put(
+            "execution",
+            Map.of(
+                "command", result.command(),
+                "exitCode", result.execution().exitCode(),
+                "stdout", result.execution().stdout(),
+                "stderr", result.execution().stderr(),
+                "durationMs", result.execution().durationMs(),
+                "truncated", result.execution().truncated()
+            )
+        );
+        return response;
     }
 
     @GetMapping("/tasks/{id}")
@@ -436,6 +497,22 @@ public class ProjectTaskController {
             "steps", planning.steps(),
             "command", planning.command()
         );
+    }
+
+    private String deriveTaskTitleFromPrompt(String prompt) {
+        String compactPrompt = prompt.replaceAll("\\s+", " ").trim();
+        String snippet = compactPrompt.length() > 24 ? compactPrompt.substring(0, 24) + "..." : compactPrompt;
+        return "AI 对话：" + snippet;
+    }
+
+    private String resolveProjectAiChatMode(String mode) {
+        if (mode == null || mode.isBlank()) {
+            return "run";
+        }
+        if (!List.of("plan", "run").contains(mode)) {
+            throw new AppException("INVALID_REQUEST", "mode must be one of plan, run", 400);
+        }
+        return mode;
     }
 
     private void ensurePath(String path) {

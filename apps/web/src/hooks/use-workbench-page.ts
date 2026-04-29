@@ -12,6 +12,7 @@ import {
   readTaskFile,
   readTaskLogs,
   readTaskPreview,
+  runProjectAiChat,
   runTaskWithAiPlan,
   runTaskCommand,
   runTaskWithAi
@@ -259,7 +260,7 @@ export const useWorkbenchPage = () => {
       setConversationMessages([]);
       return;
     }
-    setAiPrompt(selectedTask.prompt);
+    setAiPrompt("");
     setAiPlanning(null);
     void refreshTaskConversations(selectedTask.taskId).catch(() => {
       setConversationMessages([]);
@@ -345,7 +346,7 @@ export const useWorkbenchPage = () => {
       setAiPlanning(null);
       setPlanPendingTaskId(null);
       resetConversations();
-      setAiPrompt(nextTask.prompt);
+      setAiPrompt("");
       resetWorkspaceFiles();
       resetPreview();
       resetDeployment();
@@ -460,6 +461,51 @@ export const useWorkbenchPage = () => {
     }
   };
 
+  const sendProjectMessageWithAi = async () => {
+    if (!selectedProject) {
+      return;
+    }
+    const promptInput = aiPrompt.trim();
+    if (promptInput.length === 0) {
+      setError("prompt is required");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    setExecution(null);
+    setTaskLogs(null);
+    setAiPlanning(null);
+    setPlanPendingTaskId(null);
+    resetWorkspaceFiles();
+    resetPreview();
+    resetDeployment();
+    resetConversations();
+
+    try {
+      const result = await runProjectAiChat(selectedProject.projectId, {
+        prompt: promptInput,
+        mode: "run"
+      });
+      setSelectedProject(result.project);
+      setProjects((current) => [result.project, ...current.filter((projectItem) => projectItem.projectId !== result.project.projectId)]);
+      setTasks(result.tasks);
+      setSelectedTaskId(result.task.taskId);
+      setAiPlanning(result.planning);
+      setCommand(result.planning.command);
+      setExecution(result.execution && result.sandbox ? { task: result.task, sandbox: result.sandbox, execution: result.execution } : null);
+      if (result.task.sandboxId) {
+        setTaskLogs(await readTaskLogs(result.task.taskId));
+        await refreshWorkspaceFiles(result.task.taskId);
+      }
+      await refreshTaskConversations(result.task.taskId);
+    } catch (runError) {
+      setError((runError as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const refreshProjects = () => {
     setError(null);
     void listProjects()
@@ -525,6 +571,7 @@ export const useWorkbenchPage = () => {
     confirmPlannedTaskExecution,
     planSelectedTaskWithAi,
     runSelectedTaskWithAi,
+    sendProjectMessageWithAi,
     openTaskPreview,
     deploySelectedTask,
     selectTaskDeployment,

@@ -4,6 +4,22 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Java-only 控制面 + 项目级 AI 对话）
+
+1. 历史 `apps/control-plane`（TypeScript）已按用户要求删除，控制面统一为 Java：
+   - 主工程：`apps/control-plane-java`
+   - 主启动命令：`pnpm run start:control-plane-java`
+2. 已新增项目级 AI 对话入口：
+   - Java API：`POST /projects/{id}/ai-chat`
+   - Web 入口：项目对话面板 `发送` 按钮，可直接输入需求并自动创建/切换 task。
+3. 本阶段验证已通过：
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test -- App.test.tsx`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - `bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - `bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+4. 说明：
+   - 本文档下方历史区块中仍包含旧 TS control-plane 命令，仅用于追溯，不再作为当前可执行路径。
+
 ## 2026-04-29 最新进展（Task 计划确认后执行模式）
 
 1. `apps/web` 已新增“计划待确认”状态机：
@@ -1095,7 +1111,7 @@ CONTROL_PLANE_PORT=8340 SANDBOX_GC_INTERVAL_MS=0 pnpm --filter @vibe-work/contro
 
 ## 三、仓库关键路径
 
-- `apps/control-plane/`
+- `apps/control-plane-java/`
 - `apps/web/`
 - `apps/runtime-agent/`
 - `deploy/k8s/`
@@ -1146,11 +1162,11 @@ cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/runtime-agent
 docker build -t vibe-work-runtime-agent:local .
 ```
 
-### 4) 启动 control-plane
+### 4) 启动 control-plane（Java）
 
 ```bash
 cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work
-CONTROL_PLANE_PORT=8337 pnpm --filter @vibe-work/control-plane start
+pnpm run start:control-plane-java
 ```
 
 ### 5) 执行端到端 demo

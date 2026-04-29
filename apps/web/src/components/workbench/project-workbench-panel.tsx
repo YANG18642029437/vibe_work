@@ -41,6 +41,7 @@ interface ProjectWorkbenchPanelProps {
   onAiPromptChange: (value: string) => void;
   onCommandChange: (value: string) => void;
   onRunTask: () => void;
+  onSendProjectMessage: () => void;
   onConfirmPlannedTaskExecution: () => void;
   onPlanTaskWithAi: () => void;
   onRunTaskWithAi: () => void;
@@ -77,6 +78,7 @@ export const ProjectWorkbenchPanel = ({
   onAiPromptChange,
   onCommandChange,
   onRunTask,
+  onSendProjectMessage,
   onConfirmPlannedTaskExecution,
   onPlanTaskWithAi,
   onRunTaskWithAi,
@@ -96,6 +98,7 @@ export const ProjectWorkbenchPanel = ({
       onAiPromptChange={onAiPromptChange}
       onCommandChange={onCommandChange}
       onRunTask={onRunTask}
+      onSendProjectMessage={onSendProjectMessage}
       onConfirmPlannedTaskExecution={onConfirmPlannedTaskExecution}
       onPlanTaskWithAi={onPlanTaskWithAi}
       onRunTaskWithAi={onRunTaskWithAi}

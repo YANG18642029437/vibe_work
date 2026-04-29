@@ -85,6 +85,26 @@ export interface AiRunResult {
   };
 }
 
+export interface ProjectAiChatResult {
+  project: ProjectRecord;
+  task: TaskRecord;
+  tasks: TaskRecord[];
+  mode: "plan" | "run";
+  planning: AiPlanningPayload;
+  sandbox?: {
+    sandboxId: string;
+    created: boolean;
+  };
+  execution?: {
+    command: string;
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+    durationMs: number;
+    truncated: boolean;
+  };
+}
+
 export interface TaskLogsResult {
   task: TaskRecord;
   sandbox: {

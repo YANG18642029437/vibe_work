@@ -35,3 +35,4 @@
 - `2026-04-29-pi-agent-integration.md`：`pi-agent` 独立 AI planning 服务接入执行计划。
 - `2026-04-29-task-plan-confirm-run.md`：Task 计划确认后执行模式执行计划。
 - `2026-04-29-project-conversation-workspace.md`：项目对话式工作台结构重构执行计划。
+- `2026-04-29-project-ai-chat-entry.md`：项目级 AI 对话入口执行计划。

@@ -256,6 +256,152 @@ describe("web workbench", () => {
     });
   });
 
+  it("sends project-level AI chat and selects the generated task", async () => {
+    const chatTask = {
+      ...task,
+      taskId: "task_project_chat",
+      title: "AI 对话：补全登录页",
+      prompt: "补全登录页",
+      status: "succeeded" as const,
+      sandboxId: "sandbox_project_chat" as const,
+      verificationStatus: "passed" as const,
+      createdAt: "2026-04-29T06:00:00.000Z",
+      updatedAt: "2026-04-29T06:00:03.000Z"
+    };
+    const projectAiChatResult = {
+      project,
+      task: chatTask,
+      tasks: [chatTask, task],
+      mode: "run" as const,
+      planning: {
+        mode: "rule-based",
+        prompt: "补全登录页",
+        strategy: "html_scaffold",
+        steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
+        command: "printf '<!doctype html><html><body><h1>Login</h1></body></html>' > index.html"
+      },
+      sandbox: {
+        sandboxId: "sandbox_project_chat",
+        created: true
+      },
+      execution: {
+        command: "printf '<!doctype html><html><body><h1>Login</h1></body></html>' > index.html",
+        exitCode: 0,
+        stdout: "project chat completed",
+        stderr: "",
+        durationMs: 4,
+        truncated: false
+      }
+    };
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/projects" && init?.method === undefined) {
+        return new Response(JSON.stringify({ projects: [project] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
+        return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_initial/conversations?limit=100") {
+        return new Response(JSON.stringify({ task, messages: [] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/ai-chat" && init?.method === "POST") {
+        return new Response(JSON.stringify(projectAiChatResult), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_project_chat/conversations?limit=100") {
+        return new Response(
+          JSON.stringify({
+            task: chatTask,
+            messages: [
+              {
+                messageId: "msg_project_chat_1",
+                taskId: "task_project_chat",
+                role: "user",
+                kind: "prompt",
+                content: "补全登录页",
+                createdAt: "2026-04-29T06:00:00.000Z"
+              },
+              {
+                messageId: "msg_project_chat_2",
+                taskId: "task_project_chat",
+                role: "system",
+                kind: "result",
+                content: "exitCode=0 | stdout=project chat completed | stderr=<empty>",
+                createdAt: "2026-04-29T06:00:03.000Z"
+              }
+            ]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_project_chat/logs?limit=50") {
+        return new Response(
+          JSON.stringify({
+            task: chatTask,
+            sandbox: { sandboxId: "sandbox_project_chat" },
+            logs: [{ message: "project chat log completed" }]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_project_chat/files/list?path=.") {
+        return new Response(
+          JSON.stringify({
+            task: chatTask,
+            sandbox: { sandboxId: "sandbox_project_chat" },
+            files: {
+              path: "/workspace",
+              items: [{ name: "index.html", isDir: false, size: 42, modTime: "2026-04-29T06:00:04Z" }]
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_project_chat/files/read?path=index.html") {
+        return new Response(
+          JSON.stringify({
+            task: chatTask,
+            sandbox: { sandboxId: "sandbox_project_chat" },
+            file: {
+              path: "/workspace/index.html",
+              content: "<h1>Login</h1>"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_project_chat/deployments?limit=20") {
+        return new Response(JSON.stringify({ task: chatTask, deployments: [] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "销售助手" })).toBeTruthy();
+    });
+
+    await userEvent.clear(screen.getByLabelText("AI 输入"));
+    await userEvent.type(screen.getByLabelText("AI 输入"), "补全登录页");
+    await userEvent.click(screen.getByRole("button", { name: "发送" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/projects/project_web/ai-chat",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ prompt: "补全登录页", mode: "run" })
+        })
+      );
+      expect(screen.getByText("当前任务：AI 对话：补全登录页")).toBeTruthy();
+      expect(screen.getAllByText(/project chat completed/).length).toBeGreaterThan(0);
+      expect(screen.getByText(/project chat log completed/)).toBeTruthy();
+      expect(screen.getByText("<h1>Login</h1>")).toBeTruthy();
+    });
+  });
+
   it("generates AI planning without executing command immediately", async () => {
     const planResult = {
       task: task,

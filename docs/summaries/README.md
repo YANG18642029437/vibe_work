@@ -36,3 +36,5 @@
 - `2026-04-29-task-plan-confirm-run-summary.md`：Task 计划确认后执行模式完成总结。
 - `2026-04-29-coze-project-workspace-experience-summary.md`：Coze 项目内部对话式编程工作台体验总结。
 - `2026-04-29-project-conversation-workspace-summary.md`：项目对话式工作台结构重构完成总结。
+- `2026-04-29-project-ai-chat-entry-summary.md`：项目级 AI 对话入口完成总结。
+- `2026-04-29-remove-ts-control-plane-summary.md`：移除 TypeScript control-plane 完成总结。

@@ -9,7 +9,7 @@
 ```text
 用户前端工作台
   -> 项目创建、项目列表、自然语言/AI 对话、任务中心、文件/日志、预览、部署入口
-  -> TypeScript/Node 控制面 API
+  -> Java control-plane API
   -> Kubernetes API 创建 sandbox Pod
   -> Pod 内运行 Go runtime-agent
   -> 控制面调用 runtime-agent 写文件、读文件、执行命令、读取日志
@@ -60,6 +60,7 @@
 - `docs/superpowers/specs/2026-04-29-pi-agent-integration-design.md`：`pi-agent` 独立 Agent 服务接入设计文档。
 - `docs/superpowers/specs/2026-04-29-task-plan-confirm-run-design.md`：Task 计划确认后执行模式设计文档。
 - `docs/superpowers/specs/2026-04-29-project-conversation-workspace-design.md`：项目对话式工作台结构重构设计文档。
+- `docs/superpowers/specs/2026-04-29-project-ai-chat-entry-design.md`：项目级 AI 对话入口设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -92,6 +93,7 @@
 - `docs/superpowers/plans/2026-04-29-pi-agent-integration.md`：`pi-agent` 独立 Agent 服务接入执行计划。
 - `docs/superpowers/plans/2026-04-29-task-plan-confirm-run.md`：Task 计划确认后执行模式执行计划。
 - `docs/superpowers/plans/2026-04-29-project-conversation-workspace.md`：项目对话式工作台结构重构执行计划。
+- `docs/superpowers/plans/2026-04-29-project-ai-chat-entry.md`：项目级 AI 对话入口执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -123,10 +125,11 @@
 - `docs/summaries/2026-04-29-task-plan-confirm-run-summary.md`：Task 计划确认后执行模式完成总结。
 - `docs/summaries/2026-04-29-coze-project-workspace-experience-summary.md`：Coze 项目内部对话式编程工作台体验总结。
 - `docs/summaries/2026-04-29-project-conversation-workspace-summary.md`：项目对话式工作台结构重构完成总结。
+- `docs/summaries/2026-04-29-project-ai-chat-entry-summary.md`：项目级 AI 对话入口完成总结。
+- `docs/summaries/2026-04-29-remove-ts-control-plane-summary.md`：移除 TypeScript control-plane 完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
-- `apps/control-plane/`：TypeScript 控制面 API，负责 sandbox 创建、状态查询、文件/命令转发、日志查询、删除。
 - `apps/control-plane-java/`：Java 控制面（JDK 21）多模块实现，包含 `common/postgres-mybatis/redis/sandbox-core/k8s/app`。
 - `apps/pi-agent/`：独立 AI planning 服务，负责 `/healthz`、`/v1/planning/build`、provider 调用、prompt/schema/fallback 与后续 pi resources/runtime 扩展。
 - `apps/web/`：React + Vite + shadcn 用户前端工作台，负责项目创建、任务/对话、日志、预览和部署入口。
@@ -146,7 +149,8 @@ cp .env.example .env
 
 2. 修改 `.env` 中本机配置（如 `DB_PASSWORD`、`JAVA_HOME`、`PI_AGENT_API_KEY`）。
 3. 常用命令会自动加载 `.env`：
-   - `pnpm run start:control-plane`
+   - `pnpm run test:control-plane-java`
+   - `pnpm run build:control-plane-java`
    - `pnpm run start:control-plane-java`
    - `pnpm run dev:pi-agent`
    - `pnpm run dev:web`
@@ -159,20 +163,20 @@ cp .env.example .env
 项目进入 MVP 开发阶段，核心骨架已创建：
 
 - `runtime-agent` API 路由已落地：`/healthz`、`/files/write`、`/files/read`、`/files/list`、`/exec`、`/logs`
-- `control-plane` API 路由已落地：`/sandboxes`、`/sandboxes/:id/*`
-- `control-plane` Project / Task 账本 API 已落地：`/projects`、`/projects/:id/tasks`、`/tasks/:id`
-- `control-plane` Task 执行元数据 API 已落地：`PATCH /tasks/:id`，可记录 task 状态、plan、summary、sandbox、验证状态和阶段 commit。
-- `control-plane` Task 最小执行编排 API 已落地：`POST /tasks/:id/run-command`，可创建或复用 sandbox 执行一条命令并回写 task 状态。
-- `control-plane` Task 执行日志快照 API 已落地：`GET /tasks/:id/logs`，可按 task 读取绑定 sandbox 的 runtime-agent 日志。
-- `control-plane` Task 工作区文件 API 已落地：`GET /tasks/:id/files/list`、`GET /tasks/:id/files/read`，可按 task 读取绑定 sandbox 的 workspace 文件列表与内容。
-- `control-plane` Task HTML 预览 API 已落地：`GET /tasks/:id/preview`，可按 task 读取绑定 sandbox 的 `index.html` 并返回 ready/missing 预览状态。
-- `control-plane` Task 部署入口 API 已落地：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`，可按 task 生成并读取部署占位记录。
-- `control-plane` Task 部署历史 API 已落地：`GET /tasks/:id/deployments`，支持按 task 回看部署历史并按 `limit` 返回。
-- `control-plane` Task 部署审计快照已落地：deployment 记录新增 `taskSnapshot`，固化 `taskStatus`、`verificationStatus`、`planPath`、`summaryPath`、`commitHash`。
-- `control-plane` Task 部署详情 API 已落地：`GET /tasks/:id/deployments/:deploymentId`，支持按 task 查询单条 deployment 详情。
-- `control-plane` Task AI 规划入口已落地：`POST /tasks/:id/ai-plan`，支持先返回 planning（不执行命令），并写入 `prompt/plan` 对话记录。
-- `control-plane` Task AI 执行入口已落地：`POST /tasks/:id/ai-run`，支持 OpenAI Compatible 远程规划（失败回退 rule-based）并返回 `planning + execution`。
-- `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
+- `control-plane-java` API 路由已落地：`/sandboxes`、`/sandboxes/:id/*`
+- `control-plane-java` Project / Task 账本 API 已落地：`/projects`、`/projects/:id/tasks`、`/tasks/:id`
+- `control-plane-java` Task 执行元数据 API 已落地：`PATCH /tasks/:id`，可记录 task 状态、plan、summary、sandbox、验证状态和阶段 commit。
+- `control-plane-java` Task 最小执行编排 API 已落地：`POST /tasks/:id/run-command`，可创建或复用 sandbox 执行一条命令并回写 task 状态。
+- `control-plane-java` Task 执行日志快照 API 已落地：`GET /tasks/:id/logs`，可按 task 读取绑定 sandbox 的 runtime-agent 日志。
+- `control-plane-java` Task 工作区文件 API 已落地：`GET /tasks/:id/files/list`、`GET /tasks/:id/files/read`，可按 task 读取绑定 sandbox 的 workspace 文件列表与内容。
+- `control-plane-java` Task HTML 预览 API 已落地：`GET /tasks/:id/preview`，可按 task 读取绑定 sandbox 的 `index.html` 并返回 ready/missing 预览状态。
+- `control-plane-java` Task 部署入口 API 已落地：`POST /tasks/:id/deploy`、`GET /tasks/:id/deployments/latest`，可按 task 生成并读取部署占位记录。
+- `control-plane-java` Task 部署历史 API 已落地：`GET /tasks/:id/deployments`，支持按 task 回看部署历史并按 `limit` 返回。
+- `control-plane-java` Task 部署审计快照已落地：deployment 记录新增 `taskSnapshot`，固化 `taskStatus`、`verificationStatus`、`planPath`、`summaryPath`、`commitHash`。
+- `control-plane-java` Task 部署详情 API 已落地：`GET /tasks/:id/deployments/:deploymentId`，支持按 task 查询单条 deployment 详情。
+- `control-plane-java` Task AI 规划入口已落地：`POST /tasks/:id/ai-plan`，支持先返回 planning（不执行命令），并写入 `prompt/plan` 对话记录。
+- `control-plane-java` Task AI 执行入口已落地：`POST /tasks/:id/ai-run`，支持 pi-agent 规划（失败回退 rule-based）并返回 `planning + execution`。
+- `control-plane-java` 项目级 AI 对话入口已落地：`POST /projects/:id/ai-chat`，支持直接在项目上下文发送需求并自动创建/切换 task。
 - `control-plane-java` 已完成多模块拆分：`control-plane-common`、`control-plane-postgres-mybatis`、`control-plane-redis`、`control-plane-sandbox-core`、`control-plane-k8s`、`control-plane-app`，并完成 PostgreSQL + MyBatis-Plus 替换与 Docker/K8s 链路验证。
 - `control-plane-java` 已增加 MyBatis-Plus SQL 规范：复杂查询优先迁移到 `resources/mapper/*.xml`，并已将 Deployment / TaskConversation 代表性复杂查询迁移到 XML。
 - `control-plane-java` 已新增 HTTP 公共工具类 `HttpClientSupport`，并将 `AiPlanningSupport` 外部 AI 调用迁移为统一工具类调用。
@@ -191,18 +195,20 @@ cp .env.example .env
 - `apps/web` 用户前端工作台已启用 AI 生成计划入口：支持先生成 planning 并回填 command，再按需选择“运行任务”或“AI 执行”。
 - `apps/web` 用户前端工作台已启用计划确认后执行：`AI 生成计划` 后进入“待确认”状态，支持编辑命令并点击“确认并执行计划”再触发执行。
 - `apps/web` 用户前端工作台已启用任务中心迭代：支持创建后续 task、切换当前 task，并按选中 task 执行 AI/命令链路。
-- `control-plane` 已启用 Task 对话时间线 API：`GET /tasks/:id/conversations`，可回看 prompt/plan/command/result。
+- `control-plane-java` 已启用 Task 对话时间线 API：`GET /tasks/:id/conversations`，可回看 prompt/plan/command/result。
 - `apps/web` 用户前端工作台已启用 AI 对话面板：按 task 展示 prompt/plan/command/result 时间线。
 - `apps/web` 已完成项目对话式工作台结构重构：项目侧边栏承载项目/后台任务流水，主区域拆分为项目对话、工作区文件和运行面板，运行面板使用 shadcn Tabs 展示预览/部署/输出/日志。
+- `apps/web` 项目对话面板已启用项目级 `发送` 入口：无需先手动创建 task，可直接触发 AI 对话并回写任务流水、文件、日志和对话。
 - `apps/web` 已完成 React + shadcn 结构优化：统一组件体系和主题样式入口。
 - `apps/web` 已完成参考 `skill-hub-admin` 的文件拆分规范对齐：`App` 入口壳 + `pages/hooks/lib/types/components` 分层，并新增 `apps/web/README.md` 约束开发规范。
-- 已完成前后端模块拆分：control-plane 路由/执行编排拆分为多模块，web 工作台拆分为 panel 组件与常量/格式化模块。
+- 已完成前后端模块拆分：Java control-plane 拆分为 Maven 多模块，web 工作台拆分为 panel 组件与常量/格式化模块。
 - 已补充 K8s 资源模板与 demo 脚本
 - 已完成 Coze Code 首页观察，并已推进到 task 级 sandbox 命令执行编排。
+- 历史 `apps/control-plane`（TypeScript）已移除，后端主链路统一为 Java `apps/control-plane-java`。
 
 仍待完成内容见 `docs/handover/2026-04-28-coze-mvp-active-context.md`。
 
-最新验证状态（2026-04-28）：
+最新验证状态（2026-04-29）：
 
 - 已通过本地端到端 demo（create -> write -> exec -> logs -> delete）。
 - 控制面已改为通过 kube-apiserver proxy 调用 runtime-agent，避免本地 k8s 对 Pod/NodePort 直连限制带来的阻塞。
@@ -216,6 +222,8 @@ cp .env.example .env
 - 已通过 task-deployment-detail Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments/:deploymentId` 返回目标记录详情，且 `taskSnapshot.commitHash` 与第二次 deploy 回写值一致。
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。
 - 已通过 task-conversation-timeline Docker/K8s smoke：`POST /tasks/:id/ai-run` 后，`GET /tasks/:id/conversations` 返回 `prompt/plan/command/result` 四段消息并完成 sandbox 清理。
-- 已通过 task-ai-plan-entry 本机验证：`POST /tasks/:id/ai-plan` 对应的 TS/Java/Web 测试与构建通过（`control-plane test/build`、`web test/build`、`mvn test/package`）。
+- 已通过 task-ai-plan-entry 本机验证：`POST /tasks/:id/ai-plan` 对应的 Java/Web 测试与构建通过（`web test/build`、`mvn test/package`）。
 - 已通过 pi-agent 本机验证：`pnpm --filter @vibe-work/pi-agent test/build`、Java `mvn test` 已通过，`PiAgentPlanningClient` 成功/失败回退测试通过。
 - 已通过 task-plan-confirm-run 本机验证：`web test/build` 通过，新增用例覆盖“先计划、后确认执行”链路。
+- 已通过 project-ai-chat-entry 本机验证：`web App.test.tsx` 用例通过，覆盖项目级 `发送 -> /projects/:id/ai-chat -> 自动切换 task` 链路。
+- 已通过 Java-only control-plane 验证：`pnpm run test:control-plane-java` 与 `pnpm run build:control-plane-java` 通过，确认 TS control-plane 删除后主链路可用。

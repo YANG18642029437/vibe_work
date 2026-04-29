@@ -1,0 +1,155 @@
+package com.vibework.controlplane.controller;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vibework.controlplane.biz.TaskExecutionBiz;
+import com.vibework.controlplane.config.VibeWorkProperties;
+import com.vibework.controlplane.domain.entity.ProjectEntity;
+import com.vibework.controlplane.domain.entity.TaskEntity;
+import com.vibework.controlplane.dto.ProjectAiChatRequest;
+import com.vibework.controlplane.service.DeploymentService;
+import com.vibework.controlplane.service.ProjectTaskService;
+import com.vibework.controlplane.service.SandboxService;
+import com.vibework.controlplane.service.TaskConversationService;
+import com.vibework.controlplane.support.AiPlanningSupport;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class ProjectTaskControllerTest {
+
+    @Test
+    void projectAiChatRunCreatesTaskAndExecutesPlanningCommand() {
+        ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
+        TaskExecutionBiz taskExecutionBiz = mock(TaskExecutionBiz.class);
+        TaskConversationService taskConversationService = mock(TaskConversationService.class);
+        AiPlanningSupport aiPlanningSupport = mock(AiPlanningSupport.class);
+        ProjectTaskController controller = newController(projectTaskService, taskExecutionBiz, taskConversationService, aiPlanningSupport);
+
+        ProjectEntity project = project();
+        TaskEntity pendingTask = task("pending", null);
+        TaskEntity succeededTask = task("succeeded", "sandbox_project_chat");
+        AiPlanningSupport.AiPlanning planning = planning();
+        when(projectTaskService.getProject("project_1")).thenReturn(project);
+        when(projectTaskService.createTask(eq("project_1"), contains("生成一个 html 首页"), eq("生成一个 html 首页"))).thenReturn(pendingTask);
+        when(aiPlanningSupport.build(pendingTask, "生成一个 html 首页")).thenReturn(planning);
+        when(taskExecutionBiz.executeTaskCommand("task_chat", planning.command(), 1000, null, null, null, "assistant"))
+            .thenReturn(new TaskExecutionBiz.CommandExecutionResult(
+                succeededTask,
+                "sandbox_project_chat",
+                true,
+                planning.command(),
+                new TaskExecutionBiz.RuntimeExecResult(0, "ok", "", 4L, false)
+            ));
+        when(projectTaskService.listTasksByProject("project_1")).thenReturn(List.of(succeededTask));
+
+        Map<String, Object> response = controller.projectAiChat(
+            "project_1",
+            new ProjectAiChatRequest("生成一个 html 首页", null, null, null, null, null)
+        );
+
+        assertEquals("run", response.get("mode"));
+        assertNotNull(response.get("project"));
+        assertNotNull(response.get("planning"));
+        assertNotNull(response.get("sandbox"));
+        assertNotNull(response.get("execution"));
+        assertEquals(1, ((List<?>) response.get("tasks")).size());
+        verify(taskConversationService).append("task_chat", "user", "prompt", "生成一个 html 首页");
+        verify(taskConversationService).append(eq("task_chat"), eq("assistant"), eq("plan"), contains("html_scaffold"));
+    }
+
+    @Test
+    void projectAiChatPlanDoesNotExecuteCommand() {
+        ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
+        TaskExecutionBiz taskExecutionBiz = mock(TaskExecutionBiz.class);
+        TaskConversationService taskConversationService = mock(TaskConversationService.class);
+        AiPlanningSupport aiPlanningSupport = mock(AiPlanningSupport.class);
+        ProjectTaskController controller = newController(projectTaskService, taskExecutionBiz, taskConversationService, aiPlanningSupport);
+
+        ProjectEntity project = project();
+        TaskEntity pendingTask = task("pending", null);
+        AiPlanningSupport.AiPlanning planning = planning();
+        when(projectTaskService.getProject("project_1")).thenReturn(project);
+        when(projectTaskService.createTask(eq("project_1"), contains("生成一个 html 首页"), eq("生成一个 html 首页"))).thenReturn(pendingTask);
+        when(aiPlanningSupport.build(pendingTask, "生成一个 html 首页")).thenReturn(planning);
+        when(projectTaskService.listTasksByProject("project_1")).thenReturn(List.of(pendingTask));
+
+        Map<String, Object> response = controller.projectAiChat(
+            "project_1",
+            new ProjectAiChatRequest("生成一个 html 首页", "plan", null, null, null, null)
+        );
+
+        assertEquals("plan", response.get("mode"));
+        assertFalse(response.containsKey("execution"));
+        assertFalse(response.containsKey("sandbox"));
+        assertEquals(1, ((List<?>) response.get("tasks")).size());
+        verify(taskExecutionBiz, never()).executeTaskCommand(eq("task_chat"), eq(planning.command()), eq(1000), eq(null), eq(null), eq(null), eq("assistant"));
+    }
+
+    private ProjectTaskController newController(
+        ProjectTaskService projectTaskService,
+        TaskExecutionBiz taskExecutionBiz,
+        TaskConversationService taskConversationService,
+        AiPlanningSupport aiPlanningSupport
+    ) {
+        VibeWorkProperties properties = new VibeWorkProperties();
+        properties.setDefaultExecTimeoutMs(1000);
+        return new ProjectTaskController(
+            properties,
+            projectTaskService,
+            taskExecutionBiz,
+            mock(SandboxService.class),
+            mock(DeploymentService.class),
+            taskConversationService,
+            aiPlanningSupport,
+            new ObjectMapper()
+        );
+    }
+
+    private ProjectEntity project() {
+        Instant now = Instant.parse("2026-04-29T00:00:00Z");
+        return ProjectEntity.builder()
+            .projectId("project_1")
+            .name("项目对话实验")
+            .type("web_app")
+            .prompt("生成销售助手网站")
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+    }
+
+    private TaskEntity task(String status, String sandboxId) {
+        Instant now = Instant.parse("2026-04-29T00:00:01Z");
+        return TaskEntity.builder()
+            .taskId("task_chat")
+            .projectId("project_1")
+            .title("AI 对话：生成一个 html 首页")
+            .status(status)
+            .prompt("生成一个 html 首页")
+            .sandboxId(sandboxId)
+            .verificationStatus("succeeded".equals(status) ? "passed" : "not_run")
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+    }
+
+    private AiPlanningSupport.AiPlanning planning() {
+        return new AiPlanningSupport.AiPlanning(
+            "rule-based",
+            "生成一个 html 首页",
+            "html_scaffold",
+            List.of("分析自然语言目标", "生成 index.html"),
+            "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html"
+        );
+    }
+}

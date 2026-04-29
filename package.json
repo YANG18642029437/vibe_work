@@ -5,9 +5,8 @@
   "description": "Coze 风格云端 AI Agent + K8s Sandbox MVP",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "dev:control-plane": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane dev",
-    "build:control-plane": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane build",
-    "start:control-plane": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane start",
+    "test:control-plane-java": "bash ./scripts/with-env.sh bash -lc 'cd apps/control-plane-java && mvn -pl control-plane-app -am test'",
+    "build:control-plane-java": "bash ./scripts/with-env.sh bash -lc 'cd apps/control-plane-java && mvn -pl control-plane-app -am -DskipTests package'",
     "start:control-plane-java": "bash ./scripts/start-control-plane-java.sh",
     "dev:pi-agent": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent dev",
     "build:pi-agent": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent build",

@@ -83,6 +83,9 @@ export const WorkbenchPage = () => {
           onRunTask={() => {
             void workbench.runSelectedTask();
           }}
+          onSendProjectMessage={() => {
+            void workbench.sendProjectMessageWithAi();
+          }}
           onConfirmPlannedTaskExecution={() => {
             void workbench.confirmPlannedTaskExecution();
           }}
