@@ -4,6 +4,52 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（pi-agent coding-agent bootstrap 重构）
+
+1. 已参考 `https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent` 抽取 headless 小闭环边界：
+   - `AgentSession` 对应本项目 `CodingAgentHost`。
+   - `SessionManager` 对应本项目 `sessions/session-manager.ts`。
+   - `ResourceLoader` 对应本项目 `core/resource-loader.ts`。
+   - `ToolRegistry` 对应本项目 `core/tool-registry.ts`。
+   - `EventBus` 对应本项目 `core/event-bus.ts`。
+2. `apps/pi-agent` 已新增 coding-agent 风格内部模块：
+   - `apps/pi-agent/src/core/coding-agent-host.ts`
+   - `apps/pi-agent/src/core/event-bus.ts`
+   - `apps/pi-agent/src/core/resource-loader.ts`
+   - `apps/pi-agent/src/core/tool-registry.ts`
+   - `apps/pi-agent/src/sessions/session-manager.ts`
+3. `PlanningService` 已改为委托 `CodingAgentHost`：
+   - begin planning 时解析 session、加载 `pi-resources/SYSTEM.md`、准备工具集合并收集 runtime events。
+   - complete planning 时写入 pi-style session JSONL。
+4. `/v1/planning/build` 保持原响应字段兼容，并新增 `runtime` metadata：
+   - `sessionId`
+   - `sessionKey`
+   - `resources`
+   - `tools`
+   - `events`
+5. session JSONL 已从旧单行 planning record 升级为 pi-style：
+   - 首行 `type=session/version=3/id/key/timestamp/cwd`
+   - 后续 `message` 与 `custom/planning_result` entries，带 `id/parentId/timestamp`
+6. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent build`
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-coding-agent-bootstrap-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-coding-agent-bootstrap.md`
+- 总结：`docs/summaries/2026-04-29-pi-agent-coding-agent-bootstrap-summary.md`
+
+提交记录：
+
+- commit：本阶段提交见当前分支最新提交记录
+- 分支：`codex/coze-mvp-foundation`
+
 ## 2026-04-29 最新进展（pi-agent session/transcript 启动闭环）
 
 1. `apps/pi-agent` 已新增最小 session/transcript 机制：

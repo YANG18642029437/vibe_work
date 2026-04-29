@@ -42,3 +42,4 @@
 - `2026-04-29-task-file-read-event-sync.md`：Task 文件读取事件同步执行计划。
 - `2026-04-29-pi-agent-code-reference-integration.md`：pi-agent 结构化 code_reference 集成执行计划。
 - `2026-04-29-pi-agent-session-transcript-bootstrap.md`：pi-agent session/transcript 启动闭环执行计划。
+- `2026-04-29-pi-agent-coding-agent-bootstrap.md`：pi-agent coding-agent bootstrap 重构执行计划。

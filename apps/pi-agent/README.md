@@ -9,6 +9,23 @@
 
 `/v1/planning/build` 的响应会包含结构化 `codeReferences`（如 `index.html`、`src/main.ts`），供 Java control-plane 写入 `code_reference` 对话事件。
 
+响应还会包含 `runtime` 元数据，用于保留 coding-agent 风格的内部装配证据：
+
+- `runtime.sessionId` / `runtime.sessionKey`
+- `runtime.resources`
+- `runtime.tools`
+- `runtime.events`
+
+## coding-agent bootstrap
+
+`apps/pi-agent` 参考 `pi-mono/packages/coding-agent` 的边界进行小闭环拆分：
+
+- `src/core/coding-agent-host.ts`：headless Agent Host，编排 session、resource、tool 和 event。
+- `src/core/resource-loader.ts`：加载 `pi-resources/SYSTEM.md`，后续扩展 prompts/skills/extensions。
+- `src/core/tool-registry.ts`：暴露 coding-agent 风格工具集合 metadata（`read/grep/find/ls/bash/write`）。
+- `src/core/event-bus.ts`：收集 runtime events。
+- `src/sessions/session-manager.ts`：写入 pi-style JSONL session header 与 entry tree。
+
 ## 本地运行
 
 ```bash
@@ -28,12 +45,16 @@ bash ../../scripts/with-env.sh pnpm --filter @vibe-work/pi-agent dev
 - `PI_AGENT_API_BASE_URL`
 - `PI_AGENT_API_KEY`
 - `PI_AGENT_TIMEOUT_MS`
+- `PI_AGENT_DIR`
+- `PI_AGENT_RESOURCE_DIR`
+- `PI_AGENT_TRANSCRIPT_DIR`
 
 `PI_AGENT_API_KEY` 只允许进入本地 `.env` 或运行环境变量，不提交到 Git。
 
 ## Session Transcript
 
 - `POST /v1/planning/build` 支持可选 `sessionKey`。
-- 每次 planning 会按 `sessionKey` 追加到 JSONL transcript：
+- 每次 planning 会按 `sessionKey` 追加到 pi-style JSONL session transcript：
   - 默认目录：`.pi-bot/sessions/transcripts`
   - 可配置：`PI_AGENT_TRANSCRIPT_DIR`
+  - 首行是 `type=session` header，后续写入 `message` 与 `custom/planning_result` entries。

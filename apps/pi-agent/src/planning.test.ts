@@ -123,11 +123,57 @@ test("POST /v1/planning/build writes transcript by session key", async () => {
     assert.equal(body.sessionKey, sessionKey);
     const transcriptPath = path.join(transcriptDir, `${sessionKey}.jsonl`);
     const transcriptContent = await readFile(transcriptPath, "utf8");
-    const firstLine = transcriptContent.split("\n").filter(Boolean)[0];
-    const record = JSON.parse(firstLine);
-    assert.equal(record.sessionKey, sessionKey);
-    assert.equal(record.strategy, "html_scaffold");
-    assert.match(record.command, /index\.html/);
+    const lines = transcriptContent.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    assert.equal(lines[0].type, "session");
+    assert.equal(lines[0].key, sessionKey);
+    assert.equal(lines[2].customType, "planning_result");
+    assert.equal(lines[2].data.strategy, "html_scaffold");
+    assert.match(lines[2].data.command, /index\.html/);
+  } finally {
+    await server.close();
+    await rm(transcriptDir, { recursive: true, force: true });
+  }
+});
+
+test("POST /v1/planning/build exposes coding-agent runtime metadata and pi-style session entries", async () => {
+  const transcriptDir = await mkdtemp(path.join(tmpdir(), "pi-agent-runtime-"));
+  const sessionKey = "project_project_1__task_task_1";
+  const server = buildServer(buildConfig({ PI_AGENT_MODE: "rule-based", PI_AGENT_TRANSCRIPT_DIR: transcriptDir }));
+  await server.ready();
+
+  try {
+    const response = await server.inject({
+      method: "POST",
+      url: "/v1/planning/build",
+      payload: {
+        projectId: "project_1",
+        taskId: "task_1",
+        sessionKey,
+        prompt: "生成一个 html 页面"
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.runtime.sessionKey, sessionKey);
+    assert.ok(typeof body.runtime.sessionId === "string" && body.runtime.sessionId.length > 0);
+    assert.deepEqual(body.runtime.tools, ["read", "grep", "find", "ls", "bash", "write"]);
+    assert.ok(body.runtime.resources.some((resource: { type: string; loaded: boolean }) => (
+      resource.type === "system_prompt" && resource.loaded
+    )));
+    assert.ok(body.runtime.events.some((event: { type: string }) => event.type === "session_start"));
+    assert.ok(body.runtime.events.some((event: { type: string }) => event.type === "planning_result"));
+
+    const transcriptPath = path.join(transcriptDir, `${sessionKey}.jsonl`);
+    const transcriptContent = await readFile(transcriptPath, "utf8");
+    const lines = transcriptContent.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    assert.equal(lines[0].type, "session");
+    assert.equal(lines[0].version, 3);
+    assert.equal(lines[1].type, "message");
+    assert.equal(lines[1].message.role, "user");
+    assert.equal(lines[2].type, "custom");
+    assert.equal(lines[2].customType, "planning_result");
+    assert.equal(lines[2].data.strategy, "html_scaffold");
   } finally {
     await server.close();
     await rm(transcriptDir, { recursive: true, force: true });

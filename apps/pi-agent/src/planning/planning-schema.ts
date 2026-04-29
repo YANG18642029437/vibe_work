@@ -5,6 +5,31 @@ export interface PlanningCodeReference {
   source: string;
 }
 
+export interface PlanningRuntimeResource {
+  type: "system_prompt";
+  path: string;
+  loaded: boolean;
+}
+
+export interface PlanningRuntimeEvent {
+  type: "session_start" | "resource_loaded" | "tool_registry_ready" | "planning_result";
+  sessionId?: string;
+  sessionKey?: string;
+  name?: string;
+  path?: string;
+  loaded?: boolean;
+  tools?: string[];
+  strategy?: string;
+}
+
+export interface PlanningRuntimeMetadata {
+  sessionId: string;
+  sessionKey: string;
+  events: PlanningRuntimeEvent[];
+  resources: PlanningRuntimeResource[];
+  tools: string[];
+}
+
 export interface PlanningBuildRequest {
   projectId?: string;
   taskId?: string;
@@ -24,6 +49,7 @@ export interface PlanningBuildResponse {
   provider?: string;
   model?: string;
   latencyMs: number;
+  runtime?: PlanningRuntimeMetadata;
 }
 
 export class PiAgentError extends Error {
@@ -71,7 +97,7 @@ export const parsePlanningBuildRequest = (input: unknown): PlanningBuildRequest 
 };
 
 export const ensurePlanningResponse = (
-  candidate: Omit<PlanningBuildResponse, "prompt" | "latencyMs" | "sessionKey" | "codeReferences"> & { codeReferences?: PlanningCodeReference[] },
+  candidate: Omit<PlanningBuildResponse, "prompt" | "latencyMs" | "sessionKey" | "codeReferences" | "runtime"> & { codeReferences?: PlanningCodeReference[] },
   sessionKey: string,
   prompt: string,
   latencyMs: number

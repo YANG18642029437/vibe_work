@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 export type PiAgentRunMode = "llm" | "rule-based" | "mock";
 
 export interface PiAgentConfig {
@@ -9,6 +11,8 @@ export interface PiAgentConfig {
   baseUrl: string;
   apiKey?: string;
   timeoutMs: number;
+  agentDir: string;
+  resourceDir: string;
   transcriptDir: string;
 }
 
@@ -29,14 +33,21 @@ const parseMode = (value: string | undefined): PiAgentRunMode => {
 
 const trimTrailingSlash = (value: string): string => (value.endsWith("/") ? value.slice(0, -1) : value);
 
-export const buildConfig = (env: Record<string, string | undefined> = process.env): PiAgentConfig => ({
-  host: env.PI_AGENT_HOST ?? "0.0.0.0",
-  port: parseInteger(env.PI_AGENT_PORT, 8357),
-  mode: parseMode(env.PI_AGENT_MODE),
-  provider: env.PI_AGENT_PROVIDER ?? "openai-compatible",
-  model: env.PI_AGENT_MODEL ?? "codex",
-  baseUrl: trimTrailingSlash(env.PI_AGENT_API_BASE_URL ?? env.PI_AGENT_PROVIDER_BASE_URL ?? "http://127.0.0.1:8317/v1"),
-  apiKey: env.PI_AGENT_API_KEY,
-  timeoutMs: parseInteger(env.PI_AGENT_TIMEOUT_MS, 15_000),
-  transcriptDir: env.PI_AGENT_TRANSCRIPT_DIR?.trim() || ".pi-bot/sessions/transcripts"
-});
+const defaultResourceDir = fileURLToPath(new URL("../pi-resources", import.meta.url));
+
+export const buildConfig = (env: Record<string, string | undefined> = process.env): PiAgentConfig => {
+  const agentDir = env.PI_AGENT_DIR?.trim() || ".pi-bot";
+  return {
+    host: env.PI_AGENT_HOST ?? "0.0.0.0",
+    port: parseInteger(env.PI_AGENT_PORT, 8357),
+    mode: parseMode(env.PI_AGENT_MODE),
+    provider: env.PI_AGENT_PROVIDER ?? "openai-compatible",
+    model: env.PI_AGENT_MODEL ?? "codex",
+    baseUrl: trimTrailingSlash(env.PI_AGENT_API_BASE_URL ?? env.PI_AGENT_PROVIDER_BASE_URL ?? "http://127.0.0.1:8317/v1"),
+    apiKey: env.PI_AGENT_API_KEY,
+    timeoutMs: parseInteger(env.PI_AGENT_TIMEOUT_MS, 15_000),
+    agentDir,
+    resourceDir: env.PI_AGENT_RESOURCE_DIR?.trim() || defaultResourceDir,
+    transcriptDir: env.PI_AGENT_TRANSCRIPT_DIR?.trim() || `${agentDir}/sessions/transcripts`
+  };
+};

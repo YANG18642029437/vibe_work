@@ -1,6 +1,6 @@
 import type { PlanningBuildResponse } from "./planning-schema.js";
 
-type SessionlessPlanning = Omit<PlanningBuildResponse, "sessionKey">;
+type SessionlessPlanning = Omit<PlanningBuildResponse, "sessionKey" | "runtime">;
 
 const HTML_PROMPT_KEYWORDS = ["html", "网页", "页面", "preview", "landing"];
 const TS_PROMPT_KEYWORDS = ["typescript", "ts", "node", "脚本"];
