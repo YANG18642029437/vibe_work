@@ -30,6 +30,7 @@ interface ProjectWorkbenchPanelProps {
   aiPrompt: string;
   command: string;
   aiPlanning: AiRunResult["planning"] | null;
+  planPending: boolean;
   conversationMessages: TaskConversationMessage[];
   execution: RunCommandResult | null;
   logsText: string;
@@ -56,6 +57,7 @@ interface ProjectWorkbenchPanelProps {
   onAiPromptChange: (value: string) => void;
   onCommandChange: (value: string) => void;
   onRunTask: () => void;
+  onConfirmPlannedTaskExecution: () => void;
   onPlanTaskWithAi: () => void;
   onRunTaskWithAi: () => void;
   onSelectDeployment: (taskId: string, deploymentId: string) => void;
@@ -72,6 +74,7 @@ export const ProjectWorkbenchPanel = ({
   aiPrompt,
   command,
   aiPlanning,
+  planPending,
   conversationMessages,
   execution,
   logsText,
@@ -98,6 +101,7 @@ export const ProjectWorkbenchPanel = ({
   onAiPromptChange,
   onCommandChange,
   onRunTask,
+  onConfirmPlannedTaskExecution,
   onPlanTaskWithAi,
   onRunTaskWithAi,
   onSelectDeployment,
@@ -188,6 +192,10 @@ export const ProjectWorkbenchPanel = ({
               <Play data-icon="inline-start" />
               运行任务
             </Button>
+            <Button type="button" disabled={!selectedTask || !planPending || busy} onClick={onConfirmPlannedTaskExecution}>
+              <Play data-icon="inline-start" />
+              确认并执行计划
+            </Button>
             <Button type="button" variant="outline" disabled={!selectedTask || busy} onClick={onPlanTaskWithAi}>
               <Terminal data-icon="inline-start" />
               AI 生成计划
@@ -198,6 +206,10 @@ export const ProjectWorkbenchPanel = ({
             </Button>
           </div>
           <Separator />
+          <div className="flex items-center justify-between rounded-lg border border-border bg-muted px-3 py-2 text-xs">
+            <span>{planPending ? "计划待确认：可编辑命令后执行" : "暂无待确认计划"}</span>
+            <Badge variant={planPending ? "secondary" : "outline"}>{planPending ? "待确认" : "空闲"}</Badge>
+          </div>
           {aiPlanning ? (
             <div className="flex flex-col gap-2 text-sm">
               <p>strategy: {aiPlanning.strategy}</p>

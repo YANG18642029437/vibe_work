@@ -4,6 +4,28 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Task 计划确认后执行模式）
+
+1. `apps/web` 已新增“计划待确认”状态机：
+   - `AI 生成计划` 成功后标记当前 task 为待确认。
+   - 切换任务/项目、AI 执行、手动执行成功后清理待确认状态。
+2. `ProjectWorkbenchPanel` 已新增确认入口：
+   - 新按钮：`确认并执行计划`（仅待确认状态可点击）。
+   - 新状态提示：`计划待确认：可编辑命令后执行` / `暂无待确认计划`。
+3. 已补齐前端测试：
+   - 覆盖 `AI 生成计划` 不会直接执行；
+   - 覆盖点击 `确认并执行计划` 后才调用 `/run-command`；
+   - 覆盖执行后待确认状态清理。
+4. 本机验证已通过：
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-task-plan-confirm-run-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-task-plan-confirm-run.md`
+- 总结：`docs/summaries/2026-04-29-task-plan-confirm-run-summary.md`
+
 ## 2026-04-29 最新进展（pi-agent 独立 AI planning 服务）
 
 1. 已新增 `apps/pi-agent` headless planning 服务：

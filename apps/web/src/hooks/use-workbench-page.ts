@@ -45,6 +45,7 @@ export const useWorkbenchPage = () => {
   const [command, setCommand] = useState("printf hello-from-vibe-work");
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiPlanning, setAiPlanning] = useState<AiRunResult["planning"] | null>(null);
+  const [planPendingTaskId, setPlanPendingTaskId] = useState<string | null>(null);
   const [execution, setExecution] = useState<RunCommandResult | null>(null);
   const [taskLogs, setTaskLogs] = useState<TaskLogsResult | null>(null);
   const [conversationMessages, setConversationMessages] = useState<TaskConversationMessage[]>([]);
@@ -65,6 +66,7 @@ export const useWorkbenchPage = () => {
   const [busy, setBusy] = useState(false);
 
   const selectedTask = selectedTaskId ? tasks.find((task) => task.taskId === selectedTaskId) ?? tasks[0] ?? null : tasks[0] ?? null;
+  const planPending = Boolean(selectedTask?.taskId && planPendingTaskId === selectedTask.taskId);
   const canCreate = projectName.trim().length > 0 && prompt.trim().length > 0 && !busy;
   const canCreateTask = Boolean(selectedProject) && newTaskTitle.trim().length > 0 && newTaskPrompt.trim().length > 0 && !taskCreateBusy && !busy;
   const logsText = useMemo(() => formatLogs(taskLogs?.logs), [taskLogs]);
@@ -253,6 +255,7 @@ export const useWorkbenchPage = () => {
     if (!selectedTask) {
       setAiPrompt("");
       setAiPlanning(null);
+      setPlanPendingTaskId(null);
       setConversationMessages([]);
       return;
     }
@@ -268,6 +271,7 @@ export const useWorkbenchPage = () => {
     setExecution(null);
     setTaskLogs(null);
     setAiPlanning(null);
+    setPlanPendingTaskId(null);
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
@@ -294,6 +298,7 @@ export const useWorkbenchPage = () => {
     setExecution(null);
     setTaskLogs(null);
     setAiPlanning(null);
+    setPlanPendingTaskId(null);
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
@@ -338,6 +343,7 @@ export const useWorkbenchPage = () => {
       setExecution(null);
       setTaskLogs(null);
       setAiPlanning(null);
+      setPlanPendingTaskId(null);
       resetConversations();
       setAiPrompt(nextTask.prompt);
       resetWorkspaceFiles();
@@ -357,6 +363,7 @@ export const useWorkbenchPage = () => {
     setExecution(null);
     setTaskLogs(null);
     setAiPlanning(null);
+    setPlanPendingTaskId(null);
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
@@ -384,6 +391,7 @@ export const useWorkbenchPage = () => {
         setTaskLogs(await readTaskLogs(result.task.taskId));
         await refreshWorkspaceFiles(result.task.taskId);
       }
+      setPlanPendingTaskId(null);
       await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
       setError((runError as Error).message);
@@ -399,6 +407,7 @@ export const useWorkbenchPage = () => {
     setBusy(true);
     setError(null);
     setTaskLogs(null);
+    setPlanPendingTaskId(null);
     resetWorkspaceFiles();
     resetPreview();
     resetDeployment();
@@ -415,6 +424,7 @@ export const useWorkbenchPage = () => {
         setTaskLogs(await readTaskLogs(result.task.taskId));
         await refreshWorkspaceFiles(result.task.taskId);
       }
+      setPlanPendingTaskId(null);
       await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
       setError((runError as Error).message);
@@ -440,6 +450,7 @@ export const useWorkbenchPage = () => {
       const result = await runTaskWithAiPlan(selectedTask.taskId, promptInput.length > 0 ? promptInput : undefined);
       setAiPlanning(result.planning);
       setCommand(result.planning.command);
+      setPlanPendingTaskId(result.task.taskId);
       setTasks((current) => current.map((task) => (task.taskId === result.task.taskId ? result.task : task)));
       await refreshTaskConversations(result.task.taskId);
     } catch (runError) {
@@ -458,6 +469,13 @@ export const useWorkbenchPage = () => {
       });
   };
 
+  const confirmPlannedTaskExecution = async () => {
+    if (!selectedTask || !planPending) {
+      return;
+    }
+    await runSelectedTask();
+  };
+
   return {
     projects,
     selectedProject,
@@ -472,6 +490,7 @@ export const useWorkbenchPage = () => {
     command,
     aiPrompt,
     aiPlanning,
+    planPending,
     execution,
     conversationMessages,
     logsText,
@@ -503,6 +522,7 @@ export const useWorkbenchPage = () => {
     createFollowupTask,
     selectTask,
     runSelectedTask,
+    confirmPlannedTaskExecution,
     planSelectedTaskWithAi,
     runSelectedTaskWithAi,
     openTaskPreview,

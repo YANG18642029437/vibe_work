@@ -33,3 +33,4 @@
 - `2026-04-29-java-http-client-common-summary.md`：Java HTTP 调用公共工具类抽离完成总结。
 - `2026-04-29-task-ai-plan-entry-summary.md`：Task AI 先规划后执行入口完成总结。
 - `2026-04-29-pi-agent-integration-summary.md`：`pi-agent` 独立 AI planning 服务接入完成总结。
+- `2026-04-29-task-plan-confirm-run-summary.md`：Task 计划确认后执行模式完成总结。

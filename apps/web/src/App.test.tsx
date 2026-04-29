@@ -259,6 +259,24 @@ describe("web workbench", () => {
         command: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html"
       }
     };
+    const runCommandResult = {
+      task: {
+        ...task,
+        status: "succeeded" as const
+      },
+      sandbox: {
+        sandboxId: "sandbox_plan_confirm",
+        created: false
+      },
+      execution: {
+        command: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html",
+        exitCode: 0,
+        stdout: "planned run ok",
+        stderr: "",
+        durationMs: 6,
+        truncated: false
+      }
+    };
 
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/projects" && init?.method === undefined) {
@@ -296,6 +314,9 @@ describe("web workbench", () => {
       if (url === "/api/tasks/task_initial/ai-plan" && init?.method === "POST") {
         return new Response(JSON.stringify(planResult), { status: 200, headers: { "content-type": "application/json" } });
       }
+      if (url === "/api/tasks/task_initial/run-command" && init?.method === "POST") {
+        return new Response(JSON.stringify(runCommandResult), { status: 200, headers: { "content-type": "application/json" } });
+      }
       return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
     });
 
@@ -314,7 +335,18 @@ describe("web workbench", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_initial/ai-plan", expect.anything());
       expect(screen.getByText(/strategy: html_scaffold/)).toBeTruthy();
+      expect(screen.getByText("计划待确认：可编辑命令后执行")).toBeTruthy();
       expect(screen.getAllByText(/index\.html/).length).toBeGreaterThan(0);
+    });
+
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/tasks/task_initial/run-command", expect.anything());
+
+    await userEvent.click(screen.getByRole("button", { name: "确认并执行计划" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_initial/run-command", expect.anything());
+      expect(screen.getByText("暂无待确认计划")).toBeTruthy();
+      expect(screen.getByText("planned run ok")).toBeTruthy();
     });
   });
 

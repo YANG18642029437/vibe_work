@@ -41,6 +41,7 @@ export const WorkbenchPage = () => {
           aiPrompt={workbench.aiPrompt}
           command={workbench.command}
           aiPlanning={workbench.aiPlanning}
+          planPending={workbench.planPending}
           conversationMessages={workbench.conversationMessages}
           execution={workbench.execution}
           logsText={workbench.logsText}
@@ -74,6 +75,9 @@ export const WorkbenchPage = () => {
           onCommandChange={workbench.setCommand}
           onRunTask={() => {
             void workbench.runSelectedTask();
+          }}
+          onConfirmPlannedTaskExecution={() => {
+            void workbench.confirmPlannedTaskExecution();
           }}
           onPlanTaskWithAi={() => {
             void workbench.planSelectedTaskWithAi();

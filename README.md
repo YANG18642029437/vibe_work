@@ -58,6 +58,7 @@
 - `docs/superpowers/specs/2026-04-29-java-http-client-common-design.md`：Java HTTP 调用公共工具类抽离设计文档。
 - `docs/superpowers/specs/2026-04-29-task-ai-plan-entry-design.md`：Task AI 先规划后执行入口设计文档。
 - `docs/superpowers/specs/2026-04-29-pi-agent-integration-design.md`：`pi-agent` 独立 Agent 服务接入设计文档。
+- `docs/superpowers/specs/2026-04-29-task-plan-confirm-run-design.md`：Task 计划确认后执行模式设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -88,6 +89,7 @@
 - `docs/superpowers/plans/2026-04-29-java-http-client-common.md`：Java HTTP 调用公共工具类抽离执行计划。
 - `docs/superpowers/plans/2026-04-29-task-ai-plan-entry.md`：Task AI 先规划后执行入口执行计划。
 - `docs/superpowers/plans/2026-04-29-pi-agent-integration.md`：`pi-agent` 独立 Agent 服务接入执行计划。
+- `docs/superpowers/plans/2026-04-29-task-plan-confirm-run.md`：Task 计划确认后执行模式执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -116,6 +118,7 @@
 - `docs/summaries/2026-04-29-java-http-client-common-summary.md`：Java HTTP 调用公共工具类抽离完成总结。
 - `docs/summaries/2026-04-29-task-ai-plan-entry-summary.md`：Task AI 先规划后执行入口完成总结。
 - `docs/summaries/2026-04-29-pi-agent-integration-summary.md`：`pi-agent` 独立 Agent 服务接入完成总结。
+- `docs/summaries/2026-04-29-task-plan-confirm-run-summary.md`：Task 计划确认后执行模式完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -182,6 +185,7 @@ cp .env.example .env
 - `apps/web` 用户前端工作台已启用部署详情切换：可点击部署历史记录并拉取目标 deployment 详情（message/logs/snapshot）。
 - `apps/web` 用户前端工作台已启用 AI 执行入口：支持自然语言触发 task 执行并展示 planning strategy/command。
 - `apps/web` 用户前端工作台已启用 AI 生成计划入口：支持先生成 planning 并回填 command，再按需选择“运行任务”或“AI 执行”。
+- `apps/web` 用户前端工作台已启用计划确认后执行：`AI 生成计划` 后进入“待确认”状态，支持编辑命令并点击“确认并执行计划”再触发执行。
 - `apps/web` 用户前端工作台已启用任务中心迭代：支持创建后续 task、切换当前 task，并按选中 task 执行 AI/命令链路。
 - `control-plane` 已启用 Task 对话时间线 API：`GET /tasks/:id/conversations`，可回看 prompt/plan/command/result。
 - `apps/web` 用户前端工作台已启用 AI 对话面板：按 task 展示 prompt/plan/command/result 时间线。
@@ -209,3 +213,4 @@ cp .env.example .env
 - 已通过 task-conversation-timeline Docker/K8s smoke：`POST /tasks/:id/ai-run` 后，`GET /tasks/:id/conversations` 返回 `prompt/plan/command/result` 四段消息并完成 sandbox 清理。
 - 已通过 task-ai-plan-entry 本机验证：`POST /tasks/:id/ai-plan` 对应的 TS/Java/Web 测试与构建通过（`control-plane test/build`、`web test/build`、`mvn test/package`）。
 - 已通过 pi-agent 本机验证：`pnpm --filter @vibe-work/pi-agent test/build`、Java `mvn test` 已通过，`PiAgentPlanningClient` 成功/失败回退测试通过。
+- 已通过 task-plan-confirm-run 本机验证：`web test/build` 通过，新增用例覆盖“先计划、后确认执行”链路。
