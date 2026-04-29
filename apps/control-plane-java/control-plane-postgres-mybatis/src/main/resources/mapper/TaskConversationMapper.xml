@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vibework.controlplane.mapper.TaskConversationMapper">
+
+    <sql id="taskConversationColumns">
+        id,
+        message_id,
+        task_id,
+        role,
+        kind,
+        content,
+        created_at
+    </sql>
+
+    <select id="selectRecentByTaskId"
+            resultType="com.vibework.controlplane.domain.entity.TaskConversationEntity">
+        SELECT
+        <include refid="taskConversationColumns"/>
+        FROM (
+            SELECT
+            <include refid="taskConversationColumns"/>
+            FROM vw_task_conversations
+            WHERE task_id = #{taskId}
+            ORDER BY created_at DESC
+            LIMIT #{limit}
+        ) recent_messages
+        ORDER BY created_at ASC
+    </select>
+</mapper>

@@ -4,6 +4,28 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（MyBatis-Plus SQL 规范）
+
+1. 已新增项目级规则：复杂 SQL 必须落在 `resources/mapper/*.xml`，禁止在 Java 代码中堆砌 SQL。
+2. 已完成代表性迁移：
+   - `DeploymentMapper.xml`：按 task 列表、最新 deployment、按 deploymentId 查询。
+   - `TaskConversationMapper.xml`：最近 N 条消息“先取最新再正序展示”子查询。
+3. 服务层已改为调用 XML Mapper：
+   - `DeploymentServiceImpl`
+   - `TaskConversationServiceImpl`
+4. 已补齐 MyBatis mapper XML 加载配置：
+   - `mybatis-plus.mapper-locations: classpath*:/mapper/**/*.xml`
+5. 本机验证已通过：
+   - `mvn -pl control-plane-app -am test`
+   - `mvn -pl control-plane-app -am -DskipTests package`
+   - `pnpm --filter @vibe-work/control-plane test`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-mybatis-plus-sql-convention-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-mybatis-plus-sql-convention.md`
+- 总结：`docs/summaries/2026-04-29-mybatis-plus-sql-convention-summary.md`
+
 ## 2026-04-29 最新进展（`.env` 配置集中管理）
 
 1. 新增根目录配置模板：

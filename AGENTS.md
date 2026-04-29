@@ -28,6 +28,7 @@
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
+- Java + MyBatis-Plus 约束：简单 CRUD 可使用 BaseMapper/Wrapper；复杂 SQL（多条件动态拼接、多表/子查询、窗口/聚合、`limit/order` 组合等）必须落在 `resources/mapper/*.xml`，禁止在 Java 代码中堆砌 SQL 语句。
 
 ## 输出规则
 

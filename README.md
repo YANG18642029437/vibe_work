@@ -53,6 +53,7 @@
 - `docs/superpowers/specs/2026-04-29-java-multi-module-architecture-design.md`：Java 多模块架构改造（PostgreSQL + MyBatis-Plus / Redis / Sandbox / K8s / Lombok）设计文档。
 - `docs/superpowers/specs/2026-04-29-java-ai-provider-integration-design.md`：Java AI Provider 接入与 sandbox 写权限修复设计文档（OpenAI Compatible）。
 - `docs/superpowers/specs/2026-04-29-env-centralization-design.md`：配置集中管理设计文档（`.env`）。
+- `docs/superpowers/specs/2026-04-29-mybatis-plus-sql-convention-design.md`：Java MyBatis-Plus SQL 规范设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -78,6 +79,7 @@
 - `docs/superpowers/plans/2026-04-29-java-multi-module-architecture.md`：Java 多模块架构改造执行计划。
 - `docs/superpowers/plans/2026-04-29-java-ai-provider-integration.md`：Java AI Provider 接入执行计划（OpenAI Compatible）。
 - `docs/superpowers/plans/2026-04-29-env-centralization.md`：配置集中管理执行计划（`.env`）。
+- `docs/superpowers/plans/2026-04-29-mybatis-plus-sql-convention.md`：Java MyBatis-Plus SQL 规范执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -101,6 +103,7 @@
 - `docs/summaries/2026-04-29-java-multi-module-architecture-summary.md`：Java 多模块架构改造完成总结。
 - `docs/summaries/2026-04-29-java-ai-provider-integration-summary.md`：Java AI Provider 接入与 sandbox 写权限修复总结。
 - `docs/summaries/2026-04-29-env-centralization-summary.md`：配置集中管理总结（`.env`）。
+- `docs/summaries/2026-04-29-mybatis-plus-sql-convention-summary.md`：Java MyBatis-Plus SQL 规范落地总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -148,6 +151,7 @@ cp .env.example .env
 - `control-plane` Task AI 执行入口已落地：`POST /tasks/:id/ai-run`，支持 OpenAI Compatible 远程规划（失败回退 rule-based）并返回 `planning + execution`。
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - `control-plane-java` 已完成多模块拆分：`control-plane-common`、`control-plane-postgres-mybatis`、`control-plane-redis`、`control-plane-sandbox-core`、`control-plane-k8s`、`control-plane-app`，并完成 PostgreSQL + MyBatis-Plus 替换与 Docker/K8s 链路验证。
+- `control-plane-java` 已增加 MyBatis-Plus SQL 规范：复杂查询优先迁移到 `resources/mapper/*.xml`，并已将 Deployment / TaskConversation 代表性复杂查询迁移到 XML。
 - `runtime-agent` 已增加 workspace 可写性探测与 `/tmp/workspace` 回退，修复部分 sandbox 场景下的写入权限问题。
 - 已新增根目录 `.env` 统一配置入口（本地使用）与 `.env.example` 模板（可提交），并为常用启动脚本接入自动加载。
 - 已把最终范围明确为用户交互前后端产品，后续阶段必须推进 `apps/web` 工作台和支撑页面的后端 API，不能只停留在 Runtime Agent 或底层 sandbox。

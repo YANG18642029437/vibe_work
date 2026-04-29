@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vibework.controlplane.mapper.DeploymentMapper">
+
+    <sql id="deploymentColumns">
+        id,
+        deployment_id,
+        task_id,
+        sandbox_id,
+        target,
+        status,
+        message,
+        logs_json,
+        preview_path,
+        task_status,
+        verification_status,
+        plan_path,
+        summary_path,
+        commit_hash,
+        created_at,
+        updated_at
+    </sql>
+
+    <select id="selectByTaskIdOrderByCreatedAtDescLimit"
+            resultType="com.vibework.controlplane.domain.entity.DeploymentEntity">
+        SELECT
+        <include refid="deploymentColumns"/>
+        FROM vw_deployments
+        WHERE task_id = #{taskId}
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectLatestByTaskId"
+            resultType="com.vibework.controlplane.domain.entity.DeploymentEntity">
+        SELECT
+        <include refid="deploymentColumns"/>
+        FROM vw_deployments
+        WHERE task_id = #{taskId}
+        ORDER BY created_at DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByTaskIdAndDeploymentId"
+            resultType="com.vibework.controlplane.domain.entity.DeploymentEntity">
+        SELECT
+        <include refid="deploymentColumns"/>
+        FROM vw_deployments
+        WHERE task_id = #{taskId}
+          AND deployment_id = #{deploymentId}
+        LIMIT 1
+    </select>
+</mapper>

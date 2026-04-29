@@ -2,8 +2,6 @@ package com.vibework.controlplane.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vibework.controlplane.domain.entity.DeploymentEntity;
 import com.vibework.controlplane.domain.entity.TaskEntity;
 import com.vibework.controlplane.exception.AppException;
@@ -57,24 +55,13 @@ public class DeploymentServiceImpl implements DeploymentService {
     @Transactional(readOnly = true)
     public List<DeploymentEntity> listByTask(String taskId, int limit) {
         int clamped = Math.max(1, Math.min(limit, MAX_LIMIT));
-        Page<DeploymentEntity> page = deploymentMapper.selectPage(
-            new Page<>(1, clamped),
-            new LambdaQueryWrapper<DeploymentEntity>()
-                .eq(DeploymentEntity::getTaskId, taskId)
-                .orderByDesc(DeploymentEntity::getCreatedAt)
-        );
-        return page.getRecords();
+        return deploymentMapper.selectByTaskIdOrderByCreatedAtDescLimit(taskId, clamped);
     }
 
     @Override
     @Transactional(readOnly = true)
     public DeploymentEntity getLatest(String taskId) {
-        DeploymentEntity entity = deploymentMapper.selectOne(
-            new LambdaQueryWrapper<DeploymentEntity>()
-                .eq(DeploymentEntity::getTaskId, taskId)
-                .orderByDesc(DeploymentEntity::getCreatedAt)
-                .last("limit 1")
-        );
+        DeploymentEntity entity = deploymentMapper.selectLatestByTaskId(taskId);
         if (entity == null) {
             throw new AppException("DEPLOYMENT_NOT_FOUND", "deployment for task " + taskId + " does not exist", 404);
         }
@@ -84,12 +71,7 @@ public class DeploymentServiceImpl implements DeploymentService {
     @Override
     @Transactional(readOnly = true)
     public DeploymentEntity getByTaskAndDeploymentId(String taskId, String deploymentId) {
-        DeploymentEntity entity = deploymentMapper.selectOne(
-            new LambdaQueryWrapper<DeploymentEntity>()
-                .eq(DeploymentEntity::getTaskId, taskId)
-                .eq(DeploymentEntity::getDeploymentId, deploymentId)
-                .last("limit 1")
-        );
+        DeploymentEntity entity = deploymentMapper.selectByTaskIdAndDeploymentId(taskId, deploymentId);
         if (entity == null) {
             throw new AppException("DEPLOYMENT_NOT_FOUND", "deployment " + deploymentId + " for task " + taskId + " does not exist", 404);
         }
