@@ -31,6 +31,11 @@
 - 计划：`docs/superpowers/plans/2026-04-29-pi-agent-code-reference-integration.md`
 - 总结：`docs/summaries/2026-04-29-pi-agent-code-reference-integration-summary.md`
 
+提交记录：
+
+- commit：`f31a3ea`（`feat: integrate pi-agent structured code references`）
+- 分支：`codex/coze-mvp-foundation`
+
 ## 2026-04-29 最新进展（Task 文件读取事件同步）
 
 1. Java control-plane 已在 `GET /tasks/{id}/files/read` 成功路径写入对话事件：

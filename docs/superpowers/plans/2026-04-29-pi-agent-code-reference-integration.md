@@ -56,4 +56,4 @@
 - [x] 验证 Java `PiAgentPlanningClient` 与 `ai-plan/ai-run` 兼容链路（Java tests）。
 - [x] 执行 `web test/build`、`java test/build`、`git diff --check`。
 - [x] 更新索引与交接文档。
-- [ ] commit 与 push。
+- [x] commit 与 push。

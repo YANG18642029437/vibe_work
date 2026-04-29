@@ -47,3 +47,8 @@ git diff --check
 ## 结论
 
 `code_reference` 已升级为 `pi-agent` 可控的结构化输出链路：`pi-agent -> Java planning -> conversation events`。这为后续 `pi-coding-agent` 的 resource/tool/session 扩展提供了稳定接口，不再依赖 Java 侧命令字符串猜测。
+
+## 提交记录
+
+- commit：`f31a3ea`（`feat: integrate pi-agent structured code references`）
+- 分支：`codex/coze-mvp-foundation`
