@@ -488,6 +488,99 @@ test("POST /tasks/:id/ai-run returns INVALID_REQUEST when prompt missing", async
   }
 });
 
+test("POST /tasks/:id/ai-plan returns planning without executing command", async () => {
+  const calls: string[] = [];
+  const fakeManager = {
+    async createSandbox() {
+      calls.push("createSandbox");
+      return createFakeSandboxRecord("sandbox_should_not_create");
+    },
+    async readSandboxStatus(record: SandboxRecord) {
+      return {
+        ...record,
+        phase: "Running",
+        podIP: "10.0.0.2",
+        nodePort: null,
+        nodeName: "node-a"
+      };
+    },
+    async callRuntime(_record: SandboxRecord, path: string, options: { method: string; body?: { command?: string } }) {
+      calls.push(`${options.method} ${path}`);
+      return {
+        exitCode: 0,
+        stdout: options.body?.command ?? "",
+        stderr: "",
+        durationMs: 2,
+        truncated: false
+      };
+    },
+    async deleteSandbox() {}
+  };
+  const server = buildServer(testConfig, { sandboxManager: fakeManager });
+  await server.ready();
+
+  try {
+    const { task } = await createProjectAndTask(server);
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/ai-plan`,
+      payload: {
+        prompt: "生成一个带标题的 index.html 页面"
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.task.taskId, task.taskId);
+    assert.equal(body.task.status, "pending");
+    assert.equal(body.task.sandboxId, null);
+    assert.equal(body.planning.mode, "rule-based");
+    assert.equal(body.planning.strategy, "html_scaffold");
+    assert.match(body.planning.command, /index\.html/);
+    assert.deepEqual(calls, []);
+
+    const timeline = await server.inject({
+      method: "GET",
+      url: `/tasks/${task.taskId}/conversations?limit=10`
+    });
+    assert.equal(timeline.statusCode, 200);
+    const timelineBody = timeline.json();
+    assert.equal(timelineBody.messages.length, 2);
+    assert.equal(timelineBody.messages[0].kind, "prompt");
+    assert.equal(timelineBody.messages[1].kind, "plan");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /tasks/:id/ai-plan returns INVALID_REQUEST when prompt missing", async () => {
+  const projectTaskStore = new ProjectTaskStore();
+  const project = projectTaskStore.createProject({
+    name: "empty plan prompt project",
+    type: "web_app",
+    prompt: "seed"
+  });
+  const task = projectTaskStore.createTask(project.projectId, {
+    title: "empty plan prompt task",
+    prompt: ""
+  });
+
+  const server = buildServer(testConfig, { projectTaskStore });
+  await server.ready();
+
+  try {
+    const response = await server.inject({
+      method: "POST",
+      url: `/tasks/${task.taskId}/ai-plan`,
+      payload: {}
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "INVALID_REQUEST");
+  } finally {
+    await server.close();
+  }
+});
+
 test("GET /tasks/:id/conversations returns timeline for ai-run", async () => {
   const fakeManager = {
     async createSandbox() {

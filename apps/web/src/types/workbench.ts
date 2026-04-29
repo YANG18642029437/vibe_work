@@ -55,19 +55,26 @@ export interface RunCommandResult {
   };
 }
 
+export interface AiPlanningPayload {
+  mode: "rule-based" | "remote-llm";
+  prompt: string;
+  strategy: "html_scaffold" | "ts_scaffold" | "readme_seed" | string;
+  steps: string[];
+  command: string;
+}
+
+export interface AiPlanResult {
+  task: TaskRecord;
+  planning: AiPlanningPayload;
+}
+
 export interface AiRunResult {
   task: TaskRecord;
   sandbox: {
     sandboxId: string;
     created: boolean;
   };
-  planning: {
-    mode: "rule-based";
-    prompt: string;
-    strategy: "html_scaffold" | "ts_scaffold" | "readme_seed";
-    steps: string[];
-    command: string;
-  };
+  planning: AiPlanningPayload;
   execution: {
     command: string;
     exitCode: number;

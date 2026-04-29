@@ -75,6 +75,9 @@ export const WorkbenchPage = () => {
           onRunTask={() => {
             void workbench.runSelectedTask();
           }}
+          onPlanTaskWithAi={() => {
+            void workbench.planSelectedTaskWithAi();
+          }}
           onRunTaskWithAi={() => {
             void workbench.runSelectedTaskWithAi();
           }}

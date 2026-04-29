@@ -1,4 +1,5 @@
 import type {
+  AiPlanResult,
   AiRunResult,
   CreateProjectInput,
   CreateProjectResult,
@@ -82,6 +83,12 @@ export const runTaskCommand = async (taskId: string, command: string): Promise<R
 
 export const runTaskWithAi = async (taskId: string, prompt?: string): Promise<AiRunResult> =>
   requestJson<AiRunResult>(`/tasks/${taskId}/ai-run`, {
+    method: "POST",
+    body: JSON.stringify(prompt ? { prompt } : {})
+  });
+
+export const runTaskWithAiPlan = async (taskId: string, prompt?: string): Promise<AiPlanResult> =>
+  requestJson<AiPlanResult>(`/tasks/${taskId}/ai-plan`, {
     method: "POST",
     body: JSON.stringify(prompt ? { prompt } : {})
   });

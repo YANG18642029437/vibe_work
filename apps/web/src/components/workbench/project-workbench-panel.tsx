@@ -56,6 +56,7 @@ interface ProjectWorkbenchPanelProps {
   onAiPromptChange: (value: string) => void;
   onCommandChange: (value: string) => void;
   onRunTask: () => void;
+  onPlanTaskWithAi: () => void;
   onRunTaskWithAi: () => void;
   onSelectDeployment: (taskId: string, deploymentId: string) => void;
   onOpenWorkspaceFile: (taskId: string, filePath: string) => void;
@@ -97,6 +98,7 @@ export const ProjectWorkbenchPanel = ({
   onAiPromptChange,
   onCommandChange,
   onRunTask,
+  onPlanTaskWithAi,
   onRunTaskWithAi,
   onSelectDeployment,
   onOpenWorkspaceFile
@@ -185,6 +187,10 @@ export const ProjectWorkbenchPanel = ({
             <Button type="button" disabled={!selectedTask || busy} onClick={onRunTask}>
               <Play data-icon="inline-start" />
               运行任务
+            </Button>
+            <Button type="button" variant="outline" disabled={!selectedTask || busy} onClick={onPlanTaskWithAi}>
+              <Terminal data-icon="inline-start" />
+              AI 生成计划
             </Button>
             <Button type="button" variant="outline" disabled={!selectedTask || busy} onClick={onRunTaskWithAi}>
               <Terminal data-icon="inline-start" />

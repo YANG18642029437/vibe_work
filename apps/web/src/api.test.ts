@@ -10,6 +10,7 @@ import {
   readTaskFile,
   readTaskConversations,
   readTaskPreview,
+  runTaskWithAiPlan,
   runTaskWithAi
 } from "@/lib/workbench/api";
 
@@ -405,6 +406,51 @@ describe("control-plane api client", () => {
     const result = await runTaskWithAi("task_initial", "生成一个预览页面");
 
     expect(result.task.status).toBe("succeeded");
+    expect(result.planning.strategy).toBe("html_scaffold");
+    expect(result.planning.command).toContain("index.html");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      prompt: "生成一个预览页面"
+    });
+  });
+
+  it("plans task by natural language through the API proxy without execution", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/tasks/task_initial/ai-plan" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            task: {
+              taskId: "task_initial",
+              projectId: "project_web",
+              title: "生成初始版本",
+              status: "pending",
+              prompt: "生成一个预览页面",
+              planPath: null,
+              summaryPath: null,
+              sandboxId: null,
+              verificationStatus: "not_run",
+              commitHash: null,
+              createdAt: "2026-04-28T12:00:00.000Z",
+              updatedAt: "2026-04-28T12:00:00.000Z"
+            },
+            planning: {
+              mode: "rule-based",
+              prompt: "生成一个预览页面",
+              strategy: "html_scaffold",
+              steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
+              command: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html"
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runTaskWithAiPlan("task_initial", "生成一个预览页面");
+
+    expect(result.task.status).toBe("pending");
     expect(result.planning.strategy).toBe("html_scaffold");
     expect(result.planning.command).toContain("index.html");
     expect(fetchMock).toHaveBeenCalledTimes(1);

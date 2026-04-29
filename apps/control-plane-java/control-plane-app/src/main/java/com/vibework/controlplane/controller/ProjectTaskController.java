@@ -166,12 +166,7 @@ public class ProjectTaskController {
     @PostMapping("/tasks/{id}/ai-run")
     public Map<String, Object> runTaskWithAi(@PathVariable("id") String taskId, @RequestBody(required = false) RunTaskWithAiRequest request) {
         TaskEntity task = projectTaskService.getTask(taskId);
-        String requestPrompt = request == null ? null : request.prompt();
-        String prompt = requestPrompt == null || requestPrompt.isBlank() ? task.getPrompt() : requestPrompt;
-        if (prompt == null || prompt.isBlank()) {
-            throw new AppException("INVALID_REQUEST", "prompt is required", 400);
-        }
-
+        String prompt = resolveAiPrompt(task, request);
         AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(prompt);
         taskConversationService.append(taskId, "user", "prompt", prompt);
         taskConversationService.append(taskId, "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
@@ -198,13 +193,7 @@ public class ProjectTaskController {
         return Map.of(
             "task", taskView(result.task()),
             "sandbox", Map.of("sandboxId", result.sandboxId(), "created", result.created()),
-            "planning", Map.of(
-                "mode", planning.mode(),
-                "prompt", planning.prompt(),
-                "strategy", planning.strategy(),
-                "steps", planning.steps(),
-                "command", planning.command()
-            ),
+            "planning", planningView(planning),
             "execution", Map.of(
                 "command", result.command(),
                 "exitCode", result.execution().exitCode(),
@@ -213,6 +202,19 @@ public class ProjectTaskController {
                 "durationMs", result.execution().durationMs(),
                 "truncated", result.execution().truncated()
             )
+        );
+    }
+
+    @PostMapping("/tasks/{id}/ai-plan")
+    public Map<String, Object> planTaskWithAi(@PathVariable("id") String taskId, @RequestBody(required = false) RunTaskWithAiRequest request) {
+        TaskEntity task = projectTaskService.getTask(taskId);
+        String prompt = resolveAiPrompt(task, request);
+        AiPlanningSupport.AiPlanning planning = aiPlanningSupport.build(prompt);
+        taskConversationService.append(taskId, "user", "prompt", prompt);
+        taskConversationService.append(taskId, "assistant", "plan", "strategy=" + planning.strategy() + " | command=" + planning.command());
+        return Map.of(
+            "task", taskView(task),
+            "planning", planningView(planning)
         );
     }
 
@@ -415,6 +417,25 @@ public class ProjectTaskController {
             throw new AppException("INVALID_REQUEST", fieldName + " must be a string or null", 400);
         }
         return stringValue;
+    }
+
+    private String resolveAiPrompt(TaskEntity task, RunTaskWithAiRequest request) {
+        String requestPrompt = request == null ? null : request.prompt();
+        String prompt = requestPrompt == null || requestPrompt.isBlank() ? task.getPrompt() : requestPrompt;
+        if (prompt == null || prompt.isBlank()) {
+            throw new AppException("INVALID_REQUEST", "prompt is required", 400);
+        }
+        return prompt;
+    }
+
+    private Map<String, Object> planningView(AiPlanningSupport.AiPlanning planning) {
+        return Map.of(
+            "mode", planning.mode(),
+            "prompt", planning.prompt(),
+            "strategy", planning.strategy(),
+            "steps", planning.steps(),
+            "command", planning.command()
+        );
     }
 
     private void ensurePath(String path) {

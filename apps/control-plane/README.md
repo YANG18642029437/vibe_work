@@ -31,6 +31,8 @@ CONTROL_PLANE_PORT=8337 pnpm --filter @vibe-work/control-plane start
 - `GET /tasks/:id`
 - `PATCH /tasks/:id`
 - `POST /tasks/:id/run-command`
+- `POST /tasks/:id/ai-plan`
+- `POST /tasks/:id/ai-run`
 - `GET /tasks/:id/logs`
 - `POST /sandboxes`
 - `GET /sandboxes/:id`

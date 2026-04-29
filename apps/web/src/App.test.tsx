@@ -248,6 +248,76 @@ describe("web workbench", () => {
     });
   });
 
+  it("generates AI planning without executing command immediately", async () => {
+    const planResult = {
+      task: task,
+      planning: {
+        mode: "rule-based",
+        prompt: "生成一个预览页面",
+        strategy: "html_scaffold",
+        steps: ["分析自然语言目标", "识别为 HTML 页面生成场景", "生成 index.html 脚手架命令"],
+        command: "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html"
+      }
+    };
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/projects" && init?.method === undefined) {
+        return new Response(JSON.stringify({ projects: [project] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/projects/project_web/tasks" && init?.method === undefined) {
+        return new Response(JSON.stringify({ tasks: [task] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url === "/api/tasks/task_initial/conversations?limit=100") {
+        return new Response(
+          JSON.stringify({
+            task,
+            messages: [
+              {
+                messageId: "msg_1",
+                taskId: "task_initial",
+                role: "user",
+                kind: "prompt",
+                content: "生成一个预览页面",
+                createdAt: "2026-04-28T14:00:00.000Z"
+              },
+              {
+                messageId: "msg_2",
+                taskId: "task_initial",
+                role: "assistant",
+                kind: "plan",
+                content: "strategy=html_scaffold | command=printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html",
+                createdAt: "2026-04-28T14:00:01.000Z"
+              }
+            ]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url === "/api/tasks/task_initial/ai-plan" && init?.method === "POST") {
+        return new Response(JSON.stringify(planResult), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ code: "UNEXPECTED" }), { status: 500 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("生成初始版本")).toBeTruthy();
+    });
+
+    await userEvent.clear(screen.getByLabelText("AI 输入"));
+    await userEvent.type(screen.getByLabelText("AI 输入"), "生成一个预览页面");
+    await userEvent.click(screen.getByRole("button", { name: "AI 生成计划" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/tasks/task_initial/ai-plan", expect.anything());
+      expect(screen.getByText(/strategy: html_scaffold/)).toBeTruthy();
+      expect(screen.getAllByText(/index\.html/).length).toBeGreaterThan(0);
+    });
+  });
+
   it("shows workspace files and AI planning after running a task", async () => {
     const runTask = {
       task: {

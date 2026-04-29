@@ -31,3 +31,4 @@
 - `2026-04-29-mybatis-plus-sql-convention-summary.md`：Java MyBatis-Plus SQL 规范落地总结。
 - `2026-04-29-web-structure-convention-reference-summary.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）完成总结。
 - `2026-04-29-java-http-client-common-summary.md`：Java HTTP 调用公共工具类抽离完成总结。
+- `2026-04-29-task-ai-plan-entry-summary.md`：Task AI 先规划后执行入口完成总结。

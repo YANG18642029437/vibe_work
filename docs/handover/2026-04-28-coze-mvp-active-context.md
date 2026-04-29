@@ -4,6 +4,34 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Task AI 先规划后执行入口）
+
+1. TypeScript control-plane 已新增 `POST /tasks/:id/ai-plan`：
+   - 输入 prompt（可选，空时回退 task.prompt）；
+   - 返回 `task + planning`；
+   - 写入 `prompt/plan` 对话消息；
+   - 不触发 sandbox/runtime 执行。
+2. Java control-plane 已新增 `POST /tasks/{id}/ai-plan`：
+   - 与 TS 保持同语义；
+   - 同步抽取 `resolveAiPrompt` 和 `planningView`，供 `ai-run` 复用。
+3. `apps/web` 已新增“AI 生成计划”按钮：
+   - 调用 `/api/tasks/:id/ai-plan`；
+   - 展示 planning；
+   - 回填 command，方便后续执行。
+4. 本机验证已通过：
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane test`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/control-plane build`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - `bash ./scripts/with-env.sh bash -lc 'cd apps/control-plane-java && mvn -pl control-plane-app -am test'`
+   - `bash ./scripts/with-env.sh bash -lc 'cd apps/control-plane-java && mvn -pl control-plane-app -am -DskipTests package'`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-task-ai-plan-entry-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-task-ai-plan-entry.md`
+- 总结：`docs/summaries/2026-04-29-task-ai-plan-entry-summary.md`
+
 ## 2026-04-29 最新进展（Java HTTP 公共工具类）
 
 1. 已在 `control-plane-common` 新增 HTTP 工具类：

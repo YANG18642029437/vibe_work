@@ -234,6 +234,38 @@ export const registerTaskRoutes = (server: FastifyInstance, context: ServerConte
     };
   });
 
+  server.post("/tasks/:id/ai-plan", async (request) => {
+    const taskId = (request.params as { id: string }).id;
+    const task = projectTaskStore.getTask(taskId);
+    if (!task) {
+      throw new AppError("TASK_NOT_FOUND", `task ${taskId} does not exist`, 404);
+    }
+
+    const payload = (request.body ?? {}) as RunTaskWithAiRequest;
+    const promptFromRequest = payload.prompt === undefined ? undefined : parseNonEmptyString(payload.prompt, "prompt");
+    const prompt = (promptFromRequest ?? task.prompt).trim();
+    ensure(prompt.length > 0, "INVALID_REQUEST", "prompt is required", 400);
+    const planning = buildAiPlanning(prompt);
+
+    taskConversationStore.append({
+      taskId,
+      role: "user",
+      kind: "prompt",
+      content: prompt
+    });
+    taskConversationStore.append({
+      taskId,
+      role: "assistant",
+      kind: "plan",
+      content: `strategy=${planning.strategy} | command=${planning.command}`
+    });
+
+    return {
+      task,
+      planning
+    };
+  });
+
   server.get("/tasks/:id/files/list", async (request) => {
     const taskId = (request.params as { id: string }).id;
     const path = parseQueryPathWithDefault(request.query, ".");

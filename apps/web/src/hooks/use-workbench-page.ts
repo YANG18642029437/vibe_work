@@ -12,6 +12,7 @@ import {
   readTaskFile,
   readTaskLogs,
   readTaskPreview,
+  runTaskWithAiPlan,
   runTaskCommand,
   runTaskWithAi
 } from "@/lib/workbench/api";
@@ -422,6 +423,32 @@ export const useWorkbenchPage = () => {
     }
   };
 
+  const planSelectedTaskWithAi = async () => {
+    if (!selectedTask) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setExecution(null);
+    setTaskLogs(null);
+    resetWorkspaceFiles();
+    resetPreview();
+    resetDeployment();
+
+    try {
+      const promptInput = aiPrompt.trim();
+      const result = await runTaskWithAiPlan(selectedTask.taskId, promptInput.length > 0 ? promptInput : undefined);
+      setAiPlanning(result.planning);
+      setCommand(result.planning.command);
+      setTasks((current) => current.map((task) => (task.taskId === result.task.taskId ? result.task : task)));
+      await refreshTaskConversations(result.task.taskId);
+    } catch (runError) {
+      setError((runError as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const refreshProjects = () => {
     setError(null);
     void listProjects()
@@ -476,6 +503,7 @@ export const useWorkbenchPage = () => {
     createFollowupTask,
     selectTask,
     runSelectedTask,
+    planSelectedTaskWithAi,
     runSelectedTaskWithAi,
     openTaskPreview,
     deploySelectedTask,

@@ -56,6 +56,7 @@
 - `docs/superpowers/specs/2026-04-29-mybatis-plus-sql-convention-design.md`：Java MyBatis-Plus SQL 规范设计文档。
 - `docs/superpowers/specs/2026-04-29-web-structure-convention-reference-design.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）设计文档。
 - `docs/superpowers/specs/2026-04-29-java-http-client-common-design.md`：Java HTTP 调用公共工具类抽离设计文档。
+- `docs/superpowers/specs/2026-04-29-task-ai-plan-entry-design.md`：Task AI 先规划后执行入口设计文档。
 - `docs/superpowers/plans/README.md`：执行计划目录索引。
 - `docs/superpowers/plans/2026-04-28-agent-supervision-governance.md`：主监督 Agent 与交付治理执行计划。
 - `docs/superpowers/plans/2026-04-28-coze-style-roadmap.md`：Coze 风格最终目标路线图执行计划。
@@ -84,6 +85,7 @@
 - `docs/superpowers/plans/2026-04-29-mybatis-plus-sql-convention.md`：Java MyBatis-Plus SQL 规范执行计划。
 - `docs/superpowers/plans/2026-04-29-web-structure-convention-reference.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）执行计划。
 - `docs/superpowers/plans/2026-04-29-java-http-client-common.md`：Java HTTP 调用公共工具类抽离执行计划。
+- `docs/superpowers/plans/2026-04-29-task-ai-plan-entry.md`：Task AI 先规划后执行入口执行计划。
 - `docs/summaries/README.md`：需求完成总结目录索引。
 - `docs/summaries/2026-04-28-agent-supervision-governance-summary.md`：主监督 Agent 与交付治理设置总结。
 - `docs/summaries/2026-04-28-coze-style-roadmap-summary.md`：Coze 风格最终目标路线图总结。
@@ -110,6 +112,7 @@
 - `docs/summaries/2026-04-29-mybatis-plus-sql-convention-summary.md`：Java MyBatis-Plus SQL 规范落地总结。
 - `docs/summaries/2026-04-29-web-structure-convention-reference-summary.md`：Web 前端文件拆分规范对齐（参考 skill-hub-admin）完成总结。
 - `docs/summaries/2026-04-29-java-http-client-common-summary.md`：Java HTTP 调用公共工具类抽离完成总结。
+- `docs/summaries/2026-04-29-task-ai-plan-entry-summary.md`：Task AI 先规划后执行入口完成总结。
 - `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
 - `docs/research/2026-04-28-coze-code-home-observation.md`：通过 Browser Use 观察 Coze Code 首页后的体验结构记录。
 - `docs/handover/2026-04-28-coze-mvp-active-context.md`：可中断接手文档，记录当前进度、运行命令、阻塞点和下一步。
@@ -155,6 +158,7 @@ cp .env.example .env
 - `control-plane` Task 部署历史 API 已落地：`GET /tasks/:id/deployments`，支持按 task 回看部署历史并按 `limit` 返回。
 - `control-plane` Task 部署审计快照已落地：deployment 记录新增 `taskSnapshot`，固化 `taskStatus`、`verificationStatus`、`planPath`、`summaryPath`、`commitHash`。
 - `control-plane` Task 部署详情 API 已落地：`GET /tasks/:id/deployments/:deploymentId`，支持按 task 查询单条 deployment 详情。
+- `control-plane` Task AI 规划入口已落地：`POST /tasks/:id/ai-plan`，支持先返回 planning（不执行命令），并写入 `prompt/plan` 对话记录。
 - `control-plane` Task AI 执行入口已落地：`POST /tasks/:id/ai-run`，支持 OpenAI Compatible 远程规划（失败回退 rule-based）并返回 `planning + execution`。
 - `control-plane` 已增加基于 `ttlSeconds` 的后台 TTL GC，可自动清理过期 sandbox。
 - `control-plane-java` 已完成多模块拆分：`control-plane-common`、`control-plane-postgres-mybatis`、`control-plane-redis`、`control-plane-sandbox-core`、`control-plane-k8s`、`control-plane-app`，并完成 PostgreSQL + MyBatis-Plus 替换与 Docker/K8s 链路验证。
@@ -170,6 +174,7 @@ cp .env.example .env
 - `apps/web` 用户前端工作台已启用部署审计展示：部署面板展示 commit、plan、summary、verification 快照，历史记录同步展示 commit。
 - `apps/web` 用户前端工作台已启用部署详情切换：可点击部署历史记录并拉取目标 deployment 详情（message/logs/snapshot）。
 - `apps/web` 用户前端工作台已启用 AI 执行入口：支持自然语言触发 task 执行并展示 planning strategy/command。
+- `apps/web` 用户前端工作台已启用 AI 生成计划入口：支持先生成 planning 并回填 command，再按需选择“运行任务”或“AI 执行”。
 - `apps/web` 用户前端工作台已启用任务中心迭代：支持创建后续 task、切换当前 task，并按选中 task 执行 AI/命令链路。
 - `control-plane` 已启用 Task 对话时间线 API：`GET /tasks/:id/conversations`，可回看 prompt/plan/command/result。
 - `apps/web` 用户前端工作台已启用 AI 对话面板：按 task 展示 prompt/plan/command/result 时间线。
@@ -195,3 +200,4 @@ cp .env.example .env
 - 已通过 task-deployment-detail Docker/K8s smoke：同一 task 连续 deploy 两次后，`GET /tasks/:id/deployments/:deploymentId` 返回目标记录详情，且 `taskSnapshot.commitHash` 与第二次 deploy 回写值一致。
 - 已通过 task-ai-run-entry Docker/K8s smoke：`POST /tasks/:id/ai-run` 生成 `index.html` 并可通过 `GET /tasks/:id/files/read` 读取，随后删除 sandbox。
 - 已通过 task-conversation-timeline Docker/K8s smoke：`POST /tasks/:id/ai-run` 后，`GET /tasks/:id/conversations` 返回 `prompt/plan/command/result` 四段消息并完成 sandbox 清理。
+- 已通过 task-ai-plan-entry 本机验证：`POST /tasks/:id/ai-plan` 对应的 TS/Java/Web 测试与构建通过（`control-plane test/build`、`web test/build`、`mvn test/package`）。
