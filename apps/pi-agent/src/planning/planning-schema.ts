@@ -9,11 +9,13 @@ export interface PlanningBuildRequest {
   projectId?: string;
   taskId?: string;
   prompt: string;
+  sessionKey?: string;
   context?: Record<string, unknown>;
 }
 
 export interface PlanningBuildResponse {
   mode: PlanningMode;
+  sessionKey: string;
   prompt: string;
   strategy: string;
   steps: string[];
@@ -37,6 +39,15 @@ export class PiAgentError extends Error {
 const hasText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 
 const normalizeText = (value: unknown): string | undefined => (hasText(value) ? value.trim() : undefined);
+const SESSION_KEY_PATTERN = /[^a-zA-Z0-9._-]+/g;
+
+export const normalizeSessionKey = (value: unknown): string | undefined => {
+  const normalized = normalizeText(value);
+  if (!normalized) {
+    return undefined;
+  }
+  return normalized.replace(SESSION_KEY_PATTERN, "_");
+};
 
 export const parsePlanningBuildRequest = (input: unknown): PlanningBuildRequest => {
   if (input === null || typeof input !== "object" || Array.isArray(input)) {
@@ -52,6 +63,7 @@ export const parsePlanningBuildRequest = (input: unknown): PlanningBuildRequest 
     projectId: normalizeText(payload.projectId),
     taskId: normalizeText(payload.taskId),
     prompt,
+    sessionKey: normalizeSessionKey(payload.sessionKey),
     context: payload.context && typeof payload.context === "object" && !Array.isArray(payload.context)
       ? (payload.context as Record<string, unknown>)
       : undefined
@@ -59,7 +71,8 @@ export const parsePlanningBuildRequest = (input: unknown): PlanningBuildRequest 
 };
 
 export const ensurePlanningResponse = (
-  candidate: Omit<PlanningBuildResponse, "prompt" | "latencyMs" | "codeReferences"> & { codeReferences?: PlanningCodeReference[] },
+  candidate: Omit<PlanningBuildResponse, "prompt" | "latencyMs" | "sessionKey" | "codeReferences"> & { codeReferences?: PlanningCodeReference[] },
+  sessionKey: string,
   prompt: string,
   latencyMs: number
 ): PlanningBuildResponse => {
@@ -75,6 +88,7 @@ export const ensurePlanningResponse = (
 
   return {
     ...candidate,
+    sessionKey,
     prompt,
     command: candidate.command.trim(),
     steps: candidate.steps.map((step) => step.trim()).filter(Boolean),

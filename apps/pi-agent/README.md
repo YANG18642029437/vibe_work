@@ -30,3 +30,10 @@ bash ../../scripts/with-env.sh pnpm --filter @vibe-work/pi-agent dev
 - `PI_AGENT_TIMEOUT_MS`
 
 `PI_AGENT_API_KEY` 只允许进入本地 `.env` 或运行环境变量，不提交到 Git。
+
+## Session Transcript
+
+- `POST /v1/planning/build` 支持可选 `sessionKey`。
+- 每次 planning 会按 `sessionKey` 追加到 JSONL transcript：
+  - 默认目录：`.pi-bot/sessions/transcripts`
+  - 可配置：`PI_AGENT_TRANSCRIPT_DIR`

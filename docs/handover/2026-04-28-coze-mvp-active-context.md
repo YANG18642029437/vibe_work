@@ -4,6 +4,41 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（pi-agent session/transcript 启动闭环）
+
+1. `apps/pi-agent` 已新增最小 session/transcript 机制：
+   - `POST /v1/planning/build` 支持可选 `sessionKey`。
+   - `PlanningBuildResponse` 回显 `sessionKey`。
+   - 新增 `TranscriptStore`，按 `sessionKey` 追加写入 JSONL transcript。
+   - 默认路径 `.pi-bot/sessions/transcripts`，可通过 `PI_AGENT_TRANSCRIPT_DIR` 覆盖。
+2. Java `PiAgentPlanningClient` 已增加 `sessionKey` 透传：
+   - 请求体新增 `sessionKey`。
+   - 默认按 `project_<projectId>__task_<taskId>` 生成稳定追踪键。
+3. 已新增/更新测试：
+   - `apps/pi-agent/src/planning.test.ts`：新增 transcript 落盘断言。
+   - `AiPlanningSupportTest`：新增请求体 `sessionKey` 断言。
+4. 工程治理更新：
+   - 根目录 `.gitignore` 新增 `.pi-bot/`，避免 transcript 本地文件干扰 Git 工作区。
+5. 本阶段验证状态：
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent build`
+   - 通过：`bash ./scripts/with-env.sh pnpm run test:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm run build:control-plane-java`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
+   - 通过：`bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build`
+   - 通过：`git diff --check`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-session-transcript-bootstrap-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-session-transcript-bootstrap.md`
+- 总结：`docs/summaries/2026-04-29-pi-agent-session-transcript-bootstrap-summary.md`
+
+提交记录：
+
+- commit：待本阶段提交后回填
+- 分支：`codex/coze-mvp-foundation`
+
 ## 2026-04-29 最新进展（pi-agent 结构化 code_reference 集成）
 
 1. `apps/pi-agent` 的 `POST /v1/planning/build` 已支持结构化 `codeReferences`：

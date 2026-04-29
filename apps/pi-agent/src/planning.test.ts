@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { buildConfig } from "./config.js";
 import { buildServer } from "./server.js";
@@ -39,6 +42,7 @@ test("POST /v1/planning/build returns rule-based html planning", async () => {
     assert.match(body.command, /index\.html/);
     assert.ok(body.steps.length >= 1);
     assert.equal(body.codeReferences[0]?.path, "index.html");
+    assert.ok(typeof body.sessionKey === "string" && body.sessionKey.length > 0);
   } finally {
     await server.close();
   }
@@ -68,6 +72,7 @@ test("POST /v1/planning/build uses task context for rule-based planning", async 
     assert.equal(body.strategy, "html_scaffold");
     assert.match(body.command, /index\.html/);
     assert.equal(body.codeReferences[0]?.path, "index.html");
+    assert.ok(typeof body.sessionKey === "string" && body.sessionKey.length > 0);
   } finally {
     await server.close();
   }
@@ -92,5 +97,39 @@ test("POST /v1/planning/build rejects missing prompt", async () => {
     assert.equal(response.json().error.code, "INVALID_REQUEST");
   } finally {
     await server.close();
+  }
+});
+
+test("POST /v1/planning/build writes transcript by session key", async () => {
+  const transcriptDir = await mkdtemp(path.join(tmpdir(), "pi-agent-transcripts-"));
+  const sessionKey = "project_project_1__task_task_1";
+  const server = buildServer(buildConfig({ PI_AGENT_MODE: "rule-based", PI_AGENT_TRANSCRIPT_DIR: transcriptDir }));
+  await server.ready();
+
+  try {
+    const response = await server.inject({
+      method: "POST",
+      url: "/v1/planning/build",
+      payload: {
+        projectId: "project_1",
+        taskId: "task_1",
+        sessionKey,
+        prompt: "生成一个 html 页面"
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.sessionKey, sessionKey);
+    const transcriptPath = path.join(transcriptDir, `${sessionKey}.jsonl`);
+    const transcriptContent = await readFile(transcriptPath, "utf8");
+    const firstLine = transcriptContent.split("\n").filter(Boolean)[0];
+    const record = JSON.parse(firstLine);
+    assert.equal(record.sessionKey, sessionKey);
+    assert.equal(record.strategy, "html_scaffold");
+    assert.match(record.command, /index\.html/);
+  } finally {
+    await server.close();
+    await rm(transcriptDir, { recursive: true, force: true });
   }
 });

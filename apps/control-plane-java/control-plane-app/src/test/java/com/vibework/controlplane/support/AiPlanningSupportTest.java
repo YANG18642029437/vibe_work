@@ -83,6 +83,7 @@ class AiPlanningSupportTest {
             assertEquals("index.html", planning.codeReferences().get(0).path());
             assertEquals("project_1", objectMapper.readTree(requestBody.get()).path("projectId").asText());
             assertEquals("task_1", objectMapper.readTree(requestBody.get()).path("taskId").asText());
+            assertEquals("project_project_1__task_task_1", objectMapper.readTree(requestBody.get()).path("sessionKey").asText());
             assertEquals("首页生成", objectMapper.readTree(requestBody.get()).path("context").path("taskTitle").asText());
         } finally {
             server.stop(0);

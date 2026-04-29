@@ -22,6 +22,7 @@ public class PiAgentPlanningClient {
         ObjectNode requestBody = objectMapper.createObjectNode();
         putText(requestBody, "projectId", projectId);
         putText(requestBody, "taskId", taskId);
+        requestBody.put("sessionKey", buildSessionKey(projectId, taskId));
         requestBody.put("prompt", prompt);
         requestBody.set("context", objectMapper.valueToTree(context == null ? Map.of() : context));
 
@@ -60,6 +61,19 @@ public class PiAgentPlanningClient {
     private String normalizeBaseUrl(String url) {
         String trimmed = url == null || url.isBlank() ? "http://127.0.0.1:8357" : url.trim();
         return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+    }
+
+    private String buildSessionKey(String projectId, String taskId) {
+        String projectSegment = sanitizeSessionSegment(projectId, "default_project");
+        String taskSegment = sanitizeSessionSegment(taskId, "default_task");
+        return "project_" + projectSegment + "__task_" + taskSegment;
+    }
+
+    private String sanitizeSessionSegment(String value, String fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        return value.trim().replaceAll("[^a-zA-Z0-9._-]+", "_");
     }
 
     private String readText(JsonNode node, String field, String defaultValue) {

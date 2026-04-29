@@ -1,5 +1,7 @@
 import type { PlanningBuildResponse } from "./planning-schema.js";
 
+type SessionlessPlanning = Omit<PlanningBuildResponse, "sessionKey">;
+
 const HTML_PROMPT_KEYWORDS = ["html", "网页", "页面", "preview", "landing"];
 const TS_PROMPT_KEYWORDS = ["typescript", "ts", "node", "脚本"];
 
@@ -7,7 +9,7 @@ const HTML_SCAFFOLD_COMMAND = "printf '<!doctype html><html><body><h1>AI Generat
 const TS_SCAFFOLD_COMMAND = "mkdir -p src && printf \"export const app = 'hello-from-pi-agent';\\n\" > src/main.ts";
 const README_SEED_COMMAND = "printf '# AI Task Output\\n' > README.md";
 
-export const buildRuleBasedPlanning = (prompt: string, latencyMs = 0): PlanningBuildResponse => {
+export const buildRuleBasedPlanning = (prompt: string, latencyMs = 0): SessionlessPlanning => {
   const normalized = prompt.toLowerCase();
   if (HTML_PROMPT_KEYWORDS.some((keyword) => normalized.includes(keyword))) {
     return {
@@ -44,7 +46,7 @@ export const buildRuleBasedPlanning = (prompt: string, latencyMs = 0): PlanningB
   };
 };
 
-export const buildMockPlanning = (prompt: string, latencyMs = 0): PlanningBuildResponse => ({
+export const buildMockPlanning = (prompt: string, latencyMs = 0): SessionlessPlanning => ({
   mode: "pi-mock",
   prompt,
   strategy: "mock_planning",

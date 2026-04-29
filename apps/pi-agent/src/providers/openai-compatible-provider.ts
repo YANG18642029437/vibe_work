@@ -101,7 +101,7 @@ export class OpenAiCompatibleProvider {
     return Boolean(this.config.apiKey && this.config.baseUrl && this.config.model);
   }
 
-  async buildPlanning(prompt: string): Promise<Omit<PlanningBuildResponse, "latencyMs">> {
+  async buildPlanning(prompt: string): Promise<Omit<PlanningBuildResponse, "latencyMs" | "sessionKey">> {
     if (!this.isEnabled()) {
       throw new PiAgentError("PI_PROVIDER_DISABLED", "provider is not configured", 503);
     }
@@ -122,7 +122,7 @@ export class OpenAiCompatibleProvider {
     throw new PiAgentError("PI_PLANNING_FAILED", errors.join(", "), 502);
   }
 
-  private async buildFromResponses(prompt: string): Promise<Omit<PlanningBuildResponse, "latencyMs">> {
+  private async buildFromResponses(prompt: string): Promise<Omit<PlanningBuildResponse, "latencyMs" | "sessionKey">> {
     const payload = await this.postJson(`${this.config.baseUrl}/responses`, {
       model: this.config.model,
       input: [
@@ -140,7 +140,7 @@ export class OpenAiCompatibleProvider {
     return this.parsePlanning(extractResponsesContent(payload), prompt);
   }
 
-  private async buildFromChatCompletions(prompt: string): Promise<Omit<PlanningBuildResponse, "latencyMs">> {
+  private async buildFromChatCompletions(prompt: string): Promise<Omit<PlanningBuildResponse, "latencyMs" | "sessionKey">> {
     const payload = await this.postJson(`${this.config.baseUrl}/chat/completions`, {
       model: this.config.model,
       temperature: 0.2,
@@ -174,7 +174,7 @@ export class OpenAiCompatibleProvider {
     return payload;
   }
 
-  private parsePlanning(content: string, prompt: string): Omit<PlanningBuildResponse, "latencyMs"> {
+  private parsePlanning(content: string, prompt: string): Omit<PlanningBuildResponse, "latencyMs" | "sessionKey"> {
     if (!content || content.trim().length === 0) {
       throw new PiAgentError("PI_PLANNING_FAILED", "provider content is empty", 502);
     }
