@@ -49,5 +49,5 @@ git diff --check
 
 ## 提交记录
 
-- commit：待本阶段提交后回填
+- commit：`28bb40c`（`feat: add pi-agent session transcripts`）
 - 分支：`codex/coze-mvp-foundation`
