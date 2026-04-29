@@ -31,5 +31,5 @@ git diff --check
 
 ## 提交记录
 
-- commit：待本阶段提交后回填
+- commit：`81d6527`（`feat: simplify conversation entry and add live refresh`）
 - 分支：`codex/coze-mvp-foundation`

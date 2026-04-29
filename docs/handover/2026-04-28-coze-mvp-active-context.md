@@ -28,6 +28,10 @@
 - 计划：`docs/superpowers/plans/2026-04-29-project-conversation-entry-simplification.md`
 - 总结：`docs/summaries/2026-04-29-project-conversation-entry-simplification-summary.md`
 
+提交记录：
+
+- commit：`81d6527`（`feat: simplify conversation entry and add live refresh`）
+
 ## 2026-04-29 最新进展（pi-agent AgentSession Runtime 重构）
 
 1. 已按 `pi-mono/packages/coding-agent` 的 `AgentSession / AgentSessionRuntime / sdk` 抽象继续重构 `apps/pi-agent`：
