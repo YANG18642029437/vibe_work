@@ -6,6 +6,28 @@
 
 文档合并说明：2026-04 历史 `spec/plan/summary/research` 明细已合并到 `docs/domains/`，原始文件归档到 `docs/archive/2026-04/`。本文早期条目中的旧路径如果不可直接打开，请按同名文件到归档目录下查找。
 
+## 2026-04-29 最新进展（pi-agent 渐进式引入 pi-mono 内核）
+
+1. 架构决策已收敛为“保留 `apps/pi-agent` 服务壳 + 渐进替换内部 runtime”：
+   - 保留 `GET /healthz`、`POST /v1/planning/build` 对外边界，避免打断 Java control-plane 链路。
+2. `apps/pi-agent` 已新增 sandbox-aware tool 适配基础：
+   - 新增 `SandboxControlPlaneClient`，封装 task API（`files/read`、`files/write`、`run-command`、`logs`）。
+   - `ToolRegistry` 从纯工具名升级为“工具定义 + API 映射提示”。
+3. planning 输入与 provider prompt 已明确执行边界：
+   - 强约束模型不要假设在 pi-agent 宿主机执行文件和 shell 操作。
+4. 已引入后续内核替换依赖：
+   - `@mariozechner/pi-ai`
+   - `@mariozechner/pi-agent-core`
+   - `@mariozechner/pi-coding-agent`
+5. 本阶段验证状态（见本轮 summary）：
+   - `pi-agent test/build`、`control-plane-java test`、`web test`、`git diff --check`。
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-pi-agent-pi-mono-incremental-kernel-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-pi-agent-pi-mono-incremental-kernel.md`
+- 总结：`docs/summaries/2026-04-29-pi-agent-pi-mono-incremental-kernel-summary.md`
+
 ## 2026-04-29 最新进展（PV + Git 工作空间基础闭环）
 
 1. Java control-plane sandbox 创建链路已支持 `workspaceKey`：

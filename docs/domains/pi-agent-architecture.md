@@ -9,6 +9,7 @@
 - Java control-plane 不直接持有 provider key，不扩展复杂 prompt/provider/session 逻辑。
 - `apps/pi-agent` 负责 provider 调用、prompt/schema/fallback、session、transcript、resource、tool、runtime events。
 - Java 通过 `PI_AGENT_BASE_URL` 调用 `POST /v1/planning/build`，并保留 rule-based fallback。
+- 不建议直接用 `pi-mono` 脚手架整体替换 `apps/pi-agent`；应保留服务壳并渐进替换内部 runtime。
 
 ## API
 
@@ -42,11 +43,13 @@ planning 响应包含：
 - 支持 JSONL transcript，默认 `.pi-bot/sessions/transcripts`。
 - 支持结构化 `codeReferences`，Java conversation events 优先使用 pi-agent 返回引用。
 - 已从早期 `CodingAgentHost` 进一步重构到 `AgentSessionRuntime`。
+- 已显式收敛 sandbox-aware 工具边界：read/write/bash/logs 的执行语义对齐 task API，而非 pi-agent 本机。
+- 已引入 `@mariozechner/pi-ai`、`@mariozechner/pi-agent-core`、`@mariozechner/pi-coding-agent` 作为后续内核替换依赖基础。
 
 ## 当前边界
 
 - 目前是 headless planning service，不是完整 IDE Dashboard。
-- tool registry 已有边界，但工具执行还主要由 Java control-plane 和 runtime-agent 负责。
+- tool registry 已有边界，但尚未完整接入 `pi-mono` agent loop / tool calling / streaming 模型。
 - 不要把 pi-agent 退回散落在 Java 中的 prompt/provider 代码。
 
 ## 归档来源

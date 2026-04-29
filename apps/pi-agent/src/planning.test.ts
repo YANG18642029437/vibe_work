@@ -157,7 +157,7 @@ test("POST /v1/planning/build exposes coding-agent runtime metadata and pi-style
     const body = response.json();
     assert.equal(body.runtime.sessionKey, sessionKey);
     assert.ok(typeof body.runtime.sessionId === "string" && body.runtime.sessionId.length > 0);
-    assert.deepEqual(body.runtime.tools, ["read", "grep", "find", "ls", "bash", "write"]);
+    assert.deepEqual(body.runtime.tools, ["read", "write", "bash", "logs", "grep", "find", "ls"]);
     assert.ok(body.runtime.resources.some((resource: { type: string; loaded: boolean }) => (
       resource.type === "system_prompt" && resource.loaded
     )));

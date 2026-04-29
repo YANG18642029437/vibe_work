@@ -17,6 +17,7 @@ const SYSTEM_PROMPT = `
 2) 不要包含反引号；
 3) command 不能为空；
 4) codeReferences 可选，但若给出必须是数组，path 不能为空。
+5) 你是 sandbox-aware planner：不要假设在 pi-agent 所在机器上直接读写文件或运行命令，读写和执行都应面向 task sandbox。
 `;
 
 const stripJsonFence = (value: string): string => {

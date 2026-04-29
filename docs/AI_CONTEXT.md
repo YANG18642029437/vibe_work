@@ -72,6 +72,7 @@ apps/web
 - Java 迁移：早期 TS control-plane 已移除，主后端迁移为 Java 多模块工程，包含 common、postgres-mybatis、redis、sandbox-core、k8s、app。
 - AI planning：已支持 `ai-plan`、`ai-run`、项目级 `ai-chat`、先规划后执行、计划确认后执行。
 - pi-agent 独立化：AI provider、prompt/schema/fallback 从 Java 抽到 `apps/pi-agent`；Java 只通过 `PI_AGENT_BASE_URL` 调用并保留 fallback。
+- pi-agent 演进策略：保留现有 HTTP 服务壳（`/healthz`、`/v1/planning/build`），逐步引入 `pi-mono` 包替换内部 provider/runtime，不做整屋替换。
 - 实时体验：项目对话已接入 SSE，`EventSource` 优先订阅增量事件，失败时回退 1s 轮询。
 - 文档收敛：历史 spec / plan / summary / research 已合并为 `docs/domains/` 主题文档，原始明细归档到 `docs/archive/2026-04/`。
 
@@ -79,6 +80,7 @@ apps/web
 
 - 开始工作前必须看 `git status --short --untracked-files=all`，当前可能存在其他人或自动流程的未提交现场。
 - `apps/pi-agent` 已是 pi-mono 风格 headless 小闭环，但还不是完整 pi-mono 平台。
+- `apps/pi-agent` 工具边界已收敛为 sandbox-aware：read/write/bash/logs 语义应映射到 control-plane task API，不应直接落到宿主机执行。
 - 当前 SSE 推送的是 conversation 事件，不是 runtime stdout/stderr 逐行流式回传。
 - 部署仍是 MVP 占位记录，不是真实云发布系统。
 - sandbox Pod 可能因 TTL、调试或任务绑定而较多；清理前确认是否仍有 task 依赖。

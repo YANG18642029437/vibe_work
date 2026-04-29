@@ -9,7 +9,7 @@ import type {
 import { SessionManager, type ResolvedSession } from "../sessions/session-manager.js";
 import { EventBus } from "./event-bus.js";
 import { ResourceLoader } from "./resource-loader.js";
-import { ToolRegistry } from "./tool-registry.js";
+import { ToolRegistry, type PlanningToolDefinition } from "./tool-registry.js";
 
 interface PlanningTurn {
   eventBus: EventBus<PlanningRuntimeEvent>;
@@ -17,6 +17,7 @@ interface PlanningTurn {
   resources: PlanningRuntimeResource[];
   session: ResolvedSession;
   startedAt: number;
+  toolDefinitions: PlanningToolDefinition[];
   tools: string[];
   turnId: string;
 }
@@ -40,6 +41,7 @@ export class AgentSession {
     const eventBus = new EventBus<PlanningRuntimeEvent>();
     const session = await this.sessionManager.resolve(this.sessionKey);
     const systemPrompt = await this.resourceLoader.loadSystemPrompt();
+    const toolDefinitions = this.toolRegistry.listPlanningToolDefinitions();
     const tools = this.toolRegistry.listPlanningTools();
     const turnId = createTurnId();
     const startedAt = Date.now();
@@ -72,12 +74,13 @@ export class AgentSession {
       resources: [systemPrompt.resource],
       session,
       startedAt,
+      toolDefinitions,
       tools,
       turnId
     };
 
     return {
-      planningInput: buildPlanningInput(request, systemPrompt.content, tools),
+      planningInput: buildPlanningInput(request, systemPrompt.content, tools, toolDefinitions),
       turn
     };
   }
@@ -108,7 +111,12 @@ export class AgentSession {
   }
 }
 
-const buildPlanningInput = (request: PlanningBuildRequest, systemPrompt: string, tools: string[]): string => {
+const buildPlanningInput = (
+  request: PlanningBuildRequest,
+  systemPrompt: string,
+  tools: string[],
+  toolDefinitions: PlanningToolDefinition[]
+): string => {
   const lines = [];
   if (systemPrompt.trim().length > 0) {
     lines.push(`系统提示:\n${trimForPlanning(systemPrompt, 1000)}`);
@@ -121,11 +129,21 @@ const buildPlanningInput = (request: PlanningBuildRequest, systemPrompt: string,
     lines.push(`任务ID: ${request.taskId}`);
   }
   lines.push(`可用工具: ${tools.join(", ")}`);
+  lines.push(
+    `工具执行边界: 你不能假设在 pi-agent 宿主机直接读写文件或执行 shell，所有工具都必须映射到 task sandbox 的 control-plane API。`
+  );
+  lines.push(`工具映射: ${formatToolDefinitions(toolDefinitions)}`);
   const context = summarizeContext(request.context);
   if (context) {
     lines.push(`任务上下文: ${context}`);
   }
   return lines.join("\n");
+};
+
+const formatToolDefinitions = (definitions: PlanningToolDefinition[]): string => {
+  return definitions
+    .map((tool) => `${tool.name} -> ${tool.invocationHint}`)
+    .join("; ");
 };
 
 const summarizeContext = (context: Record<string, unknown> | undefined): string => {
