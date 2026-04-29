@@ -9,3 +9,4 @@ coverage/
 .ops/
 tmp/
 apps/runtime-agent/runtime-agent
+**/target/

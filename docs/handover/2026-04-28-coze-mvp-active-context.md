@@ -4,6 +4,30 @@
 分支：`codex/coze-mvp-foundation`  
 目标：把 `vibe_work` 推进到 Coze 风格的用户交互前后端最小闭环（项目创建页面 -> 项目/任务工作台 -> AI/自然语言任务入口 -> sandbox 执行 -> 文件/日志查看 -> 预览/部署入口 -> 总结、commit、push）
 
+## 2026-04-29 最新进展（Java AI Provider + Sandbox 写权限修复）
+
+1. `POST /tasks/:id/ai-run` 已接入 OpenAI Compatible provider：
+   - 优先 `POST /responses`
+   - 回退 `POST /chat/completions`
+   - 失败自动回退 rule-based
+2. 已支持 `AI_MODEL=codex` 兼容回退：
+   - `codex` 不可用时自动重试 `gpt-5.4`
+3. 修复 sandbox 命令写文件权限阻塞：
+   - `runtime-agent` 增加 workspace 可写性探测
+   - `WORKSPACE_ROOT` 不可写时自动回退 `/tmp/workspace`
+   - Dockerfile 增加 `/workspace` 目录创建与 `chown`
+4. 本机验证已通过：
+   - `mvn -pl control-plane-app -am test`
+   - `mvn -pl control-plane-app -am -DskipTests package`
+   - `docker build -t vibe-work-runtime-agent:aifix-20260429 .`
+   - Java + PostgreSQL + K8s smoke：`projects/tasks -> ai-run(remote-llm) -> files/read -> delete sandbox`
+
+相关文档：
+
+- 设计：`docs/superpowers/specs/2026-04-29-java-ai-provider-integration-design.md`
+- 计划：`docs/superpowers/plans/2026-04-29-java-ai-provider-integration.md`
+- 总结：`docs/summaries/2026-04-29-java-ai-provider-integration-summary.md`
+
 ## 2026-04-29 最新进展（Java 多模块）
 
 1. `apps/control-plane-java` 已从单模块改为 Maven 多模块：

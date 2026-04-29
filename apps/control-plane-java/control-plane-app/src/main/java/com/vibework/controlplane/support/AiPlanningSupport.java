@@ -1,10 +1,30 @@
 package com.vibework.controlplane.support;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vibework.controlplane.config.VibeWorkProperties;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class AiPlanningSupport {
+
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5))
+        .build();
 
     public record AiPlanning(
         String mode,
@@ -20,8 +40,134 @@ public class AiPlanningSupport {
     private static final String HTML_SCAFFOLD_COMMAND = "printf '<!doctype html><html><body><h1>AI Generated Page</h1></body></html>' > index.html";
     private static final String TS_SCAFFOLD_COMMAND = "mkdir -p src && printf \"export const app = 'hello-from-ai';\\n\" > src/main.ts";
     private static final String README_SEED_COMMAND = "printf '# AI Task Output\\n' > README.md";
+    private static final String SYSTEM_PROMPT = """
+        你是一个代码执行规划助手。你必须只返回 JSON，不要返回 markdown。
+        输出结构：
+        {
+          "strategy": "short_snake_case_strategy",
+          "steps": ["步骤1", "步骤2", "步骤3"],
+          "command": "一条可直接执行的 shell 命令"
+        }
+        约束：
+        1) command 必须是单条命令；
+        2) 不要包含反引号；
+        3) command 不能为空。
+        """;
+
+    private final VibeWorkProperties properties;
+    private final ObjectMapper objectMapper;
 
     public AiPlanning build(String prompt) {
+        if (isRemoteAiEnabled()) {
+            try {
+                return buildFromRemote(prompt);
+            } catch (Exception exception) {
+                log.warn("remote ai planning failed, fallback to rule-based: {}", exception.getMessage());
+            }
+        }
+        return buildRuleBased(prompt);
+    }
+
+    private AiPlanning buildFromRemote(String prompt) throws Exception {
+        String baseUrl = normalizeBaseUrl(properties.getAiBaseUrl());
+        List<String> modelCandidates = resolveModelCandidates(properties.getAiModel());
+        List<String> errors = new ArrayList<>();
+
+        for (String model : modelCandidates) {
+            try {
+                return buildFromResponses(baseUrl, model, prompt);
+            } catch (Exception exception) {
+                errors.add("responses(" + model + ")=" + exception.getMessage());
+            }
+        }
+
+        for (String model : modelCandidates) {
+            try {
+                return buildFromChatCompletions(baseUrl, model, prompt);
+            } catch (Exception exception) {
+                errors.add("chat(" + model + ")=" + exception.getMessage());
+            }
+        }
+        throw new IllegalStateException(String.join(", ", errors));
+    }
+
+    private AiPlanning buildFromResponses(String baseUrl, String model, String prompt) throws Exception {
+        String endpoint = baseUrl + "/responses";
+        var requestBody = objectMapper.createObjectNode();
+        requestBody.put("model", model);
+        requestBody.set("input", objectMapper.createArrayNode()
+            .add(objectMapper.createObjectNode()
+                .put("role", "system")
+                .set("content", objectMapper.createArrayNode()
+                    .add(objectMapper.createObjectNode().put("type", "input_text").put("text", SYSTEM_PROMPT))
+                ))
+            .add(objectMapper.createObjectNode()
+                .put("role", "user")
+                .set("content", objectMapper.createArrayNode()
+                    .add(objectMapper.createObjectNode().put("type", "input_text").put("text", prompt))
+                )));
+        requestBody.set("text", objectMapper.createObjectNode().set("format", objectMapper.createObjectNode().put("type", "json_object")));
+        JsonNode payload = sendRemoteRequest(endpoint, requestBody);
+        String content = extractResponsesContent(payload);
+        return parsePlanning(content, prompt, "remote-llm");
+    }
+
+    private AiPlanning buildFromChatCompletions(String baseUrl, String model, String prompt) throws Exception {
+        String endpoint = baseUrl + "/chat/completions";
+        var requestBody = objectMapper.createObjectNode();
+        requestBody.put("model", model);
+        requestBody.put("temperature", 0.2D);
+        requestBody.set("messages", objectMapper.createArrayNode()
+            .add(objectMapper.createObjectNode().put("role", "system").put("content", SYSTEM_PROMPT))
+            .add(objectMapper.createObjectNode().put("role", "user").put("content", prompt))
+        );
+        requestBody.set("response_format", objectMapper.createObjectNode().put("type", "json_object"));
+        JsonNode payload = sendRemoteRequest(endpoint, requestBody);
+        String content = extractChatContent(payload);
+        return parsePlanning(content, prompt, "remote-llm");
+    }
+
+    private JsonNode sendRemoteRequest(String endpoint, JsonNode requestBody) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
+            .timeout(Duration.ofMillis(Math.max(1_000, properties.getAiTimeoutMs())))
+            .header("Content-Type", "application/json")
+            .header("Authorization", "Bearer " + properties.getAiApiKey())
+            .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody), StandardCharsets.UTF_8))
+            .build();
+
+        HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        String responseBody = response.body() == null ? "" : response.body();
+        JsonNode payload = responseBody.isBlank() ? objectMapper.createObjectNode() : objectMapper.readTree(responseBody);
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            String detail = payload.path("error").path("message").asText("");
+            if (detail.isBlank()) {
+                detail = payload.path("detail").asText("");
+            }
+            throw new IllegalStateException("status=" + response.statusCode() + (detail.isBlank() ? "" : ", detail=" + detail));
+        }
+        return payload;
+    }
+
+    private AiPlanning parsePlanning(String content, String prompt, String mode) throws Exception {
+        if (content == null || content.isBlank()) {
+            throw new IllegalStateException("remote ai content is empty");
+        }
+
+        String normalizedContent = stripJsonFence(content.trim());
+        JsonNode planningNode = objectMapper.readTree(normalizedContent);
+        String strategy = readText(planningNode, "strategy", "llm_generated");
+        String command = readText(planningNode, "command", null);
+        if (command == null || command.isBlank()) {
+            throw new IllegalStateException("remote ai command is empty");
+        }
+        List<String> steps = readSteps(planningNode);
+        if (steps.isEmpty()) {
+            steps = List.of("分析自然语言目标", "生成执行命令", "返回执行计划");
+        }
+        return new AiPlanning(mode, prompt, strategy, steps, command.trim());
+    }
+
+    private AiPlanning buildRuleBased(String prompt) {
         String normalized = prompt.toLowerCase();
         if (HTML_PROMPT_KEYWORDS.stream().anyMatch(normalized::contains)) {
             return new AiPlanning(
@@ -48,5 +194,112 @@ public class AiPlanningSupport {
             List.of("分析自然语言目标", "未命中特定模板", "生成 README 占位命令"),
             README_SEED_COMMAND
         );
+    }
+
+    private boolean isRemoteAiEnabled() {
+        return properties.isAiEnabled()
+            && hasText(properties.getAiBaseUrl())
+            && hasText(properties.getAiApiKey())
+            && hasText(properties.getAiModel());
+    }
+
+    private String normalizeBaseUrl(String url) {
+        String trimmed = url.trim();
+        if (trimmed.endsWith("/")) {
+            return trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
+    }
+
+    private List<String> resolveModelCandidates(String configuredModel) {
+        String primary = configuredModel == null || configuredModel.isBlank() ? "codex" : configuredModel.trim();
+        Set<String> models = new LinkedHashSet<>();
+        models.add(primary);
+        if ("codex".equalsIgnoreCase(primary)) {
+            models.add("gpt-5.4");
+        }
+        return new ArrayList<>(models);
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private String extractChatContent(JsonNode payload) {
+        JsonNode contentNode = payload.path("choices").path(0).path("message").path("content");
+        if (contentNode.isTextual()) {
+            return contentNode.asText();
+        }
+        if (contentNode.isArray()) {
+            StringBuilder buffer = new StringBuilder();
+            for (JsonNode chunk : contentNode) {
+                String text = chunk.path("text").asText("");
+                if (!text.isBlank()) {
+                    buffer.append(text);
+                }
+            }
+            return buffer.toString();
+        }
+        return "";
+    }
+
+    private String extractResponsesContent(JsonNode payload) {
+        String outputText = payload.path("output_text").asText("");
+        if (!outputText.isBlank()) {
+            return outputText;
+        }
+        JsonNode output = payload.path("output");
+        if (!output.isArray()) {
+            return "";
+        }
+        StringBuilder buffer = new StringBuilder();
+        for (JsonNode item : output) {
+            JsonNode contents = item.path("content");
+            if (!contents.isArray()) {
+                continue;
+            }
+            for (JsonNode part : contents) {
+                if (!"output_text".equals(part.path("type").asText(""))) {
+                    continue;
+                }
+                String text = part.path("text").asText("");
+                if (!text.isBlank()) {
+                    buffer.append(text);
+                }
+            }
+        }
+        return buffer.toString();
+    }
+
+    private String stripJsonFence(String value) {
+        String trimmed = value.trim();
+        if (!trimmed.startsWith("```")) {
+            return trimmed;
+        }
+        String withoutStart = trimmed.replaceFirst("^```(?:json)?\\s*", "");
+        return withoutStart.replaceFirst("\\s*```$", "").trim();
+    }
+
+    private String readText(JsonNode node, String field, String defaultValue) {
+        String value = node.path(field).asText("");
+        if (value == null || value.isBlank()) {
+            return defaultValue;
+        }
+        return value.trim();
+    }
+
+    private List<String> readSteps(JsonNode planningNode) {
+        List<String> steps = new ArrayList<>();
+        JsonNode stepsNode = planningNode.path("steps");
+        if (!stepsNode.isArray()) {
+            return steps;
+        }
+        for (JsonNode item : stepsNode) {
+            String text = item.asText("");
+            if (!text.isBlank()) {
+                steps.add(text);
+            }
+        }
+        return steps;
     }
 }

@@ -78,7 +78,7 @@ func main() {
 }
 
 func loadConfig() config {
-	workspaceRoot := getenv("WORKSPACE_ROOT", "/workspace")
+	workspaceRoot := prepareWorkspaceRoot(getenv("WORKSPACE_ROOT", "/workspace"))
 	port := getenvInt("RUNTIME_AGENT_PORT", 8080)
 	maxOutputBytes := getenvInt("RUNTIME_MAX_OUTPUT_BYTES", 64*1024)
 	maxLogs := getenvInt("RUNTIME_MAX_LOGS", 500)
@@ -90,6 +90,30 @@ func loadConfig() config {
 		MaxLogs:              maxLogs,
 		DefaultExecTimeoutMs: defaultExecTimeoutMs,
 	}
+}
+
+func prepareWorkspaceRoot(preferred string) string {
+	if err := ensureWorkspaceWritable(preferred); err == nil {
+		return preferred
+	}
+
+	fallback := "/tmp/workspace"
+	if err := ensureWorkspaceWritable(fallback); err != nil {
+		log.Fatalf("workspace initialization failed, preferred=%s fallback=%s err=%v", preferred, fallback, err)
+	}
+	log.Printf("workspace root %s is not writable, fallback to %s", preferred, fallback)
+	return fallback
+}
+
+func ensureWorkspaceWritable(root string) error {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	probeFile := filepath.Join(root, ".rw-probe")
+	if err := os.WriteFile(probeFile, []byte("ok"), 0o644); err != nil {
+		return err
+	}
+	return os.Remove(probeFile)
 }
 
 func newApp(cfg config) *app {
