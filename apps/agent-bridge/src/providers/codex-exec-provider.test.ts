@@ -139,6 +139,24 @@ test("passes configured model to codex resume turns", async () => {
   await session.close();
 });
 
+test("uses configured codex executable command when provided", async () => {
+  const runner = new FakeRunner();
+  const provider = new CodexExecProvider({ runner });
+  const session = await provider.start({
+    sessionId: "bridge-1",
+    workspacePath: "/workspace",
+    provider: "codex",
+    runnerMode: "codex_exec_resume",
+    config: loadConfig({ AGENT_BRIDGE_CODEX_COMMAND: "/opt/homebrew/bin/codex" })
+  });
+
+  await session.send({ messageId: "msg-1", text: "hello" });
+
+  assert.equal(runner.calls[0]?.command, "/opt/homebrew/bin/codex");
+  runner.children[0]?.close(0);
+  await session.close();
+});
+
 test("maps command and file JSONL items into structured bridge events", async () => {
   const runner = new FakeRunner();
   const provider = new CodexExecProvider({ runner });

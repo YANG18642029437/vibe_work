@@ -44,3 +44,18 @@ vibework:
   pi-agent-enabled: ${PI_AGENT_ENABLED:false}
   pi-agent-base-url: ${PI_AGENT_BASE_URL:http://127.0.0.1:8357}
   pi-agent-timeout-ms: ${PI_AGENT_TIMEOUT_MS:15000}
+  agent-session-timeout-ms: ${AGENT_SESSION_TIMEOUT_MS:15000}
+  agent-bridge-base-url: ${AGENT_BRIDGE_BASE_URL:http://127.0.0.1:18787}
+  agent-bridge-port: ${AGENT_BRIDGE_PORT:8787}
+  agent-bridge-token: ${AGENT_BRIDGE_TOKEN:}
+  agent-bridge-workspace-path: ${AGENT_BRIDGE_WORKSPACE_PATH:/workspace}
+  agent-bridge-default-provider: ${AGENT_BRIDGE_DEFAULT_PROVIDER:codex}
+  agent-bridge-default-runner-mode: ${AGENT_BRIDGE_DEFAULT_RUNNER_MODE:codex_exec_resume}
+  open-sandbox-enabled: ${OPEN_SANDBOX_ENABLED:false}
+  open-sandbox-base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8080}
+  open-sandbox-api-key: ${OPEN_SANDBOX_API_KEY:}
+  open-sandbox-image: ${OPEN_SANDBOX_IMAGE:vibe-work/agent-bridge:local}
+  open-sandbox-cpu: ${OPEN_SANDBOX_CPU:500m}
+  open-sandbox-memory: ${OPEN_SANDBOX_MEMORY:1Gi}
+  open-sandbox-timeout-seconds: ${OPEN_SANDBOX_TIMEOUT_SECONDS:3600}
+  open-sandbox-use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:true}

@@ -9,6 +9,7 @@ export interface AgentBridgeConfig {
   defaultProvider: BridgeProviderName;
   defaultRunnerMode: BridgeRunnerMode;
   defaultModel?: string;
+  codexCommand?: string;
   bridgeToken?: string;
   includeRawEvents: boolean;
   allowDangerousCodexBypass: boolean;
@@ -45,6 +46,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentBridgeCon
     defaultProvider,
     defaultRunnerMode: readRunnerMode(env.AGENT_BRIDGE_DEFAULT_RUNNER_MODE, defaultProvider),
     defaultModel: env.AGENT_BRIDGE_DEFAULT_MODEL,
+    codexCommand: env.AGENT_BRIDGE_CODEX_COMMAND,
     bridgeToken: env.AGENT_BRIDGE_TOKEN,
     includeRawEvents: readBoolean(env.AGENT_BRIDGE_INCLUDE_RAW_EVENTS),
     allowDangerousCodexBypass: readBoolean(env.AGENT_BRIDGE_ALLOW_DANGEROUS_CODEX_BYPASS)

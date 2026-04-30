@@ -46,7 +46,7 @@ class CodexExecProviderSession implements ProviderSession {
     this.queue.push({ type: "run_started", sessionId: this.options.sessionId, runId, timestamp: nowIso() });
 
     const args = this.buildArgs(message.text);
-    const child = this.runner.spawn("codex", args, {
+    const child = this.runner.spawn(this.options.config.codexCommand || "codex", args, {
       cwd: this.options.workspacePath,
       env: this.buildEnv(this.options.config),
       stdio: ["ignore", "pipe", "pipe"]

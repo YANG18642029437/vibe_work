@@ -79,6 +79,7 @@ apps/web
 - 前端工作台：项目列表/创建、task 中心、AI 输入、文件视图、日志/输出、预览 iframe、部署入口、部署历史和详情。
 - Java 迁移：早期 TS control-plane 已移除，主后端迁移为 Java 多模块工程，包含 common、postgres-mybatis、redis、sandbox-core、k8s、app。
 - AI planning：已支持 `ai-plan`、`ai-run`、项目级 `ai-chat`、先规划后执行、计划确认后执行。
+- agent session control-plane：Java 已新增 `project -> agent session -> message -> SSE` no-task API，并保存 `vw_agent_sessions` 元数据。
 - pi-agent 独立化：AI provider、prompt/schema/fallback 从 Java 抽到 `apps/pi-agent`；Java 只通过 `PI_AGENT_BASE_URL` 调用并保留 fallback。
 - pi-agent 演进策略：保留现有 HTTP 服务壳（`/healthz`、`/v1/planning/build`），逐步引入 `pi-mono` 包替换内部 provider/runtime，不做整屋替换。
 - 实时体验：项目对话已接入 SSE，`EventSource` 优先订阅增量事件，失败时回退 1s 轮询。
@@ -89,10 +90,12 @@ apps/web
 - 开始工作前必须看 `git status --short --untracked-files=all`，当前可能存在其他人或自动流程的未提交现场。
 - 新目标不新增 `agent_messages` / `agent_events` 数据库表，Codex/Claude 消息和 transcript 留在容器内。
 - `apps/agent-bridge` 当前是第一版本地 MVP，还没有接入 Java control-plane 和 Web 主链路。
+- `apps/agent-bridge` 已接入 Java control-plane，本地模式已能通过 HTTP + SSE 跑通；Web 主界面仍未切到新 API。
 - `apps/pi-agent` 已是 pi-mono 风格 headless 小闭环，但还不是完整 pi-mono 平台。
 - `apps/pi-agent` 工具边界已收敛为 sandbox-aware：read/write/bash/logs 语义应映射到 control-plane task API，不应直接落到宿主机执行。
 - 当前 SSE 推送的是 conversation 事件，不是 runtime stdout/stderr 逐行流式回传。
 - 部署仍是 MVP 占位记录，不是真实云发布系统。
+- 本机直接跑 `agent-bridge` 时，如果 `codex` 不在 Node 进程 PATH 内，需要显式设置 `AGENT_BRIDGE_CODEX_COMMAND`。
 - sandbox Pod 可能因 TTL、调试或任务绑定而较多；清理前确认是否仍有 task 依赖。
 - runtime 日志跟 sandbox 生命周期强相关；workspace 文件在同项目 PVC 上可复用，但仍缺少删除/重命名/快照管理。
 
