@@ -213,7 +213,7 @@ heartbeat
 
 control-plane 和 web 只依赖 bridge event，不依赖 Codex/Claude 原始消息结构。
 
-`tool_started` 和 `tool_output` 必须带同一个 `toolCallId`。这是从 `yepanywhere` 前端实现里得到的关键约束：页面不能只靠 `toolName` 或事件顺序猜测工具结果属于哪个调用，否则并发命令、连续文件编辑、重连 replay 时会把输出挂到错误的工具行上。
+`tool_started` 和 `tool_output` 必须带同一个 `toolCallId`。这是从 `yepanywhere` 前端实现里得到的关键约束：页面不能只靠 `toolName` 或事件顺序猜测工具结果属于哪个调用，否则并发命令、连续文件编辑、重连 replay 时会把输出挂到错误的工具行上。`tool_output` 使用结构化 `result` 承载 `stdout`、`stderr`、`exitCode`、`durationMs`、`truncated`；`file_changed` 承载 `path`、`changeType`、`patch`、`diffText`、`summary`，以支撑前端 `IN/OUT` 和 diff preview。SSE 传输层使用 `{ seq, event }` 包裹 bridge event，并把 `seq` 写入 SSE `id`，便于断线续传和去重。
 
 ## Runner 策略
 
@@ -222,13 +222,15 @@ control-plane 和 web 只依赖 bridge event，不依赖 Codex/Claude 原始消�
 第一轮：
 
 ```bash
-codex exec --json --skip-git-repo-check -C /workspace "<user prompt>"
+codex exec --json --skip-git-repo-check "<user prompt>"
+# agent-bridge 通过 child_process cwd=/workspace 控制工作目录
 ```
 
 后续轮次：
 
 ```bash
-codex exec resume <external_session_id> --json --skip-git-repo-check "<user prompt>"
+codex exec resume --json --skip-git-repo-check <external_session_id> "<user prompt>"
+# resume 子命令不支持 -C/--cd，同样通过 child_process cwd=/workspace 控制工作目录
 ```
 
 该模式每轮进程可退出，但通过 Codex session id 保持上下文连续，更适合先与 OpenSandbox command API 打通。
@@ -479,6 +481,7 @@ BridgeEvent
 - 前端不接触 provider key。
 - control-plane 从 `.env`、K8s Secret 或部署环境读取 `OPENAI_API_KEY`、`OPENAI_BASE_URL`、`OPENAI_MODEL`、`OPEN_SANDBOX_API_KEY`。
 - 创建 OpenSandbox sandbox 时将 provider 配置作为容器 env 注入。
+- 创建 OpenSandbox sandbox 时额外注入 `AGENT_BRIDGE_TOKEN`，control-plane 调 bridge 内部 API 时必须通过 `X-Agent-Bridge-Token` 或 `Authorization: Bearer` 传入。
 - 数据库只保存 `env_fingerprint`，不保存明文 key。
 - 日志与 SSE payload 必须过滤 `OPENAI_API_KEY`、`OPEN_SANDBOX_API_KEY`、`X-EXECD-ACCESS-TOKEN` 等敏感值。
 

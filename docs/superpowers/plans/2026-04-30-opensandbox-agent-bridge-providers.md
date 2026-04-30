@@ -156,18 +156,19 @@ Create a discriminated union with these event types:
 ```ts
 export type BridgeEvent =
   | { type: "connected"; sessionId: string; status: BridgeSessionStatus; timestamp: string }
-  | { type: "session_started"; sessionId: string; externalSessionId?: string; provider: BridgeProviderName; timestamp: string }
+  | { type: "session_started"; sessionId: string; externalSessionId?: string; provider: BridgeProviderName; runnerMode: BridgeRunnerMode; timestamp: string }
+  | { type: "user_message"; sessionId: string; runId: string; messageId: string; text: string; timestamp: string }
   | { type: "run_started"; sessionId: string; runId: string; timestamp: string }
   | { type: "assistant_delta"; sessionId: string; runId: string; text: string; timestamp: string }
   | { type: "assistant_message"; sessionId: string; runId: string; text: string; timestamp: string }
   | { type: "reasoning"; sessionId: string; runId: string; text: string; timestamp: string }
   | { type: "tool_started"; sessionId: string; runId: string; toolCallId: string; toolName: string; input: unknown; timestamp: string }
-  | { type: "tool_output"; sessionId: string; runId: string; toolCallId: string; toolName: string; output: string; isError?: boolean; timestamp: string }
-  | { type: "file_changed"; sessionId: string; runId: string; path: string; changeType: "add" | "update" | "delete"; timestamp: string }
+  | { type: "tool_output"; sessionId: string; runId: string; toolCallId: string; toolName: string; result: BridgeToolResult; isError?: boolean; timestamp: string }
+  | { type: "file_changed"; sessionId: string; runId: string; toolCallId?: string; path: string; changeType: "add" | "update" | "delete"; patch?: string; diffText?: string; summary?: string; timestamp: string }
   | { type: "approval_requested"; sessionId: string; approvalId: string; toolName: string; input: unknown; timestamp: string }
   | { type: "status"; sessionId: string; status: BridgeSessionStatus; timestamp: string }
   | { type: "error"; sessionId: string; runId?: string; message: string; timestamp: string }
-  | { type: "complete"; sessionId: string; runId?: string; timestamp: string }
+  | { type: "complete"; sessionId: string; runId?: string; externalSessionId?: string; timestamp: string }
   | { type: "heartbeat"; timestamp: string };
 ```
 
@@ -304,7 +305,8 @@ Default implementation wraps `node:child_process.spawn`.
 For empty `externalSessionId`, run:
 
 ```bash
-codex exec --json --skip-git-repo-check -C /workspace "<prompt>"
+codex exec --json --skip-git-repo-check "<prompt>"
+# child_process.spawn 使用 cwd=/workspace，不依赖 CLI -C 参数
 ```
 
 If config permits container-only bypass, append `--dangerously-bypass-approvals-and-sandbox`.
@@ -314,7 +316,8 @@ If config permits container-only bypass, append `--dangerously-bypass-approvals-
 For existing `externalSessionId`, run:
 
 ```bash
-codex exec resume <externalSessionId> --json --skip-git-repo-check -C /workspace "<prompt>"
+codex exec resume --json --skip-git-repo-check <externalSessionId> "<prompt>"
+# resume 子命令不支持 -C/--cd，必须通过 child_process cwd=/workspace 控制工作目录
 ```
 
 - [ ] **Step 5: Implement event mapping**
@@ -324,13 +327,13 @@ Map JSON lines conservatively:
 ```text
 assistant text -> assistant_message
 reasoning/thinking -> reasoning
-command/tool output -> tool_output
-file change metadata -> file_changed
+command/tool output -> tool_output.result(stdout/stderr/exitCode/durationMs/truncated)
+file change metadata -> file_changed(path/changeType/patch/diffText/summary)
 terminal success -> complete
 terminal failure -> error
 ```
 
-Preserve raw payload under a debug field only when `AGENT_BRIDGE_INCLUDE_RAW_EVENTS=true`.
+Preserve raw payload under `tool_output.result.raw` only when `AGENT_BRIDGE_INCLUDE_RAW_EVENTS=true`; otherwise strip or minimize raw payload before SSE.
 
 - [ ] **Step 6: Run tests**
 

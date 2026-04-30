@@ -1,7 +1,7 @@
 # AI 快速上下文
 
-更新时间：2026-04-29
-当前分支：`codex/coze-mvp-foundation`
+更新时间：2026-04-30
+当前分支：`codex/open-sandbox-replacement`
 
 本文用于让新会话、子智能体和自动化任务用更少 token 接手项目。默认先读本文，再按任务读取 `docs/domains/` 下的少量主题文档；不要为了“了解项目”全量读取 `docs/archive/`、`docs/superpowers/` 或 `docs/summaries/`。
 
@@ -16,36 +16,44 @@
 
 ## 一句话定位
 
-`vibe_work` 是本地实验项目，用来验证 Coze Code 风格的最小产品闭环：用户在前端创建项目并输入自然语言需求，Java control-plane 创建/复用 K8s sandbox，独立 `pi-agent` 负责 AI planning，容器内 `runtime-agent` 执行文件和命令操作，最后把对话事件、文件、日志、预览和部署记录回显给用户。
+`vibe_work` 正在从旧的 task + K8s runtime-agent MVP，迁移到 OpenSandbox + 容器内 `agent-bridge` + Codex/Claude agent session。目标是产品层删除 task，消息和 transcript 留在容器内，control-plane 只保存 project、agent session、sandbox 路由和部署元数据。
 
-## 当前架构
+## 当前目标架构
 
 ```text
 apps/web
   -> apps/control-plane-java
-     -> apps/pi-agent              # AI planning / session / transcript / codeReferences / runtime events
-     -> Kubernetes sandbox Pod
-        -> apps/runtime-agent      # files / exec / logs in container workspace
-  -> PostgreSQL / MyBatis-Plus     # project / task / conversation / deployment records
-  -> Redis                         # 已有模块边界，保持 MVP 接入
+     -> OpenSandbox lifecycle / files / ports
+        -> sandbox container
+           -> apps/agent-bridge
+              -> codex exec/resume 或 codex app-server
+              -> @anthropic-ai/claude-agent-sdk
+           -> /workspace
+     -> PostgreSQL / MyBatis-Plus
+        -> projects
+        -> agent_sessions
+        -> deployments
 ```
 
-## 用户主流程
+旧的 `apps/pi-agent` 暂时保留但不进入新主链路；`apps/runtime-agent` 进入废弃路线。
+
+## 新目标用户主流程
 
 1. 用户进入项目列表或项目工作台。
-2. 前端通过 Java control-plane 创建项目、创建/切换 task。
-3. 用户在项目级对话入口点击 `发送` 提交需求。
-4. Java control-plane 调用 `apps/pi-agent` 生成 planning；失败时回退 rule-based planning。
-5. Java control-plane 创建或复用 K8s sandbox，并通过 runtime-agent 写文件、执行命令、读日志。
-6. 对话区通过 `GET /tasks/{id}/conversations/stream` SSE 优先接收事件；SSE 不可用时 busy 期间回退轮询。
-7. 运行面板联动展示输出、日志、文件、预览、部署历史和部署详情。
+2. 前端通过 Java control-plane 创建项目和 agent session。
+3. 用户在单一 composer 中发送自然语言需求。
+4. control-plane 创建/恢复 OpenSandbox sandbox，并调用容器内 `agent-bridge`。
+5. `agent-bridge` 调 Codex/Claude，输出 bridge event。
+6. 页面通过 `GET /agent-sessions/{sessionId}/events/stream` 接收 SSE，渲染成 turn-based 对话。
+7. 文件、日志、预览和部署入口后续改为 agent session API。
 
 ## 模块职责
 
-- `apps/web`：React + Vite + shadcn 工作台，负责项目/任务 UI、项目级 AI 对话、SSE 事件流、文件/日志/预览/部署入口。
-- `apps/control-plane-java`：Java 21 Spring Boot 多模块控制面，负责 API、账本、任务编排、conversation events、deployment 记录、K8s sandbox 调度、pi-agent client。
+- `apps/web`：React + Vite + shadcn 工作台，目标改为项目/agent session UI、turn-based AI 对话、SSE 事件流、文件/日志/预览/部署入口。
+- `apps/control-plane-java`：Java 21 Spring Boot 多模块控制面，目标只保存 project / agent_session / deployment 元数据，并代理 OpenSandbox 与 `agent-bridge`。
 - `apps/pi-agent`：独立 AI planning 服务，负责 `/healthz`、`POST /v1/planning/build`、provider/fallback、session/transcript、resource/tool registry、AgentSessionRuntime、结构化 `codeReferences`。
-- `apps/runtime-agent`：Go 容器内 runtime agent，负责 workspace 文件读写、命令执行和日志快照。
+- `apps/agent-bridge`：容器内 TypeScript 服务，已具备 health、session、message、SSE replay/live、Codex exec provider、Claude SDK provider 的第一版 MVP。
+- `apps/runtime-agent`：Go 容器内 runtime agent，旧链路组件，进入废弃路线。
 - `deploy/k8s`：namespace、sandbox Pod 示例和部署模板。
 - `examples`：端到端 demo 和样例任务。
 
@@ -79,6 +87,8 @@ apps/web
 ## 当前边界与风险
 
 - 开始工作前必须看 `git status --short --untracked-files=all`，当前可能存在其他人或自动流程的未提交现场。
+- 新目标不新增 `agent_messages` / `agent_events` 数据库表，Codex/Claude 消息和 transcript 留在容器内。
+- `apps/agent-bridge` 当前是第一版本地 MVP，还没有接入 Java control-plane 和 Web 主链路。
 - `apps/pi-agent` 已是 pi-mono 风格 headless 小闭环，但还不是完整 pi-mono 平台。
 - `apps/pi-agent` 工具边界已收敛为 sandbox-aware：read/write/bash/logs 语义应映射到 control-plane task API，不应直接落到宿主机执行。
 - 当前 SSE 推送的是 conversation 事件，不是 runtime stdout/stderr 逐行流式回传。
@@ -92,6 +102,11 @@ apps/web
 # Java control-plane
 bash ./scripts/with-env.sh pnpm run test:control-plane-java
 bash ./scripts/with-env.sh pnpm run build:control-plane-java
+
+# agent-bridge
+bash ./scripts/with-env.sh pnpm --filter @vibe-work/agent-bridge test
+bash ./scripts/with-env.sh pnpm --filter @vibe-work/agent-bridge build
+bash ./examples/opensandbox-agent-bridge-smoke.sh
 
 # pi-agent
 bash ./scripts/with-env.sh pnpm --filter @vibe-work/pi-agent test
