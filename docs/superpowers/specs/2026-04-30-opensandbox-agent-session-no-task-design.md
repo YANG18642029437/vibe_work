@@ -17,6 +17,7 @@
 5. Codex/Claude 的消息、事件、transcript 以容器内数据为准。
 6. control-plane 只保存项目、agent session、sandbox 路由句柄和部署记录等元数据。
 7. 容器内新增轻量 `agent-bridge` 服务，参考 `yepanywhere` 的 Provider、Supervisor、Process 和 stream 设计，把 Codex/Claude 数据推流出来。
+8. `agent-bridge` 必须同时实现 CodexProvider 和 ClaudeProvider，两者共用同一套 session、replay、approval、SSE event 协议。
 
 ## 目标架构
 
@@ -182,6 +183,36 @@ GET  /v1/sessions/{bridgeSessionId}/transcript
 
 control-plane 负责 OpenSandbox 生命周期、鉴权、项目路由和页面 API；`agent-bridge` 负责容器内 Agent 会话、事件归一化和 transcript 读取。control-plane 可以转发 bridge 的 SSE，但不把 bridge event 写入数据库。
 
+### Provider 必做范围
+
+`agent-bridge` 需要实现两个 provider，二者能力对齐到同一套 bridge event：
+
+| Provider | 底层实现 | 会话恢复 | 实时输出 | 批准/中断 |
+|---|---|---|---|---|
+| `codex` | MVP 使用 `codex exec --json` / `codex exec resume --json`；增强模式使用 `codex app-server --listen stdio://` | `external_session_id` 保存 Codex session/thread id | exec 模式解析 JSON lines；app-server 模式解析 JSON-RPC notification | exec 模式先使用容器隔离下的自动批准策略；app-server 模式接入 command/file approval |
+| `claude` | `@anthropic-ai/claude-agent-sdk` 的 `query()` | `resume` 传入 Claude session id | SDK async iterator 输出 partial/final message | `canUseTool`、`AbortController`、`sdkQuery.interrupt()` |
+
+两个 provider 都必须输出同一类 bridge event：
+
+```text
+connected
+session_started
+run_started
+assistant_message
+assistant_delta
+reasoning
+tool_started
+tool_output
+file_changed
+approval_requested
+status
+error
+complete
+heartbeat
+```
+
+control-plane 和 web 只依赖 bridge event，不依赖 Codex/Claude 原始消息结构。
+
 ## Runner 策略
 
 ### MVP：`codex exec + resume`
@@ -211,6 +242,27 @@ turn/start / turn/steer
 ```
 
 该模式参考 `yepanywhere`，适合更完整的批准流、实时 steer、进程 liveness 管理和多路重连合流。
+
+### Claude：`claude-agent-sdk query`
+
+Claude provider 必须使用官方 `@anthropic-ai/claude-agent-sdk`，不直接解析 Claude CLI stdout：
+
+```text
+query({
+  prompt: messageQueue.generator(),
+  options: {
+    cwd: "/workspace",
+    resume: external_session_id,
+    includePartialMessages: true,
+    canUseTool,
+    abortController,
+    model,
+    env
+  }
+})
+```
+
+SDK 输出的 async iterator 进入 bridge Process，由统一 replay buffer 和 SSE subscription 转发。Claude session id 从 SDK message 中提取并回写到 `external_session_id`。
 
 ## yepanywhere Codex 推流参考
 
@@ -306,6 +358,38 @@ heartbeat
 ```
 
 其中 `assistant_message`、`tool_output`、`file_changed` 都来自 Codex/Claude 事件归一化；它们只作为 SSE 传输事件，不进入 Java 数据库。
+
+## yepanywhere Claude 推流参考
+
+`yepanywhere` 的 Claude 路线比 Codex 薄：它直接使用官方 `@anthropic-ai/claude-agent-sdk`。
+
+```text
+ClaudeProvider
+  -> MessageQueue
+  -> query({ prompt: queue.generator(), options })
+  -> SDK async iterator
+  -> wrapIterator()
+  -> Process.processMessages()
+  -> createSessionSubscription()
+  -> client stream
+```
+
+关键源码位置：
+
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/claude.ts:457`：调用 `query()` 启动或恢复 Claude SDK 会话。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/claude.ts:461`：通过 `resume` 恢复已有 Claude session。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/claude.ts:471`：通过 `canUseTool` 接入工具批准。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/claude.ts:474`：启用 `includePartialMessages` 获取实时 partial message。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/claude.ts:518`：暴露 Claude 子进程 liveness 检查。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/claude.ts:564`：消费 SDK async iterator。
+- `/tmp/yepanywhere-analysis/packages/server/src/sdk/providers/claude.ts:640`：把 SDK message 轻量转换为内部统一 message。
+
+对本项目的转化：
+
+- 保留：`query()`、`MessageQueue`、`canUseTool`、`AbortController`、`interrupt()`、spawn wrapper、partial message。
+- 保留：Claude SDK message 到 bridge event 的归一化层。
+- 删除：远程 SSH executor、yepanywhere 特定 session sync、移动端通知和 relay。
+- transcript 仍以容器内 Claude/Codex 自身记录为真实来源。
 
 ## 密钥与安全
 

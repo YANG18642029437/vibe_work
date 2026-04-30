@@ -9,3 +9,7 @@
 - `docs/AI_CONTEXT.md`
 - `docs/domains/README.md`
 - `docs/archive/2026-04/superpowers/plans/`
+
+当前临时计划：
+
+- `2026-04-30-opensandbox-agent-bridge-providers.md`：OpenSandbox 容器内 `agent-bridge` 双 provider（Codex + Claude）实现计划，包含 Java control-plane、Web、OpenSandbox smoke 和文档收尾步骤。
