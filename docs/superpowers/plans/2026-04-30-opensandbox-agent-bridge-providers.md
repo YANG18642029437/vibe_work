@@ -41,8 +41,14 @@
 - Create `apps/control-plane-java/control-plane-app/src/main/java/com/vibework/controlplane/controller/AgentSessionController.java`: new no-task API.
 - Modify `apps/control-plane-java/control-plane-common/src/main/java/com/vibework/controlplane/config/VibeWorkProperties.java`: OpenSandbox and bridge config.
 - Modify `apps/web/src/lib/workbench/api.ts`: agent session API client.
+- Create `apps/web/src/lib/workbench/agent-render-items.ts`: pure bridge-event-to-render-item reducer.
 - Modify `apps/web/src/hooks/use-workbench-page.ts`: use session stream instead of task conversation stream.
-- Modify `apps/web/src/pages/WorkbenchPage.tsx` and workbench components: remove task-first UX.
+- Create `apps/web/src/components/agent/AgentConversationPanel.tsx`: no-task project/session conversation shell.
+- Create `apps/web/src/components/agent/AgentConversationView.tsx`: turn list, auto-scroll, pending/queued rows.
+- Create `apps/web/src/components/agent/AgentTurnGroup.tsx`: one assistant turn.
+- Create `apps/web/src/components/agent/AgentMessageComposer.tsx`: single humane input area.
+- Create `apps/web/src/components/agent/renderers/*`: text, reasoning, tool row, bash, file change, status/error renderers.
+- Modify `apps/web/src/pages/WorkbenchPage.tsx` and workbench components: remove task-first UX and event-card conversation UI.
 
 ## Task 1: Scaffold `apps/agent-bridge`
 
@@ -155,8 +161,8 @@ export type BridgeEvent =
   | { type: "assistant_delta"; sessionId: string; runId: string; text: string; timestamp: string }
   | { type: "assistant_message"; sessionId: string; runId: string; text: string; timestamp: string }
   | { type: "reasoning"; sessionId: string; runId: string; text: string; timestamp: string }
-  | { type: "tool_started"; sessionId: string; runId: string; toolName: string; input: unknown; timestamp: string }
-  | { type: "tool_output"; sessionId: string; runId: string; toolName: string; output: string; isError?: boolean; timestamp: string }
+  | { type: "tool_started"; sessionId: string; runId: string; toolCallId: string; toolName: string; input: unknown; timestamp: string }
+  | { type: "tool_output"; sessionId: string; runId: string; toolCallId: string; toolName: string; output: string; isError?: boolean; timestamp: string }
   | { type: "file_changed"; sessionId: string; runId: string; path: string; changeType: "add" | "update" | "delete"; timestamp: string }
   | { type: "approval_requested"; sessionId: string; approvalId: string; toolName: string; input: unknown; timestamp: string }
   | { type: "status"; sessionId: string; status: BridgeSessionStatus; timestamp: string }
@@ -630,11 +636,24 @@ git commit -m "feat: expose no-task agent session api"
 
 **Files:**
 - Modify: `apps/web/src/lib/workbench/api.ts`
+- Create: `apps/web/src/lib/workbench/agent-render-items.ts`
 - Modify: `apps/web/src/hooks/use-workbench-page.ts`
 - Modify: `apps/web/src/pages/WorkbenchPage.tsx`
-- Modify: `apps/web/src/components/workbench/project-conversation-panel.tsx`
+- Create: `apps/web/src/components/agent/AgentConversationPanel.tsx`
+- Create: `apps/web/src/components/agent/AgentConversationView.tsx`
+- Create: `apps/web/src/components/agent/AgentTurnGroup.tsx`
+- Create: `apps/web/src/components/agent/AgentMessageComposer.tsx`
+- Create: `apps/web/src/components/agent/renderers/AgentContentRenderer.tsx`
+- Create: `apps/web/src/components/agent/renderers/AgentToolRow.tsx`
+- Create: `apps/web/src/components/agent/renderers/BashToolRenderer.tsx`
+- Create: `apps/web/src/components/agent/renderers/FileChangeRenderer.tsx`
+- Create: `apps/web/src/components/agent/renderers/ReasoningRenderer.tsx`
+- Create: `apps/web/src/components/agent/renderers/StatusRenderer.tsx`
+- Modify or delete: `apps/web/src/components/workbench/project-conversation-panel.tsx`
+- Remove from primary flow: `apps/web/src/components/workbench/conversation-event-card.tsx`
 - Modify: `apps/web/src/components/workbench/project-runtime-panel.tsx`
 - Modify: `apps/web/src/types/workbench.ts`
+- Test: `apps/web/src/lib/workbench/agent-render-items.test.ts`
 - Test: `apps/web/src/App.test.tsx`
 - Test: `apps/web/src/api.test.ts`
 
@@ -648,25 +667,105 @@ POST /agent-sessions/{sessionId}/messages
 GET /agent-sessions/{sessionId}/events/stream
 ```
 
-- [ ] **Step 2: Implement EventSource client**
+- [ ] **Step 2: Implement EventSource client and bridge event types**
 
-Add an `openAgentSessionStream(sessionId, handlers)` helper that consumes bridge event names and updates UI state.
+Add an `openAgentSessionStream(sessionId, handlers)` helper that consumes bridge event names and updates UI state. Define frontend `BridgeEvent` types matching the container contract, including `toolCallId` on `tool_started` and `tool_output`.
 
-- [ ] **Step 3: Update workbench state**
+- [ ] **Step 3: Add pure render reducer tests**
+
+Create tests for `agent-render-items.ts`:
+
+```text
+user message accepted -> pending user_prompt
+run_started + assistant_delta -> one streaming assistant_text item
+assistant_message -> final assistant_text item
+tool_started + tool_output with same toolCallId -> one complete tool_call item
+reasoning -> collapsed reasoning item
+file_changed -> file_change item
+error -> lightweight error item
+replayed events with duplicate ids -> no duplicate render rows
+```
+
+- [ ] **Step 4: Implement bridge-event-to-render model**
+
+Implement a pure reducer inspired by yepanywhere `preprocessMessages()`:
+
+```text
+BridgeEvent[]
+  -> AgentRenderItem[]
+  -> AgentTurn[]
+```
+
+Group by `runId`; keep user prompts as standalone compact bubbles; group assistant text, reasoning, tool calls, file changes, and status rows into one assistant turn. Pair tools by `toolCallId`, not by event order.
+
+- [ ] **Step 5: Update workbench state**
 
 Store `activeAgentSessionId`, `sessionStatus`, `streamEvents`, `assistantText`, and `runtimeOutput`. Do not store task ids in new state.
 
-- [ ] **Step 4: Update UI labels**
+- [ ] **Step 6: Replace event cards with turn-based conversation**
 
-Remove user-facing task language. Use project/session language and keep the file/log/preview panels connected to session APIs.
+Replace `ConversationEventCard` rendering with:
 
-- [ ] **Step 5: Run web tests**
+```text
+AgentConversationPanel
+  -> AgentConversationView
+     -> AgentUserPrompt
+     -> AgentTurnGroup
+        -> TextRenderer
+        -> ReasoningRenderer
+        -> AgentToolRow
+           -> BashToolRenderer
+           -> FileChangeRenderer
+           -> fallback JSON renderer
+        -> StatusRenderer
+  -> AgentMessageComposer
+```
+
+Use the yepanywhere UX constraints:
+
+- user prompt is a compact bubble, not a full event card.
+- assistant turn uses a subtle timeline for text, thinking, tools, and file changes.
+- reasoning is collapsed by default.
+- command output shows short `IN/OUT` preview and full output behind expand/modal.
+- file changes show filename, change type, and a diff/patch preview when available.
+- raw bridge event names stay out of the default UI; unknown events go into a collapsible debug row.
+
+- [ ] **Step 7: Implement humane composer**
+
+Replace the current multiple-button footer with a single message composer:
+
+```text
+textarea
+send
+stop when running
+queue when running and input has text
+optional attach later
+provider/session status badge
+```
+
+Remove primary buttons for `AI 生成计划`、`确认并执行计划`、`AI 执行`、`运行任务`; those belong to the old task workflow and can remain only in a hidden debug/dev section if still needed during migration.
+
+- [ ] **Step 8: Add scroll and reconnect behavior**
+
+Follow yepanywhere `MessageList` behavior:
+
+- auto-scroll only while the user is near the bottom.
+- use a content resize observer or equivalent effect so streaming markdown/diff height changes do not leave the viewport stuck.
+- preserve scroll position when loading older container transcript.
+- show pending/queued messages near the composer.
+- show disconnect/reconnect as lightweight system rows.
+
+- [ ] **Step 9: Update UI labels**
+
+Remove user-facing task language. Use project/session/provider/sandbox language and keep the file/log/preview panels connected to session APIs.
+
+- [ ] **Step 10: Run web tests**
 
 Run: `bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test`
 
 Expected: web tests PASS.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 11: Commit**
 
 ```bash
 git add apps/web

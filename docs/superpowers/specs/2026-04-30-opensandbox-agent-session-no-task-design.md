@@ -213,6 +213,8 @@ heartbeat
 
 control-plane 和 web 只依赖 bridge event，不依赖 Codex/Claude 原始消息结构。
 
+`tool_started` 和 `tool_output` 必须带同一个 `toolCallId`。这是从 `yepanywhere` 前端实现里得到的关键约束：页面不能只靠 `toolName` 或事件顺序猜测工具结果属于哪个调用，否则并发命令、连续文件编辑、重连 replay 时会把输出挂到错误的工具行上。
+
 ## Runner 策略
 
 ### MVP：`codex exec + resume`
@@ -390,6 +392,87 @@ ClaudeProvider
 - 保留：Claude SDK message 到 bridge event 的归一化层。
 - 删除：远程 SSH executor、yepanywhere 特定 session sync、移动端通知和 relay。
 - transcript 仍以容器内 Claude/Codex 自身记录为真实来源。
+
+## yepanywhere 前端对话展示参考
+
+当前 `apps/web` 的对话面板仍是 task 事件账本：`ProjectConversationPanel` 依赖 `selectedTask`，把 `TaskConversationMessage` 通过 `toConversationEvents()` 转成 `ConversationEventCard`，再用彩色卡片展示 `user_message`、`planning_result`、`runtime_command`、`runtime_output` 等内部事件名。这个展示方式适合调试，但不适合用户使用：它暴露了实现细节，消息被拆成离散卡片，命令、输出、文件变更和助手回复没有组成一轮可理解的 agent turn。
+
+`yepanywhere` 的前端实现更接近我们目标体验。它的核心不是简单 UI 样式，而是一条渲染管线：
+
+```text
+raw provider/session messages
+  -> preprocessMessages()
+     -> pair tool_use / tool_result by tool id
+     -> collapse session setup
+     -> mark streaming text/thinking/tool status
+     -> enrich WriteStdin with linked command/file metadata
+  -> RenderItem[]
+  -> groupItemsIntoTurns()
+     -> user_prompt 独立气泡
+     -> assistant items 合并成一轮 assistant-turn
+  -> RenderItemComponent
+     -> TextBlock / ThinkingBlock / ToolCallRow / UserPromptBlock / SystemMessage
+```
+
+关键源码位置：
+
+- `/tmp/yepanywhere-analysis/packages/client/src/components/MessageList.tsx:16`：`groupItemsIntoTurns()` 把连续 assistant item 合并为一轮回复，用户输入单独显示。
+- `/tmp/yepanywhere-analysis/packages/client/src/components/MessageList.tsx:184`：滚动逻辑只在用户接近底部时自动跟随，并用 `ResizeObserver` 处理 markdown、diff 等异步渲染导致的高度变化。
+- `/tmp/yepanywhere-analysis/packages/client/src/lib/preprocessMessages.ts:39`：纯函数预处理消息，配对工具调用和工具结果。
+- `/tmp/yepanywhere-analysis/packages/client/src/lib/preprocessMessages.ts:341`：处理 `tool_use`，以工具调用 id 建立索引。
+- `/tmp/yepanywhere-analysis/packages/client/src/lib/preprocessMessages.ts:488`：处理 `tool_result`，把结果挂回对应工具行。
+- `/tmp/yepanywhere-analysis/packages/client/src/components/RenderItemComponent.tsx:155`：按 `RenderItem.type` 分发到文本、思考、工具、用户输入、系统消息组件。
+- `/tmp/yepanywhere-analysis/packages/client/src/components/blocks/ToolCallRow.tsx:20`：工具调用统一渲染为一行，可折叠、可展开、带 pending/complete/error/aborted 状态。
+- `/tmp/yepanywhere-analysis/packages/client/src/components/renderers/tools/index.tsx:5`：工具名 alias 和 tool renderer registry，例如 `exec_command -> Bash`、`apply_patch -> Edit`。
+- `/tmp/yepanywhere-analysis/packages/client/src/components/renderers/tools/BashRenderer.tsx:375`：命令输出以 `IN/OUT` 预览展示，完整内容进 modal，避免长 stdout 淹没对话。
+- `/tmp/yepanywhere-analysis/packages/client/src/components/renderers/tools/EditRenderer.tsx:415`：文件修改以 diff preview 展示，长 diff 可展开到 modal。
+- `/tmp/yepanywhere-analysis/packages/client/src/hooks/useStreamingContent.ts:72`：流式内容先在 hook 内聚合，再以 50ms 节流刷新 React 状态。
+- `/tmp/yepanywhere-analysis/packages/client/src/components/MessageInput.tsx:151`：输入框只有发送、队列、停止、附件、模式等少量必要动作，不把“生成计划/执行命令/运行任务”暴露成多按钮。
+
+对本项目的转化结论：
+
+1. 前端不再展示 `ConversationEventCard` 这种原始事件卡片。
+2. 新建 `AgentConversationView`，把 bridge event 转成用户可读的 turn-based 对话。
+3. 用户输入显示为紧凑气泡；助手一轮回复显示为带时间线的 `assistant-turn`。
+4. `assistant_delta` 更新当前 streaming text block；`assistant_message` 结束或替换最终文本。
+5. `reasoning` 默认折叠，只显示“正在思考”或“思考过程”，用户主动展开时才看细节。
+6. `tool_started` 创建工具行，`tool_output` 通过 `toolCallId` 回填工具结果。
+7. 命令工具优先显示一行摘要和 `IN/OUT` 短预览，完整 stdout/stderr 放到可展开详情或 modal。
+8. 文件变更工具优先显示文件名、变更类型和 diff 预览，完整 diff 放到详情层。
+9. `status`、`error`、`complete` 是轻量系统行，不再占用大卡片。
+10. pending message、queued message、disconnect/reconnect、heartbeat 状态要在对话底部或输入框附近轻量展示。
+
+推荐前端渲染数据模型：
+
+```text
+BridgeEvent
+  -> AgentRenderItem
+     user_prompt
+     assistant_text
+     reasoning
+     tool_call
+     file_change
+     system_status
+     error
+  -> AgentTurn
+     id
+     runId
+     userPrompt?
+     assistantItems[]
+     status
+```
+
+推荐组件边界：
+
+- `AgentConversationPanel`：替换现有 task-first 对话面板，只关心 project、agent session、connection、provider、sandbox 状态。
+- `AgentConversationView`：负责滚动、历史加载、pending/queued message 和 turn 列表。
+- `AgentTurnGroup`：展示一轮 assistant turn。
+- `AgentUserPrompt`：展示用户输入、附件和 pending 状态。
+- `AgentContentRenderer`：按 item 类型分发。
+- `AgentToolRow`：统一工具行，承接 Bash、Edit/FileChange、Read/Write、Search、Plan/Todo 等 tool renderer。
+- `AgentMessageComposer`：替换现在多个按钮的输入区，只保留发送、停止、队列、附件和必要模式入口。
+
+第一版只需要实现 `Bash`、`Edit/FileChange`、`Read/Write`、`Status/Error` 四类 renderer。其他未知工具使用 fallback 摘要，默认折叠原始 JSON。这样既能快速让 Codex/Claude 对话变得可读，又不把 yepanywhere 的完整 UI、移动端、relay、通知、上传体系照搬进来。
 
 ## 密钥与安全
 

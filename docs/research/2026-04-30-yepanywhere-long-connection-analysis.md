@@ -145,3 +145,39 @@
 - Java 不承载 prompt/provider 实现，只调 `pi-agent` 领域 API。
 - 前端继续围绕项目/任务体验，不暴露底层容器细节。
 
+> 2026-04-30 后续需求修订：当前目标设计已调整为 OpenSandbox + 容器内 `agent-bridge` + no-task agent session。`apps/pi-agent` 暂时保留但不进主链路；前端也不再围绕 task 展示。本文上面的 pi-agent/task 表述保留为调研历史，落地时以 `docs/superpowers/specs/2026-04-30-opensandbox-agent-session-no-task-design.md` 为准。
+
+## 前端对话展示补充
+
+`yepanywhere` 的前端对话实现值得重点参考。它不是把后端事件原样渲染出来，而是先把 Codex/Claude 消息加工成用户能理解的 `RenderItem`，再组成一轮轮对话。
+
+核心链路：
+
+```text
+messages
+  -> preprocessMessages()
+  -> RenderItem[]
+  -> groupItemsIntoTurns()
+  -> user_prompt / assistant-turn
+  -> RenderItemComponent
+  -> TextBlock / ThinkingBlock / ToolCallRow / UserPromptBlock
+```
+
+关键点：
+
+- `MessageList.tsx` 把用户输入和 assistant turn 分开，用户消息是紧凑气泡，assistant 消息按 turn 合并。
+- `preprocessMessages.ts` 用 `tool_use_id` 把工具调用和工具结果配对，避免命令输出、文件修改结果错挂。
+- `ToolCallRow.tsx` 统一展示 pending、complete、error、aborted 四种工具状态。
+- `tools/index.tsx` 维护工具 renderer registry 和 alias，例如 `exec_command -> Bash`、`apply_patch -> Edit`。
+- `BashRenderer.tsx` 把命令展示为 `IN/OUT` 短预览，完整 stdout/stderr 放到 modal。
+- `EditRenderer.tsx` 把文件修改展示为 diff preview，长 diff 可展开。
+- `useStreamingContent.ts` 在前端聚合流式内容，并用 50ms throttle 降低 React 重渲染压力。
+- `MessageInput.tsx` 输入区是单一 composer，支持发送、停止、队列、附件和少量模式控制，没有把“生成计划/执行命令/运行任务”拆成一排产品按钮。
+
+对 `vibe_work` 的设计启发：
+
+1. 前端应该消费稳定的 bridge event，但默认 UI 不展示原始 event 名。
+2. `tool_started/tool_output` 必须有 `toolCallId`，否则无法实现 yepanywhere 式工具配对。
+3. 页面状态应从 `BridgeEvent[]` 纯函数归约出 `AgentTurn[]`，不要让 UI 组件直接解析底层 Codex/Claude 协议。
+4. 当前 `ConversationEventCard` 可以保留为 debug/fallback，但主 UI 应改为 turn-based `AgentConversationView`。
+5. 输入区应改成单一 composer；旧的 `AI 生成计划`、`确认并执行计划`、`AI 执行`、`运行任务` 属于 task workflow，应从主界面移除。
