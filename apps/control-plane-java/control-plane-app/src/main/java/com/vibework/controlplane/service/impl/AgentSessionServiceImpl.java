@@ -161,9 +161,8 @@ public class AgentSessionServiceImpl implements AgentSessionService {
                 )
             )
         );
-        OpenSandboxClient.SandboxInfo readySandbox = waitUntilSandboxReady(created);
         OpenSandboxClient.SandboxEndpoint endpoint = openSandboxClient.getEndpoint(
-            readySandbox.id(),
+            created.id(),
             properties.getAgentBridgePort(),
             properties.isOpenSandboxUseServerProxy()
         );
@@ -173,36 +172,16 @@ public class AgentSessionServiceImpl implements AgentSessionService {
             new AgentBridgeClient.CreateBridgeSessionInput(provider, runnerMode, workspacePath, null)
         );
         return new BridgeBinding(
-            readySandbox.id(),
+            created.id(),
             bridgeBaseUrl,
             resolvePort(bridgeBaseUrl, properties.getAgentBridgePort()),
             bridgeSession.bridgeSessionId(),
             workspacePath,
-            "ready",
+            resolveSandboxStatus(created.status() == null ? null : created.status().state(), "ready"),
             resolveSessionStatus(bridgeSession.status(), "ready"),
-            readySandbox.expiresAt(),
+            created.expiresAt(),
             "mode=opensandbox;provider=" + provider + ";runnerMode=" + runnerMode + ";envKeys=" + String.join(",", new TreeSet<>(env.keySet()))
         );
-    }
-
-    private OpenSandboxClient.SandboxInfo waitUntilSandboxReady(OpenSandboxClient.SandboxInfo initial) throws Exception {
-        OpenSandboxClient.SandboxInfo current = initial;
-        long deadline = System.currentTimeMillis() + Math.max(5_000L, properties.getSandboxReadyTimeoutMs());
-        while (!"Running".equalsIgnoreCase(current.status().state()) && System.currentTimeMillis() < deadline) {
-            if ("Failed".equalsIgnoreCase(current.status().state()) || "Terminated".equalsIgnoreCase(current.status().state())) {
-                throw new AppException(
-                    "OPEN_SANDBOX_NOT_READY",
-                    "sandbox " + current.id() + " entered state " + current.status().state(),
-                    502
-                );
-            }
-            Thread.sleep(Math.max(200, properties.getSandboxPollIntervalMs()));
-            current = openSandboxClient.getSandbox(current.id());
-        }
-        if (!"Running".equalsIgnoreCase(current.status().state())) {
-            throw new AppException("OPEN_SANDBOX_TIMEOUT", "sandbox " + current.id() + " is not ready yet", 504);
-        }
-        return current;
     }
 
     private Map<String, String> buildOpenSandboxEnv(String provider, String runnerMode, String workspacePath) {
@@ -292,6 +271,26 @@ public class AgentSessionServiceImpl implements AgentSessionService {
             return fallback;
         }
         return resolved;
+    }
+
+    private String resolveSandboxStatus(String status, String fallback) {
+        String resolved = status == null || status.isBlank() ? fallback : status.trim();
+        if (!SANDBOX_STATUSES.contains(resolved.toLowerCase())) {
+            if ("Running".equalsIgnoreCase(resolved)) {
+                return "ready";
+            }
+            if ("Pending".equalsIgnoreCase(resolved) || "Creating".equalsIgnoreCase(resolved)) {
+                return "creating";
+            }
+            if ("Failed".equalsIgnoreCase(resolved)) {
+                return "failed";
+            }
+            if ("Terminated".equalsIgnoreCase(resolved) || "Deleted".equalsIgnoreCase(resolved)) {
+                return "deleted";
+            }
+            return fallback;
+        }
+        return resolved.toLowerCase();
     }
 
     private void touchSession(AgentSessionEntity session) {

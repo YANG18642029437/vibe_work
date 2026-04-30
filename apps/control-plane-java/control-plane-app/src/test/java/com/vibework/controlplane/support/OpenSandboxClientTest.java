@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -23,12 +24,15 @@ class OpenSandboxClientTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
-    void createSandboxReadSandboxAndResolveEndpointIncludeApiKeyHeader() throws Exception {
+    void createSandboxReadSandboxAndResolveEndpointUseOfficialSdkAndBridgeHealthCheck() throws Exception {
         AtomicReference<String> apiKeyHeader = new AtomicReference<>();
         AtomicReference<JsonNode> createBody = new AtomicReference<>();
+        AtomicReference<String> healthPath = new AtomicReference<>();
+        List<String> requestedPaths = new ArrayList<>();
 
         try (HttpServerHandle handle = startServer(exchange -> {
             String path = exchange.getRequestURI().getPath();
+            requestedPaths.add(exchange.getRequestMethod() + " " + path + "?" + exchange.getRequestURI().getQuery());
             if ("POST".equals(exchange.getRequestMethod()) && "/v1/sandboxes".equals(path)) {
                 apiKeyHeader.set(exchange.getRequestHeaders().getFirst("OPEN-SANDBOX-API-KEY"));
                 createBody.set(readJson(exchange));
@@ -38,11 +42,14 @@ class OpenSandboxClientTest {
                     """
                         {
                           "id": "sbx_1",
+                          "image": {
+                            "uri": "vibe-work/agent-bridge:local"
+                          },
                           "status": {
-                            "state": "Pending",
-                            "reason": "CONTAINER_STARTING",
-                            "message": "Sandbox container is starting.",
-                            "lastTransitionAt": "2026-04-30T05:00:00Z"
+                            "state": "Running",
+                            "reason": "READY",
+                            "message": "Sandbox is ready.",
+                            "lastTransitionAt": "2026-04-30T05:00:10Z"
                           },
                           "metadata": {
                             "projectId": "project_1"
@@ -62,6 +69,9 @@ class OpenSandboxClientTest {
                     """
                         {
                           "id": "sbx_1",
+                          "image": {
+                            "uri": "vibe-work/agent-bridge:local"
+                          },
                           "status": {
                             "state": "Running",
                             "reason": "READY",
@@ -81,22 +91,68 @@ class OpenSandboxClientTest {
             }
             if (
                 "GET".equals(exchange.getRequestMethod()) &&
-                "/v1/sandboxes/sbx_1/endpoints/8787".equals(path) &&
+                "/v1/sandboxes/sbx_1/endpoints/44772".equals(path) &&
                 "use_server_proxy=true".equals(exchange.getRequestURI().getQuery())
             ) {
+                int localPort = exchange.getLocalAddress().getPort();
                 writeJson(
                     exchange,
                     200,
                     """
                         {
-                          "endpoint": "127.0.0.1:30123/proxy/8787",
-                          "url": "http://127.0.0.1:30123/proxy/8787",
+                          "endpoint": "127.0.0.1:%d/proxy/44772",
                           "headers": {
                             "X-Forwarded-Test": "1"
                           }
                         }
-                        """
+                        """.formatted(localPort)
                 );
+                return;
+            }
+            if (
+                "GET".equals(exchange.getRequestMethod()) &&
+                "/v1/sandboxes/sbx_1/endpoints/18080".equals(path) &&
+                "use_server_proxy=true".equals(exchange.getRequestURI().getQuery())
+            ) {
+                int localPort = exchange.getLocalAddress().getPort();
+                writeJson(
+                    exchange,
+                    200,
+                    """
+                        {
+                          "endpoint": "127.0.0.1:%d/proxy/18080",
+                          "headers": {
+                            "X-Forwarded-Test": "1"
+                          }
+                        }
+                        """.formatted(localPort)
+                );
+                return;
+            }
+            if (
+                "GET".equals(exchange.getRequestMethod()) &&
+                "/v1/sandboxes/sbx_1/endpoints/8787".equals(path) &&
+                "use_server_proxy=true".equals(exchange.getRequestURI().getQuery())
+            ) {
+                int localPort = exchange.getLocalAddress().getPort();
+                writeJson(
+                    exchange,
+                    200,
+                    """
+                        {
+                          "endpoint": "127.0.0.1:%d/proxy/8787",
+                          "url": "http://127.0.0.1:%d/proxy/8787",
+                          "headers": {
+                            "X-Forwarded-Test": "1"
+                          }
+                        }
+                        """.formatted(localPort, localPort)
+                );
+                return;
+            }
+            if ("GET".equals(exchange.getRequestMethod()) && "/proxy/8787/healthz".equals(path)) {
+                healthPath.set(path);
+                writeJson(exchange, 200, "{\"ok\":true}");
                 return;
             }
             writeJson(exchange, 404, "{\"message\":\"not found\"}");
@@ -104,6 +160,8 @@ class OpenSandboxClientTest {
             VibeWorkProperties properties = new VibeWorkProperties();
             properties.setOpenSandboxBaseUrl(handle.baseUrl());
             properties.setOpenSandboxApiKey("opensandbox-secret");
+            properties.setOpenSandboxUseServerProxy(true);
+            properties.setAgentBridgePort(8787);
             OpenSandboxClient client = new OpenSandboxClient(properties, objectMapper);
 
             OpenSandboxClient.SandboxInfo created = client.createSandbox(
@@ -123,12 +181,15 @@ class OpenSandboxClientTest {
             assertEquals("vibe-work/agent-bridge:local", createBody.get().path("image").path("uri").asText());
             assertEquals("500m", createBody.get().path("resourceLimits").path("cpu").asText());
             assertEquals("project_1", createBody.get().path("metadata").path("projectId").asText());
-            assertEquals("Pending", created.status().state());
+            assertEquals("Running", created.status().state());
             assertEquals("Running", sandbox.status().state());
-            assertEquals("127.0.0.1:30123/proxy/8787", endpoint.endpoint());
-            assertEquals("http://127.0.0.1:30123/proxy/8787", endpoint.url());
+            assertEquals("/proxy/8787/healthz", healthPath.get());
+            assertEquals("127.0.0.1:" + handle.server().getAddress().getPort() + "/proxy/8787", endpoint.endpoint());
+            assertEquals(handle.baseUrl() + "/proxy/8787", endpoint.url());
             assertEquals("1", endpoint.headers().get("X-Forwarded-Test"));
             assertNotNull(sandbox.expiresAt());
+            assertEquals(true, requestedPaths.stream().anyMatch(path -> path.startsWith("GET /v1/sandboxes/sbx_1/endpoints/44772")));
+            assertEquals(true, requestedPaths.stream().anyMatch(path -> path.startsWith("GET /v1/sandboxes/sbx_1/endpoints/18080")));
         }
     }
 

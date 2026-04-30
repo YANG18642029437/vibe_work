@@ -35,6 +35,8 @@
 - Java 早期曾直接接 OpenAI-compatible provider，但长期方向已经改为调用独立 `apps/pi-agent`。
 - `PiAgentPlanningClient` 是 Java 到 pi-agent 的边界。
 - Java control-plane 负责领域编排、账本、sandbox、conversation events，不负责复杂 prompt/provider/runtime/session。
+- OpenSandbox 生命周期接入已改为官方 JVM SDK `com.alibaba.opensandbox:sandbox`，`OpenSandboxClient` 只保留本项目领域适配层，不再手写 lifecycle REST。
+- 由于 Spring Boot 依赖管理会把 `kotlinx.serialization` 压低到 `1.6.3`，当前必须显式钉住 `kotlinx-serialization-json-jvm` 与 `kotlinx-serialization-core-jvm` 的 `1.9.0`，否则官方 SDK 运行时会出现 `AbstractMethodError`。
 
 ## 历史状态
 

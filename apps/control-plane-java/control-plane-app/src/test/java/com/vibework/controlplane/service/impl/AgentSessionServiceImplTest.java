@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -153,6 +154,56 @@ class AgentSessionServiceImplTest {
         assertEquals("agent_session_1", sessions.get(0).getAgentSessionId());
     }
 
+    @Test
+    void createSessionInOpenSandboxModeUsesSdkReadyBindingWithoutLifecyclePolling() throws Exception {
+        ProjectTaskService projectTaskService = mock(ProjectTaskService.class);
+        AgentSessionMapper agentSessionMapper = mock(AgentSessionMapper.class);
+        AgentBridgeClient agentBridgeClient = mock(AgentBridgeClient.class);
+        OpenSandboxClient openSandboxClient = mock(OpenSandboxClient.class);
+
+        when(projectTaskService.getProject("project_1")).thenReturn(project("project_1"));
+        when(openSandboxClient.createSandbox(any())).thenReturn(new OpenSandboxClient.SandboxInfo(
+            "sbx_1",
+            new OpenSandboxClient.SandboxStatus("Pending", "CREATING", "sandbox is creating", Instant.parse("2026-04-30T05:00:00Z")),
+            java.util.Map.of("projectId", "project_1"),
+            Instant.parse("2026-04-30T06:00:00Z"),
+            Instant.parse("2026-04-30T05:00:00Z"),
+            java.util.List.of("node", "apps/agent-bridge/dist/index.js")
+        ));
+        when(openSandboxClient.getEndpoint("sbx_1", 8787, true)).thenReturn(new OpenSandboxClient.SandboxEndpoint(
+            "127.0.0.1:30123/proxy/8787",
+            "http://127.0.0.1:30123/proxy/8787",
+            java.util.Map.of("X-Forwarded-Test", "1")
+        ));
+        when(
+            agentBridgeClient.createSession(
+                "http://127.0.0.1:30123/proxy/8787",
+                new AgentBridgeClient.CreateBridgeSessionInput("codex", "codex_exec_resume", "/workspace", null)
+            )
+        ).thenReturn(new AgentBridgeClient.BridgeSessionView(
+            "bridge_1",
+            "codex",
+            "codex_exec_resume",
+            "ready",
+            "/workspace"
+        ));
+
+        AgentSessionService service = new AgentSessionServiceImpl(
+            opensandboxProperties(),
+            projectTaskService,
+            agentSessionMapper,
+            agentBridgeClient,
+            openSandboxClient
+        );
+
+        AgentSessionEntity session = service.createSession("project_1", new CreateAgentSessionRequest("codex", null, null));
+
+        assertEquals("sbx_1", session.getSandboxId());
+        assertEquals("bridge_1", session.getBridgeSessionId());
+        assertEquals("http://127.0.0.1:30123/proxy/8787", session.getBridgeBaseUrl());
+        verify(openSandboxClient, never()).getSandbox("sbx_1");
+    }
+
     private VibeWorkProperties properties() {
         VibeWorkProperties properties = new VibeWorkProperties();
         properties.setAgentBridgeBaseUrl("http://127.0.0.1:18787");
@@ -161,6 +212,14 @@ class AgentSessionServiceImplTest {
         properties.setAgentBridgeDefaultProvider("codex");
         properties.setAgentBridgeDefaultRunnerMode("codex_exec_resume");
         properties.setAgentSessionTimeoutMs(15_000);
+        return properties;
+    }
+
+    private VibeWorkProperties opensandboxProperties() {
+        VibeWorkProperties properties = properties();
+        properties.setOpenSandboxEnabled(true);
+        properties.setOpenSandboxUseServerProxy(true);
+        properties.setOpenSandboxImage("vibe-work/agent-bridge:local");
         return properties;
     }
 

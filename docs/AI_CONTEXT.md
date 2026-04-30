@@ -80,6 +80,7 @@ apps/web
 - Java 迁移：早期 TS control-plane 已移除，主后端迁移为 Java 多模块工程，包含 common、postgres-mybatis、redis、sandbox-core、k8s、app。
 - AI planning：已支持 `ai-plan`、`ai-run`、项目级 `ai-chat`、先规划后执行、计划确认后执行。
 - agent session control-plane：Java 已新增 `project -> agent session -> message -> SSE` no-task API，并保存 `vw_agent_sessions` 元数据。
+- OpenSandbox 官方 SDK：Java `OpenSandboxClient` 已从手写 REST 切换到官方 `com.alibaba.opensandbox:sandbox:1.0.9`，并使用 bridge `/healthz` 作为 sandbox ready 判定。
 - pi-agent 独立化：AI provider、prompt/schema/fallback 从 Java 抽到 `apps/pi-agent`；Java 只通过 `PI_AGENT_BASE_URL` 调用并保留 fallback。
 - pi-agent 演进策略：保留现有 HTTP 服务壳（`/healthz`、`/v1/planning/build`），逐步引入 `pi-mono` 包替换内部 provider/runtime，不做整屋替换。
 - 实时体验：项目对话已接入 SSE，`EventSource` 优先订阅增量事件，失败时回退 1s 轮询。
@@ -91,6 +92,7 @@ apps/web
 - 新目标不新增 `agent_messages` / `agent_events` 数据库表，Codex/Claude 消息和 transcript 留在容器内。
 - `apps/agent-bridge` 当前是第一版本地 MVP，还没有接入 Java control-plane 和 Web 主链路。
 - `apps/agent-bridge` 已接入 Java control-plane，本地模式已能通过 HTTP + SSE 跑通；Web 主界面仍未切到新 API。
+- `apps/control-plane-java` 接 OpenSandbox 时，需要显式钉住 `kotlinx-serialization-json-jvm` 与 `kotlinx-serialization-core-jvm` 的 `1.9.0`，否则 Spring Boot BOM 会降级到 `1.6.3` 并触发官方 SDK `AbstractMethodError`。
 - `apps/pi-agent` 已是 pi-mono 风格 headless 小闭环，但还不是完整 pi-mono 平台。
 - `apps/pi-agent` 工具边界已收敛为 sandbox-aware：read/write/bash/logs 语义应映射到 control-plane task API，不应直接落到宿主机执行。
 - 当前 SSE 推送的是 conversation 事件，不是 runtime stdout/stderr 逐行流式回传。
