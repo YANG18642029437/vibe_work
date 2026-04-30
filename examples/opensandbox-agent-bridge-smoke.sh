@@ -38,7 +38,7 @@ for _ in {1..60}; do
     tail -n 120 "${LOG_FILE}" >&2 || true
     exit 1
   fi
-  if curl -fsS "${BASE_URL}/healthz" >/dev/null; then
+  if curl -fsS "${BASE_URL}/healthz" >/dev/null 2>&1; then
     break
   fi
   sleep 0.2
