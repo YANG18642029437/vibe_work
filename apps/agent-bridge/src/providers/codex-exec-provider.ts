@@ -48,7 +48,8 @@ class CodexExecProviderSession implements ProviderSession {
     const args = this.buildArgs(message.text);
     const child = this.runner.spawn("codex", args, {
       cwd: this.options.workspacePath,
-      env: this.buildEnv(this.options.config)
+      env: this.buildEnv(this.options.config),
+      stdio: ["ignore", "pipe", "pipe"]
     });
     this.activeChild = child;
     this.consumeChild(child, runId);
@@ -71,6 +72,9 @@ class CodexExecProviderSession implements ProviderSession {
 
   private buildArgs(prompt: string): string[] {
     const commonOptions = ["--json", "--skip-git-repo-check"];
+    if (this.options.config.defaultModel) {
+      commonOptions.push("-m", this.options.config.defaultModel);
+    }
     if (this.options.config.allowDangerousCodexBypass) {
       commonOptions.push("--dangerously-bypass-approvals-and-sandbox");
     }
@@ -161,7 +165,9 @@ class CodexExecProviderSession implements ProviderSession {
   }
 
   private mapPayload(payload: Record<string, unknown>, runId: string): BridgeEvent[] {
-    const type = stringValue(payload.type ?? payload.event ?? payload.kind).toLowerCase();
+    const type = stringValue(payload.type ?? payload.event ?? payload.kind)
+      .toLowerCase()
+      .replace(/[./-]/g, "_");
     const timestamp = stringValue(payload.timestamp) || nowIso();
     const sessionId = this.options.sessionId;
 
@@ -242,12 +248,12 @@ class CodexExecProviderSession implements ProviderSession {
       ];
     }
 
-    if (type === "complete" || type === "turn_completed" || type === "turn/completed") {
+    if (type === "complete" || type === "turn_completed") {
       return [{ type: "complete", sessionId, runId, externalSessionId: this.externalSessionId, timestamp }];
     }
 
-    if (type === "error") {
-      return [{ type: "error", sessionId, runId, message: stringValue(payload.message ?? payload.error) || "codex exec error", timestamp }];
+    if (type === "error" || type === "turn_failed") {
+      return [{ type: "error", sessionId, runId, message: errorMessage(payload), timestamp }];
     }
 
     return [];
@@ -272,6 +278,17 @@ function toolCallId(payload: Record<string, unknown>): string {
 
 function toolName(payload: Record<string, unknown>): string {
   return stringValue(payload.tool_name ?? payload.toolName ?? payload.name) || "Bash";
+}
+
+function errorMessage(payload: Record<string, unknown>): string {
+  const direct = stringValue(payload.message);
+  if (direct) return direct;
+  const error = payload.error;
+  if (error && typeof error === "object" && !Array.isArray(error)) {
+    const nestedMessage = stringValue((error as Record<string, unknown>).message);
+    if (nestedMessage) return nestedMessage;
+  }
+  return stringValue(error) || "codex exec error";
 }
 
 function toolResult(payload: Record<string, unknown>, includeRawEvents: boolean): BridgeToolResult {

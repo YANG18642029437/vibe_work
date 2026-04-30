@@ -73,6 +73,7 @@ test("spawns first codex exec turn in workspace cwd and maps JSONL output", asyn
   assert.equal(runner.calls[0]?.command, "codex");
   assert.deepEqual(runner.calls[0]?.args, ["exec", "--json", "--skip-git-repo-check", "build a page"]);
   assert.equal(runner.calls[0]?.options.cwd, "/workspace");
+  assert.deepEqual(runner.calls[0]?.options.stdio, ["ignore", "pipe", "pipe"]);
   const events = await collected;
   assert.equal(session.externalSessionId, "codex-session-1");
   assert.equal(events.some((event) => event.type === "assistant_message" && event.text === "Working on it"), true);
@@ -97,6 +98,43 @@ test("spawns resume turns without passing unsupported cd option", async () => {
   assert.equal(runner.calls[0]?.args.includes("-C"), false);
   assert.equal(runner.calls[0]?.args.includes("--cd"), false);
   assert.equal(runner.calls[0]?.options.cwd, "/workspace");
+  runner.children[0]?.close(0);
+  await session.close();
+});
+
+test("passes configured model as explicit codex cli option", async () => {
+  const runner = new FakeRunner();
+  const provider = new CodexExecProvider({ runner });
+  const session = await provider.start({
+    sessionId: "bridge-1",
+    workspacePath: "/workspace",
+    provider: "codex",
+    runnerMode: "codex_exec_resume",
+    config: loadConfig({ AGENT_BRIDGE_DEFAULT_MODEL: "gpt5.4" })
+  });
+
+  await session.send({ messageId: "msg-1", text: "hello" });
+
+  assert.deepEqual(runner.calls[0]?.args, ["exec", "--json", "--skip-git-repo-check", "-m", "gpt5.4", "hello"]);
+  runner.children[0]?.close(0);
+  await session.close();
+});
+
+test("passes configured model to codex resume turns", async () => {
+  const runner = new FakeRunner();
+  const provider = new CodexExecProvider({ runner });
+  const session = await provider.start({
+    sessionId: "bridge-1",
+    workspacePath: "/workspace",
+    provider: "codex",
+    runnerMode: "codex_exec_resume",
+    externalSessionId: "codex-session-1",
+    config: loadConfig({ AGENT_BRIDGE_DEFAULT_MODEL: "gpt5.4" })
+  });
+
+  await session.send({ messageId: "msg-2", text: "continue" });
+
+  assert.deepEqual(runner.calls[0]?.args, ["exec", "resume", "--json", "--skip-git-repo-check", "-m", "gpt5.4", "codex-session-1", "continue"]);
   runner.children[0]?.close(0);
   await session.close();
 });
@@ -133,6 +171,55 @@ test("maps command and file JSONL items into structured bridge events", async ()
   assert.equal(fileChanged?.type, "file_changed");
   assert.equal(fileChanged.path, "src/App.tsx");
   assert.equal(fileChanged.diffText, "-old\n+new");
+});
+
+test("maps current codex dotted JSONL event names", async () => {
+  const runner = new FakeRunner();
+  const provider = new CodexExecProvider({ runner });
+  const session = await provider.start({
+    sessionId: "bridge-1",
+    workspacePath: "/workspace",
+    provider: "codex",
+    runnerMode: "codex_exec_resume",
+    config: loadConfig({})
+  });
+  const collected = collectUntil(session.events, "complete");
+
+  await session.send({ messageId: "msg-1", text: "hello" });
+  const child = runner.children[0];
+  assert.ok(child);
+  child.writeJson({ type: "thread.started", thread_id: "thread-1" });
+  child.writeJson({ type: "turn.completed" });
+  child.close(0);
+
+  const events = await collected;
+  assert.equal(session.externalSessionId, "thread-1");
+  assert.equal(events.some((event) => event.type === "session_started" && event.externalSessionId === "thread-1"), true);
+  assert.equal(events.at(-1)?.type, "complete");
+});
+
+test("maps codex turn failed payloads into bridge errors", async () => {
+  const runner = new FakeRunner();
+  const provider = new CodexExecProvider({ runner });
+  const session = await provider.start({
+    sessionId: "bridge-1",
+    workspacePath: "/workspace",
+    provider: "codex",
+    runnerMode: "codex_exec_resume",
+    config: loadConfig({})
+  });
+  const collected = collectUntil(session.events, "error");
+
+  await session.send({ messageId: "msg-1", text: "hello" });
+  const child = runner.children[0];
+  assert.ok(child);
+  child.writeJson({ type: "turn.failed", error: { message: "model unsupported" } });
+  child.close(1);
+
+  const events = await collected;
+  const error = events.at(-1);
+  assert.equal(error?.type, "error");
+  assert.equal(error.message, "model unsupported");
 });
 
 test("includes raw codex payload only when raw events are enabled", async () => {
