@@ -15,6 +15,9 @@
     "dev:web": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/web dev",
     "build:web": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/web build",
     "test:web": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/web test",
-    "demo": "bash ./scripts/with-env.sh bash ./examples/demo.sh"
+    "demo": "bash ./scripts/with-env.sh bash ./examples/demo.sh",
+    "dev:agent-bridge": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/agent-bridge dev",
+    "build:agent-bridge": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/agent-bridge build",
+    "test:agent-bridge": "bash ./scripts/with-env.sh pnpm --filter @vibe-work/agent-bridge test"
   }
 }
