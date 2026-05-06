@@ -1,35 +1,38 @@
 # vibe_work
 
-`vibe_work` 是一个本地实验项目，用于实现“Coze Code 风格用户工作台 + Java control-plane + 容器 Runtime Agent + K8s Sandbox 执行层 + 独立 pi-agent AI 规划服务”的最小可运行原型。
+`vibe_work` 是一个本地实验项目，用于实现“Coze Code 风格用户工作台 + Java control-plane + OpenSandbox 容器执行层 + 容器内 Agent Host + Codex/Claude coding agent”的最小可运行原型。
 
 ## 当前目标
 
-当前主线从 `main` 重新设计实现方案，第一阶段采用 K8s Pod 原生 sandbox，但不只停留在 API demo：
+当前主线重新设计为 Java 后台控制面 + OpenSandbox 容器管理 + 自研 Agent Host：
 
 ```text
 React Web 工作台
   -> Java control-plane
-    -> PostgreSQL / MyBatis-Plus 保存项目、任务、sandbox、事件和部署占位元数据
-    -> Kubernetes API 创建 sandbox Pod
-      -> Pod 内运行 Go runtime-agent
+    -> OpenSandbox
+      -> sandbox container
+        -> agent-host
+          -> Codex CLI / Codex app-server
+          -> Claude Code / Claude Agent SDK
         -> /workspace/projects/<projectId>
-        -> 文件写入、文件读取、命令执行、日志读取
-  -> 独立 pi-agent 规划服务
 ```
 
-这个项目不是直接替代 Gas Town、LinkWork 或 Coze Coding，而是先验证一个更小的产品闭环：用户能创建项目、输入需求、触发 sandbox 执行、查看文件/日志/输出/预览入口，并让后续 AI Agent 能在同一条链路上接入。
+`agent-host` 参考 yepanywhere 的 provider、session、process、stream、approval 和 replay 思路，但由本项目自研，只实现容器内 Codex/Claude 通信所需的最小闭环。
 
 ## 参考方向
 
 - Coze Runtime：云端 Agent 与容器 runtime-agent 分离。
+- OpenSandbox：容器生命周期、命令、文件、端口和 Docker/K8s runtime 抽象。
+- yepanywhere：Codex/Claude provider、server-owned process、stream、approval 和 CLI session 复用思路。
 - LinkWork：Workstation / Instance / Task，K8s 容器隔离，一岗位一镜像。
 - Gas Town：任务账本、工作流、长期 crew 与临时 worker 的协作思路。
 
 ## 当前内容
 
 - `AGENTS.md`：项目执行规则和维护边界。
-- `docs/`：已清空历史设计文档，仅保留基础目录结构，等待整体方案重新设计。
+- `docs/superpowers/specs/2026-05-06-java-opensandbox-agent-host-requirements-design.md`：Java + OpenSandbox + Agent Host 第一版需求设计。
+- `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
 ## 当前状态
 
-项目处于重新设计前的清理阶段，尚未从新主线开始实现应用代码。旧分支的实现和历史文档不再作为当前设计入口，后续需要重新产出 `docs/AI_CONTEXT.md`、设计文档、实施计划、总结和 handover。
+项目处于第一版需求设计阶段，尚未从新主线开始实现应用代码。后续需要基于当前需求设计继续产出实施计划、总结和 handover。

@@ -1,0 +1,521 @@
+# Java + OpenSandbox + Agent Host 基础需求设计
+
+日期：2026-05-06
+分支：`codex/redesign-implementation-plan-20260506`
+
+## 需求背景
+
+本项目整体设计重新开始。本版需求设计以用户指定的基础架构为准：
+
+```text
+apps/web
+  -> apps/control-plane-java
+     -> OpenSandbox
+        -> sandbox container
+           -> apps/agent-host
+              -> Codex CLI / Codex app-server
+              -> Claude Code / @anthropic-ai/claude-agent-sdk
+           -> /workspace/projects/<projectId>
+```
+
+Java 作为后台控制面，OpenSandbox 负责容器生命周期、文件、命令、端口和后续 K8s/Docker runtime 抽象；项目自研一个参考 yepanywhere 思路的 `agent-host`，运行在容器内，负责与 Codex、Claude 建立会话、处理流式事件、工具调用、批准、中断和 transcript 恢复。
+
+本设计是“需求设计”，不是实施计划。它只确定第一版要做什么、边界在哪里、关键 API 和验收条件是什么。
+
+## 外部参考结论
+
+### OpenSandbox
+
+OpenSandbox 官方文档将其定位为面向 AI 应用的通用 sandbox 平台，包含 SDK/CLI/MCP、协议、生命周期控制面、Docker/Kubernetes runtime、容器内 `execd` 和网络安全面。其 SDK 能力覆盖 sandbox 创建、查询、暂停/恢复、删除、端口解析、命令执行、文件管理、指标和 egress 策略。官方仓库 README 也明确提供 Java/Kotlin SDK，并内置 Docker 和 Kubernetes runtime、命令/文件系统/code interpreter 实现。
+
+对本项目的转化：
+
+- Java control-plane 使用 OpenSandbox Java/Kotlin SDK 作为容器生命周期和基础文件/命令能力入口。
+- 本项目不再自研第一层 sandbox Pod 管理器。
+- 容器内复杂 Agent 会话不直接塞进 Java，而由 `agent-host` 承接。
+
+### yepanywhere
+
+yepanywhere 是一个面向 Claude Code 和 Codex 的自托管 Web UI。README 强调：无云账号、无新数据库、复用 CLI 自身 session history、server-owned processes、流式输出、diff、approval、移动端友好和断线后继续运行。其价值不在 UI 可照搬，而在“Agent 进程由服务端持有，客户端订阅事件并发出控制命令”的架构。
+
+对本项目的转化：
+
+- 自研 `agent-host` 只吸收 provider/session/process/subscription/replay/approval 的架构思想。
+- 不实现 yepanywhere 的远程 relay、E2E 加密、移动推送、设备控制、文件上传和完整 UI。
+- 不把 yepanywhere 当依赖嵌入，也不复制其产品边界。
+
+参考来源：
+
+- [OpenSandbox Architecture](https://open-sandbox.ai/overview/architecture)
+- [OpenSandbox GitHub](https://github.com/alibaba/OpenSandbox)
+- [yepanywhere GitHub](https://github.com/kzahel/yepanywhere)
+
+## 目标
+
+第一版要形成一个可验证的 AI coding sandbox 主链路：
+
+1. 用户在 Web 工作台创建项目。
+2. Java control-plane 创建项目会话，并通过 OpenSandbox 创建或恢复 sandbox。
+3. sandbox 容器内启动 `agent-host`。
+4. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-host`。
+5. `agent-host` 选择 Codex 或 Claude provider，启动或恢复对应会话。
+6. 用户消息发送到 `agent-host`，provider 与容器内 CLI/SDK 交互。
+7. `agent-host` 把 provider 原始事件归一化成稳定 `AgentEvent`。
+8. Java control-plane 通过 SSE 转发事件给 Web。
+9. Web 展示 turn-based 对话、思考、命令、文件变更、批准请求、错误和完成状态。
+10. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
+
+## 非目标
+
+第一版不做以下内容：
+
+- 多租户账号系统和复杂权限中心。
+- yepanywhere 的远程 relay、移动推送、E2E 加密、设备控制、文件上传。
+- 完整 Web IDE、多人协作编辑和复杂 diff review 流。
+- 真实生产部署系统。
+- 把 Codex/Claude 消息全文复制进 Java 数据库。
+- 自研底层 K8s Pod 管理替代 OpenSandbox。
+- 一次性支持所有 Agent provider；第一版只要求 Codex 和 Claude。
+
+## 推荐方案
+
+### 方案 A：Java 直连 Codex/Claude
+
+Java control-plane 直接在宿主机或容器外启动 Codex/Claude 进程。实现简单，但 provider 进程、workspace、文件权限和容器隔离边界会混在一起，也不利于后续多 sandbox 并发。
+
+结论：不推荐。
+
+### 方案 B：Java + OpenSandbox + 容器内 agent-host
+
+Java control-plane 只负责产品 API、项目元数据、OpenSandbox 生命周期和 SSE 代理。容器内 `agent-host` 负责 provider 进程、session、事件归一化和 transcript。workspace 与 Agent 进程在同一个 sandbox 内。
+
+结论：推荐作为第一版主线。
+
+### 方案 C：完整复刻 yepanywhere
+
+直接把 yepanywhere 的 server/UI/remote/access 体系作为主线。短期能参考成熟能力，但会引入大量与本项目目标无关的移动端、relay、远程访问和设备控制复杂度。
+
+结论：只参考架构思想，不复刻产品。
+
+## 系统架构
+
+```text
+Browser
+  -> apps/web
+     -> Java control-plane API
+        -> PostgreSQL / MyBatis-Plus
+           -> projects
+           -> agent_sessions
+           -> sandbox_bindings
+           -> deployments
+        -> OpenSandbox Java SDK
+           -> OpenSandbox server
+              -> Docker / Kubernetes runtime
+                 -> sandbox container
+                    -> execd
+                    -> agent-host
+                       -> ProviderRegistry
+                       -> CodexProvider
+                       -> ClaudeProvider
+                       -> SessionSupervisor
+                       -> ReplayBuffer
+                    -> /workspace/projects/<projectId>
+```
+
+## 模块职责
+
+### `apps/control-plane-java`
+
+职责：
+
+- 提供项目、Agent session、消息、SSE、文件、预览和部署占位 API。
+- 使用 OpenSandbox Java/Kotlin SDK 创建、恢复、续期、删除 sandbox。
+- 保存项目元数据和 session 路由元数据。
+- 代理 `agent-host` 的 message、stream、interrupt、approval、transcript API。
+- 不保存 provider API key 明文。
+- 不保存 Codex/Claude 完整消息数据库。
+
+推荐 Java 模块：
+
+- `control-plane-app`：Spring Boot 启动、Controller、DTO。
+- `control-plane-common`：配置、异常、HTTP/SSE 工具、ID 生成。
+- `control-plane-postgres-mybatis`：表结构、Entity、Mapper、XML SQL。
+- `control-plane-sandbox-core`：OpenSandbox 抽象接口。
+- `control-plane-opensandbox`：OpenSandbox SDK 适配。
+- `control-plane-agent-session`：Agent session 应用服务。
+
+### `apps/agent-host`
+
+运行位置：sandbox 容器内。
+
+职责：
+
+- 管理 provider 进程生命周期。
+- 管理容器内 session index、运行状态和短时 replay buffer。
+- 与 Codex/Claude 通信。
+- 将 provider 原始事件转为统一 `AgentEvent`。
+- 接收用户消息、中断和批准操作。
+- 读取 provider 原生 transcript 或 session history。
+- 对敏感环境变量做日志脱敏。
+
+第一版建议使用 TypeScript/Node 实现，因为 Codex/Claude 生态、SSE、JSON-RPC 和 Claude SDK 接入更自然。
+
+### `apps/web`
+
+职责：
+
+- 项目列表和项目创建。
+- Agent session 创建、provider 选择和连接状态展示。
+- 对话 composer。
+- turn-based 消息视图。
+- 工具调用行、命令输出、文件变更和批准请求展示。
+- 文件树、日志、预览入口和部署占位入口。
+
+第一版 UI 不做营销页，默认打开工作台。
+
+### `deploy/opensandbox`
+
+职责：
+
+- 定义 sandbox 镜像构建方式。
+- 定义 `agent-host` 启动命令。
+- 定义 OpenSandbox server、Docker/K8s runtime、本地开发配置样例。
+- 定义 provider key 通过环境变量或 Secret 注入的方式。
+
+## 数据所有权
+
+### Java 数据库保存
+
+- `projects`：项目元数据。
+- `agent_sessions`：本系统 session 元数据。
+- `sandbox_bindings`：session 与 OpenSandbox sandbox/endpoint 的绑定。
+- `deployments`：部署占位记录。
+
+### sandbox 内保存
+
+- `/workspace/projects/<projectId>`：项目文件。
+- provider 原生 transcript、session history 或 `.codex` / Claude 相关会话文件。
+- `agent-host` 的 session index 和短时 replay buffer。
+
+### 明确不保存
+
+- Java 数据库不保存完整 `agent_messages` 表。
+- Java 数据库不保存完整 `agent_events` 表。
+- Java 数据库不保存 provider API key 明文。
+- 前端不保存或接触 provider key。
+
+## 核心数据模型
+
+### `projects`
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 项目 ID |
+| `name` | 项目名称 |
+| `description` | 项目描述 |
+| `workspace_key` | workspace 标识 |
+| `status` | `active` / `archived` |
+| `created_at` | 创建时间 |
+| `updated_at` | 更新时间 |
+
+### `agent_sessions`
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 本系统 session ID |
+| `project_id` | 项目 ID |
+| `provider` | `codex` / `claude` |
+| `runner_mode` | `codex_exec` / `codex_app_server` / `claude_sdk` |
+| `agent_host_session_id` | 容器内 agent-host session ID |
+| `external_session_id` | Codex/Claude 原生 session ID |
+| `status` | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
+| `last_active_at` | 最近活动时间 |
+| `created_at` | 创建时间 |
+| `updated_at` | 更新时间 |
+
+### `sandbox_bindings`
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 绑定 ID |
+| `project_id` | 项目 ID |
+| `agent_session_id` | session ID |
+| `opensandbox_id` | OpenSandbox sandbox ID |
+| `agent_host_base_url` | agent-host endpoint |
+| `workspace_path` | 容器内 workspace |
+| `status` | `creating` / `ready` / `expired` / `deleted` / `failed` |
+| `expires_at` | 过期时间 |
+| `created_at` | 创建时间 |
+| `updated_at` | 更新时间 |
+
+### `deployments`
+
+第一版仅做产品入口和记录，不做真实生产部署。
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 部署 ID |
+| `project_id` | 项目 ID |
+| `agent_session_id` | session ID |
+| `status` | `pending` / `running` / `success` / `failed` |
+| `source_ref` | workspace 路径、commit 或快照标识 |
+| `preview_url` | 预览 URL |
+| `deploy_url` | 部署 URL |
+| `logs` | 日志摘要 |
+| `created_at` | 创建时间 |
+| `updated_at` | 更新时间 |
+
+## API 需求
+
+### Java Control-plane API
+
+```text
+GET    /healthz
+
+POST   /projects
+GET    /projects
+GET    /projects/{projectId}
+
+POST   /projects/{projectId}/agent-sessions
+GET    /projects/{projectId}/agent-sessions
+GET    /agent-sessions/{sessionId}
+DELETE /agent-sessions/{sessionId}
+
+POST   /agent-sessions/{sessionId}/messages
+GET    /agent-sessions/{sessionId}/events/stream
+POST   /agent-sessions/{sessionId}/interrupt
+POST   /agent-sessions/{sessionId}/approvals/{approvalId}
+
+GET    /agent-sessions/{sessionId}/files
+GET    /agent-sessions/{sessionId}/files/read
+GET    /agent-sessions/{sessionId}/preview
+
+POST   /agent-sessions/{sessionId}/deployments
+GET    /projects/{projectId}/deployments
+```
+
+### Agent-host 内部 API
+
+这些 API 只允许 Java control-plane 调用，需要 `AGENT_HOST_TOKEN`。
+
+```text
+GET    /healthz
+
+POST   /v1/sessions
+GET    /v1/sessions/{agentHostSessionId}
+POST   /v1/sessions/{agentHostSessionId}/messages
+GET    /v1/sessions/{agentHostSessionId}/events/stream
+POST   /v1/sessions/{agentHostSessionId}/interrupt
+POST   /v1/sessions/{agentHostSessionId}/approvals/{approvalId}
+GET    /v1/sessions/{agentHostSessionId}/transcript
+```
+
+## AgentEvent 协议
+
+SSE 传输统一使用：
+
+```json
+{
+  "seq": 12,
+  "sessionId": "as_123",
+  "runId": "run_456",
+  "type": "tool_output",
+  "timestamp": "2026-05-06T12:00:00Z",
+  "payload": {}
+}
+```
+
+第一版事件类型：
+
+- `connected`
+- `session_started`
+- `run_started`
+- `user_message`
+- `assistant_delta`
+- `assistant_message`
+- `reasoning`
+- `tool_started`
+- `tool_output`
+- `file_changed`
+- `approval_requested`
+- `status`
+- `error`
+- `complete`
+- `heartbeat`
+
+工具事件必须用 `toolCallId` 配对：
+
+```json
+{
+  "type": "tool_output",
+  "payload": {
+    "toolCallId": "tool_1",
+    "toolName": "bash",
+    "stdout": "ok",
+    "stderr": "",
+    "exitCode": 0,
+    "durationMs": 123,
+    "truncated": false
+  }
+}
+```
+
+## Provider 需求
+
+### CodexProvider
+
+第一版支持两种 runner mode：
+
+- `codex_exec`：通过 Codex CLI 的 JSON/结构化输出启动单轮或 resume。
+- `codex_app_server`：通过 Codex app-server JSON-RPC 维持长连接。
+
+MVP 可以先实现 `codex_exec`，但接口必须为 `codex_app_server` 留出模式字段和事件映射位置。
+
+CodexProvider 必须输出统一 `AgentEvent`，不把 Codex 原始 JSON 直接暴露给 Web。
+
+### ClaudeProvider
+
+优先使用官方 `@anthropic-ai/claude-agent-sdk`。第一版需求：
+
+- 支持启动新会话。
+- 支持通过 `external_session_id` 恢复会话。
+- 支持 partial message / streaming。
+- 支持工具批准回调。
+- 支持 AbortController 中断。
+- 支持把 SDK message 转为统一 `AgentEvent`。
+
+## 运行流程
+
+### 创建 session
+
+```text
+Web
+  -> POST /projects/{projectId}/agent-sessions
+  -> Java 创建 agent_sessions 记录
+  -> Java 调 OpenSandbox 创建或恢复 sandbox
+  -> Java 等待 agent-host /healthz
+  -> Java 调 agent-host POST /v1/sessions
+  -> Java 写 sandbox_bindings
+  -> 返回 session
+```
+
+### 发送消息
+
+```text
+Web
+  -> POST /agent-sessions/{sessionId}/messages
+  -> Java 校验 session 和 sandbox binding
+  -> Java 转发到 agent-host /messages
+  -> agent-host 启动 provider run
+  -> agent-host 写入 replay buffer
+  -> Java SSE 转发 agent-host stream
+  -> Web 渲染 turn
+```
+
+### 断线恢复
+
+```text
+Web EventSource reconnect
+  -> Java /events/stream 带 Last-Event-ID
+  -> Java 转发给 agent-host
+  -> agent-host 先 replay 再 live stream
+```
+
+如果 replay buffer 已过期，Web 显示“只能恢复实时输出”，并允许通过 transcript API 拉取 provider 原生历史摘要。
+
+## 安全需求
+
+- provider key 只通过环境变量或 Kubernetes Secret 注入 sandbox。
+- Java 数据库只保存 `env_fingerprint`，不保存明文 key。
+- `agent-host` 内部 API 使用 `AGENT_HOST_TOKEN`。
+- SSE、日志和错误消息必须脱敏以下关键字：`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`AGENT_HOST_TOKEN`、`OPEN_SANDBOX_API_KEY`。
+- sandbox 默认有 TTL，过期后 session 状态变为 `expired`。
+- 第一版不做多租户强隔离，但数据模型保留项目边界。
+
+## Web 体验需求
+
+第一版页面必须是可操作工作台：
+
+- 左侧：项目列表、session 列表、provider 状态。
+- 中间：turn-based 对话区。
+- 底部：composer，支持发送和停止。
+- 右侧：文件、预览、日志/运行状态。
+
+对话展示规则：
+
+- 用户输入显示为一条 user turn。
+- assistant_delta 聚合成正在生成的文本块。
+- reasoning 默认折叠。
+- tool_started 创建工具行。
+- tool_output 按 `toolCallId` 回填工具结果。
+- file_changed 展示文件路径、变更类型和摘要。
+- approval_requested 显示批准/拒绝操作。
+- error 作为醒目但紧凑的系统行。
+
+## 错误处理
+
+Java API 错误响应：
+
+```json
+{
+  "error": {
+    "code": "AGENT_HOST_UNAVAILABLE",
+    "message": "agent-host is not reachable"
+  }
+}
+```
+
+核心错误码：
+
+- `PROJECT_NOT_FOUND`
+- `AGENT_SESSION_NOT_FOUND`
+- `OPEN_SANDBOX_CREATE_FAILED`
+- `OPEN_SANDBOX_ENDPOINT_UNAVAILABLE`
+- `AGENT_HOST_UNAVAILABLE`
+- `PROVIDER_NOT_AVAILABLE`
+- `PROVIDER_RUN_FAILED`
+- `APPROVAL_NOT_FOUND`
+- `SESSION_EXPIRED`
+- `TRANSCRIPT_UNAVAILABLE`
+
+## 测试与验证需求
+
+第一版必须至少具备：
+
+- Java 单元测试：项目/session/sandbox binding 服务、错误映射、SSE 代理。
+- Java 集成测试：使用 mock OpenSandbox client 和 mock agent-host。
+- agent-host 单元测试：session supervisor、replay buffer、event normalization、approval flow。
+- agent-host provider contract test：CodexProvider 和 ClaudeProvider 用 fake process/fake SDK 验证事件流。
+- Web 测试：对话渲染、工具行配对、approval 操作、断线状态。
+- Docker 验证：agent-host 镜像可启动，`/healthz` 可访问。
+- OpenSandbox 验证：Java 能创建 sandbox、解析 agent-host endpoint、发送消息并接收 SSE。
+
+## 第一版验收标准
+
+1. Java control-plane 能创建 project 和 agent session。
+2. Java 通过 OpenSandbox 创建 sandbox，并拿到 `agent-host` endpoint。
+3. `agent-host` 在容器内启动并通过 token 鉴权。
+4. Web 发送一条消息后能看到 assistant 流式回复。
+5. Codex 或 Claude 至少一个 provider 完成真实 smoke test；另一个 provider 完成 fake provider contract test。
+6. 工具事件能按 `toolCallId` 正确配对。
+7. 用户能中断运行中的 provider run。
+8. approval 请求能从 `agent-host -> Java -> Web -> Java -> agent-host` 闭环。
+9. Java 数据库不保存完整消息表或事件表。
+10. README 登记本设计入口。
+
+## 后续阶段
+
+- 引入完整 `codex_app_server` JSON-RPC 长连接。
+- 增加真实部署服务和部署日志。
+- 增加 workspace snapshot 和 git commit/checkpoint。
+- 增加多 provider 并行评审和交叉验证。
+- 增加更完整的 Web 文件 diff、终端和预览控制。
+- 在 OpenSandbox K8s runtime 上做资源限制、egress policy 和 Secret 注入验证。
+
+## 自检
+
+- 本设计以 Java control-plane、OpenSandbox、容器内 agent-host、Codex/Claude provider 为基本架构。
+- yepanywhere 只作为架构参考，没有照搬远程 relay、移动推送和完整 UI。
+- OpenSandbox 负责容器管理，不再自研第一层 K8s Pod 管理。
+- 消息和事件以容器内 provider/agent-host 为真实来源，Java 只保存路由元数据。
+- 第一版验收标准可通过 mock、Docker 和 OpenSandbox smoke test 分层验证。
