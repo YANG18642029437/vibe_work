@@ -5,7 +5,7 @@
 
 ## 背景
 
-`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、Agent session 列表、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；所有业务 API 都经由 `apps/control-plane`。
+`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；所有业务 API 都经由 `apps/control-plane`。
 
 用户明确要求：
 
@@ -36,6 +36,7 @@ apps/web
 - shadcn/ui 是源码型组件体系，方便和项目长期设计系统合并。
 - 工作台是应用界面，不做营销首页，首屏直接进入可操作工作台。
 - 不引入 Next.js 服务端能力，避免第一版在 Java 后台之外再引入一个 Web server 复杂度。
+- 第一版 Web 以 project 为唯一工作区单位；一个 project 只显示一个运行 session 和一个 sandbox 状态，不提供 session 列表或 session 切换。
 
 ## shadcn Skill 规范约束
 
@@ -111,7 +112,6 @@ apps/web/
     pages/
       workspace-page.tsx
       project-create-page.tsx
-      session-page.tsx
     components/
       layout/
         app-shell.tsx
@@ -121,7 +121,6 @@ apps/web/
       project/
         project-create-dialog.tsx
         project-list.tsx
-        session-list.tsx
       chat/
         conversation-view.tsx
         message-composer.tsx
@@ -152,7 +151,7 @@ apps/web/
       utils.ts
     hooks/
       use-agent-session-stream.ts
-      use-active-session.ts
+      use-active-project-session.ts
       use-projects.ts
       use-session-actions.ts
     styles/
@@ -176,7 +175,7 @@ AppShell
 
 设计要求：
 
-- 左侧展示项目列表、session 列表、provider 状态。
+- 左侧展示项目列表和当前项目 provider/运行状态；第一版不展示 session 列表。
 - 中间展示 turn-based 对话流和 composer。
 - 右侧使用 `Tabs` 展示 `Files`、`Preview`、`Logs`。
 - 布局使用 `Resizable` 支持中间区和右侧区拖拽宽度。
@@ -203,7 +202,7 @@ AppShell
 - 表单使用 `FieldGroup`。
 - provider 和 runnerMode 使用 `ToggleGroup`。
 - 创建中按钮使用 `Spinner` + `disabled`。
-- 创建成功后进入 session 页面并自动连接 SSE。
+- 创建成功后进入项目工作台并自动连接该项目唯一 session 的 SSE。
 
 ## 数据流
 
@@ -215,15 +214,14 @@ AppShell
 POST /projects
 GET  /projects
 GET  /projects/{projectId}
-POST /projects/{projectId}/agent-sessions
-GET  /projects/{projectId}/agent-sessions
-GET  /agent-sessions/{agentSessionId}
-POST /agent-sessions/{agentSessionId}/messages
-POST /agent-sessions/{agentSessionId}/interrupt
-POST /agent-sessions/{agentSessionId}/approvals/{approvalId}
-GET  /agent-sessions/{agentSessionId}/files
-GET  /agent-sessions/{agentSessionId}/files/read
-GET  /agent-sessions/{agentSessionId}/preview
+POST /projects/{projectId}/session
+GET  /projects/{projectId}/session
+POST /projects/{projectId}/messages
+POST /projects/{projectId}/interrupt
+POST /projects/{projectId}/approvals/{approvalId}
+GET  /projects/{projectId}/files
+GET  /projects/{projectId}/files/read
+GET  /projects/{projectId}/preview
 ```
 
 规则：
@@ -238,7 +236,7 @@ GET  /agent-sessions/{agentSessionId}/preview
 `event-stream-client.ts` 使用浏览器 `EventSource` 连接：
 
 ```text
-GET /agent-sessions/{agentSessionId}/events/stream
+GET /projects/{projectId}/events/stream
 ```
 
 规则：
@@ -313,7 +311,7 @@ interface SessionRuntimeState {
 
 - 管理主布局。
 - 挂载 `Toaster`。
-- 提供 project/session 导航上下文。
+- 提供 project 和项目级 session 导航上下文。
 
 shadcn 组件：
 
@@ -327,7 +325,6 @@ shadcn 组件：
 职责：
 
 - 项目列表。
-- session 列表。
 - 新建项目入口。
 - provider/status badge。
 
@@ -450,7 +447,6 @@ shadcn 组件：
 /                         -> workspace default
 /projects/new             -> project create page or dialog route
 /projects/:projectId      -> project workspace
-/sessions/:agentSessionId -> session workspace
 ```
 
 第一版可以将 `/` 自动跳转到最近项目或展示项目空态。

@@ -54,6 +54,7 @@ apps/web
 - 旧的 `AgentBridgeClient` 命名改为 `AgentDialogClient`。
 - 旧的 `bridge_*` 字段改为 `agent_dialog_*` 字段。
 - 旧 task 账本不进入第一版主链路，第一版围绕 `project + agent_session + sandbox_binding`。
+- 第一版采用项目级唯一运行态：一个 project 只对应一个 OpenSandbox sandbox 和一个 agent session，不允许同一项目创建第二个 session。
 
 ## 命名约定
 
@@ -440,6 +441,12 @@ com.vibework.controlplane.config
 - `vw_agent_messages`
 - `vw_agent_events`
 
+约束：
+
+- `vw_agent_sessions.project_id` 必须具备唯一约束。
+- `vw_sandbox_bindings.project_id` 必须具备唯一约束。
+- 第一版不支持一个 project 下多 session 历史列表；如需重新开始，需要删除或重建项目级 session/sandbox。
+
 ### `control-plane-redis`
 
 职责：
@@ -518,6 +525,7 @@ public interface SandboxGateway {
 职责：
 
 - 编排 `project -> agent session -> sandbox -> agent-dialog` 主链路。
+- 保证每个 project 只有一个 active agent session 和一个 active sandbox binding。
 - 提供 Agent Dialog client。
 - 代理消息、SSE、interrupt 和 approval。
 - 更新 session 状态和 last active 时间。
@@ -608,7 +616,7 @@ control-plane-redis
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `agent_session_id` | varchar(64) | 主键 |
-| `project_id` | varchar(64) | 项目 ID |
+| `project_id` | varchar(64) | 项目 ID，唯一 |
 | `provider` | varchar(32) | `codex` / `claude` |
 | `runner_mode` | varchar(64) | `codex_exec` / `codex_app_server` / `claude_sdk` |
 | `agent_dialog_session_id` | varchar(128) | 容器内 agent-dialog session ID |
@@ -623,7 +631,7 @@ control-plane-redis
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `binding_id` | varchar(64) | 主键 |
-| `project_id` | varchar(64) | 项目 ID |
+| `project_id` | varchar(64) | 项目 ID，唯一 |
 | `agent_session_id` | varchar(64) | Agent session ID |
 | `opensandbox_id` | varchar(128) | OpenSandbox sandbox ID |
 | `agent_dialog_base_url` | text | control-plane 可访问的 agent-dialog endpoint |
@@ -658,8 +666,8 @@ control-plane-redis
 
 第一版必须提供 XML 示例：
 
-- `AgentSessionMapper.xml`：按 projectId 分页列出 session，按 lastActiveAt 排序。
-- `SandboxBindingMapper.xml`：查询 session 最新 ready binding。
+- `AgentSessionMapper.xml`：按 projectId 查询唯一 session，查询项目工作台视图。
+- `SandboxBindingMapper.xml`：按 projectId 查询唯一 ready binding。
 - `DeploymentMapper.xml`：查询项目部署列表和最新部署。
 
 ## API 设计
@@ -690,11 +698,17 @@ GET  /projects/{projectId}
 ### Agent Session
 
 ```text
-POST   /projects/{projectId}/agent-sessions
-GET    /projects/{projectId}/agent-sessions
-GET    /agent-sessions/{agentSessionId}
-DELETE /agent-sessions/{agentSessionId}
+POST   /projects/{projectId}/session
+GET    /projects/{projectId}/session
+DELETE /projects/{projectId}/session
 ```
+
+语义：
+
+- `POST /projects/{projectId}/session` 是幂等的项目运行态创建入口。
+- 如果项目已存在 active session 和 ready sandbox binding，直接返回现有 `ProjectSessionView`。
+- 如果项目没有 session，才创建 agent session、OpenSandbox sandbox 和 agent-dialog session。
+- 第一版不提供“列出项目下多个 session”的 API。
 
 创建请求：
 
@@ -709,7 +723,7 @@ DELETE /agent-sessions/{agentSessionId}
 ### Message
 
 ```text
-POST /agent-sessions/{agentSessionId}/messages
+POST /projects/{projectId}/messages
 ```
 
 请求：
@@ -733,13 +747,13 @@ POST /agent-sessions/{agentSessionId}/messages
 ### SSE
 
 ```text
-GET /agent-sessions/{agentSessionId}/events/stream
+GET /projects/{projectId}/events/stream
 ```
 
 行为：
 
 - Java 接收浏览器 EventSource 连接。
-- Java 校验 session 和 sandbox binding。
+- Java 用 projectId 查询唯一 session 和 sandbox binding。
 - Java 打开 agent-dialog SSE 上游。
 - Java 转发 `id`、`event`、`data`。
 - Java 不把事件落库。
@@ -748,8 +762,8 @@ GET /agent-sessions/{agentSessionId}/events/stream
 ### Control
 
 ```text
-POST /agent-sessions/{agentSessionId}/interrupt
-POST /agent-sessions/{agentSessionId}/approvals/{approvalId}
+POST /projects/{projectId}/interrupt
+POST /projects/{projectId}/approvals/{approvalId}
 ```
 
 ### Files / Preview / Deployment
@@ -757,10 +771,10 @@ POST /agent-sessions/{agentSessionId}/approvals/{approvalId}
 第一版通过 OpenSandbox files / endpoint 能力实现最小只读入口：
 
 ```text
-GET  /agent-sessions/{agentSessionId}/files
-GET  /agent-sessions/{agentSessionId}/files/read
-GET  /agent-sessions/{agentSessionId}/preview
-POST /agent-sessions/{agentSessionId}/deployments
+GET  /projects/{projectId}/files
+GET  /projects/{projectId}/files/read
+GET  /projects/{projectId}/preview
+POST /projects/{projectId}/deployments
 GET  /projects/{projectId}/deployments
 ```
 
@@ -772,9 +786,11 @@ GET  /projects/{projectId}/deployments
 
 ```text
 Controller
-  -> AgentSessionService.create()
+  -> AgentSessionService.createOrGetProjectSession()
      -> ProjectMapper.selectById()
-     -> AgentSessionMapper.insert(status=creating)
+     -> AgentSessionMapper.selectByProjectId()
+     -> 如果已存在 ready/running/waiting_approval session，直接返回现有 ProjectSessionView
+     -> 如果不存在，AgentSessionMapper.insert(status=creating)
      -> SandboxLifecycleService.create()
         -> OpenSandboxGateway.create()
         -> OpenSandboxGateway.resolveEndpoint(agent-dialog port)
@@ -790,8 +806,8 @@ Controller
 ```text
 Controller
   -> AgentSessionService.sendMessage()
-     -> AgentSessionMapper.selectById()
-     -> SandboxBindingMapper.findLatestReadyBySessionId()
+     -> AgentSessionMapper.selectByProjectId()
+     -> SandboxBindingMapper.findReadyByProjectId()
      -> AgentDialogClient.sendMessage()
      -> AgentSessionMapper.update(status=running, last_active_at=now)
      -> 返回 accepted/runId
@@ -902,10 +918,10 @@ smoke 脚本必须覆盖：
 
 1. `GET /healthz`
 2. `POST /projects`
-3. `POST /projects/{projectId}/agent-sessions`
-4. `POST /agent-sessions/{agentSessionId}/messages`
-5. `GET /agent-sessions/{agentSessionId}/events/stream`
-6. `POST /agent-sessions/{agentSessionId}/interrupt`
+3. `POST /projects/{projectId}/session`
+4. `POST /projects/{projectId}/messages`
+5. `GET /projects/{projectId}/events/stream`
+6. `POST /projects/{projectId}/interrupt`
 
 ## 实施顺序建议
 

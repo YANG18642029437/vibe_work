@@ -100,6 +100,14 @@ Java control-plane 只负责产品 API、项目元数据、OpenSandbox 生命周
 
 ## 系统架构
 
+第一版采用项目级唯一运行态：
+
+```text
+project 1:1 agent_session 1:1 OpenSandbox sandbox 1:1 agent-dialog session
+```
+
+因此，一个项目不会有第二个 session，也不会同时绑定多个 sandbox。重新开始运行态需要删除或重建该项目的 session/sandbox。
+
 ```text
 Browser
   -> apps/web
@@ -188,8 +196,8 @@ Browser
 ### Java 数据库保存
 
 - `projects`：项目元数据。
-- `agent_sessions`：本系统 session 元数据。
-- `sandbox_bindings`：session 与 OpenSandbox sandbox/endpoint 的绑定。
+- `agent_sessions`：本系统 session 元数据；第一版每个 project 只能有一条。
+- `sandbox_bindings`：project/session 与 OpenSandbox sandbox/endpoint 的绑定；第一版每个 project 只能有一个 active binding。
 - `deployments`：部署占位记录。
 
 ### sandbox 内保存
@@ -224,7 +232,7 @@ Browser
 | 字段 | 说明 |
 |---|---|
 | `id` | 本系统 session ID |
-| `project_id` | 项目 ID |
+| `project_id` | 项目 ID，唯一 |
 | `provider` | `codex` / `claude` |
 | `runner_mode` | `codex_exec` / `codex_app_server` / `claude_sdk` |
 | `agent_dialog_session_id` | 容器内 agent-dialog session ID |
@@ -239,7 +247,7 @@ Browser
 | 字段 | 说明 |
 |---|---|
 | `id` | 绑定 ID |
-| `project_id` | 项目 ID |
+| `project_id` | 项目 ID，唯一 |
 | `agent_session_id` | session ID |
 | `opensandbox_id` | OpenSandbox sandbox ID |
 | `agent_dialog_base_url` | agent-dialog endpoint |
@@ -277,21 +285,20 @@ POST   /projects
 GET    /projects
 GET    /projects/{projectId}
 
-POST   /projects/{projectId}/agent-sessions
-GET    /projects/{projectId}/agent-sessions
-GET    /agent-sessions/{sessionId}
-DELETE /agent-sessions/{sessionId}
+POST   /projects/{projectId}/session
+GET    /projects/{projectId}/session
+DELETE /projects/{projectId}/session
 
-POST   /agent-sessions/{sessionId}/messages
-GET    /agent-sessions/{sessionId}/events/stream
-POST   /agent-sessions/{sessionId}/interrupt
-POST   /agent-sessions/{sessionId}/approvals/{approvalId}
+POST   /projects/{projectId}/messages
+GET    /projects/{projectId}/events/stream
+POST   /projects/{projectId}/interrupt
+POST   /projects/{projectId}/approvals/{approvalId}
 
-GET    /agent-sessions/{sessionId}/files
-GET    /agent-sessions/{sessionId}/files/read
-GET    /agent-sessions/{sessionId}/preview
+GET    /projects/{projectId}/files
+GET    /projects/{projectId}/files/read
+GET    /projects/{projectId}/preview
 
-POST   /agent-sessions/{sessionId}/deployments
+POST   /projects/{projectId}/deployments
 GET    /projects/{projectId}/deployments
 ```
 
@@ -391,7 +398,9 @@ CodexProvider 必须输出统一 `AgentEvent`，不把 Codex 原始 JSON 直接�
 
 ```text
 Web
-  -> POST /projects/{projectId}/agent-sessions
+  -> POST /projects/{projectId}/session
+  -> Java 查询 project 是否已有 session/sandbox
+  -> 如果已有 ready/running/waiting_approval session，直接返回现有 session
   -> Java 创建 agent_sessions 记录
   -> Java 调 OpenSandbox 创建或恢复 sandbox
   -> Java 等待 agent-dialog /healthz
@@ -404,8 +413,8 @@ Web
 
 ```text
 Web
-  -> POST /agent-sessions/{sessionId}/messages
-  -> Java 校验 session 和 sandbox binding
+  -> POST /projects/{projectId}/messages
+  -> Java 通过 projectId 查询唯一 session 和 sandbox binding
   -> Java 转发到 agent-dialog /messages
   -> agent-dialog 启动 provider run
   -> agent-dialog 写入 replay buffer
@@ -437,7 +446,7 @@ Web EventSource reconnect
 
 第一版页面必须是可操作工作台：
 
-- 左侧：项目列表、session 列表、provider 状态。
+- 左侧：项目列表、当前项目 provider/运行状态。
 - 中间：turn-based 对话区。
 - 底部：composer，支持发送和停止。
 - 右侧：文件、预览、日志/运行状态。
