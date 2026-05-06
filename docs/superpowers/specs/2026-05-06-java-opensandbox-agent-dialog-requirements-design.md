@@ -1,4 +1,4 @@
-# Java + OpenSandbox + Agent Host 基础需求设计
+# Java + OpenSandbox + Agent Dialog 基础需求设计
 
 日期：2026-05-06
 分支：`codex/redesign-implementation-plan-20260506`
@@ -12,13 +12,13 @@ apps/web
   -> apps/control-plane-java
      -> OpenSandbox
         -> sandbox container
-           -> apps/agent-host
+           -> apps/agent-dialog
               -> Codex CLI / Codex app-server
               -> Claude Code / @anthropic-ai/claude-agent-sdk
            -> /workspace/projects/<projectId>
 ```
 
-Java 作为后台控制面，OpenSandbox 负责容器生命周期、文件、命令、端口和后续 K8s/Docker runtime 抽象；项目自研一个参考 yepanywhere 思路的 `agent-host`，运行在容器内，负责与 Codex、Claude 建立会话、处理流式事件、工具调用、批准、中断和 transcript 恢复。
+Java 作为后台控制面，OpenSandbox 负责容器生命周期、文件、命令、端口和后续 K8s/Docker runtime 抽象；项目自研一个参考 yepanywhere 思路的 `agent-dialog`，运行在容器内，负责与 Codex、Claude 建立会话、处理流式事件、工具调用、批准、中断和 transcript 恢复。
 
 本设计是“需求设计”，不是实施计划。它只确定第一版要做什么、边界在哪里、关键 API 和验收条件是什么。
 
@@ -32,7 +32,7 @@ OpenSandbox 官方文档将其定位为面向 AI 应用的通用 sandbox 平台�
 
 - Java control-plane 使用 OpenSandbox Java/Kotlin SDK 作为容器生命周期和基础文件/命令能力入口。
 - 本项目不再自研第一层 sandbox Pod 管理器。
-- 容器内复杂 Agent 会话不直接塞进 Java，而由 `agent-host` 承接。
+- 容器内复杂 Agent 会话不直接塞进 Java，而由 `agent-dialog` 承接。
 
 ### yepanywhere
 
@@ -40,7 +40,7 @@ yepanywhere 是一个面向 Claude Code 和 Codex 的自托管 Web UI。README �
 
 对本项目的转化：
 
-- 自研 `agent-host` 只吸收 provider/session/process/subscription/replay/approval 的架构思想。
+- 自研 `agent-dialog` 只吸收 provider/session/process/subscription/replay/approval 的架构思想。
 - 不实现 yepanywhere 的远程 relay、E2E 加密、移动推送、设备控制、文件上传和完整 UI。
 - 不把 yepanywhere 当依赖嵌入，也不复制其产品边界。
 
@@ -56,11 +56,11 @@ yepanywhere 是一个面向 Claude Code 和 Codex 的自托管 Web UI。README �
 
 1. 用户在 Web 工作台创建项目。
 2. Java control-plane 创建项目会话，并通过 OpenSandbox 创建或恢复 sandbox。
-3. sandbox 容器内启动 `agent-host`。
-4. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-host`。
-5. `agent-host` 选择 Codex 或 Claude provider，启动或恢复对应会话。
-6. 用户消息发送到 `agent-host`，provider 与容器内 CLI/SDK 交互。
-7. `agent-host` 把 provider 原始事件归一化成稳定 `AgentEvent`。
+3. sandbox 容器内启动 `agent-dialog`。
+4. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-dialog`。
+5. `agent-dialog` 选择 Codex 或 Claude provider，启动或恢复对应会话。
+6. 用户消息发送到 `agent-dialog`，provider 与容器内 CLI/SDK 交互。
+7. `agent-dialog` 把 provider 原始事件归一化成稳定 `AgentEvent`。
 8. Java control-plane 通过 SSE 转发事件给 Web。
 9. Web 展示 turn-based 对话、思考、命令、文件变更、批准请求、错误和完成状态。
 10. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
@@ -85,9 +85,9 @@ Java control-plane 直接在宿主机或容器外启动 Codex/Claude 进程。�
 
 结论：不推荐。
 
-### 方案 B：Java + OpenSandbox + 容器内 agent-host
+### 方案 B：Java + OpenSandbox + 容器内 agent-dialog
 
-Java control-plane 只负责产品 API、项目元数据、OpenSandbox 生命周期和 SSE 代理。容器内 `agent-host` 负责 provider 进程、session、事件归一化和 transcript。workspace 与 Agent 进程在同一个 sandbox 内。
+Java control-plane 只负责产品 API、项目元数据、OpenSandbox 生命周期和 SSE 代理。容器内 `agent-dialog` 负责 provider 进程、session、事件归一化和 transcript。workspace 与 Agent 进程在同一个 sandbox 内。
 
 结论：推荐作为第一版主线。
 
@@ -113,7 +113,7 @@ Browser
               -> Docker / Kubernetes runtime
                  -> sandbox container
                     -> execd
-                    -> agent-host
+                    -> agent-dialog
                        -> ProviderRegistry
                        -> CodexProvider
                        -> ClaudeProvider
@@ -131,7 +131,7 @@ Browser
 - 提供项目、Agent session、消息、SSE、文件、预览和部署占位 API。
 - 使用 OpenSandbox Java/Kotlin SDK 创建、恢复、续期、删除 sandbox。
 - 保存项目元数据和 session 路由元数据。
-- 代理 `agent-host` 的 message、stream、interrupt、approval、transcript API。
+- 代理 `agent-dialog` 的 message、stream、interrupt、approval、transcript API。
 - 不保存 provider API key 明文。
 - 不保存 Codex/Claude 完整消息数据库。
 
@@ -144,7 +144,7 @@ Browser
 - `control-plane-opensandbox`：OpenSandbox SDK 适配。
 - `control-plane-agent-session`：Agent session 应用服务。
 
-### `apps/agent-host`
+### `apps/agent-dialog`
 
 运行位置：sandbox 容器内。
 
@@ -178,7 +178,7 @@ Browser
 职责：
 
 - 定义 sandbox 镜像构建方式。
-- 定义 `agent-host` 启动命令。
+- 定义 `agent-dialog` 启动命令。
 - 定义 OpenSandbox server、Docker/K8s runtime、本地开发配置样例。
 - 定义 provider key 通过环境变量或 Secret 注入的方式。
 
@@ -195,7 +195,7 @@ Browser
 
 - `/workspace/projects/<projectId>`：项目文件。
 - provider 原生 transcript、session history 或 `.codex` / Claude 相关会话文件。
-- `agent-host` 的 session index 和短时 replay buffer。
+- `agent-dialog` 的 session index 和短时 replay buffer。
 
 ### 明确不保存
 
@@ -226,7 +226,7 @@ Browser
 | `project_id` | 项目 ID |
 | `provider` | `codex` / `claude` |
 | `runner_mode` | `codex_exec` / `codex_app_server` / `claude_sdk` |
-| `agent_host_session_id` | 容器内 agent-host session ID |
+| `agent_dialog_session_id` | 容器内 agent-dialog session ID |
 | `external_session_id` | Codex/Claude 原生 session ID |
 | `status` | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
 | `last_active_at` | 最近活动时间 |
@@ -241,7 +241,7 @@ Browser
 | `project_id` | 项目 ID |
 | `agent_session_id` | session ID |
 | `opensandbox_id` | OpenSandbox sandbox ID |
-| `agent_host_base_url` | agent-host endpoint |
+| `agent_dialog_base_url` | agent-dialog endpoint |
 | `workspace_path` | 容器内 workspace |
 | `status` | `creating` / `ready` / `expired` / `deleted` / `failed` |
 | `expires_at` | 过期时间 |
@@ -296,7 +296,7 @@ GET    /projects/{projectId}/deployments
 
 ### Agent-host 内部 API
 
-这些 API 只允许 Java control-plane 调用，需要 `AGENT_HOST_TOKEN`。
+这些 API 只允许 Java control-plane 调用，需要 `AGENT_DIALOG_TOKEN`。
 
 ```text
 GET    /healthz
@@ -393,8 +393,8 @@ Web
   -> POST /projects/{projectId}/agent-sessions
   -> Java 创建 agent_sessions 记录
   -> Java 调 OpenSandbox 创建或恢复 sandbox
-  -> Java 等待 agent-host /healthz
-  -> Java 调 agent-host POST /v1/sessions
+  -> Java 等待 agent-dialog /healthz
+  -> Java 调 agent-dialog POST /v1/sessions
   -> Java 写 sandbox_bindings
   -> 返回 session
 ```
@@ -405,10 +405,10 @@ Web
 Web
   -> POST /agent-sessions/{sessionId}/messages
   -> Java 校验 session 和 sandbox binding
-  -> Java 转发到 agent-host /messages
-  -> agent-host 启动 provider run
-  -> agent-host 写入 replay buffer
-  -> Java SSE 转发 agent-host stream
+  -> Java 转发到 agent-dialog /messages
+  -> agent-dialog 启动 provider run
+  -> agent-dialog 写入 replay buffer
+  -> Java SSE 转发 agent-dialog stream
   -> Web 渲染 turn
 ```
 
@@ -417,8 +417,8 @@ Web
 ```text
 Web EventSource reconnect
   -> Java /events/stream 带 Last-Event-ID
-  -> Java 转发给 agent-host
-  -> agent-host 先 replay 再 live stream
+  -> Java 转发给 agent-dialog
+  -> agent-dialog 先 replay 再 live stream
 ```
 
 如果 replay buffer 已过期，Web 显示“只能恢复实时输出”，并允许通过 transcript API 拉取 provider 原生历史摘要。
@@ -427,8 +427,8 @@ Web EventSource reconnect
 
 - provider key 只通过环境变量或 Kubernetes Secret 注入 sandbox。
 - Java 数据库只保存 `env_fingerprint`，不保存明文 key。
-- `agent-host` 内部 API 使用 `AGENT_HOST_TOKEN`。
-- SSE、日志和错误消息必须脱敏以下关键字：`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`AGENT_HOST_TOKEN`、`OPEN_SANDBOX_API_KEY`。
+- `agent-dialog` 内部 API 使用 `AGENT_DIALOG_TOKEN`。
+- SSE、日志和错误消息必须脱敏以下关键字：`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`AGENT_DIALOG_TOKEN`、`OPEN_SANDBOX_API_KEY`。
 - sandbox 默认有 TTL，过期后 session 状态变为 `expired`。
 - 第一版不做多租户强隔离，但数据模型保留项目边界。
 
@@ -459,8 +459,8 @@ Java API 错误响应：
 ```json
 {
   "error": {
-    "code": "AGENT_HOST_UNAVAILABLE",
-    "message": "agent-host is not reachable"
+    "code": "AGENT_DIALOG_UNAVAILABLE",
+    "message": "agent-dialog is not reachable"
   }
 }
 ```
@@ -471,7 +471,7 @@ Java API 错误响应：
 - `AGENT_SESSION_NOT_FOUND`
 - `OPEN_SANDBOX_CREATE_FAILED`
 - `OPEN_SANDBOX_ENDPOINT_UNAVAILABLE`
-- `AGENT_HOST_UNAVAILABLE`
+- `AGENT_DIALOG_UNAVAILABLE`
 - `PROVIDER_NOT_AVAILABLE`
 - `PROVIDER_RUN_FAILED`
 - `APPROVAL_NOT_FOUND`
@@ -483,23 +483,23 @@ Java API 错误响应：
 第一版必须至少具备：
 
 - Java 单元测试：项目/session/sandbox binding 服务、错误映射、SSE 代理。
-- Java 集成测试：使用 mock OpenSandbox client 和 mock agent-host。
-- agent-host 单元测试：session supervisor、replay buffer、event normalization、approval flow。
-- agent-host provider contract test：CodexProvider 和 ClaudeProvider 用 fake process/fake SDK 验证事件流。
+- Java 集成测试：使用 mock OpenSandbox client 和 mock agent-dialog。
+- agent-dialog 单元测试：session supervisor、replay buffer、event normalization、approval flow。
+- agent-dialog provider contract test：CodexProvider 和 ClaudeProvider 用 fake process/fake SDK 验证事件流。
 - Web 测试：对话渲染、工具行配对、approval 操作、断线状态。
-- Docker 验证：agent-host 镜像可启动，`/healthz` 可访问。
-- OpenSandbox 验证：Java 能创建 sandbox、解析 agent-host endpoint、发送消息并接收 SSE。
+- Docker 验证：agent-dialog 镜像可启动，`/healthz` 可访问。
+- OpenSandbox 验证：Java 能创建 sandbox、解析 agent-dialog endpoint、发送消息并接收 SSE。
 
 ## 第一版验收标准
 
 1. Java control-plane 能创建 project 和 agent session。
-2. Java 通过 OpenSandbox 创建 sandbox，并拿到 `agent-host` endpoint。
-3. `agent-host` 在容器内启动并通过 token 鉴权。
+2. Java 通过 OpenSandbox 创建 sandbox，并拿到 `agent-dialog` endpoint。
+3. `agent-dialog` 在容器内启动并通过 token 鉴权。
 4. Web 发送一条消息后能看到 assistant 流式回复。
 5. Codex 或 Claude 至少一个 provider 完成真实 smoke test；另一个 provider 完成 fake provider contract test。
 6. 工具事件能按 `toolCallId` 正确配对。
 7. 用户能中断运行中的 provider run。
-8. approval 请求能从 `agent-host -> Java -> Web -> Java -> agent-host` 闭环。
+8. approval 请求能从 `agent-dialog -> Java -> Web -> Java -> agent-dialog` 闭环。
 9. Java 数据库不保存完整消息表或事件表。
 10. README 登记本设计入口。
 
@@ -514,8 +514,8 @@ Java API 错误响应：
 
 ## 自检
 
-- 本设计以 Java control-plane、OpenSandbox、容器内 agent-host、Codex/Claude provider 为基本架构。
+- 本设计以 Java control-plane、OpenSandbox、容器内 agent-dialog、Codex/Claude provider 为基本架构。
 - yepanywhere 只作为架构参考，没有照搬远程 relay、移动推送和完整 UI。
 - OpenSandbox 负责容器管理，不再自研第一层 K8s Pod 管理。
-- 消息和事件以容器内 provider/agent-host 为真实来源，Java 只保存路由元数据。
+- 消息和事件以容器内 provider/agent-dialog 为真实来源，Java 只保存路由元数据。
 - 第一版验收标准可通过 mock、Docker 和 OpenSandbox smoke test 分层验证。

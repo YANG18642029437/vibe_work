@@ -1,23 +1,23 @@
 # vibe_work
 
-`vibe_work` 是一个本地实验项目，用于实现“Coze Code 风格用户工作台 + Java control-plane + OpenSandbox 容器执行层 + 容器内 Agent Host + Codex/Claude coding agent”的最小可运行原型。
+`vibe_work` 是一个本地实验项目，用于实现“Coze Code 风格用户工作台 + Java control-plane + OpenSandbox 容器执行层 + 容器内 Agent Dialog + Codex/Claude coding agent”的最小可运行原型。
 
 ## 当前目标
 
-当前主线重新设计为 Java 后台控制面 + OpenSandbox 容器管理 + 自研 Agent Host：
+当前主线重新设计为 Java 后台控制面 + OpenSandbox 容器管理 + 自研 Agent Dialog：
 
 ```text
 React Web 工作台
   -> Java control-plane
     -> OpenSandbox
       -> sandbox container
-        -> agent-host
+        -> agent-dialog
           -> Codex CLI / Codex app-server
           -> Claude Code / Claude Agent SDK
         -> /workspace/projects/<projectId>
 ```
 
-`agent-host` 参考 yepanywhere 的 provider、session、process、stream、approval 和 replay 思路，但由本项目自研，只实现容器内 Codex/Claude 通信所需的最小闭环。
+`agent-dialog` 参考 yepanywhere 的 provider、session、process、stream、approval 和 replay 思路，但由本项目自研，只实现容器内 Codex/Claude 通信所需的最小闭环。
 
 ## 参考方向
 
@@ -30,7 +30,7 @@ React Web 工作台
 ## 当前内容
 
 - `AGENTS.md`：项目执行规则和维护边界。
-- `docs/superpowers/specs/2026-05-06-java-opensandbox-agent-host-requirements-design.md`：Java + OpenSandbox + Agent Host 第一版需求设计。
+- `docs/superpowers/specs/2026-05-06-java-opensandbox-agent-dialog-requirements-design.md`：Java + OpenSandbox + Agent Dialog 第一版需求设计。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
 ## 当前状态
