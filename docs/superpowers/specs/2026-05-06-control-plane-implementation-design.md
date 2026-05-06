@@ -406,7 +406,6 @@ vibe-work:
   agent-dialog:
     token: ${AGENT_DIALOG_TOKEN:}
     request-timeout-ms: 30000
-    browser-token-ttl-seconds: 3600
   database:
     slow-query-threshold-ms: 500
 ```
@@ -516,7 +515,6 @@ public interface SandboxGateway {
 - `AGENT_DIALOG_HOST=0.0.0.0`
 - `AGENT_DIALOG_PORT=8787`
 - `AGENT_DIALOG_TOKEN`
-- `AGENT_DIALOG_BROWSER_TOKEN_SECRET`
 - `WORKSPACE_PATH=/workspace/projects/<projectId>`
 - Codex/Claude 所需环境变量或 Secret 引用
 
@@ -527,7 +525,7 @@ public interface SandboxGateway {
 - 编排 `project -> agent session -> sandbox -> agent-dialog` 主链路。
 - 保证每个 project 只有一个 active agent session 和一个 active sandbox binding。
 - 提供 Agent Dialog client。
-- 调用 Agent Dialog 内部管理 API 创建 session、检查 readiness、创建浏览器 runtime token。
+- 调用 Agent Dialog 内部管理 API 创建 session、检查 readiness。
 - 不代理消息、SSE、interrupt、approval 和 transcript runtime API。
 - 更新 session 状态和 last active 时间。
 
@@ -545,7 +543,6 @@ public interface SandboxGateway {
 GET    /healthz
 POST   /v1/sessions
 GET    /v1/sessions/{agentDialogSessionId}
-POST   /v1/sessions/{agentDialogSessionId}/browser-token
 ```
 
 `AgentDialogClient` 负责添加：
@@ -743,10 +740,7 @@ DELETE /projects/{projectId}/session
     "expiresAt": "2026-05-06T09:00:00Z"
   },
   "runtimeAccess": {
-    "tokenType": "Bearer",
-    "agentDialogBrowserToken": "eyJ...",
-    "expiresAt": "2026-05-06T09:00:00Z",
-    "streamAuthMode": "stream_token"
+    "authMode": "none"
   }
 }
 ```
@@ -754,8 +748,8 @@ DELETE /projects/{projectId}/session
 约束：
 
 - 不返回 provider key、OpenSandbox API key 或内部 `AGENT_DIALOG_TOKEN`。
-- `runtimeAccess.agentDialogBrowserToken` 只用于 Web 访问对应 project/session 的 agent-dialog runtime API。
-- `runtimeAccess.streamAuthMode` 用于告诉 Web SSE 如何鉴权，具体模式在 token 设计中确定。
+- 内部 MVP 阶段 `runtimeAccess.authMode` 固定为 `none`，Web 直连 agent-dialog runtime API 暂不携带浏览器 token。
+- 浏览器鉴权、stream token、cookie、CORS 收紧等安全能力后续单独设计，不阻塞第一版功能闭环。
 
 ### Message
 
@@ -775,7 +769,7 @@ Web 直接调用 `agent-dialog` runtime `/messages`。
 
 - 第一版不提供该 control-plane SSE 代理接口。
 - Web 直接连接 `agentDialogPublicBaseUrl + /v1/sessions/{agentDialogSessionId}/events/stream`。
-- control-plane 只在 `GET /projects/{projectId}/session` 返回 `agentDialogPublicBaseUrl` 和短期 `agentDialogBrowserToken`。
+- control-plane 只在 `GET /projects/{projectId}/session` 返回 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和 `runtimeAccess.authMode`。
 
 ### Control
 
@@ -786,7 +780,7 @@ Web 直接调用 `agent-dialog` runtime `/messages`。
 行为：
 
 - 第一版不由 control-plane 代理这些 runtime 控制 API。
-- Web 直接调用 `agent-dialog` runtime API，并携带 `agentDialogBrowserToken`。
+- Web 直接调用 `agent-dialog` runtime API。
 
 ### Files / Preview / Deployment
 
@@ -817,11 +811,10 @@ Controller
         -> OpenSandboxGateway.create()
         -> OpenSandboxGateway.resolveEndpoint(agent-dialog port)
         -> AgentDialogHealthChecker.waitReady()
-        -> SandboxBindingMapper.insert(status=ready)
+     -> SandboxBindingMapper.insert(status=ready)
      -> AgentDialogClient.createSession()
-     -> AgentDialogClient.createBrowserToken()
      -> AgentSessionMapper.update(agent_dialog_session_id, status=ready)
-     -> 返回 ProjectSessionView(agentDialogPublicBaseUrl, agentDialogBrowserToken)
+     -> 返回 ProjectSessionView(agentDialogPublicBaseUrl, runtimeAccess.authMode=none)
 ```
 
 ### 发送消息
@@ -839,7 +832,6 @@ Web
 ```text
 Web EventSource
   -> agentDialogPublicBaseUrl /v1/sessions/{agentDialogSessionId}/events/stream
-     Authorization: Bearer <agentDialogBrowserToken>
   -> agent-dialog replay/live stream
 ```
 
@@ -894,7 +886,6 @@ OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081
 OPEN_SANDBOX_API_KEY=
 OPEN_SANDBOX_USE_SERVER_PROXY=true
 AGENT_DIALOG_TOKEN=
-AGENT_DIALOG_BROWSER_TOKEN_SECRET=
 AGENT_DIALOG_PORT=8787
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog:local
 ```
@@ -915,7 +906,7 @@ provider key 不进入 Java 数据库。Java 只负责把 Secret 引用或运行
 ### 集成测试
 
 - 使用 mock `SandboxGateway` 或 OpenSandbox SDK facade 验证 create / endpoint / delete，不在业务层 mock 手写 OpenSandbox HTTP。
-- 使用 mock agent-dialog server 验证 create session / browser token 下发。
+- 使用 mock agent-dialog server 验证 create session 和 readiness。
 - 使用 Testcontainers PostgreSQL 验证 Flyway migration 和 Mapper XML 查询。
 
 ### Smoke 验证
@@ -938,7 +929,7 @@ smoke 脚本必须覆盖：
 1. `GET /healthz`
 2. `POST /projects`
 3. `POST /projects/{projectId}/session`
-4. `GET /projects/{projectId}/session` 返回 `agentDialogPublicBaseUrl` 和 `agentDialogBrowserToken`
+4. `GET /projects/{projectId}/session` 返回 `agentDialogPublicBaseUrl` 和 `runtimeAccess.authMode=none`
 5. Web 直连 `agent-dialog /messages`
 6. Web 直连 `agent-dialog /events/stream`
 

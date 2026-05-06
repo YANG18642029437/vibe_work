@@ -62,10 +62,10 @@ yepanywhere 是一个面向 Claude Code 和 Codex 的自托管 Web UI。README �
 5. `agent-dialog` 选择 Codex 或 Claude provider，启动或恢复对应会话。
 6. 用户消息发送到 `agent-dialog`，provider 与容器内 CLI/SDK 交互。
 7. `agent-dialog` 把 provider 原始事件归一化成稳定 `AgentEvent`。
-8. Java control-plane 返回项目级 `agent-dialog` 浏览器访问入口和短期 browser token。
+8. Java control-plane 返回项目级 `agent-dialog` 浏览器访问入口。
 9. Web 直接连接 sandbox 暴露的 `agent-dialog` HTTP/SSE API。
 10. Web 展示 turn-based 对话、思考、命令、文件变更、批准请求、错误和完成状态。
-10. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
+11. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
 
 ## 非目标
 
@@ -130,7 +130,7 @@ Browser
                        -> SessionSupervisor
                        -> ReplayBuffer
                    -> /workspace/projects/<projectId>
-     -> 返回 agentDialogPublicBaseUrl + browser token
+     -> 返回 agentDialogPublicBaseUrl
   -> 浏览器直连 agent-dialog runtime API / SSE
 ```
 
@@ -141,7 +141,7 @@ Browser
 职责：
 
 - 提供项目、Agent session、文件、预览和部署占位 API。
-- 创建或恢复项目级 sandbox/session 后，向 Web 返回 `agentDialogPublicBaseUrl` 和短期 `agentDialogBrowserToken`。
+- 创建或恢复项目级 sandbox/session 后，向 Web 返回 `agentDialogPublicBaseUrl`。
 - 使用 OpenSandbox Java/Kotlin SDK 创建、恢复、续期、删除 sandbox。
 - 保存项目元数据和 session 路由元数据。
 - 仅在创建 session、readiness、内部诊断时调用 `agent-dialog` 内部 API。
@@ -328,29 +328,25 @@ GET    /projects/{projectId}/deployments
     "expiresAt": "2026-05-06T09:00:00Z"
   },
   "runtimeAccess": {
-    "tokenType": "Bearer",
-    "agentDialogBrowserToken": "eyJ...",
-    "expiresAt": "2026-05-06T09:00:00Z",
-    "streamAuthMode": "stream_token"
+    "authMode": "none"
   }
 }
 ```
 
-该响应不得包含 provider key、OpenSandbox API key 或内部 `AGENT_DIALOG_TOKEN`。
+该响应不得包含 provider key、OpenSandbox API key 或内部 `AGENT_DIALOG_TOKEN`。内部 MVP 阶段暂不设计浏览器 token，`runtimeAccess.authMode` 固定为 `none`；后续安全阶段再补 runtime 鉴权。
 
 ### Agent Dialog 内部 API
 
 这些 API 分为两类：
 
 - 内部管理 API：只允许 Java control-plane 调用，需要 `AGENT_DIALOG_TOKEN`。
-- 浏览器 runtime API：允许 Web 使用项目级短期 `agentDialogBrowserToken` 调用，只能访问对应 project/session。
+- 浏览器 runtime API：内部 MVP 阶段允许 Web 直连调用，暂不设计浏览器 token。
 
 ```text
 GET    /healthz
 
 POST   /v1/sessions
 GET    /v1/sessions/{agentDialogSessionId}
-POST   /v1/sessions/{agentDialogSessionId}/browser-token
 POST   /v1/sessions/{agentDialogSessionId}/messages
 GET    /v1/sessions/{agentDialogSessionId}/events/stream
 POST   /v1/sessions/{agentDialogSessionId}/interrupt
@@ -446,8 +442,7 @@ Web
   -> Java 等待 agent-dialog /healthz
   -> Java 调 agent-dialog POST /v1/sessions
   -> Java 写 sandbox_bindings
-  -> Java 调 agent-dialog 创建或刷新 browser token
-  -> 返回 session + agentDialogPublicBaseUrl + agentDialogBrowserToken
+  -> 返回 session + agentDialogPublicBaseUrl + runtimeAccess.authMode=none
 ```
 
 ### 发送消息
@@ -455,7 +450,6 @@ Web
 ```text
 Web
   -> POST {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/messages
-     Authorization: Bearer <agentDialogBrowserToken>
   -> agent-dialog 启动 provider run
   -> agent-dialog 写入 replay buffer
   -> Web 直接订阅 agent-dialog stream
@@ -468,7 +462,7 @@ control-plane 不提供 message、SSE、interrupt、approval 的运行期代理 
 
 ```text
 Web EventSource reconnect
-  -> agent-dialog /events/stream 带 Last-Event-ID 和 browser token
+  -> agent-dialog /events/stream 带 Last-Event-ID
   -> agent-dialog 先订阅 live，再 connected snapshot，再 replay，再 live stream
 ```
 
@@ -479,8 +473,8 @@ Web EventSource reconnect
 - provider key 只通过环境变量或 Kubernetes Secret 注入 sandbox。
 - Java 数据库只保存 `env_fingerprint`，不保存明文 key。
 - `agent-dialog` 内部管理 API 使用 `AGENT_DIALOG_TOKEN`。
-- Web 访问 `agent-dialog` runtime API 使用短期 `agentDialogBrowserToken`，该 token 只绑定一个 project/session，不能创建 sandbox，不能读取 provider key，不能调用内部管理 API。
-- `agent-dialog` 浏览器 API 必须配置 CORS allowlist，只允许 Web origin。
+- 内部 MVP 阶段 Web 访问 `agent-dialog` runtime API 暂不做浏览器 token 鉴权。
+- `agent-dialog` 浏览器 API 可先配置开发环境 CORS；正式安全策略后续单独设计。
 - SSE、日志和错误消息必须脱敏以下关键字：`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`AGENT_DIALOG_TOKEN`、`OPEN_SANDBOX_API_KEY`。
 - sandbox 默认有 TTL，过期后 session 状态变为 `expired`。
 - 第一版不做多租户强隔离，但数据模型保留项目边界。
@@ -535,13 +529,13 @@ Java API 错误响应：
 
 第一版必须至少具备：
 
-- Java 单元测试：项目/session/sandbox binding 服务、错误映射、browser token 下发。
-- Java 集成测试：使用 mock OpenSandbox client 和 mock agent-dialog readiness/browser-token API。
+- Java 单元测试：项目/session/sandbox binding 服务、错误映射、ProjectSessionView 组装。
+- Java 集成测试：使用 mock OpenSandbox client 和 mock agent-dialog readiness API。
 - agent-dialog 单元测试：session supervisor、replay buffer、event normalization、approval flow。
 - agent-dialog provider contract test：CodexProvider 和 ClaudeProvider 用 fake process/fake SDK 验证事件流。
 - Web 测试：对话渲染、工具行配对、approval 操作、断线状态。
 - Docker 验证：agent-dialog 镜像可启动，`/healthz` 可访问。
-- OpenSandbox 验证：Java 能创建 sandbox、解析 agent-dialog endpoint，Web 能用 browser token 直连 agent-dialog 发送消息并接收 SSE。
+- OpenSandbox 验证：Java 能创建 sandbox、解析 agent-dialog endpoint，Web 能直连 agent-dialog 发送消息并接收 SSE。
 
 ## 第一版验收标准
 

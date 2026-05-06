@@ -46,7 +46,7 @@
 
 > control-plane 只是远程操作台，agent-dialog 才是容器内真正持有 Codex/Claude 会话进程的人。
 
-它接收 Web 直接发来的运行期用户消息，通过 `SessionSupervisor` 找到对应 `DialogProcess`，`DialogProcess` 把消息 push 到 `MessageQueue`，provider 从队列读取消息并产出事件，`DialogProcess` 将事件归一化、缓存、广播给 SSE 订阅者。control-plane 只负责创建 session、检查 readiness 和签发浏览器访问 token。
+它接收 Web 直接发来的运行期用户消息，通过 `SessionSupervisor` 找到对应 `DialogProcess`，`DialogProcess` 把消息 push 到 `MessageQueue`，provider 从队列读取消息并产出事件，`DialogProcess` 将事件归一化、缓存、广播给 SSE 订阅者。control-plane 只负责创建 session 和检查 readiness。
 
 ### 从 yepanywhere 学习材料转化
 
@@ -411,7 +411,7 @@ Codex 特殊规则：
 这些 API 分为内部管理 API 和浏览器 runtime API。
 
 - 内部管理 API 仅供 `apps/control-plane` 调用，必须支持 `AGENT_DIALOG_TOKEN`。
-- 浏览器 runtime API 供 Web 直接调用，必须支持短期 `agentDialogBrowserToken`，且 token 只能访问对应 project/session。
+- 浏览器 runtime API 供 Web 直接调用；内部 MVP 阶段暂不设计浏览器 token。
 
 ### Health
 
@@ -446,21 +446,6 @@ POST /v1/sessions
   "externalSessionId": null
 }
 ```
-
-### 签发浏览器 token
-
-```text
-POST /v1/sessions/{agentDialogSessionId}/browser-token
-```
-
-调用方：control-plane。
-
-行为：
-
-- 校验 `AGENT_DIALOG_TOKEN`。
-- 为指定 project/session 签发短期 `agentDialogBrowserToken`。
-- token 只能调用该 session 的 `/messages`、`/events/stream`、`/interrupt`、`/approvals`、`/transcript`。
-- token 不允许创建 session，不允许读取环境变量，不允许访问其他 session。
 
 响应：
 
@@ -749,7 +734,7 @@ Claude 特殊规则：
 
 ## 与 control-plane 的协作边界
 
-- control-plane 负责项目、任务、账本、sandbox 生命周期、agent-dialog 内部创建和浏览器 token 下发。
+- control-plane 负责项目、任务、账本、sandbox 生命周期和 agent-dialog 内部创建。
 - agent-dialog 负责容器内 agent 进程、输入队列、事件流、approval callback 和 transcript 读取。
 - control-plane 不直接持有 provider key，不解析 Codex/Claude 私有事件。
 - agent-dialog 不调用 OpenSandbox，不创建或销毁容器。
@@ -758,8 +743,8 @@ Claude 特殊规则：
 ## 安全与脱敏
 
 - `AGENT_DIALOG_TOKEN` 用于 control-plane 到 agent-dialog 的内部管理 API 鉴权。
-- `agentDialogBrowserToken` 用于 Web 到 agent-dialog 的 runtime API 鉴权，必须短期有效、绑定 project/session、可撤销或可随 session 删除失效。
-- agent-dialog 浏览器 API 必须配置 CORS allowlist。
+- 内部 MVP 阶段 Web 到 agent-dialog 的 runtime API 暂不做浏览器 token 鉴权。
+- agent-dialog 浏览器 API 可先配置开发环境 CORS；正式安全策略后续单独设计。
 - provider key 只从环境变量读取。
 - 日志和事件必须脱敏：
   - `OPENAI_API_KEY`
@@ -811,7 +796,6 @@ Claude 特殊规则：
 ### Route Test
 
 - `POST /v1/sessions`
-- `POST /v1/sessions/{id}/browser-token`
 - `POST /v1/sessions/{id}/messages`
 - `GET /v1/sessions/{id}/events/stream`
 - `POST /v1/sessions/{id}/interrupt`

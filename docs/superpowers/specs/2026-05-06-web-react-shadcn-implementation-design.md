@@ -5,7 +5,7 @@
 
 ## 背景
 
-`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；项目生命周期 API 经由 `apps/control-plane`，运行期消息、控制命令和 SSE 直连 sandbox 暴露的 `agent-dialog` 浏览器 API。
+`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；项目生命周期 API 经由 `apps/control-plane`，运行期消息、控制命令和 SSE 直连 sandbox 暴露的 `agent-dialog` 浏览器 API。内部 MVP 阶段暂不设计浏览器 token。
 
 用户明确要求：
 
@@ -233,7 +233,7 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 
 规则：
 
-- Web 通过 control-plane `ProjectSessionView` 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和短期 `agentDialogBrowserToken`。
+- Web 通过 control-plane `ProjectSessionView` 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和 `runtimeAccess.authMode`。
 - Web 运行期消息、interrupt、approval、transcript 和 SSE 直接调用 `agent-dialog`。
 - Web 不调用 OpenSandbox。
 - Web 不保存 provider key。
@@ -245,7 +245,7 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 - `project`：左侧项目列表和标题使用。
 - `session`：provider、runner、状态和 `agentDialogSessionId`。
 - `sandbox`：workspace、sandbox 状态和 `agentDialogPublicBaseUrl`。
-- `runtimeAccess`：短期浏览器 token、过期时间和 SSE 鉴权模式。
+- `runtimeAccess`：内部 MVP 阶段固定为 `{ "authMode": "none" }`。
 
 ### SSE Client
 
@@ -257,7 +257,7 @@ GET {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/events/stream
 
 规则：
 
-- EventSource 携带 `agentDialogBrowserToken`。如果浏览器环境不能设置 Authorization header，使用受限的一次性 stream token 或同站 cookie，禁止把内部 `AGENT_DIALOG_TOKEN` 暴露给 Web。
+- 内部 MVP 阶段 EventSource 不携带浏览器 token；后续安全阶段再设计 stream token 或 cookie。
 - 使用浏览器原生 `Last-Event-ID` 机制。
 - 断线时展示 `ConnectionStatus`。
 - 收到 `connected` 更新 session snapshot。
@@ -476,7 +476,6 @@ shadcn 组件：
 - `replay_gap`：显示可恢复提示，并提供“加载 transcript 摘要”按钮。
 - 文件读取失败：右侧 `Alert`。
 - approval 失败：toast，并保留 approval panel。
-- browser token 过期：调用 control-plane `GET /projects/{projectId}/session` 刷新 token 后重连 agent-dialog。
 
 ## 测试设计
 
