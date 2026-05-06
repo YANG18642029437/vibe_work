@@ -1,0 +1,529 @@
+# Web React + shadcn/ui 具体实现设计
+
+日期：2026-05-06
+分支：`codex/redesign-implementation-plan-20260506`
+
+## 背景
+
+`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、Agent session 列表、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；所有业务 API 都经由 `apps/control-plane`。
+
+用户明确要求：
+
+1. 使用 React 创建 Web 项目。
+2. 使用 shadcn/ui 作为 UI 基础。
+3. 使用 shadcn skill 形成规范约束。
+
+本文档只做 `apps/web` 的具体实现设计，不开始生成代码。
+
+## 设计结论
+
+第一版采用：
+
+```text
+apps/web
+  -> React + Vite + TypeScript
+  -> shadcn/ui
+  -> Tailwind CSS
+  -> React Router
+  -> TanStack Query
+  -> EventSource SSE
+  -> control-plane API
+```
+
+理由：
+
+- Vite + React 足够轻，适合当前本地 MVP。
+- shadcn/ui 是源码型组件体系，方便和项目长期设计系统合并。
+- 工作台是应用界面，不做营销首页，首屏直接进入可操作工作台。
+- 不引入 Next.js 服务端能力，避免第一版在 Java 后台之外再引入一个 Web server 复杂度。
+
+## shadcn Skill 规范约束
+
+实现阶段必须遵守 shadcn skill 的以下规则。
+
+### CLI 规则
+
+- 初始化和新增组件必须使用项目 package runner 调用 shadcn CLI：
+
+```bash
+pnpm dlx shadcn@latest init
+pnpm dlx shadcn@latest add button card sidebar tabs table badge dialog sheet drawer alert sonner skeleton spinner tooltip separator scroll-area resizable input textarea select checkbox switch toggle-group field
+```
+
+- 如果后续选择 preset，不能手动解析 preset code，必须直接传给 shadcn CLI。
+- 组件使用前必须先确认已安装；新增或更新组件时先看 `pnpm dlx shadcn@latest info` 和必要的 `pnpm dlx shadcn@latest docs <component>`。
+- 第三方 registry 组件不得默认引入；如需 registry block，必须先明确 registry 来源。
+
+### 组件优先规则
+
+- 使用 shadcn 组件组合，不手写类似组件：
+  - 操作按钮用 `Button`。
+  - 表单用 `FieldGroup`、`Field`、`FieldLabel`、`Input`、`Textarea`、`Select`。
+  - 状态用 `Badge`。
+  - 空态用 `Empty`。
+  - 提示用 `Alert`。
+  - loading 用 `Skeleton` / `Spinner`。
+  - 侧栏用 `Sidebar`。
+  - 对话详情区用 `ScrollArea`。
+  - 右侧文件/预览/日志可用 `Tabs`。
+  - 可调整区域用 `Resizable`。
+  - 弹窗用 `Dialog` / `Sheet` / `Drawer`，并必须包含 Title。
+  - toast 使用 `sonner`。
+
+### 样式规则
+
+- Tailwind 使用语义 token：`bg-background`、`text-foreground`、`text-muted-foreground`、`border-border`、`bg-muted`、`bg-primary`。
+- 禁止使用 raw color 表达状态，例如 `bg-blue-500`、`text-emerald-600`。
+- `className` 只负责布局和间距，不覆盖 shadcn 组件自身颜色和 typography。
+- 布局间距用 `gap-*`，禁止 `space-x-*` / `space-y-*`。
+- 宽高相等用 `size-*`，例如图标按钮容器用 `size-8`。
+- 文本截断用 `truncate`。
+- 条件 class 使用 `cn()`。
+- overlay 组件不手写 `z-index`。
+
+### 图标规则
+
+- 图标库使用 shadcn 项目初始化后的 `iconLibrary`，第一版推荐 lucide。
+- Button 内图标必须设置 `data-icon="inline-start"` 或 `data-icon="inline-end"`。
+- Button 内图标不写 `size-4`、`w-4 h-4` 等尺寸 class。
+
+### 表单规则
+
+- 表单布局必须使用 `FieldGroup` + `Field`，不使用裸 `div` 堆表单项。
+- 2 到 7 个选项使用 `ToggleGroup`，例如 provider 选择、runner mode 选择。
+- 校验错误使用 `data-invalid` + `aria-invalid`。
+- 二元选项使用 `Switch` 或 `Checkbox`。
+
+## 目录结构
+
+```text
+apps/web/
+  package.json
+  vite.config.ts
+  tsconfig.json
+  components.json
+  index.html
+  src/
+    main.tsx
+    app.tsx
+    routes/
+      app-routes.tsx
+    pages/
+      workspace-page.tsx
+      project-create-page.tsx
+      session-page.tsx
+    components/
+      layout/
+        app-shell.tsx
+        project-sidebar.tsx
+        workspace-header.tsx
+        right-inspector.tsx
+      project/
+        project-create-dialog.tsx
+        project-list.tsx
+        session-list.tsx
+      chat/
+        conversation-view.tsx
+        message-composer.tsx
+        turn-card.tsx
+        reasoning-block.tsx
+        tool-call-row.tsx
+        approval-panel.tsx
+        deferred-queue-list.tsx
+      files/
+        file-tree.tsx
+        file-viewer.tsx
+      preview/
+        preview-panel.tsx
+      status/
+        connection-status.tsx
+        sandbox-status-badge.tsx
+      ui/
+        shadcn generated components
+    lib/
+      api/
+        control-plane-client.ts
+        event-stream-client.ts
+        query-keys.ts
+      agent-events/
+        event-types.ts
+        event-reducer.ts
+        transcript-merge.ts
+      utils.ts
+    hooks/
+      use-agent-session-stream.ts
+      use-active-session.ts
+      use-projects.ts
+      use-session-actions.ts
+    styles/
+      globals.css
+```
+
+## 页面与布局
+
+### 工作台首屏
+
+首屏直接展示工作台，不做 landing page。
+
+布局：
+
+```text
+AppShell
+  left: ProjectSidebar
+  center: ConversationView + MessageComposer
+  right: RightInspector
+```
+
+设计要求：
+
+- 左侧展示项目列表、session 列表、provider 状态。
+- 中间展示 turn-based 对话流和 composer。
+- 右侧使用 `Tabs` 展示 `Files`、`Preview`、`Logs`。
+- 布局使用 `Resizable` 支持中间区和右侧区拖拽宽度。
+- 移动端将右侧 inspector 收进 `Sheet`，左侧 sidebar 使用 shadcn `Sidebar` 的移动模式。
+
+### 项目创建
+
+入口：
+
+- 左侧 sidebar 的新建项目按钮。
+- 空项目列表时的 `Empty` action。
+
+表单字段：
+
+- project name
+- description
+- provider：`codex` / `claude`
+- runnerMode：`codex_exec` / `codex_app_server` / `claude_sdk`
+- initialPrompt
+
+组件约束：
+
+- 使用 `Dialog` 或 `Sheet`。
+- 表单使用 `FieldGroup`。
+- provider 和 runnerMode 使用 `ToggleGroup`。
+- 创建中按钮使用 `Spinner` + `disabled`。
+- 创建成功后进入 session 页面并自动连接 SSE。
+
+## 数据流
+
+### API Client
+
+`control-plane-client.ts` 封装 REST API：
+
+```text
+POST /projects
+GET  /projects
+GET  /projects/{projectId}
+POST /projects/{projectId}/agent-sessions
+GET  /projects/{projectId}/agent-sessions
+GET  /agent-sessions/{agentSessionId}
+POST /agent-sessions/{agentSessionId}/messages
+POST /agent-sessions/{agentSessionId}/interrupt
+POST /agent-sessions/{agentSessionId}/approvals/{approvalId}
+GET  /agent-sessions/{agentSessionId}/files
+GET  /agent-sessions/{agentSessionId}/files/read
+GET  /agent-sessions/{agentSessionId}/preview
+```
+
+规则：
+
+- Web 不调用 `agent-dialog`。
+- Web 不调用 OpenSandbox。
+- Web 不保存 provider key。
+- API 错误统一转为 `AppError`，UI 使用 `Alert` 或 `toast()` 展示。
+
+### SSE Client
+
+`event-stream-client.ts` 使用浏览器 `EventSource` 连接：
+
+```text
+GET /agent-sessions/{agentSessionId}/events/stream
+```
+
+规则：
+
+- 使用浏览器原生 `Last-Event-ID` 机制。
+- 断线时展示 `ConnectionStatus`。
+- 收到 `connected` 更新 session snapshot。
+- 收到 `heartbeat` 更新 lastSeenAt。
+- 收到 `replay_gap` 后调用 transcript API 或展示恢复提示。
+- 关闭或切换 session 时必须关闭旧 EventSource。
+
+### AgentEvent Reducer
+
+`event-reducer.ts` 将 SSE 事件归并成 UI 状态。
+
+输入事件：
+
+```text
+connected
+session_started
+run_started
+user_message
+assistant_delta
+assistant_message
+reasoning
+tool_started
+tool_output
+file_changed
+approval_requested
+approval_resolved
+deferred_queue_changed
+status
+error
+complete
+heartbeat
+replay_gap
+```
+
+输出状态：
+
+```ts
+interface SessionRuntimeState {
+  connectionState: "connecting" | "connected" | "reconnecting" | "closed";
+  processState: "idle" | "in_turn" | "waiting_approval" | "interrupting" | "failed" | "terminated";
+  turns: ConversationTurn[];
+  activeRunId?: string;
+  pendingApprovals: ApprovalRequest[];
+  deferredMessages: DeferredMessage[];
+  changedFiles: ChangedFile[];
+  lastSeq?: number;
+  replayGap: boolean;
+}
+```
+
+归并规则：
+
+- `assistant_delta` 追加到当前 assistant turn。
+- `assistant_message` 结束或替换当前 assistant 文本。
+- `tool_started` 创建工具行。
+- `tool_output` 按 `toolCallId` 回填工具结果。
+- `file_changed` 更新 changed files，并触发文件树刷新。
+- `approval_requested` 添加到 pending approvals。
+- `approval_resolved` 移除对应 approval。
+- `deferred_queue_changed` 替换 deferred queue 展示。
+- `error` 生成系统行，并用 `Alert` 展示当前错误。
+
+## 核心组件设计
+
+### `AppShell`
+
+职责：
+
+- 管理主布局。
+- 挂载 `Toaster`。
+- 提供 project/session 导航上下文。
+
+shadcn 组件：
+
+- `Sidebar`
+- `Resizable`
+- `Separator`
+- `Tooltip`
+
+### `ProjectSidebar`
+
+职责：
+
+- 项目列表。
+- session 列表。
+- 新建项目入口。
+- provider/status badge。
+
+shadcn 组件：
+
+- `Sidebar`
+- `Button`
+- `Badge`
+- `ScrollArea`
+- `Skeleton`
+- `Empty`
+
+### `ConversationView`
+
+职责：
+
+- 展示 turn 列表。
+- 自动滚动到最新输出。
+- 支持 replay gap 和 reconnect 提示。
+
+shadcn 组件：
+
+- `ScrollArea`
+- `Card`
+- `Badge`
+- `Alert`
+- `Skeleton`
+
+约束：
+
+- 不把每条消息做成大装饰卡片；`Card` 只用于 turn、approval、工具结果等明确信息单元。
+- reasoning 默认折叠，使用 `Collapsible`。
+- 工具输出长文本用 `ScrollArea` 和等宽字体。
+
+### `MessageComposer`
+
+职责：
+
+- 输入用户消息。
+- 发送、停止、加入队列。
+- 根据 processState 显示可用操作。
+
+shadcn 组件：
+
+- `FieldGroup`
+- `Field`
+- `Textarea`
+- `Button`
+- `ToggleGroup`
+- `Tooltip`
+- `Spinner`
+
+规则：
+
+- `idle` 时主按钮为 Send。
+- `in_turn` 时主按钮为 Queue，旁边显示 Stop。
+- `waiting_approval` 时允许 Queue，但突出 approval panel。
+- 空文本禁止发送。
+
+### `ApprovalPanel`
+
+职责：
+
+- 显示工具批准请求。
+- 支持 approve / deny。
+
+shadcn 组件：
+
+- `Alert`
+- `Button`
+- `Badge`
+- `Separator`
+
+字段：
+
+- approvalId
+- toolCallId
+- toolName
+- command / file path
+- riskLevel
+- reason
+
+### `RightInspector`
+
+职责：
+
+- 文件树。
+- 文件内容。
+- 预览入口。
+- 日志/运行状态。
+
+shadcn 组件：
+
+- `Tabs`
+- `ScrollArea`
+- `Button`
+- `Badge`
+- `Skeleton`
+- `Alert`
+
+## 状态管理
+
+第一版使用：
+
+- TanStack Query 管 REST 数据。
+- React local state / reducer 管 SSE runtime state。
+- URL 管 active project/session。
+
+不引入：
+
+- Redux。
+- Zustand。
+- WebSocket。
+- IndexedDB 离线缓存。
+- 前端权限系统。
+
+## 路由设计
+
+```text
+/                         -> workspace default
+/projects/new             -> project create page or dialog route
+/projects/:projectId      -> project workspace
+/sessions/:agentSessionId -> session workspace
+```
+
+第一版可以将 `/` 自动跳转到最近项目或展示项目空态。
+
+## 错误与空态
+
+- 项目列表为空：使用 `Empty`，提供新建项目按钮。
+- session 创建失败：`toast()` + 表单内 `Alert`。
+- SSE 断线：顶部紧凑 `ConnectionStatus`。
+- `replay_gap`：显示可恢复提示，并提供“加载 transcript 摘要”按钮。
+- 文件读取失败：右侧 `Alert`。
+- approval 失败：toast，并保留 approval panel。
+
+## 测试设计
+
+单元测试：
+
+- `event-reducer.test.ts`
+  - delta 聚合。
+  - toolCallId 配对。
+  - approval requested/resolved。
+  - deferred queue 替换。
+  - replay_gap 标记。
+
+组件测试：
+
+- `MessageComposer`
+  - idle 可发送。
+  - in_turn 显示 Queue + Stop。
+  - 空文本禁用。
+- `ApprovalPanel`
+  - approve/deny 调用正确 action。
+- `ConversationView`
+  - tool row 正确回填 output。
+
+端到端 smoke：
+
+- mock control-plane。
+- 创建项目。
+- 创建 session。
+- 发送消息。
+- 接收 SSE：`connected -> run_started -> assistant_delta -> complete`。
+- 触发 approval 并 approve。
+- 触发 file_changed 后刷新文件树。
+
+验证命令：
+
+```bash
+pnpm --dir apps/web test
+pnpm --dir apps/web typecheck
+pnpm --dir apps/web build
+```
+
+## 实施顺序建议
+
+1. 创建 `apps/web` Vite React TS 项目。
+2. 初始化 shadcn/ui，生成 `components.json` 和全局 CSS。
+3. 添加第一版需要的 shadcn 组件。
+4. 建立 API client、query keys 和事件类型。
+5. 实现 `event-reducer` 并先写测试。
+6. 实现 AppShell、ProjectSidebar、ConversationView、MessageComposer、RightInspector。
+7. 接 mock control-plane 完成端到端前端 smoke。
+8. 接真实 control-plane API。
+
+## 验收标准
+
+1. `apps/web` 使用 React + Vite + TypeScript。
+2. `apps/web` 使用 shadcn/ui，并包含 `components.json`。
+3. 页面首屏是可操作工作台，不是 landing page。
+4. Web 只调用 control-plane，不调用 OpenSandbox 或 agent-dialog。
+5. SSE 事件通过 reducer 转为 turn-based UI。
+6. 工具事件按 `toolCallId` 配对。
+7. approval 能完成 Web -> control-plane -> agent-dialog 闭环。
+8. 文件树能在 `file_changed` 后刷新。
+9. shadcn skill 规则写入文档并在实现阶段作为约束。
+10. README 登记本文档入口。
