@@ -695,6 +695,14 @@ GET  /projects
 GET  /projects/{projectId}
 ```
 
+语义：
+
+- `POST /projects` 只创建 `vw_projects` 元数据。
+- 创建项目不会创建 `vw_agent_sessions`。
+- 创建项目不会创建 `vw_sandbox_bindings`。
+- 创建项目不会调用 OpenSandbox，也不会连接 `agent-dialog`。
+- 项目可以处于没有运行态的状态；只有用户进入对话、需要 SSE，或需要与 sandbox 内 Codex/Claude 沟通时，才进入 session 创建或恢复流程。
+
 ### Agent Session
 
 ```text
@@ -705,7 +713,8 @@ DELETE /projects/{projectId}/session
 
 语义：
 
-- `POST /projects/{projectId}/session` 是幂等的项目运行态创建入口。
+- `POST /projects/{projectId}/session` 是幂等的项目运行态懒创建入口。
+- Web 只有在用户准备开始对话、连接 SSE 或需要与 sandbox 内 Codex/Claude 沟通时才调用该接口。
 - 如果项目已存在 active session 和 ready sandbox binding，直接返回现有 `ProjectSessionView`。
 - 如果项目没有 session，才创建 agent session、OpenSandbox sandbox 和 agent-dialog session。
 - 第一版不提供“列出项目下多个 session”的 API。
@@ -804,6 +813,23 @@ GET  /projects/{projectId}/deployments
 部署第一版只保存记录，不做真实生产发布。
 
 ## 主流程
+
+### 创建 Project
+
+```text
+Controller
+  -> ProjectService.createProject()
+     -> ProjectMapper.insert(status=active)
+     -> 返回 project
+```
+
+约束：
+
+- 不创建 agent session。
+- 不创建 sandbox binding。
+- 不调用 OpenSandbox SDK。
+- 不调用 `AgentDialogClient`。
+- 不承诺 workspace 已存在；workspace 由后续 session/sandbox 创建流程初始化。
 
 ### 创建 Agent Session
 

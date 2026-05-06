@@ -56,16 +56,18 @@ yepanywhere 是一个面向 Claude Code 和 Codex 的自托管 Web UI。README �
 第一版要形成一个可验证的 AI coding sandbox 主链路：
 
 1. 用户在 Web 工作台创建项目。
-2. Java control-plane 创建项目会话，并通过 OpenSandbox 创建或恢复 sandbox。
-3. sandbox 容器内启动 `agent-dialog`。
-4. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-dialog`。
-5. `agent-dialog` 选择 Codex 或 Claude provider，启动或恢复对应会话。
-6. 用户消息发送到 `agent-dialog`，provider 与容器内 CLI/SDK 交互。
-7. `agent-dialog` 把 provider 原始事件归一化成稳定 `AgentEvent`。
+2. Java control-plane 只保存项目元数据，不创建 agent session，不创建 OpenSandbox sandbox，也不连接 `agent-dialog`。
+3. 用户进入对话、需要 SSE 或需要与 sandbox 内 Codex/Claude 沟通时，Web 再调用 `POST /projects/{projectId}/session`。
+4. Java control-plane 创建或恢复项目级 session，并通过 OpenSandbox 创建或恢复 sandbox。
+5. sandbox 容器内启动 `agent-dialog`。
+6. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-dialog` 内部管理 API。
+7. `agent-dialog` 选择 Codex 或 Claude provider，启动或恢复对应会话。
 8. Java control-plane 返回项目级 `agent-dialog` 浏览器访问入口。
 9. Web 直接连接 sandbox 暴露的 `agent-dialog` HTTP/SSE API。
-10. Web 展示 turn-based 对话、思考、命令、文件变更、批准请求、错误和完成状态。
-11. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
+10. 用户消息发送到 `agent-dialog`，provider 与容器内 CLI/SDK 交互。
+11. `agent-dialog` 把 provider 原始事件归一化成稳定 `AgentEvent`。
+12. Web 展示 turn-based 对话、思考、命令、文件变更、批准请求、错误和完成状态。
+13. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
 
 ## 非目标
 
@@ -445,10 +447,28 @@ Web
   -> 返回 session + agentDialogPublicBaseUrl + runtimeAccess.authMode=none
 ```
 
+### 创建项目
+
+```text
+Web
+  -> POST /projects
+  -> Java 只写 vw_projects
+  -> 返回 project
+```
+
+约束：
+
+- 创建项目不会创建 `agent_sessions`。
+- 创建项目不会创建 `sandbox_bindings`。
+- 创建项目不会调用 OpenSandbox。
+- 创建项目不会连接 `agent-dialog`。
+- provider、runnerMode 和首条用户消息在创建或恢复 session 时确定，项目元数据本身不代表运行态已经存在。
+
 ### 发送消息
 
 ```text
 Web
+  -> 如果当前 project 没有 ready session，先 POST /projects/{projectId}/session
   -> POST {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/messages
   -> agent-dialog 启动 provider run
   -> agent-dialog 写入 replay buffer

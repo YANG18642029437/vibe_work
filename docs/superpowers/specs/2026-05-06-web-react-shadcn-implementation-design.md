@@ -193,17 +193,35 @@ AppShell
 
 - project name
 - description
-- provider：`codex` / `claude`
-- runnerMode：`codex_exec` / `codex_app_server` / `claude_sdk`
-- initialPrompt
 
 组件约束：
 
 - 使用 `Dialog` 或 `Sheet`。
 - 表单使用 `FieldGroup`。
-- provider 和 runnerMode 使用 `ToggleGroup`。
 - 创建中按钮使用 `Spinner` + `disabled`。
-- 创建成功后进入项目工作台并自动连接该项目唯一 session 的 SSE。
+- 创建成功后进入项目工作台，但不自动创建 session，不自动创建 sandbox，也不连接 SSE。
+- 项目创建后的工作台显示空对话 composer；用户第一次发送消息、手动点击连接，或进入需要 runtime 的视图时，才创建或恢复该项目唯一 session。
+
+### 启动对话
+
+入口：
+
+- 工作台 composer 第一次发送消息。
+- 用户点击连接/恢复运行环境。
+- 用户打开需要 sandbox runtime 的功能入口。
+
+表单字段：
+
+- provider：`codex` / `claude`
+- runnerMode：`codex_exec` / `codex_app_server` / `claude_sdk`
+- prompt text
+
+行为：
+
+- 如果当前项目没有 ready session，Web 先调用 `POST /projects/{projectId}/session`。
+- control-plane 返回 `ProjectSessionView` 后，Web 再连接 `agent-dialog` SSE。
+- SSE 连接成功后，Web 将用户输入发送到 `agent-dialog /messages`。
+- 如果 session 创建失败，用户输入保留在 composer，不丢失。
 
 ## 数据流
 
@@ -234,6 +252,8 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 规则：
 
 - Web 通过 control-plane `ProjectSessionView` 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和 `runtimeAccess.authMode`。
+- `POST /projects` 只创建项目元数据，不返回 `agentDialogPublicBaseUrl`，也不触发 OpenSandbox 创建。
+- Web 不因为项目创建成功而自动连接 `agent-dialog`。
 - Web 运行期消息、interrupt、approval、transcript 和 SSE 直接调用 `agent-dialog`。
 - Web 不调用 OpenSandbox。
 - Web 不保存 provider key。
