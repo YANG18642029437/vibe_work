@@ -233,12 +233,19 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 
 规则：
 
-- Web 通过 control-plane 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和短期 `agentDialogBrowserToken`。
+- Web 通过 control-plane `ProjectSessionView` 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和短期 `agentDialogBrowserToken`。
 - Web 运行期消息、interrupt、approval、transcript 和 SSE 直接调用 `agent-dialog`。
 - Web 不调用 OpenSandbox。
 - Web 不保存 provider key。
 - Web 不接触 `AGENT_DIALOG_TOKEN`。
 - API 错误统一转为 `AppError`，UI 使用 `Alert` 或 `toast()` 展示。
+
+`ProjectSessionView` 分为四段：
+
+- `project`：左侧项目列表和标题使用。
+- `session`：provider、runner、状态和 `agentDialogSessionId`。
+- `sandbox`：workspace、sandbox 状态和 `agentDialogPublicBaseUrl`。
+- `runtimeAccess`：短期浏览器 token、过期时间和 SSE 鉴权模式。
 
 ### SSE Client
 

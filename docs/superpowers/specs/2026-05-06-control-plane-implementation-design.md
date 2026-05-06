@@ -705,6 +705,7 @@ DELETE /projects/{projectId}/session
 - 如果项目已存在 active session 和 ready sandbox binding，直接返回现有 `ProjectSessionView`。
 - 如果项目没有 session，才创建 agent session、OpenSandbox sandbox 和 agent-dialog session。
 - 第一版不提供“列出项目下多个 session”的 API。
+- `POST` 和 `GET` 都返回同一个 `ProjectSessionView` 响应结构。
 
 创建请求：
 
@@ -715,6 +716,46 @@ DELETE /projects/{projectId}/session
   "workspacePath": "/workspace/projects/project_123"
 }
 ```
+
+响应 `ProjectSessionView`：
+
+```json
+{
+  "project": {
+    "projectId": "project_123",
+    "name": "Todo App",
+    "status": "active"
+  },
+  "session": {
+    "agentSessionId": "as_123",
+    "agentDialogSessionId": "adlg_123",
+    "provider": "codex",
+    "runnerMode": "codex_exec",
+    "sessionStatus": "ready",
+    "externalSessionId": null,
+    "lastActiveAt": "2026-05-06T08:00:00Z"
+  },
+  "sandbox": {
+    "opensandboxId": "sbx_123",
+    "sandboxStatus": "ready",
+    "workspacePath": "/workspace/projects/project_123",
+    "agentDialogPublicBaseUrl": "https://sandbox.example.com/proxy/8787",
+    "expiresAt": "2026-05-06T09:00:00Z"
+  },
+  "runtimeAccess": {
+    "tokenType": "Bearer",
+    "agentDialogBrowserToken": "eyJ...",
+    "expiresAt": "2026-05-06T09:00:00Z",
+    "streamAuthMode": "stream_token"
+  }
+}
+```
+
+约束：
+
+- 不返回 provider key、OpenSandbox API key 或内部 `AGENT_DIALOG_TOKEN`。
+- `runtimeAccess.agentDialogBrowserToken` 只用于 Web 访问对应 project/session 的 agent-dialog runtime API。
+- `runtimeAccess.streamAuthMode` 用于告诉 Web SSE 如何鉴权，具体模式在 token 设计中确定。
 
 ### Message
 

@@ -302,6 +302,42 @@ POST   /projects/{projectId}/deployments
 GET    /projects/{projectId}/deployments
 ```
 
+`POST /projects/{projectId}/session` 和 `GET /projects/{projectId}/session` 返回统一 `ProjectSessionView`：
+
+```json
+{
+  "project": {
+    "projectId": "project_123",
+    "name": "Todo App",
+    "status": "active"
+  },
+  "session": {
+    "agentSessionId": "as_123",
+    "agentDialogSessionId": "adlg_123",
+    "provider": "codex",
+    "runnerMode": "codex_exec",
+    "sessionStatus": "ready",
+    "externalSessionId": null,
+    "lastActiveAt": "2026-05-06T08:00:00Z"
+  },
+  "sandbox": {
+    "opensandboxId": "sbx_123",
+    "sandboxStatus": "ready",
+    "workspacePath": "/workspace/projects/project_123",
+    "agentDialogPublicBaseUrl": "https://sandbox.example.com/proxy/8787",
+    "expiresAt": "2026-05-06T09:00:00Z"
+  },
+  "runtimeAccess": {
+    "tokenType": "Bearer",
+    "agentDialogBrowserToken": "eyJ...",
+    "expiresAt": "2026-05-06T09:00:00Z",
+    "streamAuthMode": "stream_token"
+  }
+}
+```
+
+该响应不得包含 provider key、OpenSandbox API key 或内部 `AGENT_DIALOG_TOKEN`。
+
 ### Agent Dialog 内部 API
 
 这些 API 分为两类：
