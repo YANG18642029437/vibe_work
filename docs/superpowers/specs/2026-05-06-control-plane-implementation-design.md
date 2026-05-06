@@ -191,6 +191,13 @@ SDK 类型与能力：
 
 - `OpenSandboxGateway.create()` 负责创建运行 `agent-dialog` 的 sandbox。
 - 创建时注入 `PROJECT_ID`、`AGENT_SESSION_ID`、`WORKSPACE_PATH`、`AGENT_DIALOG_PORT`、`AGENT_DIALOG_TOKEN` 和 provider Secret 引用。
+- 内部 MVP 默认 sandbox TTL 为 1 小时，对应 `vibe-work.opensandbox.sandbox-timeout-seconds=3600`。
+- 后续单独设计存活检测和自动续期方案；当前先记录 `expires_at` 并通过 `ProjectSessionView.sandbox.expiresAt` 返回给 Web。
+- agent-dialog SSE 连接活跃应算作项目活跃信号，后续续期方案需要把 SSE 活跃纳入判断。
+- 用户重新打开项目时，control-plane 先对旧 `opensandbox_id` 执行 `inspect/getInfo`。
+- 如果旧 sandbox 仍为 `ready`，继续复用旧 sandbox、旧 workspace 和旧 agent-dialog endpoint。
+- 如果旧 sandbox 为 `expired` / `deleted`，或 `inspect/getInfo` 失败，则创建新 sandbox。
+- 创建新 sandbox 前不承诺恢复旧文件现场；workspace snapshot、持久卷或 git checkpoint 后续单独设计。
 - `SandboxLifecycleService.renew()` 使用 SDK `renew` 续期，不直接拼 `renew-expiration` HTTP。
 - 删除 session 或清理过期资源时使用 SDK `kill`。
 
@@ -805,8 +812,11 @@ Controller
   -> AgentSessionService.createOrGetProjectSession()
      -> ProjectMapper.selectById()
      -> AgentSessionMapper.selectByProjectId()
-     -> 如果已存在 ready/running/waiting_approval session，直接返回现有 ProjectSessionView
-     -> 如果不存在，AgentSessionMapper.insert(status=creating)
+     -> SandboxBindingMapper.findByProjectId()
+     -> 如果已存在 session/binding，先 OpenSandboxGateway.inspect(opensandboxId)
+     -> 如果旧 sandbox ready，直接返回现有 ProjectSessionView
+     -> 如果旧 sandbox expired/deleted/inspect 失败，创建新 sandbox
+     -> 如果完全不存在 session/binding，AgentSessionMapper.insert(status=creating)
      -> SandboxLifecycleService.create()
         -> OpenSandboxGateway.create()
         -> OpenSandboxGateway.resolveEndpoint(agent-dialog port)

@@ -476,7 +476,11 @@ Web EventSource reconnect
 - 内部 MVP 阶段 Web 访问 `agent-dialog` runtime API 暂不做浏览器 token 鉴权。
 - `agent-dialog` 浏览器 API 可先配置开发环境 CORS；正式安全策略后续单独设计。
 - SSE、日志和错误消息必须脱敏以下关键字：`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`AGENT_DIALOG_TOKEN`、`OPEN_SANDBOX_API_KEY`。
-- sandbox 默认有 TTL，过期后 session 状态变为 `expired`。
+- sandbox 默认 TTL 为 1 小时，后续单独设计存活检测和自动续期方案。
+- agent-dialog SSE 连接活跃算项目活跃信号，后续续期方案需要纳入判断。
+- 用户重新打开项目时，如果旧 sandbox 仍为 `ready`，继续复用旧 sandbox、旧 workspace 和旧 agent-dialog endpoint。
+- 如果旧 sandbox 为 `expired` / `deleted`，或 OpenSandbox `inspect/getInfo` 失败，则创建新 sandbox。
+- 创建新 sandbox 前不承诺恢复旧文件现场；workspace snapshot、持久卷或 git checkpoint 后续单独设计。
 - 第一版不做多租户强隔离，但数据模型保留项目边界。
 
 ## Web 体验需求
