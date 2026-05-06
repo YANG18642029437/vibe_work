@@ -124,6 +124,208 @@ OpenSandbox 调用约束：
 
 OpenSandbox SDK 依赖 Kotlin runtime，必须显式管理 `kotlinx-serialization-json-jvm` 与 `kotlinx-serialization-core-jvm` 版本，避免被 Spring Boot BOM 降级后出现运行时兼容问题。
 
+### OpenSandbox SDK API 能力清单
+
+参考来源：
+
+- OpenSandbox 根 README：`https://github.com/alibaba/OpenSandbox`
+- OpenSandbox Kotlin SDK README：`https://github.com/alibaba/OpenSandbox/blob/main/sdks/sandbox/kotlin/README.md`
+- OpenSandbox API specs：`https://github.com/alibaba/OpenSandbox/blob/main/specs/README.md`
+
+第一版 control-plane 只直接使用官方 JVM SDK 的 Sandbox 基础能力；底层 OpenAPI endpoint 仅作为理解 SDK 能力边界的参考，不在业务代码中手写调用。
+
+#### 连接配置
+
+SDK 类型与能力：
+
+- `ConnectionConfig.builder()`
+- `apiKey`
+- `domain`
+- `protocol`
+- `requestTimeout`
+- `debug`
+- `headers`
+- `connectionPool`
+- `useServerProxy`
+
+本项目使用方式：
+
+- 从 `vibe-work.opensandbox.*` 配置构建 `ConnectionConfig`。
+- 本地开发默认 `protocol=http`、`domain=127.0.0.1:8081` 或 `.env` 中定义的 `OPEN_SANDBOX_BASE_URL`。
+- 多 sandbox 场景共享 SDK connection pool。
+- `useServerProxy=true` 时，endpoint、execd 和文件/命令访问优先走 OpenSandbox server proxy。
+
+#### Sandbox 创建与生命周期
+
+SDK 类型与能力：
+
+- `Sandbox.builder()`
+- `connectionConfig(config)`
+- `image(imageUri)`
+- `timeout(Duration)`
+- `entrypoint(List<String>)`
+- `resource(cpu/memory/gpu)`
+- `env(key, value)`
+- `metadata(key, value)`
+- `networkPolicy(policy)`
+- `readyTimeout(Duration)`
+- `healthCheck(callback)`
+- `sandbox.getInfo()`
+- `sandbox.renew(Duration)`
+- `sandbox.pause()`
+- `sandbox.resume()`
+- `sandbox.kill()`
+- `sandbox.close()`
+
+底层 specs 对应能力：
+
+- `POST /sandboxes`
+- `GET /sandboxes/{sandboxId}`
+- `DELETE /sandboxes/{sandboxId}`
+- `POST /sandboxes/{sandboxId}/pause`
+- `POST /sandboxes/{sandboxId}/resume`
+- `POST /sandboxes/{sandboxId}/renew-expiration`
+
+本项目使用方式：
+
+- `OpenSandboxGateway.create()` 负责创建运行 `agent-dialog` 的 sandbox。
+- 创建时注入 `PROJECT_ID`、`AGENT_SESSION_ID`、`WORKSPACE_PATH`、`AGENT_DIALOG_PORT`、`AGENT_DIALOG_TOKEN` 和 provider Secret 引用。
+- `SandboxLifecycleService.renew()` 使用 SDK `renew` 续期，不直接拼 `renew-expiration` HTTP。
+- 删除 session 或清理过期资源时使用 SDK `kill`。
+
+#### Endpoint 解析
+
+SDK 类型与能力：
+
+- `sandbox.getEndpoint(port)`
+- `SandboxEndpoint`
+
+底层 specs 对应能力：
+
+- `GET /sandboxes/{sandboxId}/endpoints/{port}`
+
+本项目使用方式：
+
+- `OpenSandboxGateway.resolveEndpoint(sandboxId, agentDialogPort)` 返回 control-plane 可访问的 `agent-dialog` base URL。
+- 返回的 endpoint 只写入 `vw_sandbox_bindings.agent_dialog_base_url`。
+- Web 不直接拿 OpenSandbox endpoint，必须经 control-plane API 访问。
+
+#### 命令执行
+
+SDK 类型与能力：
+
+- `sandbox.commands().run(String command)`
+- `sandbox.commands().run(RunCommandRequest)`
+- `RunCommandRequest.builder().command(...).handlers(...)`
+- `ExecutionHandlers.builder()`
+- `onStdout`
+- `onStderr`
+- `onExecutionComplete`
+- `Execution`
+
+底层 specs 对应能力：
+
+- `POST /command`
+- `DELETE /command`
+- `GET /command/status/{session}`
+- `GET /command/output/{session}`
+
+本项目使用方式：
+
+- 第一版主链路不通过 control-plane 远程执行 Codex/Claude 命令；Codex/Claude 进程由容器内 `agent-dialog` 管。
+- control-plane 可在 smoke test 或诊断场景使用 SDK command API 检查容器环境，例如 `pwd`、`ls /workspace/projects/<projectId>`。
+- 用户可见的命令输出来自 `agent-dialog` 的 `tool_started/tool_output` 事件，不来自 control-plane command API。
+
+#### 文件操作
+
+SDK 类型与能力：
+
+- `sandbox.files().write(List<WriteEntry>)`
+- `sandbox.files().readFile(path, charset, options)`
+- `sandbox.files().search(SearchEntry)`
+- `sandbox.files().deleteFiles(List<String>)`
+- `WriteEntry.builder().path(...).data(...).mode(...)`
+- `SearchEntry.builder().path(...).pattern(...)`
+
+底层 specs 对应能力：
+
+- `GET /files/info`
+- `DELETE /files`
+- `POST /files/permissions`
+- `POST /files/mv`
+- `GET /files/search`
+- `POST /files/replace`
+- `POST /files/upload`
+- `GET /files/download`
+- `POST /directories`
+- `DELETE /directories`
+
+本项目使用方式：
+
+- `AgentSessionFileController` 通过 `SandboxGateway` 封装后的文件读取/搜索能力提供最小文件树和文件读取。
+- 第一版不把文件内容写入 Java 数据库。
+- `file_changed` 事件只触发 Web 刷新文件树或重新读取文件；diff 能力后续再基于 provider event 或 workspace snapshot 增强。
+
+#### Sandbox 管理查询
+
+SDK 类型与能力：
+
+- `SandboxManager.builder()`
+- `SandboxManager.listSandboxInfos(SandboxFilter)`
+- `SandboxFilter.builder().states(...).pageSize(...).page(...)`
+- `SandboxManager.killSandbox(sandboxId)`
+- `PagedSandboxInfos`
+
+底层 specs 对应能力：
+
+- `GET /sandboxes`
+- `DELETE /sandboxes/{sandboxId}`
+
+本项目使用方式：
+
+- 后台清理任务可通过 SDK manager 查询异常或过期 sandbox。
+- 第一版不依赖 manager 做主链路状态判断；主链路以 `vw_sandbox_bindings` 加 `inspect/getInfo` 为准。
+
+#### Snapshot
+
+底层 specs 对应能力：
+
+- `POST /sandboxes/{sandboxId}/snapshots`
+- `GET /snapshots`
+- `GET /snapshots/{snapshotId}`
+- `DELETE /snapshots/{snapshotId}`
+
+本项目使用方式：
+
+- 第一版不启用 snapshot。
+- 后续用于 workspace checkpoint、部署 source_ref 或任务回滚时，再补充 `SandboxGateway` snapshot 方法。
+
+#### Diagnostics 与 Metrics
+
+底层 specs 对应能力：
+
+- `GET /sandboxes/{sandboxId}/diagnostics/logs`
+- `GET /sandboxes/{sandboxId}/diagnostics/events`
+- `GET /metrics`
+- `GET /metrics/watch`
+
+本项目使用方式：
+
+- 第一版不作为主链路。
+- 后续可用于 sandbox 失败排查、资源监控和 Web 运行状态面板。
+
+#### Egress Policy
+
+SDK/底层 specs 能力：
+
+- 创建 sandbox 时配置 `networkPolicy`。
+- egress sidecar 支持 `GET /policy` 和 `PATCH /policy`。
+
+本项目使用方式：
+
+- 第一版只在 `Sandbox.builder().networkPolicy(...)` 里保留出站策略配置入口。
+- 运行时动态修改 egress policy 后续再做，不在 control-plane 业务层手写 sidecar HTTP。
+
 ## 模块结构
 
 ```text
