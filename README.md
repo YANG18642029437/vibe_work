@@ -28,13 +28,8 @@ React Web 工作台
 ## 当前内容
 
 - `AGENTS.md`：项目执行规则和维护边界。
-- `docs/AI_CONTEXT.md`：AI 快速上下文，记录当前分支和接手顺序。
-- `docs/superpowers/specs/2026-04-28-runtime-sandbox-design.md`：K8s Sandbox MVP 设计文档。
-- `docs/superpowers/specs/2026-05-06-k8s-product-mvp-redesign-design.md`：从 `main` 重新设计后的产品化 K8s sandbox MVP 规格。
-- `docs/superpowers/plans/2026-05-06-k8s-product-mvp-redesign.md`：重新设计后的实施计划。
-- `docs/domains/redesign-implementation-roadmap.md`：长期主题入口，记录新路线的阶段边界。
-- `docs/research/2026-04-28-coze-coding-workflow-summary.md`：Coze Coding 项目工作台体验总结，记录项目管理、AI 对话、容器工作区、预览和部署闭环。
+- `docs/`：已清空历史设计文档，仅保留基础目录结构，等待整体方案重新设计。
 
 ## 当前状态
 
-项目处于重新设计和实施计划沉淀阶段，尚未从新主线开始实现应用代码。旧分支的实现只作为参考，不直接批量迁入。
+项目处于重新设计前的清理阶段，尚未从新主线开始实现应用代码。旧分支的实现和历史文档不再作为当前设计入口，后续需要重新产出 `docs/AI_CONTEXT.md`、设计文档、实施计划、总结和 handover。
