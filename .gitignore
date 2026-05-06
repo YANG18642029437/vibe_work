@@ -1,8 +1,17 @@
 .DS_Store
 .idea/
+.env
+.env.*
+!.env.example
+.ops/
+tmp/
 node_modules/
 dist/
 build/
 .next/
 coverage/
+target/
+*.class
+*.jar
 *.log
+apps/runtime-agent/runtime-agent
