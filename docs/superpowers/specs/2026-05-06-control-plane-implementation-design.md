@@ -197,6 +197,7 @@ SDK 类型与能力：
 - 用户重新打开项目时，control-plane 先对旧 `opensandbox_id` 执行 `inspect/getInfo`。
 - 如果旧 sandbox 仍为 `ready`，继续复用旧 sandbox、旧 workspace 和旧 agent-dialog endpoint。
 - 如果旧 sandbox 为 `expired` / `deleted`，或 `inspect/getInfo` 失败，则创建新 sandbox。
+- 如果旧 sandbox 为 `ready`，但 endpoint 解析失败或 `agent-dialog /healthz` 不可用，第一版按 sandbox 不可用处理，进入创建新 sandbox 流程。
 - 创建新 sandbox 前不承诺恢复旧文件现场；workspace snapshot、持久卷或 git checkpoint 后续单独设计。
 - `SandboxLifecycleService.renew()` 使用 SDK `renew` 续期，不直接拼 `renew-expiration` HTTP。
 - 删除 session 或清理过期资源时使用 SDK `kill`。
@@ -622,6 +623,7 @@ control-plane-redis
 | `agent_dialog_session_id` | varchar(128) | 容器内 agent-dialog session ID |
 | `external_session_id` | varchar(256) | provider 原生 session ID |
 | `session_status` | varchar(32) | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
+| `last_error` | text | 最近一次创建或恢复失败原因，用于 Web 提示和排查 |
 | `last_active_at` | timestamptz | 最近活动时间 |
 | `created_at` | timestamptz | 创建时间 |
 | `updated_at` | timestamptz | 更新时间 |
@@ -638,6 +640,7 @@ control-plane-redis
 | `workspace_path` | text | 容器内 workspace |
 | `sandbox_status` | varchar(32) | `creating` / `ready` / `expired` / `deleted` / `failed` |
 | `expires_at` | timestamptz | 过期时间 |
+| `last_error` | text | 最近一次 OpenSandbox、endpoint 或 agent-dialog readiness 失败原因 |
 | `created_at` | timestamptz | 创建时间 |
 | `updated_at` | timestamptz | 更新时间 |
 
@@ -812,6 +815,13 @@ GET  /projects/{projectId}/deployments
 
 部署第一版只保存记录，不做真实生产发布。
 
+Files / Preview 访问前必须先校验项目运行态：
+
+- 如果没有 session/binding，返回 `AGENT_SESSION_NOT_FOUND` 或引导 Web 先创建 session。
+- 如果已有 binding，先执行 OpenSandbox `inspect/getInfo`。
+- 如果 sandbox 已过期、已删除或 inspect 失败，更新 `sandbox_status`，返回 `SESSION_EXPIRED`，不在文件/预览接口里静默创建新 sandbox。
+- 如果 sandbox ready 但 endpoint 或 agent-dialog 健康检查不可用，按 sandbox 不可用处理，返回 `SESSION_EXPIRED` 或上游不可用错误，由 Web 提示用户重新连接。
+
 ## 主流程
 
 ### 创建 Project
@@ -840,7 +850,9 @@ Controller
      -> AgentSessionMapper.selectByProjectId()
      -> SandboxBindingMapper.findByProjectId()
      -> 如果已存在 session/binding，先 OpenSandboxGateway.inspect(opensandboxId)
-     -> 如果旧 sandbox ready，直接返回现有 ProjectSessionView
+     -> 如果旧 sandbox ready，继续解析 endpoint 并检查 agent-dialog /healthz
+     -> 如果旧 sandbox ready 且 agent-dialog 可用，直接返回现有 ProjectSessionView
+     -> 如果旧 sandbox ready 但 agent-dialog 不可用，按 sandbox 不可用处理并创建新 sandbox
      -> 如果旧 sandbox expired/deleted/inspect 失败，创建新 sandbox
      -> 如果完全不存在 session/binding，AgentSessionMapper.insert(status=creating)
      -> SandboxLifecycleService.create()
@@ -852,6 +864,26 @@ Controller
      -> AgentSessionMapper.update(agent_dialog_session_id, status=ready)
      -> 返回 ProjectSessionView(agentDialogPublicBaseUrl, runtimeAccess.authMode=none)
 ```
+
+创建新 sandbox 失败处理：
+
+- `OpenSandboxGateway.create()`、endpoint 解析、`AgentDialogHealthChecker.waitReady()` 或 `AgentDialogClient.createSession()` 任一失败时，`vw_agent_sessions.session_status` 保持 `creating`。
+- 已插入的 `vw_sandbox_bindings` 如果存在，`sandbox_status` 同样保持 `creating`，记录 `last_error`，下一次 `POST /projects/{projectId}/session` 可继续重试。
+- API 返回明确错误码和失败原因，Web 必须以弹窗或 toast 提示用户。
+- 不把 session 直接置为 `failed`，避免用户需要手动清理才能重试。
+
+过期检测触发点：
+
+- 打开项目并请求 `GET /projects/{projectId}/session` 时。
+- 创建或恢复运行态 `POST /projects/{projectId}/session` 时。
+- 文件和预览接口访问前。
+- Web 直连 `agent-dialog` SSE 建连失败、推流断开或持续错误时，由 Web 回调 `GET /projects/{projectId}/session` 触发 control-plane inspect。
+
+用户主动重置运行环境：
+
+- 第一版不实现主动 reset API。
+- 后续优化记录：增加 Web “重置运行环境”入口，由 control-plane kill 旧 sandbox 并创建新 sandbox。
+- 重置前同样不承诺恢复旧文件现场，待 workspace snapshot 或持久卷方案完成后再增强。
 
 ### 发送消息
 

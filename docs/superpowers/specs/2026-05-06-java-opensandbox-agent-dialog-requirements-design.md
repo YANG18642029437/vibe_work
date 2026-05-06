@@ -245,6 +245,7 @@ Browser
 | `agent_dialog_session_id` | 容器内 agent-dialog session ID |
 | `external_session_id` | Codex/Claude 原生 session ID |
 | `status` | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
+| `last_error` | 最近一次创建或恢复失败原因 |
 | `last_active_at` | 最近活动时间 |
 | `created_at` | 创建时间 |
 | `updated_at` | 更新时间 |
@@ -261,6 +262,7 @@ Browser
 | `workspace_path` | 容器内 workspace |
 | `status` | `creating` / `ready` / `expired` / `deleted` / `failed` |
 | `expires_at` | 过期时间 |
+| `last_error` | 最近一次 OpenSandbox、endpoint 或 agent-dialog readiness 失败原因 |
 | `created_at` | 创建时间 |
 | `updated_at` | 更新时间 |
 
@@ -488,6 +490,8 @@ Web EventSource reconnect
 
 如果 replay buffer 已过期，Web 显示“只能恢复实时输出”，并允许通过 transcript API 拉取 provider 原生历史摘要。
 
+如果 Web 直连 `agent-dialog` 的 SSE 建连失败、推流断开或持续报错，Web 不直接创建 sandbox，也不假设只是网络抖动；Web 先回调 `GET /projects/{projectId}/session`，由 control-plane 对 OpenSandbox 执行 inspect 并返回当前运行态。如果旧 sandbox 已不可用，则再由用户动作或创建/恢复流程进入新 sandbox 创建。
+
 ## 安全需求
 
 - provider key 只通过环境变量或 Kubernetes Secret 注入 sandbox。
@@ -500,6 +504,9 @@ Web EventSource reconnect
 - agent-dialog SSE 连接活跃算项目活跃信号，后续续期方案需要纳入判断。
 - 用户重新打开项目时，如果旧 sandbox 仍为 `ready`，继续复用旧 sandbox、旧 workspace 和旧 agent-dialog endpoint。
 - 如果旧 sandbox 为 `expired` / `deleted`，或 OpenSandbox `inspect/getInfo` 失败，则创建新 sandbox。
+- 如果旧 sandbox 为 `ready`，但 endpoint 不可解析或 `agent-dialog /healthz` 不可用，第一版按 sandbox 不可用处理并创建新 sandbox。
+- 创建新 sandbox 失败时，agent session 和 sandbox binding 都保持 `creating`，记录 `last_error`，API 返回失败原因；Web 必须用弹窗或 toast 明确提示用户，不把失败静默吞掉。
+- 过期检测触发点包括：打开项目 `GET /projects/{projectId}/session`、创建/恢复 session `POST /projects/{projectId}/session`、文件/预览接口访问前、Web SSE 建连失败或推流断开后回查 control-plane session。
 - 创建新 sandbox 前不承诺恢复旧文件现场；workspace snapshot、持久卷或 git checkpoint 后续单独设计。
 - 第一版不做多租户强隔离，但数据模型保留项目边界。
 
@@ -581,6 +588,7 @@ Java API 错误响应：
 - 增加 workspace snapshot 和 git commit/checkpoint。
 - 增加多 provider 并行评审和交叉验证。
 - 增加更完整的 Web 文件 diff、终端和预览控制。
+- 增加用户主动重置运行环境入口：kill 旧 sandbox，重新创建项目级 sandbox/session，并在 snapshot 或持久卷完成前明确不承诺恢复旧文件现场。
 - 在 OpenSandbox K8s runtime 上做资源限制、egress policy 和 Secret 注入验证。
 
 ## 自检

@@ -221,7 +221,7 @@ AppShell
 - 如果当前项目没有 ready session，Web 先调用 `POST /projects/{projectId}/session`。
 - control-plane 返回 `ProjectSessionView` 后，Web 再连接 `agent-dialog` SSE。
 - SSE 连接成功后，Web 将用户输入发送到 `agent-dialog /messages`。
-- 如果 session 创建失败，用户输入保留在 composer，不丢失。
+- 如果新 sandbox 或 session 创建失败，用户输入保留在 composer，不丢失，并用弹窗或 toast 展示 control-plane 返回的失败原因。
 
 ## 数据流
 
@@ -280,6 +280,7 @@ GET {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/events/stream
 - 内部 MVP 阶段 EventSource 不携带浏览器 token；后续安全阶段再设计 stream token 或 cookie。
 - 使用浏览器原生 `Last-Event-ID` 机制。
 - 断线时展示 `ConnectionStatus`。
+- EventSource 建连失败、推流断开或持续错误时，Web 先调用 `GET /projects/{projectId}/session` 触发 control-plane 过期检测；如果返回 sandbox 不可用，再提示用户重新连接或等待后续 reset 能力。
 - 收到 `connected` 更新 session snapshot。
 - 收到 `heartbeat` 更新 lastSeenAt。
 - 收到 `replay_gap` 后调用 transcript API 或展示恢复提示。
@@ -491,8 +492,9 @@ shadcn 组件：
 ## 错误与空态
 
 - 项目列表为空：使用 `Empty`，提供新建项目按钮。
-- session 创建失败：`toast()` + 表单内 `Alert`。
+- session 或 sandbox 创建失败：弹窗或 `toast()` 展示失败原因，表单内保留 `Alert`，composer 输入不清空。
 - SSE 断线：顶部紧凑 `ConnectionStatus`。
+- SSE 建连失败或推流持续错误：回查 control-plane session 后再展示运行环境不可用提示。
 - `replay_gap`：显示可恢复提示，并提供“加载 transcript 摘要”按钮。
 - 文件读取失败：右侧 `Alert`。
 - approval 失败：toast，并保留 approval panel。
