@@ -11,9 +11,9 @@
 
 ## 项目定位
 
-`vibe_work` 是用于实现和验证“云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的本地实验项目。
+`vibe_work` 是用于实现和验证“Coze Code 风格用户工作台 + Java control-plane + OpenSandbox 容器执行层 + 容器内 Agent Dialog + Codex/Claude coding agent”的本地实验项目。
 
-第一阶段目标是构建一个 K8s 原生 sandbox MVP：控制面创建 Pod，Pod 内运行 runtime-agent，控制面通过 HTTP 调用 runtime-agent 完成文件操作、命令执行、日志读取和 sandbox 销毁。
+第一阶段目标是构建一个 OpenSandbox 原生 sandbox MVP：Java control-plane 通过 OpenSandbox 官方 JVM SDK 创建、查询、续期、删除 sandbox，并解析 `agent-dialog` endpoint；容器内运行 `agent-dialog`，负责与 Codex/Claude 通信并输出统一事件流。
 
 ## 助手工作规则
 
@@ -22,6 +22,7 @@
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
+- 调用 OpenSandbox 必须使用官方 Java/Kotlin SDK；禁止在 control-plane 中为 OpenSandbox 生命周期、文件、命令、端口解析等能力手写 HTTP 调用或重新引入自研 K8s/Pod 适配。手写 HTTP/SSE 只允许用于 control-plane 调用容器内 `agent-dialog`。
 
 ## 输出规则
 

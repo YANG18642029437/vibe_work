@@ -115,6 +115,13 @@ com.vibework.controlplane
 - Java `HttpClient` 作为 Agent Dialog HTTP/SSE client 底层
 - JUnit 5 + Spring Boot Test + Mockito
 
+OpenSandbox 调用约束：
+
+- control-plane 调用 OpenSandbox 必须通过官方 JVM SDK。
+- `OpenSandboxGateway` 是唯一允许接触 OpenSandbox SDK 类型的模块边界。
+- 禁止在业务服务、Controller 或 common HTTP 工具中为 OpenSandbox 生命周期、文件、命令、端口解析手写 HTTP 请求。
+- Java `HttpClient` 只用于调用容器内 `agent-dialog` 的 HTTP/SSE API。
+
 OpenSandbox SDK 依赖 Kotlin runtime，必须显式管理 `kotlinx-serialization-json-jvm` 与 `kotlinx-serialization-core-jvm` 版本，避免被 Spring Boot BOM 降级后出现运行时兼容问题。
 
 ## 模块结构
@@ -285,6 +292,7 @@ public interface SandboxGateway {
 - 封装 SDK 连接配置、认证、endpoint 解析和异常映射。
 - 提供 agent-dialog `/healthz` readiness 检查。
 - 不暴露 OpenSandbox SDK 类型给上层。
+- 不提供任何绕过官方 SDK 的 OpenSandbox HTTP fallback。
 
 主要类型：
 
@@ -669,7 +677,7 @@ provider key 不进入 Java 数据库。Java 只负责把 Secret 引用或运行
 
 ### 集成测试
 
-- 使用 mock OpenSandbox server 验证 create / endpoint / delete。
+- 使用 mock `SandboxGateway` 或 OpenSandbox SDK facade 验证 create / endpoint / delete，不在业务层 mock 手写 OpenSandbox HTTP。
 - 使用 mock agent-dialog server 验证 create session / send message / SSE 转发 / interrupt / approval。
 - 使用 Testcontainers PostgreSQL 验证 Flyway migration 和 Mapper XML 查询。
 

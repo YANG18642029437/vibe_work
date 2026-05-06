@@ -31,6 +31,7 @@ OpenSandbox 官方文档将其定位为面向 AI 应用的通用 sandbox 平台�
 对本项目的转化：
 
 - Java control-plane 使用 OpenSandbox Java/Kotlin SDK 作为容器生命周期和基础文件/命令能力入口。
+- control-plane 不为 OpenSandbox 生命周期、文件、命令、端口解析手写 HTTP client；所有 OpenSandbox 能力统一经官方 SDK 和 `SandboxGateway` 适配层进入系统。
 - 本项目不再自研第一层 sandbox Pod 管理器。
 - 容器内复杂 Agent 会话不直接塞进 Java，而由 `agent-dialog` 承接。
 
@@ -294,7 +295,7 @@ POST   /agent-sessions/{sessionId}/deployments
 GET    /projects/{projectId}/deployments
 ```
 
-### Agent-host 内部 API
+### Agent Dialog 内部 API
 
 这些 API 只允许 Java control-plane 调用，需要 `AGENT_DIALOG_TOKEN`。
 
@@ -302,12 +303,12 @@ GET    /projects/{projectId}/deployments
 GET    /healthz
 
 POST   /v1/sessions
-GET    /v1/sessions/{agentHostSessionId}
-POST   /v1/sessions/{agentHostSessionId}/messages
-GET    /v1/sessions/{agentHostSessionId}/events/stream
-POST   /v1/sessions/{agentHostSessionId}/interrupt
-POST   /v1/sessions/{agentHostSessionId}/approvals/{approvalId}
-GET    /v1/sessions/{agentHostSessionId}/transcript
+GET    /v1/sessions/{agentDialogSessionId}
+POST   /v1/sessions/{agentDialogSessionId}/messages
+GET    /v1/sessions/{agentDialogSessionId}/events/stream
+POST   /v1/sessions/{agentDialogSessionId}/interrupt
+POST   /v1/sessions/{agentDialogSessionId}/approvals/{approvalId}
+GET    /v1/sessions/{agentDialogSessionId}/transcript
 ```
 
 ## AgentEvent 协议
