@@ -34,9 +34,9 @@
 - `docs/superpowers/specs/`：设计文档。
 - `docs/research/`：外部产品、竞品和参考系统的体验总结与调研记录。
 - 后续计划新增：
-  - `apps/control-plane/`：TypeScript/Node 控制面。
-  - `apps/runtime-agent/`：Go runtime-agent。
-  - `deploy/k8s/`：K8s 清单或模板。
+  - `apps/control-plane/`：Java 后台控制面。
+  - `apps/agent-dialog/`：容器内 Agent Dialog 服务，用于和 Codex、Claude 通信。
+  - `deploy/opensandbox/`：OpenSandbox 本地和容器运行配置。
   - `examples/`：端到端演示脚本和样例任务。
 
 ## 目录记录

@@ -1,0 +1,730 @@
+# Control Plane 具体实现设计
+
+日期：2026-05-06
+分支：`codex/redesign-implementation-plan-20260506`
+
+## 背景
+
+当前基础需求设计已经确定主链路：
+
+```text
+apps/web
+  -> apps/control-plane
+     -> OpenSandbox
+        -> sandbox container
+           -> apps/agent-dialog
+              -> Codex
+              -> Claude
+```
+
+本设计细化 Java 后台控制面的具体实现。用户明确要求：
+
+1. `control-plane-java` 修改名称为 `control-plane`。
+2. 参考 Git 之前提交记录里的分模块设计。
+3. 创建一份可用于后续实施的具体实现文档。
+
+本设计只细化 `apps/control-plane`，不展开 `apps/web` 和 `apps/agent-dialog` 的内部实现。
+
+## Git 历史参考
+
+参考旧分支 `codex/open-sandbox-replacement` 的以下提交和文档：
+
+- `42caf4f feat(java): modularize control-plane with mybatis-plus and k8s adapter`
+- `f390e0c chore(java): enforce mybatis-plus complex sql xml convention`
+- `b508544 feat: add java agent session control plane`
+- `docs/archive/2026-04/superpowers/specs/2026-04-29-java-multi-module-architecture-design.md`
+- `docs/archive/2026-04/superpowers/specs/2026-04-29-mybatis-plus-sql-convention-design.md`
+- `docs/superpowers/specs/2026-04-30-java-agent-session-control-plane-design.md`
+- `docs/superpowers/specs/2026-04-30-opensandbox-official-sdk-design.md`
+
+可复用结论：
+
+- 使用 Java 21 + Spring Boot + Maven 多模块。
+- 保留 `control-plane-app`、`control-plane-common`、`control-plane-postgres-mybatis`、`control-plane-redis`、`control-plane-sandbox-core` 的拆分思想。
+- 简单 CRUD 使用 MyBatis-Plus `BaseMapper` / `Wrapper`。
+- 复杂 SQL 必须放入 `resources/mapper/*.xml`。
+- 外部 HTTP/SSE 访问抽到 common 工具层，避免散落在业务服务里。
+- OpenSandbox SDK 细节不能泄漏到 Controller 和业务编排层。
+- Agent 会话只保存路由元数据，不保存完整消息表和事件表。
+
+需要调整的地方：
+
+- 根目录从旧的 `apps/control-plane-java` 改为 `apps/control-plane`。
+- 旧的 `control-plane-k8s` 不再作为第一版执行适配器，替换为 `control-plane-opensandbox`。
+- 旧的 `AgentBridgeClient` 命名改为 `AgentDialogClient`。
+- 旧的 `bridge_*` 字段改为 `agent_dialog_*` 字段。
+- 旧 task 账本不进入第一版主链路，第一版围绕 `project + agent_session + sandbox_binding`。
+
+## 命名约定
+
+### 目录命名
+
+Java 控制面根目录固定为：
+
+```text
+apps/control-plane/
+```
+
+不再使用：
+
+```text
+apps/control-plane-java/
+```
+
+### Maven 坐标
+
+根 Maven 项目：
+
+```xml
+<groupId>com.vibework</groupId>
+<artifactId>control-plane</artifactId>
+<version>0.1.0</version>
+<packaging>pom</packaging>
+```
+
+模块 artifactId 继续使用清晰的子模块名：
+
+- `control-plane-app`
+- `control-plane-common`
+- `control-plane-postgres-mybatis`
+- `control-plane-redis`
+- `control-plane-sandbox-core`
+- `control-plane-opensandbox`
+- `control-plane-agent-session`
+
+### Java 包名
+
+根包名保持：
+
+```text
+com.vibework.controlplane
+```
+
+原因：包名表达领域语义，不需要和目录名完全一致，且 `controlplane` 比 `control_plane` 更符合 Java 包习惯。
+
+## 技术栈
+
+- JDK 21
+- Spring Boot 3.5.x
+- Maven 多模块
+- PostgreSQL
+- Flyway
+- MyBatis-Plus
+- Redis 可选模块
+- OpenSandbox JVM SDK：`com.alibaba.opensandbox:sandbox`
+- Java `HttpClient` 作为 Agent Dialog HTTP/SSE client 底层
+- JUnit 5 + Spring Boot Test + Mockito
+
+OpenSandbox SDK 依赖 Kotlin runtime，必须显式管理 `kotlinx-serialization-json-jvm` 与 `kotlinx-serialization-core-jvm` 版本，避免被 Spring Boot BOM 降级后出现运行时兼容问题。
+
+## 模块结构
+
+```text
+apps/control-plane/
+  pom.xml
+  control-plane-app/
+  control-plane-common/
+  control-plane-postgres-mybatis/
+  control-plane-redis/
+  control-plane-sandbox-core/
+  control-plane-opensandbox/
+  control-plane-agent-session/
+```
+
+### `control-plane-app`
+
+职责：
+
+- Spring Boot 启动入口。
+- HTTP Controller。
+- DTO / VO。
+- 全局异常映射装配。
+- 只做请求入口和响应组装，不直接调用 OpenSandbox SDK。
+
+主要包：
+
+```text
+com.vibework.controlplane
+  ControlPlaneApplication
+  controller
+  dto
+  vo
+  exception
+```
+
+Controller 第一版范围：
+
+- `HealthController`
+- `ProjectController`
+- `AgentSessionController`
+- `AgentSessionFileController`
+- `DeploymentController`
+
+### `control-plane-common`
+
+职责：
+
+- 统一配置。
+- 统一异常。
+- ID 生成。
+- 时间工具。
+- HTTP client 支撑。
+- SSE 转发工具。
+- 敏感信息脱敏工具。
+
+主要类型：
+
+- `VibeWorkProperties`
+- `AppException`
+- `ErrorCode`
+- `IdGenerator`
+- `HttpClientSupport`
+- `SseProxySupport`
+- `SecretMasker`
+
+`VibeWorkProperties` 配置前缀：
+
+```yaml
+vibe-work:
+  opensandbox:
+    enabled: true
+    base-url: http://127.0.0.1:8080
+    api-key: ${OPEN_SANDBOX_API_KEY:}
+    use-server-proxy: true
+    sandbox-image: vibe-work/agent-dialog:local
+    agent-dialog-port: 8787
+    sandbox-timeout-seconds: 3600
+  agent-dialog:
+    token: ${AGENT_DIALOG_TOKEN:}
+    request-timeout-ms: 30000
+    stream-timeout-ms: 0
+  database:
+    slow-query-threshold-ms: 500
+```
+
+### `control-plane-postgres-mybatis`
+
+职责：
+
+- PostgreSQL schema。
+- Flyway migration。
+- MyBatis-Plus 配置。
+- Entity / Mapper / XML SQL。
+
+主要包：
+
+```text
+com.vibework.controlplane.domain.entity
+com.vibework.controlplane.mapper
+com.vibework.controlplane.config
+```
+
+第一版表：
+
+- `vw_projects`
+- `vw_agent_sessions`
+- `vw_sandbox_bindings`
+- `vw_deployments`
+
+不创建：
+
+- `vw_agent_messages`
+- `vw_agent_events`
+
+### `control-plane-redis`
+
+职责：
+
+- Redis 自动装配。
+- 第一版只提供可选能力，不作为核心链路强依赖。
+- 后续可用于 SSE cursor、短期运行态、幂等锁和连接状态缓存。
+
+第一版要求：
+
+- 没有 Redis 时主服务仍可启动。
+- Redis 相关 Bean 使用条件装配。
+
+### `control-plane-sandbox-core`
+
+职责：
+
+- 定义 sandbox 领域接口。
+- 定义与 OpenSandbox 无关的领域模型。
+- 管理 sandbox binding 的生命周期状态。
+
+主要类型：
+
+- `SandboxGateway`
+- `SandboxLifecycleService`
+- `CreateSandboxCommand`
+- `SandboxHandle`
+- `SandboxEndpoint`
+- `SandboxBindingService`
+
+`SandboxGateway` 接口：
+
+```java
+public interface SandboxGateway {
+    SandboxHandle create(CreateSandboxCommand command);
+
+    SandboxHandle inspect(String sandboxId);
+
+    SandboxEndpoint resolveEndpoint(String sandboxId, int port);
+
+    void renew(String sandboxId, Duration ttl);
+
+    void delete(String sandboxId);
+}
+```
+
+### `control-plane-opensandbox`
+
+职责：
+
+- 使用 OpenSandbox JVM SDK 实现 `SandboxGateway`。
+- 封装 SDK 连接配置、认证、endpoint 解析和异常映射。
+- 提供 agent-dialog `/healthz` readiness 检查。
+- 不暴露 OpenSandbox SDK 类型给上层。
+
+主要类型：
+
+- `OpenSandboxGateway`
+- `OpenSandboxPropertiesMapper`
+- `AgentDialogHealthChecker`
+- `OpenSandboxExceptionMapper`
+
+创建 sandbox 时必须注入：
+
+- `PROJECT_ID`
+- `AGENT_SESSION_ID`
+- `AGENT_DIALOG_HOST=0.0.0.0`
+- `AGENT_DIALOG_PORT=8787`
+- `AGENT_DIALOG_TOKEN`
+- `WORKSPACE_PATH=/workspace/projects/<projectId>`
+- Codex/Claude 所需环境变量或 Secret 引用
+
+### `control-plane-agent-session`
+
+职责：
+
+- 编排 `project -> agent session -> sandbox -> agent-dialog` 主链路。
+- 提供 Agent Dialog client。
+- 代理消息、SSE、interrupt 和 approval。
+- 更新 session 状态和 last active 时间。
+
+主要类型：
+
+- `ProjectService`
+- `AgentSessionService`
+- `AgentDialogClient`
+- `AgentDialogSseProxy`
+- `DeploymentService`
+- `AgentSessionViewAssembler`
+
+`AgentDialogClient` 内部 API：
+
+```text
+GET    /healthz
+POST   /v1/sessions
+GET    /v1/sessions/{agentDialogSessionId}
+POST   /v1/sessions/{agentDialogSessionId}/messages
+GET    /v1/sessions/{agentDialogSessionId}/events/stream
+POST   /v1/sessions/{agentDialogSessionId}/interrupt
+POST   /v1/sessions/{agentDialogSessionId}/approvals/{approvalId}
+GET    /v1/sessions/{agentDialogSessionId}/transcript
+```
+
+`AgentDialogClient` 负责添加：
+
+```text
+Authorization: Bearer <AGENT_DIALOG_TOKEN>
+```
+
+如果 token 未配置，本地开发允许无 token，但必须在启动日志中输出非生产警告。
+
+## 模块依赖
+
+```text
+control-plane-app
+  -> control-plane-common
+  -> control-plane-postgres-mybatis
+  -> control-plane-sandbox-core
+  -> control-plane-opensandbox
+  -> control-plane-agent-session
+  -> control-plane-redis
+
+control-plane-agent-session
+  -> control-plane-common
+  -> control-plane-postgres-mybatis
+  -> control-plane-sandbox-core
+
+control-plane-opensandbox
+  -> control-plane-common
+  -> control-plane-sandbox-core
+
+control-plane-sandbox-core
+  -> control-plane-common
+
+control-plane-postgres-mybatis
+  -> control-plane-common
+
+control-plane-redis
+  -> control-plane-common
+```
+
+禁止依赖：
+
+- `control-plane-common` 不得依赖任何业务模块。
+- `control-plane-postgres-mybatis` 不得依赖 `control-plane-app`。
+- `control-plane-opensandbox` 不得依赖 Controller、DTO 或 VO。
+- Controller 不得直接依赖 OpenSandbox SDK 类型。
+
+## 数据模型
+
+### `vw_projects`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `project_id` | varchar(64) | 主键 |
+| `name` | varchar(128) | 项目名称 |
+| `description` | text | 项目描述 |
+| `workspace_key` | varchar(128) | workspace 标识 |
+| `status` | varchar(32) | `active` / `archived` |
+| `created_at` | timestamptz | 创建时间 |
+| `updated_at` | timestamptz | 更新时间 |
+
+### `vw_agent_sessions`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `agent_session_id` | varchar(64) | 主键 |
+| `project_id` | varchar(64) | 项目 ID |
+| `provider` | varchar(32) | `codex` / `claude` |
+| `runner_mode` | varchar(64) | `codex_exec` / `codex_app_server` / `claude_sdk` |
+| `agent_dialog_session_id` | varchar(128) | 容器内 agent-dialog session ID |
+| `external_session_id` | varchar(256) | provider 原生 session ID |
+| `session_status` | varchar(32) | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
+| `last_active_at` | timestamptz | 最近活动时间 |
+| `created_at` | timestamptz | 创建时间 |
+| `updated_at` | timestamptz | 更新时间 |
+
+### `vw_sandbox_bindings`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `binding_id` | varchar(64) | 主键 |
+| `project_id` | varchar(64) | 项目 ID |
+| `agent_session_id` | varchar(64) | Agent session ID |
+| `opensandbox_id` | varchar(128) | OpenSandbox sandbox ID |
+| `agent_dialog_base_url` | text | control-plane 可访问的 agent-dialog endpoint |
+| `workspace_path` | text | 容器内 workspace |
+| `sandbox_status` | varchar(32) | `creating` / `ready` / `expired` / `deleted` / `failed` |
+| `expires_at` | timestamptz | 过期时间 |
+| `created_at` | timestamptz | 创建时间 |
+| `updated_at` | timestamptz | 更新时间 |
+
+### `vw_deployments`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `deployment_id` | varchar(64) | 主键 |
+| `project_id` | varchar(64) | 项目 ID |
+| `agent_session_id` | varchar(64) | Agent session ID |
+| `status` | varchar(32) | 部署状态 |
+| `source_ref` | text | workspace 路径、commit 或快照标识 |
+| `preview_url` | text | 预览 URL |
+| `deploy_url` | text | 部署 URL |
+| `logs` | text | 日志摘要 |
+| `created_at` | timestamptz | 创建时间 |
+| `updated_at` | timestamptz | 更新时间 |
+
+## SQL 规范
+
+沿用旧提交 `f390e0c` 的规则：
+
+- 主键查询、单表简单条件和 `insert/updateById/deleteById/selectById` 可以使用 MyBatis-Plus。
+- 多条件动态查询、多表 join、子查询、聚合、窗口函数、`order by + limit` 组合必须写在 `resources/mapper/*.xml`。
+- 禁止在 Java 代码中使用 `.last("limit ...")` 注入复杂 SQL。
+
+第一版必须提供 XML 示例：
+
+- `AgentSessionMapper.xml`：按 projectId 分页列出 session，按 lastActiveAt 排序。
+- `SandboxBindingMapper.xml`：查询 session 最新 ready binding。
+- `DeploymentMapper.xml`：查询项目部署列表和最新部署。
+
+## API 设计
+
+### Health
+
+```text
+GET /healthz
+```
+
+返回：
+
+```json
+{
+  "status": "ok",
+  "service": "control-plane"
+}
+```
+
+### Project
+
+```text
+POST /projects
+GET  /projects
+GET  /projects/{projectId}
+```
+
+### Agent Session
+
+```text
+POST   /projects/{projectId}/agent-sessions
+GET    /projects/{projectId}/agent-sessions
+GET    /agent-sessions/{agentSessionId}
+DELETE /agent-sessions/{agentSessionId}
+```
+
+创建请求：
+
+```json
+{
+  "provider": "codex",
+  "runnerMode": "codex_exec",
+  "workspacePath": "/workspace/projects/project_123"
+}
+```
+
+### Message
+
+```text
+POST /agent-sessions/{agentSessionId}/messages
+```
+
+请求：
+
+```json
+{
+  "messageId": "msg_123",
+  "text": "Create a minimal todo app"
+}
+```
+
+响应：
+
+```json
+{
+  "accepted": true,
+  "runId": "run_123"
+}
+```
+
+### SSE
+
+```text
+GET /agent-sessions/{agentSessionId}/events/stream
+```
+
+行为：
+
+- Java 接收浏览器 EventSource 连接。
+- Java 校验 session 和 sandbox binding。
+- Java 打开 agent-dialog SSE 上游。
+- Java 转发 `id`、`event`、`data`。
+- Java 不把事件落库。
+- 浏览器断开时 Java 必须关闭上游连接。
+
+### Control
+
+```text
+POST /agent-sessions/{agentSessionId}/interrupt
+POST /agent-sessions/{agentSessionId}/approvals/{approvalId}
+```
+
+### Files / Preview / Deployment
+
+第一版通过 OpenSandbox files / endpoint 能力实现最小只读入口：
+
+```text
+GET  /agent-sessions/{agentSessionId}/files
+GET  /agent-sessions/{agentSessionId}/files/read
+GET  /agent-sessions/{agentSessionId}/preview
+POST /agent-sessions/{agentSessionId}/deployments
+GET  /projects/{projectId}/deployments
+```
+
+部署第一版只保存记录，不做真实生产发布。
+
+## 主流程
+
+### 创建 Agent Session
+
+```text
+Controller
+  -> AgentSessionService.create()
+     -> ProjectMapper.selectById()
+     -> AgentSessionMapper.insert(status=creating)
+     -> SandboxLifecycleService.create()
+        -> OpenSandboxGateway.create()
+        -> OpenSandboxGateway.resolveEndpoint(agent-dialog port)
+        -> AgentDialogHealthChecker.waitReady()
+        -> SandboxBindingMapper.insert(status=ready)
+     -> AgentDialogClient.createSession()
+     -> AgentSessionMapper.update(agent_dialog_session_id, status=ready)
+     -> 返回 AgentSessionView
+```
+
+### 发送消息
+
+```text
+Controller
+  -> AgentSessionService.sendMessage()
+     -> AgentSessionMapper.selectById()
+     -> SandboxBindingMapper.findLatestReadyBySessionId()
+     -> AgentDialogClient.sendMessage()
+     -> AgentSessionMapper.update(status=running, last_active_at=now)
+     -> 返回 accepted/runId
+```
+
+### SSE 转发
+
+```text
+Controller
+  -> AgentSessionService.openEventStream()
+     -> AgentDialogSseProxy.open()
+        -> HttpClientSupport.stream()
+        -> SseProxySupport.forward()
+     -> 浏览器断开后关闭上游
+```
+
+## 错误模型
+
+统一错误格式：
+
+```json
+{
+  "error": {
+    "code": "AGENT_SESSION_NOT_FOUND",
+    "message": "agent session does not exist"
+  }
+}
+```
+
+核心错误码：
+
+- `PROJECT_NOT_FOUND`
+- `AGENT_SESSION_NOT_FOUND`
+- `SANDBOX_BINDING_NOT_FOUND`
+- `OPEN_SANDBOX_CREATE_FAILED`
+- `OPEN_SANDBOX_ENDPOINT_UNAVAILABLE`
+- `OPEN_SANDBOX_READY_TIMEOUT`
+- `AGENT_DIALOG_UNAVAILABLE`
+- `AGENT_DIALOG_REQUEST_FAILED`
+- `AGENT_DIALOG_STREAM_FAILED`
+- `APPROVAL_NOT_FOUND`
+- `SESSION_EXPIRED`
+- `VALIDATION_FAILED`
+
+HTTP 状态：
+
+- 400：请求字段错误。
+- 404：project/session/approval 不存在。
+- 409：session 状态不允许当前操作。
+- 502：OpenSandbox 或 agent-dialog 上游失败。
+- 504：OpenSandbox 或 agent-dialog readiness 超时。
+
+## 配置与密钥
+
+本地开发通过仓库根目录 `.env`，脚本必须经由 `scripts/with-env.sh` 加载。
+
+必需配置：
+
+```dotenv
+CONTROL_PLANE_PORT=8080
+DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/vibe_work
+DATABASE_USERNAME=vibe_work
+DATABASE_PASSWORD=vibe_work
+OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081
+OPEN_SANDBOX_API_KEY=
+OPEN_SANDBOX_USE_SERVER_PROXY=true
+AGENT_DIALOG_TOKEN=
+AGENT_DIALOG_PORT=8787
+AGENT_DIALOG_IMAGE=vibe-work/agent-dialog:local
+```
+
+provider key 不进入 Java 数据库。Java 只负责把 Secret 引用或运行环境传给 OpenSandbox sandbox 创建请求，日志必须脱敏。
+
+## 测试策略
+
+### 单元测试
+
+- `ProjectServiceTest`
+- `AgentSessionServiceTest`
+- `SandboxLifecycleServiceTest`
+- `AgentDialogClientTest`
+- `OpenSandboxGatewayTest`
+- `SseProxySupportTest`
+- `GlobalExceptionHandlerTest`
+
+### 集成测试
+
+- 使用 mock OpenSandbox server 验证 create / endpoint / delete。
+- 使用 mock agent-dialog server 验证 create session / send message / SSE 转发 / interrupt / approval。
+- 使用 Testcontainers PostgreSQL 验证 Flyway migration 和 Mapper XML 查询。
+
+### Smoke 验证
+
+第一版实现完成后至少执行：
+
+```bash
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am package
+```
+
+具备 OpenSandbox 本地服务时执行：
+
+```bash
+bash ./scripts/with-env.sh ./examples/control-plane-agent-dialog-smoke.sh
+```
+
+smoke 脚本必须覆盖：
+
+1. `GET /healthz`
+2. `POST /projects`
+3. `POST /projects/{projectId}/agent-sessions`
+4. `POST /agent-sessions/{agentSessionId}/messages`
+5. `GET /agent-sessions/{agentSessionId}/events/stream`
+6. `POST /agent-sessions/{agentSessionId}/interrupt`
+
+## 实施顺序建议
+
+1. 建立 `apps/control-plane` Maven 多模块骨架。
+2. 建立 common 配置、异常、ID、HTTP/SSE 工具。
+3. 建立 PostgreSQL schema、Entity、Mapper 和 XML 查询。
+4. 建立 sandbox-core 领域接口。
+5. 建立 opensandbox adapter 和 mock 测试。
+6. 建立 agent-session 服务和 AgentDialogClient。
+7. 建立 Controller 和统一错误响应。
+8. 建立 smoke 脚本与 README 运行说明。
+
+## 非目标
+
+- 不实现 `apps/agent-dialog` 内部 provider。
+- 不实现 Web UI。
+- 不引入复杂鉴权、多租户和权限审批。
+- 不保存完整 agent messages/events。
+- 不实现真实生产部署。
+- 不保留 `apps/control-plane-java` 目录名。
+
+## 验收标准
+
+1. 文档和 README 中统一使用 `apps/control-plane`。
+2. Maven root artifactId 为 `control-plane`。
+3. Java 包名为 `com.vibework.controlplane`。
+4. 旧 Java 多模块设计的核心边界被保留。
+5. K8s adapter 被 OpenSandbox adapter 取代。
+6. Agent Dialog 访问通过 `AgentDialogClient` 隔离。
+7. Controller 不直接依赖 OpenSandbox SDK 或 agent-dialog HTTP 细节。
+8. 复杂 SQL 规则明确落入 XML mapper。
+9. 第一版测试和 smoke 验证路径清晰。

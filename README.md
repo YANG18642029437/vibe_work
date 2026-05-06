@@ -8,7 +8,7 @@
 
 ```text
 React Web 工作台
-  -> Java control-plane
+  -> Java control-plane（`apps/control-plane`）
     -> OpenSandbox
       -> sandbox container
         -> agent-dialog
@@ -31,6 +31,7 @@ React Web 工作台
 
 - `AGENTS.md`：项目执行规则和维护边界。
 - `docs/superpowers/specs/2026-05-06-java-opensandbox-agent-dialog-requirements-design.md`：Java + OpenSandbox + Agent Dialog 第一版需求设计。
+- `docs/superpowers/specs/2026-05-06-control-plane-implementation-design.md`：`apps/control-plane` 具体实现设计。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
 ## 当前状态

@@ -9,7 +9,7 @@
 
 ```text
 apps/web
-  -> apps/control-plane-java
+  -> apps/control-plane
      -> OpenSandbox
         -> sandbox container
            -> apps/agent-dialog
@@ -18,7 +18,7 @@ apps/web
            -> /workspace/projects/<projectId>
 ```
 
-Java 作为后台控制面，OpenSandbox 负责容器生命周期、文件、命令、端口和后续 K8s/Docker runtime 抽象；项目自研一个参考 yepanywhere 思路的 `agent-dialog`，运行在容器内，负责与 Codex、Claude 建立会话、处理流式事件、工具调用、批准、中断和 transcript 恢复。
+Java 作为后台控制面，模块目录固定为 `apps/control-plane`。OpenSandbox 负责容器生命周期、文件、命令、端口和后续 K8s/Docker runtime 抽象；项目自研一个参考 yepanywhere 思路的 `agent-dialog`，运行在容器内，负责与 Codex、Claude 建立会话、处理流式事件、工具调用、批准、中断和 transcript 恢复。
 
 本设计是“需求设计”，不是实施计划。它只确定第一版要做什么、边界在哪里、关键 API 和验收条件是什么。
 
@@ -124,7 +124,7 @@ Browser
 
 ## 模块职责
 
-### `apps/control-plane-java`
+### `apps/control-plane`
 
 职责：
 
