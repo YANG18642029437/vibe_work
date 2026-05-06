@@ -43,7 +43,7 @@ apps/web
 - 保留 `control-plane-app`、`control-plane-common`、`control-plane-postgres-mybatis`、`control-plane-redis`、`control-plane-sandbox-core` 的拆分思想。
 - 简单 CRUD 使用 MyBatis-Plus `BaseMapper` / `Wrapper`。
 - 复杂 SQL 必须放入 `resources/mapper/*.xml`。
-- 外部 HTTP/SSE 访问抽到 common 工具层，避免散落在业务服务里。
+- 外部 HTTP 访问抽到 common 工具层，避免散落在业务服务里。
 - OpenSandbox SDK 细节不能泄漏到 Controller 和业务编排层。
 - Agent 会话只保存路由元数据，不保存完整消息表和事件表。
 
@@ -113,7 +113,7 @@ com.vibework.controlplane
 - MyBatis-Plus
 - Redis 可选模块
 - OpenSandbox JVM SDK：`com.alibaba.opensandbox:sandbox`
-- Java `HttpClient` 作为 Agent Dialog HTTP/SSE client 底层
+- Java `HttpClient` 作为 Agent Dialog 内部管理 HTTP client 底层
 - JUnit 5 + Spring Boot Test + Mockito
 
 OpenSandbox 调用约束：
@@ -121,7 +121,7 @@ OpenSandbox 调用约束：
 - control-plane 调用 OpenSandbox 必须通过官方 JVM SDK。
 - `OpenSandboxGateway` 是唯一允许接触 OpenSandbox SDK 类型的模块边界。
 - 禁止在业务服务、Controller 或 common HTTP 工具中为 OpenSandbox 生命周期、文件、命令、端口解析手写 HTTP 请求。
-- Java `HttpClient` 只用于调用容器内 `agent-dialog` 的 HTTP/SSE API。
+- Java `HttpClient` 只用于调用容器内 `agent-dialog` 的内部管理 API，不用于代理 Web runtime SSE。
 
 OpenSandbox SDK 依赖 Kotlin runtime，必须显式管理 `kotlinx-serialization-json-jvm` 与 `kotlinx-serialization-core-jvm` 版本，避免被 Spring Boot BOM 降级后出现运行时兼容问题。
 
@@ -208,8 +208,8 @@ SDK 类型与能力：
 本项目使用方式：
 
 - `OpenSandboxGateway.resolveEndpoint(sandboxId, agentDialogPort)` 返回 control-plane 可访问的 `agent-dialog` base URL。
-- 返回的 endpoint 只写入 `vw_sandbox_bindings.agent_dialog_base_url`。
-- Web 不直接拿 OpenSandbox endpoint，必须经 control-plane API 访问。
+- 返回的 endpoint 写入 `vw_sandbox_bindings.agent_dialog_base_url`，并作为 `agentDialogPublicBaseUrl` 的来源返回给 Web。
+- Web 不直接调用 OpenSandbox server API，但可以直连该项目 sandbox 暴露的 `agent-dialog` runtime API。
 
 #### 命令执行
 
@@ -379,7 +379,7 @@ Controller 第一版范围：
 - ID 生成。
 - 时间工具。
 - HTTP client 支撑。
-- SSE 转发工具。
+- 内部 HTTP 工具。
 - 敏感信息脱敏工具。
 
 主要类型：
@@ -389,7 +389,6 @@ Controller 第一版范围：
 - `ErrorCode`
 - `IdGenerator`
 - `HttpClientSupport`
-- `SseProxySupport`
 - `SecretMasker`
 
 `VibeWorkProperties` 配置前缀：
@@ -407,7 +406,7 @@ vibe-work:
   agent-dialog:
     token: ${AGENT_DIALOG_TOKEN:}
     request-timeout-ms: 30000
-    stream-timeout-ms: 0
+    browser-token-ttl-seconds: 3600
   database:
     slow-query-threshold-ms: 500
 ```
@@ -453,7 +452,7 @@ com.vibework.controlplane.config
 
 - Redis 自动装配。
 - 第一版只提供可选能力，不作为核心链路强依赖。
-- 后续可用于 SSE cursor、短期运行态、幂等锁和连接状态缓存。
+- 后续可用于短期运行态、幂等锁、浏览器 token 黑名单和连接状态缓存。
 
 第一版要求：
 
@@ -517,6 +516,7 @@ public interface SandboxGateway {
 - `AGENT_DIALOG_HOST=0.0.0.0`
 - `AGENT_DIALOG_PORT=8787`
 - `AGENT_DIALOG_TOKEN`
+- `AGENT_DIALOG_BROWSER_TOKEN_SECRET`
 - `WORKSPACE_PATH=/workspace/projects/<projectId>`
 - Codex/Claude 所需环境变量或 Secret 引用
 
@@ -527,7 +527,8 @@ public interface SandboxGateway {
 - 编排 `project -> agent session -> sandbox -> agent-dialog` 主链路。
 - 保证每个 project 只有一个 active agent session 和一个 active sandbox binding。
 - 提供 Agent Dialog client。
-- 代理消息、SSE、interrupt 和 approval。
+- 调用 Agent Dialog 内部管理 API 创建 session、检查 readiness、创建浏览器 runtime token。
+- 不代理消息、SSE、interrupt、approval 和 transcript runtime API。
 - 更新 session 状态和 last active 时间。
 
 主要类型：
@@ -535,7 +536,6 @@ public interface SandboxGateway {
 - `ProjectService`
 - `AgentSessionService`
 - `AgentDialogClient`
-- `AgentDialogSseProxy`
 - `DeploymentService`
 - `AgentSessionViewAssembler`
 
@@ -545,11 +545,7 @@ public interface SandboxGateway {
 GET    /healthz
 POST   /v1/sessions
 GET    /v1/sessions/{agentDialogSessionId}
-POST   /v1/sessions/{agentDialogSessionId}/messages
-GET    /v1/sessions/{agentDialogSessionId}/events/stream
-POST   /v1/sessions/{agentDialogSessionId}/interrupt
-POST   /v1/sessions/{agentDialogSessionId}/approvals/{approvalId}
-GET    /v1/sessions/{agentDialogSessionId}/transcript
+POST   /v1/sessions/{agentDialogSessionId}/browser-token
 ```
 
 `AgentDialogClient` 负责添加：
@@ -634,7 +630,7 @@ control-plane-redis
 | `project_id` | varchar(64) | 项目 ID，唯一 |
 | `agent_session_id` | varchar(64) | Agent session ID |
 | `opensandbox_id` | varchar(128) | OpenSandbox sandbox ID |
-| `agent_dialog_base_url` | text | control-plane 可访问的 agent-dialog endpoint |
+| `agent_dialog_base_url` | text | control-plane 和 Web 可访问的 agent-dialog endpoint |
 | `workspace_path` | text | 容器内 workspace |
 | `sandbox_status` | varchar(32) | `creating` / `ready` / `expired` / `deleted` / `failed` |
 | `expires_at` | timestamptz | 过期时间 |
@@ -723,48 +719,33 @@ DELETE /projects/{projectId}/session
 ### Message
 
 ```text
-POST /projects/{projectId}/messages
+不提供 control-plane message API。
 ```
 
-请求：
-
-```json
-{
-  "messageId": "msg_123",
-  "text": "Create a minimal todo app"
-}
-```
-
-响应：
-
-```json
-{
-  "accepted": true,
-  "runId": "run_123"
-}
-```
+Web 直接调用 `agent-dialog` runtime `/messages`。
 
 ### SSE
 
 ```text
-GET /projects/{projectId}/events/stream
+不提供 control-plane SSE API。
 ```
 
 行为：
 
-- Java 接收浏览器 EventSource 连接。
-- Java 用 projectId 查询唯一 session 和 sandbox binding。
-- Java 打开 agent-dialog SSE 上游。
-- Java 转发 `id`、`event`、`data`。
-- Java 不把事件落库。
-- 浏览器断开时 Java 必须关闭上游连接。
+- 第一版不提供该 control-plane SSE 代理接口。
+- Web 直接连接 `agentDialogPublicBaseUrl + /v1/sessions/{agentDialogSessionId}/events/stream`。
+- control-plane 只在 `GET /projects/{projectId}/session` 返回 `agentDialogPublicBaseUrl` 和短期 `agentDialogBrowserToken`。
 
 ### Control
 
 ```text
-POST /projects/{projectId}/interrupt
-POST /projects/{projectId}/approvals/{approvalId}
+不提供 control-plane interrupt / approval 代理 API。
 ```
+
+行为：
+
+- 第一版不由 control-plane 代理这些 runtime 控制 API。
+- Web 直接调用 `agent-dialog` runtime API，并携带 `agentDialogBrowserToken`。
 
 ### Files / Preview / Deployment
 
@@ -797,8 +778,9 @@ Controller
         -> AgentDialogHealthChecker.waitReady()
         -> SandboxBindingMapper.insert(status=ready)
      -> AgentDialogClient.createSession()
+     -> AgentDialogClient.createBrowserToken()
      -> AgentSessionMapper.update(agent_dialog_session_id, status=ready)
-     -> 返回 AgentSessionView
+     -> 返回 ProjectSessionView(agentDialogPublicBaseUrl, agentDialogBrowserToken)
 ```
 
 ### 发送消息
@@ -806,22 +788,18 @@ Controller
 ```text
 Controller
   -> AgentSessionService.sendMessage()
-     -> AgentSessionMapper.selectByProjectId()
-     -> SandboxBindingMapper.findReadyByProjectId()
-     -> AgentDialogClient.sendMessage()
-     -> AgentSessionMapper.update(status=running, last_active_at=now)
-     -> 返回 accepted/runId
+  -> 第一版不代理发送消息
+Web
+  -> 直接调用 agent-dialog /messages
 ```
 
-### SSE 转发
+### SSE
 
 ```text
-Controller
-  -> AgentSessionService.openEventStream()
-     -> AgentDialogSseProxy.open()
-        -> HttpClientSupport.stream()
-        -> SseProxySupport.forward()
-     -> 浏览器断开后关闭上游
+Web EventSource
+  -> agentDialogPublicBaseUrl /v1/sessions/{agentDialogSessionId}/events/stream
+     Authorization: Bearer <agentDialogBrowserToken>
+  -> agent-dialog replay/live stream
 ```
 
 ## 错误模型
@@ -875,6 +853,7 @@ OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081
 OPEN_SANDBOX_API_KEY=
 OPEN_SANDBOX_USE_SERVER_PROXY=true
 AGENT_DIALOG_TOKEN=
+AGENT_DIALOG_BROWSER_TOKEN_SECRET=
 AGENT_DIALOG_PORT=8787
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog:local
 ```
@@ -890,13 +869,12 @@ provider key 不进入 Java 数据库。Java 只负责把 Secret 引用或运行
 - `SandboxLifecycleServiceTest`
 - `AgentDialogClientTest`
 - `OpenSandboxGatewayTest`
-- `SseProxySupportTest`
 - `GlobalExceptionHandlerTest`
 
 ### 集成测试
 
 - 使用 mock `SandboxGateway` 或 OpenSandbox SDK facade 验证 create / endpoint / delete，不在业务层 mock 手写 OpenSandbox HTTP。
-- 使用 mock agent-dialog server 验证 create session / send message / SSE 转发 / interrupt / approval。
+- 使用 mock agent-dialog server 验证 create session / browser token 下发。
 - 使用 Testcontainers PostgreSQL 验证 Flyway migration 和 Mapper XML 查询。
 
 ### Smoke 验证
@@ -919,14 +897,14 @@ smoke 脚本必须覆盖：
 1. `GET /healthz`
 2. `POST /projects`
 3. `POST /projects/{projectId}/session`
-4. `POST /projects/{projectId}/messages`
-5. `GET /projects/{projectId}/events/stream`
-6. `POST /projects/{projectId}/interrupt`
+4. `GET /projects/{projectId}/session` 返回 `agentDialogPublicBaseUrl` 和 `agentDialogBrowserToken`
+5. Web 直连 `agent-dialog /messages`
+6. Web 直连 `agent-dialog /events/stream`
 
 ## 实施顺序建议
 
 1. 建立 `apps/control-plane` Maven 多模块骨架。
-2. 建立 common 配置、异常、ID、HTTP/SSE 工具。
+2. 建立 common 配置、异常、ID、HTTP 工具。
 3. 建立 PostgreSQL schema、Entity、Mapper 和 XML 查询。
 4. 建立 sandbox-core 领域接口。
 5. 建立 opensandbox adapter 和 mock 测试。

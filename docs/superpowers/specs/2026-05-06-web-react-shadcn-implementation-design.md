@@ -5,7 +5,7 @@
 
 ## 背景
 
-`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；所有业务 API 都经由 `apps/control-plane`。
+`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；项目生命周期 API 经由 `apps/control-plane`，运行期消息、控制命令和 SSE 直连 sandbox 暴露的 `agent-dialog` 浏览器 API。
 
 用户明确要求：
 
@@ -27,7 +27,8 @@ apps/web
   -> React Router
   -> TanStack Query
   -> EventSource SSE
-  -> control-plane API
+  -> control-plane lifecycle API
+  -> agent-dialog runtime API/SSE
 ```
 
 理由：
@@ -208,7 +209,7 @@ AppShell
 
 ### API Client
 
-`control-plane-client.ts` 封装 REST API：
+`control-plane-client.ts` 封装项目生命周期 API：
 
 ```text
 POST /projects
@@ -216,19 +217,27 @@ GET  /projects
 GET  /projects/{projectId}
 POST /projects/{projectId}/session
 GET  /projects/{projectId}/session
-POST /projects/{projectId}/messages
-POST /projects/{projectId}/interrupt
-POST /projects/{projectId}/approvals/{approvalId}
 GET  /projects/{projectId}/files
 GET  /projects/{projectId}/files/read
 GET  /projects/{projectId}/preview
 ```
 
+`agent-dialog-client.ts` 封装 sandbox runtime API：
+
+```text
+POST {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/messages
+POST {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/interrupt
+POST {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/approvals/{approvalId}
+GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
+```
+
 规则：
 
-- Web 不调用 `agent-dialog`。
+- Web 通过 control-plane 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和短期 `agentDialogBrowserToken`。
+- Web 运行期消息、interrupt、approval、transcript 和 SSE 直接调用 `agent-dialog`。
 - Web 不调用 OpenSandbox。
 - Web 不保存 provider key。
+- Web 不接触 `AGENT_DIALOG_TOKEN`。
 - API 错误统一转为 `AppError`，UI 使用 `Alert` 或 `toast()` 展示。
 
 ### SSE Client
@@ -236,11 +245,12 @@ GET  /projects/{projectId}/preview
 `event-stream-client.ts` 使用浏览器 `EventSource` 连接：
 
 ```text
-GET /projects/{projectId}/events/stream
+GET {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/events/stream
 ```
 
 规则：
 
+- EventSource 携带 `agentDialogBrowserToken`。如果浏览器环境不能设置 Authorization header，使用受限的一次性 stream token 或同站 cookie，禁止把内部 `AGENT_DIALOG_TOKEN` 暴露给 Web。
 - 使用浏览器原生 `Last-Event-ID` 机制。
 - 断线时展示 `ConnectionStatus`。
 - 收到 `connected` 更新 session snapshot。
@@ -459,6 +469,7 @@ shadcn 组件：
 - `replay_gap`：显示可恢复提示，并提供“加载 transcript 摘要”按钮。
 - 文件读取失败：右侧 `Alert`。
 - approval 失败：toast，并保留 approval panel。
+- browser token 过期：调用 control-plane `GET /projects/{projectId}/session` 刷新 token 后重连 agent-dialog。
 
 ## 测试设计
 
@@ -516,10 +527,10 @@ pnpm --dir apps/web build
 1. `apps/web` 使用 React + Vite + TypeScript。
 2. `apps/web` 使用 shadcn/ui，并包含 `components.json`。
 3. 页面首屏是可操作工作台，不是 landing page。
-4. Web 只调用 control-plane，不调用 OpenSandbox 或 agent-dialog。
+4. Web 只通过 control-plane 创建/读取项目运行态；运行期直连 agent-dialog，不调用 OpenSandbox server API。
 5. SSE 事件通过 reducer 转为 turn-based UI。
 6. 工具事件按 `toolCallId` 配对。
-7. approval 能完成 Web -> control-plane -> agent-dialog 闭环。
+7. approval 能完成 Web -> agent-dialog 闭环。
 8. 文件树能在 `file_changed` 后刷新。
 9. shadcn skill 规则写入文档并在实现阶段作为约束。
 10. README 登记本文档入口。

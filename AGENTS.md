@@ -22,7 +22,7 @@
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
-- 调用 OpenSandbox 必须使用官方 Java/Kotlin SDK；禁止在 control-plane 中为 OpenSandbox 生命周期、文件、命令、端口解析等能力手写 HTTP 调用或重新引入自研 K8s/Pod 适配。手写 HTTP/SSE 只允许用于 control-plane 调用容器内 `agent-dialog`。
+- 调用 OpenSandbox 必须使用官方 Java/Kotlin SDK；禁止在 control-plane 中为 OpenSandbox 生命周期、文件、命令、端口解析等能力手写 HTTP 调用或重新引入自研 K8s/Pod 适配。Web 运行期消息、控制命令和 SSE 直接访问 sandbox 暴露的 `agent-dialog` 浏览器 API；control-plane 只负责创建 session、下发受限浏览器凭证和管理 sandbox 生命周期。
 
 ## 输出规则
 
