@@ -41,6 +41,8 @@ React Web 工作台
 - `docs/handover/2026-05-07-task-2-control-plane-fake-sandbox-handover.md`：Task 2 control-plane fake sandbox API 后续交接说明。
 - `docs/summaries/2026-05-07-task-3-web-project-management-workspace-summary.md`：Task 3 Web 项目管理和三栏工作台阶段总结。
 - `docs/handover/2026-05-07-task-3-web-project-management-workspace-handover.md`：Task 3 Web 项目管理和工作台后续交接说明。
+- `docs/summaries/2026-05-07-task-4-single-browser-takeover-summary.md`：Task 4 单项目单浏览器接管和 SSE 浏览器联调总结。
+- `docs/handover/2026-05-07-task-4-single-browser-takeover-handover.md`：Task 4 单项目单浏览器接管后续交接说明。
 - `docs/assets/web/2026-05-07-web-project-management-home-reference.png`：`apps/web` 第一版项目管理首页视觉参考图。
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
 - `apps/agent-dialog/`：容器内 Agent Dialog 服务第一版 fake provider runtime。
@@ -134,4 +136,4 @@ pnpm --dir apps/web build
 
 ## 当前状态
 
-项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台。下一阶段进入 Web + control-plane + local agent-dialog 的更完整联调和体验补齐。
+项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收。下一阶段进入 OpenSandbox official SDK 接入。

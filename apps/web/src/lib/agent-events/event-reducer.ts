@@ -55,6 +55,7 @@ export interface SessionRuntimeState {
   lastSeq?: number
   lastSeenAt?: string
   replayGap: boolean
+  composerDisabled: boolean
   takeoverMessage?: string
   errorMessage?: string
 }
@@ -68,6 +69,7 @@ export const initialSessionRuntimeState: SessionRuntimeState = {
   deferredMessages: [],
   changedFiles: [],
   replayGap: false,
+  composerDisabled: false,
 }
 
 export function reduceAgentEvent(
@@ -87,6 +89,8 @@ export function reduceAgentEvent(
         ...next,
         connectionState: "connected",
         processState: "idle",
+        composerDisabled: false,
+        takeoverMessage: undefined,
         errorMessage: undefined,
       }
     case "run_started":
@@ -167,15 +171,36 @@ export function reduceAgentEvent(
         connectionState: "reconnecting",
       }
     case "browser_takeover":
-      return {
-        ...next,
-        connectionState: "closed",
-        processState: "terminated",
-        takeoverMessage: "该项目已在另一个浏览器中打开",
+      {
+        const takeoverMessage = "该项目已在另一个浏览器中打开"
+        return {
+          ...next,
+          connectionState: "closed",
+          processState: "terminated",
+          composerDisabled: true,
+          takeoverMessage,
+          messages: appendSystemMessage(next.messages, event, takeoverMessage),
+        }
       }
     default:
       return next
   }
+}
+
+function appendSystemMessage(messages: ConversationMessage[], event: AgentEventEnvelope, text: string) {
+  const id = `${event.type}-${event.seq}`
+  if (messages.some((message) => message.id === id)) {
+    return messages
+  }
+  return [
+    ...messages,
+    {
+      id,
+      role: "system" as const,
+      text,
+      streaming: false,
+    },
+  ]
 }
 
 function appendMessage(

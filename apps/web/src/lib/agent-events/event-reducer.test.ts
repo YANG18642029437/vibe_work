@@ -29,7 +29,12 @@ describe("reduceAgentEvent", () => {
 
     expect(state.connectionState).toBe("closed")
     expect(state.processState).toBe("terminated")
+    expect(state.composerDisabled).toBe(true)
     expect(state.takeoverMessage).toBe("该项目已在另一个浏览器中打开")
+    expect(state.messages.at(-1)).toMatchObject({
+      role: "system",
+      text: "该项目已在另一个浏览器中打开",
+    })
   })
 })
 

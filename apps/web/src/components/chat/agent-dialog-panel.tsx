@@ -24,6 +24,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     connecting ||
     sending ||
     !sessionView ||
+    runtimeState.composerDisabled ||
     runtimeState.connectionState !== "connected"
 
   async function onSubmit(event: FormEvent) {

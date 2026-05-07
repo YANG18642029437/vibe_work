@@ -34,6 +34,7 @@ describe("session subscription", () => {
 
     expect(firstEvents.map((event) => event.type)).toContain("browser_takeover");
     expect(secondEvents.map((event) => event.type)).not.toContain("browser_takeover");
+    expect(secondEvents.map((event) => event.type)).toContain("connected");
     expect(firstClosed).toBe(true);
 
     cleanupSecond();
