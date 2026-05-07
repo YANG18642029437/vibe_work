@@ -1,9 +1,10 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.repository;
 
+import com.vibework.controlplane.session.domain.ProjectRecord;
 import java.util.List;
 import java.util.Optional;
 
-interface ProjectRepository {
+public interface ProjectRepository {
   ProjectRecord save(ProjectRecord project);
 
   Optional<ProjectRecord> findById(String projectId);

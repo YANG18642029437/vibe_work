@@ -1,4 +1,4 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.client;
 
 import com.vibework.controlplane.common.Provider;
 

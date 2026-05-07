@@ -2,11 +2,11 @@ package com.vibework.controlplane.config;
 
 import com.vibework.controlplane.sandbox.FakeSandboxGateway;
 import com.vibework.controlplane.sandbox.SandboxGateway;
-import com.vibework.controlplane.session.AgentDialogClient;
-import com.vibework.controlplane.session.AgentSessionService;
-import com.vibework.controlplane.session.InMemoryAgentSessionRepository;
-import com.vibework.controlplane.session.InMemoryProjectRepository;
-import com.vibework.controlplane.session.InMemorySandboxBindingRepository;
+import com.vibework.controlplane.session.application.AgentSessionService;
+import com.vibework.controlplane.session.client.AgentDialogClient;
+import com.vibework.controlplane.session.repository.InMemoryAgentSessionRepository;
+import com.vibework.controlplane.session.repository.InMemoryProjectRepository;
+import com.vibework.controlplane.session.repository.InMemorySandboxBindingRepository;
 import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

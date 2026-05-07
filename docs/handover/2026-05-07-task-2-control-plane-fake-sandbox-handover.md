@@ -19,6 +19,23 @@ cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
+本地 Java 默认使用 JDK 21：
+
+```text
+/Users/yangyongxiang/Desktop/dev/zulu21.50.19-ca-jdk21.0.11-macosx_aarch64/Contents/Home
+```
+
+`control-plane-agent-session` 当前包结构：
+
+```text
+session.application           # 业务编排服务
+session.application.command   # 应用命令入参
+session.application.dto       # API 视图 DTO
+session.client                # agent-dialog 管理 API client contract
+session.domain                # project/session/sandbox binding 领域对象
+session.repository            # repository contract 和内存实现
+```
+
 终端 C 验收：
 
 ```bash

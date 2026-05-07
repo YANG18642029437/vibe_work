@@ -1,12 +1,12 @@
 package com.vibework.controlplane.controller;
 
 import com.vibework.controlplane.common.Provider;
-import com.vibework.controlplane.session.AgentSessionService;
-import com.vibework.controlplane.session.CreateProjectCommand;
-import com.vibework.controlplane.session.CreateProjectSessionCommand;
-import com.vibework.controlplane.session.ProjectCardView;
-import com.vibework.controlplane.session.ProjectListView;
-import com.vibework.controlplane.session.ProjectSessionView;
+import com.vibework.controlplane.session.application.AgentSessionService;
+import com.vibework.controlplane.session.application.command.CreateProjectCommand;
+import com.vibework.controlplane.session.application.command.CreateProjectSessionCommand;
+import com.vibework.controlplane.session.application.dto.ProjectCardView;
+import com.vibework.controlplane.session.application.dto.ProjectListView;
+import com.vibework.controlplane.session.application.dto.ProjectSessionView;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;

@@ -56,6 +56,14 @@ bash scripts/dev/check-env.sh
 
 脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。后续实现阶段的启动命令统一通过 `scripts/with-env.sh` 加载仓库根目录 `.env`。
 
+Java 控制面固定使用 JDK 21。本地默认优先使用：
+
+```text
+/Users/yangyongxiang/Desktop/dev/zulu21.50.19-ca-jdk21.0.11-macosx_aarch64/Contents/Home
+```
+
+如果 `.env` 没有配置 `VIBE_WORK_JAVA_HOME`，`scripts/with-env.sh` 和 `scripts/dev/check-env.sh` 会在该路径存在时自动切换到 JDK 21，并覆盖当前 shell 里已有的 Java 17 `JAVA_HOME`。
+
 ## 本地 fake runtime 验收
 
 终端 A：

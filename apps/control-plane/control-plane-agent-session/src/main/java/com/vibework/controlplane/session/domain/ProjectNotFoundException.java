@@ -1,4 +1,4 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.domain;
 
 public class ProjectNotFoundException extends RuntimeException {
   public ProjectNotFoundException(String projectId) {

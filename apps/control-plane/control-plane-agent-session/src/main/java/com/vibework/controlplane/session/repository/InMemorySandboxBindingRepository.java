@@ -1,5 +1,6 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.repository;
 
+import com.vibework.controlplane.session.domain.SandboxBindingRecord;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;

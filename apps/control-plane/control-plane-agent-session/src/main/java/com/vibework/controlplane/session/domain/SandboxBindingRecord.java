@@ -1,8 +1,8 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.domain;
 
 import java.time.Instant;
 
-record SandboxBindingRecord(
+public record SandboxBindingRecord(
     String bindingId,
     String projectId,
     String agentSessionId,

@@ -1,4 +1,4 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.application.dto;
 
 import java.util.List;
 

@@ -1,16 +1,16 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.domain;
 
 import com.vibework.controlplane.common.Provider;
 import java.time.Instant;
 
-public record ProjectCardView(
+public record ProjectRecord(
     String projectId,
     String name,
     String description,
     Provider provider,
     String runnerMode,
-    String projectStatus,
-    String sandboxStatus,
-    String lastError,
-    Instant lastEditedAt
+    String workspaceKey,
+    String status,
+    Instant createdAt,
+    Instant updatedAt
 ) {}

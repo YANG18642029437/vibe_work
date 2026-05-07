@@ -6,8 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.vibework.controlplane.session.AgentDialogClient;
-import com.vibework.controlplane.session.AgentDialogSessionResult;
+import com.vibework.controlplane.session.client.AgentDialogClient;
+import com.vibework.controlplane.session.client.AgentDialogSessionResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;

@@ -1,9 +1,9 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.domain;
 
 import com.vibework.controlplane.common.Provider;
 import java.time.Instant;
 
-record AgentSessionRecord(
+public record AgentSessionRecord(
     String agentSessionId,
     String projectId,
     Provider provider,
@@ -18,7 +18,7 @@ record AgentSessionRecord(
     Instant createdAt,
     Instant updatedAt
 ) {
-  AgentSessionRecord withBrowser(String browserClientId, Instant now) {
+  public AgentSessionRecord withBrowser(String browserClientId, Instant now) {
     return new AgentSessionRecord(
         agentSessionId,
         projectId,
@@ -36,7 +36,7 @@ record AgentSessionRecord(
     );
   }
 
-  AgentSessionRecord ready(String nextAgentDialogSessionId, String nextExternalSessionId, Instant now) {
+  public AgentSessionRecord ready(String nextAgentDialogSessionId, String nextExternalSessionId, Instant now) {
     return new AgentSessionRecord(
         agentSessionId,
         projectId,

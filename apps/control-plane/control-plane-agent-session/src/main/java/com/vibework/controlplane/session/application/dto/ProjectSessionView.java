@@ -1,4 +1,4 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.application.dto;
 
 import com.vibework.controlplane.common.Provider;
 import java.time.Instant;

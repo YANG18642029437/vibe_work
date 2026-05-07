@@ -4,6 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.vibework.controlplane.common.Provider;
 import com.vibework.controlplane.sandbox.FakeSandboxGateway;
+import com.vibework.controlplane.session.application.AgentSessionService;
+import com.vibework.controlplane.session.application.command.CreateProjectCommand;
+import com.vibework.controlplane.session.application.command.CreateProjectSessionCommand;
+import com.vibework.controlplane.session.application.dto.ProjectCardView;
+import com.vibework.controlplane.session.application.dto.ProjectSessionView;
+import com.vibework.controlplane.session.client.AgentDialogSessionResult;
+import com.vibework.controlplane.session.repository.InMemoryAgentSessionRepository;
+import com.vibework.controlplane.session.repository.InMemoryProjectRepository;
+import com.vibework.controlplane.session.repository.InMemorySandboxBindingRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

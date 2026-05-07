@@ -1,10 +1,10 @@
-package com.vibework.controlplane.config;
+package com.vibework.controlplane.agentdialog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vibework.controlplane.session.AgentDialogClient;
-import com.vibework.controlplane.session.AgentDialogSessionResult;
-import com.vibework.controlplane.session.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.session.client.AgentDialogClient;
+import com.vibework.controlplane.session.client.AgentDialogSessionResult;
+import com.vibework.controlplane.session.client.CreateAgentDialogSessionRequest;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;

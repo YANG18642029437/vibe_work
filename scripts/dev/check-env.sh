@@ -8,6 +8,17 @@ need() {
   fi
 }
 
+DEFAULT_JAVA_21_HOME="/Users/yangyongxiang/Desktop/dev/zulu21.50.19-ca-jdk21.0.11-macosx_aarch64/Contents/Home"
+if [[ -n "${VIBE_WORK_JAVA_HOME:-}" ]]; then
+  export JAVA_HOME="${VIBE_WORK_JAVA_HOME}"
+elif [[ -x "${DEFAULT_JAVA_21_HOME}/bin/java" ]]; then
+  export JAVA_HOME="${DEFAULT_JAVA_21_HOME}"
+fi
+
+if [[ -n "${JAVA_HOME:-}" ]]; then
+  export PATH="${JAVA_HOME}/bin:${PATH}"
+fi
+
 need java
 need mvn
 need node

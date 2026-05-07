@@ -1,6 +1,6 @@
 package com.vibework.controlplane.controller;
 
-import com.vibework.controlplane.session.ProjectNotFoundException;
+import com.vibework.controlplane.session.domain.ProjectNotFoundException;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;

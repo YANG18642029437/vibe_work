@@ -79,8 +79,18 @@ POST /projects/{projectId}/session -> runtimeAccess.authMode=none
 
 ## 和计划的差异
 
-- 设计目标是 Java 21；当前本机默认 `java` 是 17，且 `/usr/libexec/java_home -V` 未发现 macOS 注册的 JDK 21。为了让本阶段可本地验收，Maven 暂时设置 `java.version=17`。后续接入 OpenSandbox official SDK 前再升级到 JDK 21。
 - 本阶段虽然新增了 PostgreSQL migration，但运行态先使用内存 repository，不要求本地 PostgreSQL 启动。后续持久化阶段再接 MyBatis-Plus/Flyway。
+
+## 后续修正
+
+- 已切换为 Java 21，本地默认使用 `/Users/yangyongxiang/Desktop/dev/zulu21.50.19-ca-jdk21.0.11-macosx_aarch64/Contents/Home`。
+- 已整理 `control-plane-agent-session` 包结构，避免所有对象堆在 `session` 单包下：
+  - `session.application`
+  - `session.application.command`
+  - `session.application.dto`
+  - `session.client`
+  - `session.domain`
+  - `session.repository`
 
 ## 当前限制
 

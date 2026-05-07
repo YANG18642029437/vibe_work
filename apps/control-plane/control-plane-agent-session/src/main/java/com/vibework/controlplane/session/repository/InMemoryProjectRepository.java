@@ -1,5 +1,6 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.repository;
 
+import com.vibework.controlplane.session.domain.ProjectRecord;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;

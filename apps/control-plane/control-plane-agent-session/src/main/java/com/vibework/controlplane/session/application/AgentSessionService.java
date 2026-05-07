@@ -1,9 +1,24 @@
-package com.vibework.controlplane.session;
+package com.vibework.controlplane.session.application;
 
 import com.vibework.controlplane.common.Ids;
 import com.vibework.controlplane.sandbox.CreateSandboxRequest;
 import com.vibework.controlplane.sandbox.SandboxGateway;
 import com.vibework.controlplane.sandbox.SandboxInstance;
+import com.vibework.controlplane.session.application.command.CreateProjectCommand;
+import com.vibework.controlplane.session.application.command.CreateProjectSessionCommand;
+import com.vibework.controlplane.session.application.dto.ProjectCardView;
+import com.vibework.controlplane.session.application.dto.ProjectListView;
+import com.vibework.controlplane.session.application.dto.ProjectSessionView;
+import com.vibework.controlplane.session.client.AgentDialogClient;
+import com.vibework.controlplane.session.client.AgentDialogSessionResult;
+import com.vibework.controlplane.session.client.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.session.domain.AgentSessionRecord;
+import com.vibework.controlplane.session.domain.ProjectNotFoundException;
+import com.vibework.controlplane.session.domain.ProjectRecord;
+import com.vibework.controlplane.session.domain.SandboxBindingRecord;
+import com.vibework.controlplane.session.repository.AgentSessionRepository;
+import com.vibework.controlplane.session.repository.ProjectRepository;
+import com.vibework.controlplane.session.repository.SandboxBindingRepository;
 import java.time.Clock;
 import java.time.Instant;
 
