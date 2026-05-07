@@ -39,6 +39,17 @@ React Web 工作台
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
+## 本地环境检查
+
+第一阶段先提供本地环境检查脚本：
+
+```bash
+cp .env.example .env
+bash scripts/dev/check-env.sh
+```
+
+脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。后续实现阶段的启动命令统一通过 `scripts/with-env.sh` 加载仓库根目录 `.env`。
+
 ## 当前状态
 
 项目处于第一版需求设计阶段，尚未从新主线开始实现应用代码。后续需要基于当前需求设计继续产出实施计划、总结和 handover。
