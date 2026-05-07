@@ -1,0 +1,332 @@
+import type {
+  AgentEventEnvelope,
+  ApprovalPayload,
+  DeferredQueuePayload,
+  ErrorPayload,
+  FileChangedPayload,
+  MessagePayload,
+  ToolPayload,
+} from "./event-types"
+
+export type ConnectionState = "connecting" | "connected" | "reconnecting" | "closed"
+export type ProcessState = "idle" | "in_turn" | "waiting_approval" | "interrupting" | "failed" | "terminated"
+
+export interface ConversationMessage {
+  id: string
+  role: "user" | "assistant" | "system"
+  text: string
+  runId?: string
+  streaming?: boolean
+}
+
+export interface ToolActivity {
+  id: string
+  runId?: string
+  name: string
+  status: "running" | "completed"
+  output?: string
+}
+
+export interface ApprovalRequest {
+  id: string
+  title: string
+  body?: string
+}
+
+export interface DeferredMessage {
+  id: string
+  text: string
+}
+
+export interface ChangedFile {
+  path: string
+  changeType: "created" | "updated" | "deleted"
+}
+
+export interface SessionRuntimeState {
+  connectionState: ConnectionState
+  processState: ProcessState
+  messages: ConversationMessage[]
+  tools: ToolActivity[]
+  pendingApprovals: ApprovalRequest[]
+  deferredMessages: DeferredMessage[]
+  changedFiles: ChangedFile[]
+  activeRunId?: string
+  lastSeq?: number
+  lastSeenAt?: string
+  replayGap: boolean
+  takeoverMessage?: string
+  errorMessage?: string
+}
+
+export const initialSessionRuntimeState: SessionRuntimeState = {
+  connectionState: "connecting",
+  processState: "idle",
+  messages: [],
+  tools: [],
+  pendingApprovals: [],
+  deferredMessages: [],
+  changedFiles: [],
+  replayGap: false,
+}
+
+export function reduceAgentEvent(
+  state: SessionRuntimeState,
+  event: AgentEventEnvelope,
+): SessionRuntimeState {
+  const next = {
+    ...state,
+    lastSeq: event.seq,
+    lastSeenAt: event.timestamp,
+  }
+
+  switch (event.type) {
+    case "connected":
+    case "session_started":
+      return {
+        ...next,
+        connectionState: "connected",
+        processState: "idle",
+        errorMessage: undefined,
+      }
+    case "run_started":
+      return {
+        ...next,
+        activeRunId: event.runId,
+        processState: "in_turn",
+      }
+    case "user_message":
+      return {
+        ...next,
+        messages: appendMessage(next.messages, event, "user"),
+      }
+    case "assistant_delta":
+      return {
+        ...next,
+        messages: appendAssistantDelta(next.messages, event),
+        processState: "in_turn",
+      }
+    case "assistant_message":
+      return {
+        ...next,
+        messages: finalizeAssistantMessage(next.messages, event),
+      }
+    case "tool_started":
+      return {
+        ...next,
+        tools: appendToolStarted(next.tools, event),
+      }
+    case "tool_output":
+      return {
+        ...next,
+        tools: appendToolOutput(next.tools, event),
+      }
+    case "file_changed":
+      return {
+        ...next,
+        changedFiles: appendChangedFile(next.changedFiles, event),
+      }
+    case "approval_requested":
+      return {
+        ...next,
+        processState: "waiting_approval",
+        pendingApprovals: appendApproval(next.pendingApprovals, event),
+      }
+    case "approval_resolved":
+      return {
+        ...next,
+        pendingApprovals: removeApproval(next.pendingApprovals, event),
+        processState: "in_turn",
+      }
+    case "deferred_queue_changed":
+      return {
+        ...next,
+        deferredMessages: normalizeDeferredMessages(event.payload as DeferredQueuePayload),
+      }
+    case "status":
+      return next
+    case "error":
+      return {
+        ...next,
+        processState: "failed",
+        errorMessage: errorMessage(event),
+      }
+    case "complete":
+      return {
+        ...next,
+        activeRunId: undefined,
+        processState: "idle",
+        messages: next.messages.map((message) => ({ ...message, streaming: false })),
+      }
+    case "heartbeat":
+      return next
+    case "replay_gap":
+      return {
+        ...next,
+        replayGap: true,
+        connectionState: "reconnecting",
+      }
+    case "browser_takeover":
+      return {
+        ...next,
+        connectionState: "closed",
+        processState: "terminated",
+        takeoverMessage: "该项目已在另一个浏览器中打开",
+      }
+    default:
+      return next
+  }
+}
+
+function appendMessage(
+  messages: ConversationMessage[],
+  event: AgentEventEnvelope,
+  fallbackRole: "user" | "assistant",
+) {
+  const payload = event.payload as MessagePayload
+  const role = payload.role ?? fallbackRole
+  const text = payload.text ?? payload.content ?? ""
+  return [
+    ...messages,
+    {
+      id: payload.messageId ?? `${event.type}-${event.seq}`,
+      role,
+      text,
+      runId: event.runId,
+      streaming: false,
+    },
+  ]
+}
+
+function appendAssistantDelta(messages: ConversationMessage[], event: AgentEventEnvelope) {
+  const payload = event.payload as MessagePayload
+  const text = payload.text ?? payload.content ?? ""
+  const existingIndex = messages.findIndex(
+    (message) => message.role === "assistant" && message.runId === event.runId && message.streaming,
+  )
+
+  if (existingIndex < 0) {
+    return [
+      ...messages,
+      {
+        id: payload.messageId ?? `assistant-${event.runId ?? event.seq}`,
+        role: "assistant" as const,
+        text,
+        runId: event.runId,
+        streaming: true,
+      },
+    ]
+  }
+
+  return messages.map((message, index) =>
+    index === existingIndex ? { ...message, text: message.text + text } : message,
+  )
+}
+
+function finalizeAssistantMessage(messages: ConversationMessage[], event: AgentEventEnvelope) {
+  const payload = event.payload as MessagePayload
+  const text = payload.text ?? payload.content ?? ""
+  const existingIndex = messages.findIndex(
+    (message) => message.role === "assistant" && message.runId === event.runId && message.streaming,
+  )
+
+  if (existingIndex < 0) {
+    return appendMessage(messages, event, "assistant")
+  }
+
+  return messages.map((message, index) =>
+    index === existingIndex
+      ? {
+          ...message,
+          id: payload.messageId ?? message.id,
+          text: text || message.text,
+          streaming: false,
+        }
+      : message,
+  )
+}
+
+function appendToolStarted(tools: ToolActivity[], event: AgentEventEnvelope) {
+  const payload = event.payload as ToolPayload
+  return [
+    ...tools,
+    {
+      id: payload.toolCallId ?? `tool-${event.seq}`,
+      runId: event.runId,
+      name: payload.name ?? "tool",
+      status: "running" as const,
+    },
+  ]
+}
+
+function appendToolOutput(tools: ToolActivity[], event: AgentEventEnvelope) {
+  const payload = event.payload as ToolPayload
+  const id = payload.toolCallId ?? `tool-${event.seq}`
+  const existing = tools.some((tool) => tool.id === id)
+  if (!existing) {
+    return [
+      ...tools,
+      {
+        id,
+        runId: event.runId,
+        name: payload.name ?? "tool",
+        status: "completed" as const,
+        output: payload.output,
+      },
+    ]
+  }
+
+  return tools.map((tool) =>
+    tool.id === id
+      ? {
+          ...tool,
+          status: "completed" as const,
+          output: payload.output ?? tool.output,
+        }
+      : tool,
+  )
+}
+
+function appendChangedFile(changedFiles: ChangedFile[], event: AgentEventEnvelope) {
+  const payload = event.payload as FileChangedPayload
+  if (!payload.path) {
+    return changedFiles
+  }
+  return [
+    {
+      path: payload.path,
+      changeType: payload.changeType ?? "updated",
+    },
+    ...changedFiles.filter((file) => file.path !== payload.path),
+  ].slice(0, 20)
+}
+
+function appendApproval(approvals: ApprovalRequest[], event: AgentEventEnvelope) {
+  const payload = event.payload as ApprovalPayload
+  const id = payload.approvalId ?? `approval-${event.seq}`
+  return [
+    ...approvals.filter((approval) => approval.id !== id),
+    {
+      id,
+      title: payload.title ?? "需要确认",
+      body: payload.body,
+    },
+  ]
+}
+
+function removeApproval(approvals: ApprovalRequest[], event: AgentEventEnvelope) {
+  const payload = event.payload as ApprovalPayload
+  if (!payload.approvalId) {
+    return approvals
+  }
+  return approvals.filter((approval) => approval.id !== payload.approvalId)
+}
+
+function normalizeDeferredMessages(payload: DeferredQueuePayload) {
+  return payload.messages ?? []
+}
+
+function errorMessage(event: AgentEventEnvelope) {
+  const payload = event.payload as ErrorPayload
+  return payload.message ?? payload.code ?? "运行事件处理失败"
+}
