@@ -166,7 +166,7 @@ DATABASE_USERNAME=vibe_work
 DATABASE_PASSWORD=vibe_work
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081
 OPEN_SANDBOX_API_KEY=
-OPEN_SANDBOX_USE_SERVER_PROXY=true
+OPEN_SANDBOX_USE_SERVER_PROXY=false
 AGENT_DIALOG_TOKEN=
 AGENT_DIALOG_IMAGE=sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2
 VIBE_WORK_FAKE_SANDBOX=true
@@ -837,6 +837,8 @@ git push origin codex/redesign-implementation-plan-20260506
 **Files:**
 - Modify: `apps/control-plane/control-plane-opensandbox/**`
 - Create: `deploy/opensandbox/agent-dialog.Dockerfile`
+- Create: `deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile`
+- Create: `deploy/opensandbox/start-agent-dialog-code-interpreter.sh`
 - Create: `examples/smoke-opensandbox.sh`
 
 - [x] **Step 5.1: 保留 fake sandbox profile**
@@ -859,12 +861,21 @@ git push origin codex/redesign-implementation-plan-20260506
 sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2
 ```
 
-`deploy/opensandbox/agent-dialog.Dockerfile` 保留为 agent-dialog 自定义镜像验证资产；后续如果需要把 agent-dialog baked into sandbox 镜像，再基于该 Dockerfile 做派生镜像。
+`deploy/opensandbox/agent-dialog.Dockerfile` 保留为 agent-dialog 自定义镜像验证资产。
+
+完整 OpenSandbox Docker runtime smoke 使用派生镜像：
+
+```text
+vibe-work/agent-dialog-code-interpreter:local
+```
+
+该派生镜像基于默认 `code-interpreter:v1.0.2`，额外 baked in `apps/agent-dialog`。OpenSandbox Docker runtime 当前会代理 `8080` 和 `44772`，因此完整 smoke 通过 SDK env 将 `agent-dialog` 运行端口设置为 `8080`。
 
 Run:
 
 ```bash
 docker build -f deploy/opensandbox/agent-dialog.Dockerfile -t vibe-work/agent-dialog:local .
+docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile -t vibe-work/agent-dialog-code-interpreter:local .
 ```
 
 Expected:
@@ -881,9 +892,27 @@ Run:
 bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh
 ```
 
-默认 smoke 只验证 OpenSandbox lifecycle：control-plane 通过 SDK 创建真实 sandbox，并返回真实 `opensandboxId` 与 sandbox endpoint。若要强制验证 sandbox 内 `agent-dialog /healthz`，执行：
+默认 smoke 只验证 OpenSandbox lifecycle：control-plane 通过 SDK 创建真实 sandbox，并返回真实 `opensandboxId` 与 sandbox endpoint。若要强制验证 sandbox 内 `agent-dialog /healthz`，control-plane 需使用 direct endpoint 模式启动：
 
 ```bash
+VIBE_WORK_FAKE_SANDBOX=false \
+OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
+OPEN_SANDBOX_USE_SERVER_PROXY=false \
+AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+AGENT_DIALOG_PORT=8080 \
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+```
+
+再执行：
+
+```bash
+VIBE_WORK_FAKE_SANDBOX=false \
+OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
+OPEN_SANDBOX_USE_SERVER_PROXY=false \
+AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+AGENT_DIALOG_PORT=8080 \
 bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
 ```
 
@@ -892,9 +921,10 @@ Expected:
 - control-plane 调 OpenSandbox 创建 sandbox。
 - sandbox 内 agent-dialog `/healthz` ready。
 - `POST /projects/{projectId}/session` 返回真实 `opensandboxId` 和 `agentDialogPublicBaseUrl`。
-- Web 能拿到该 `agentDialogPublicBaseUrl`；完整 agent-dialog SSE 需要后续把 agent-dialog 放进默认 sandbox 镜像或在 sandbox 内启动。
+- Web 能拿到该 `agentDialogPublicBaseUrl`。
+- control-plane 会对 `agent-dialog /v1/sessions` 做短重试，避免 sandbox 刚创建时 agent-dialog 尚未 ready 导致误失败。
 
-- [ ] **Step 5.5: 提交阶段 5**
+- [x] **Step 5.5: 提交阶段 5**
 
 ```bash
 git add apps/control-plane deploy examples

@@ -10,6 +10,7 @@ public record OpenSandboxProperties(
     String apiKey,
     boolean useServerProxy,
     String sandboxImage,
+    String startupCommand,
     int agentDialogPort,
     long sandboxTimeoutSeconds,
     Map<String, String> resourceLimits

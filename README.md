@@ -134,6 +134,47 @@ pnpm --dir apps/web lint
 pnpm --dir apps/web build
 ```
 
+## OpenSandbox 真实验收
+
+本地 Docker runtime 的完整 agent-dialog smoke 使用 OpenSandbox official JVM SDK 创建 sandbox，并让 `agent-dialog` 在 OpenSandbox 已开放的 `8080` 端口启动。默认基础镜像仍是：
+
+```text
+sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2
+```
+
+构建包含 `agent-dialog` 的本地派生镜像：
+
+```bash
+docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
+  -t vibe-work/agent-dialog-code-interpreter:local .
+```
+
+启动 OpenSandbox server 后，启动 control-plane：
+
+```bash
+VIBE_WORK_FAKE_SANDBOX=false \
+OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
+OPEN_SANDBOX_USE_SERVER_PROXY=false \
+AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+AGENT_DIALOG_PORT=8080 \
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+```
+
+另开终端执行完整 smoke：
+
+```bash
+VIBE_WORK_FAKE_SANDBOX=false \
+OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
+OPEN_SANDBOX_USE_SERVER_PROXY=false \
+AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+AGENT_DIALOG_PORT=8080 \
+bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
+```
+
+预期返回真实 `opensandboxId`、direct `agentDialogPublicBaseUrl`，并通过 `agent-dialog /healthz`。
+
 ## 当前状态
 
-项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收。当前正在执行 Task 5：`control-plane-opensandbox` 已接入 OpenSandbox official JVM SDK，并新增 `deploy/opensandbox/agent-dialog.Dockerfile` 与 `examples/smoke-opensandbox.sh`，待真实 OpenSandbox + Docker 环境 smoke 验收。
+项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收，以及 Task 5 OpenSandbox official JVM SDK lifecycle + agent-dialog 派生镜像 smoke。下一步进入 Task 6：Codex/Claude provider 最小真实链路。

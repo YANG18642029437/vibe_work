@@ -6,8 +6,9 @@ vibe-work:
   opensandbox:
     base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8081}
     api-key: ${OPEN_SANDBOX_API_KEY:}
-    use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:true}
+    use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:false}
     sandbox-image: ${AGENT_DIALOG_IMAGE:sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2}
+    startup-command: ${OPEN_SANDBOX_STARTUP_COMMAND:}
     agent-dialog-port: ${AGENT_DIALOG_PORT:8787}
     sandbox-timeout-seconds: ${OPEN_SANDBOX_SANDBOX_TIMEOUT_SECONDS:3600}
     resource-cpu: ${OPEN_SANDBOX_RESOURCE_CPU:1000m}

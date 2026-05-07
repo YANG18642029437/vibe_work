@@ -31,6 +31,7 @@ public class ControlPlaneBeans {
       @Value("${vibe-work.opensandbox.api-key:}") String opensandboxApiKey,
       @Value("${vibe-work.opensandbox.use-server-proxy:true}") boolean opensandboxUseServerProxy,
       @Value("${vibe-work.opensandbox.sandbox-image:vibe-work/agent-dialog:local}") String opensandboxImage,
+      @Value("${vibe-work.opensandbox.startup-command:}") String opensandboxStartupCommand,
       @Value("${vibe-work.opensandbox.agent-dialog-port:8787}") int agentDialogPort,
       @Value("${vibe-work.opensandbox.sandbox-timeout-seconds:3600}") long sandboxTimeoutSeconds,
       @Value("${vibe-work.opensandbox.resource-cpu:1000m}") String resourceCpu,
@@ -45,6 +46,7 @@ public class ControlPlaneBeans {
         opensandboxApiKey,
         opensandboxUseServerProxy,
         opensandboxImage,
+        opensandboxStartupCommand,
         agentDialogPort,
         sandboxTimeoutSeconds,
         Map.of("cpu", resourceCpu, "memory", resourceMemory)

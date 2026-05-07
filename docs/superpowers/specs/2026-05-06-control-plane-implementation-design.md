@@ -154,7 +154,8 @@ SDK 类型与能力：
 - 从 `vibe-work.opensandbox.*` 配置构建 `ConnectionConfig`。
 - 本地开发默认 `protocol=http`、`domain=127.0.0.1:8081` 或 `.env` 中定义的 `OPEN_SANDBOX_BASE_URL`。
 - 多 sandbox 场景共享 SDK connection pool。
-- `useServerProxy=true` 时，endpoint、execd 和文件/命令访问优先走 OpenSandbox server proxy。
+- `useServerProxy=false` 为本地 Docker runtime 默认值，endpoint 直接返回 sandbox 暴露的宿主端口，便于 Web 直接连接 sandbox 内 `agent-dialog`。
+- `useServerProxy=true` 时，endpoint、execd 和文件/命令访问优先走 OpenSandbox server proxy；第一版本地 smoke 不使用该模式。
 
 #### Sandbox 创建与生命周期
 
@@ -407,7 +408,7 @@ vibe-work:
     enabled: true
     base-url: http://127.0.0.1:8080
     api-key: ${OPEN_SANDBOX_API_KEY:}
-    use-server-proxy: true
+    use-server-proxy: false
     sandbox-image: vibe-work/agent-dialog:local
     agent-dialog-port: 8787
     sandbox-timeout-seconds: 3600
@@ -1027,7 +1028,7 @@ DATABASE_USERNAME=vibe_work
 DATABASE_PASSWORD=vibe_work
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081
 OPEN_SANDBOX_API_KEY=
-OPEN_SANDBOX_USE_SERVER_PROXY=true
+OPEN_SANDBOX_USE_SERVER_PROXY=false
 AGENT_DIALOG_TOKEN=
 AGENT_DIALOG_PORT=8787
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog:local

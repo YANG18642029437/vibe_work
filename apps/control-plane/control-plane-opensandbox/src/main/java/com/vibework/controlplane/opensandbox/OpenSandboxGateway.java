@@ -29,6 +29,8 @@ public class OpenSandboxGateway implements SandboxGateway {
       sandbox = Sandbox.builder()
           .connectionConfig(properties.toConnectionConfig())
           .image(properties.sandboxImage())
+          .entrypoint(entrypoint())
+          .env(agentDialogEnv())
           .timeout(Duration.ofSeconds(properties.sandboxTimeoutSeconds()))
           .resource(properties.resourceLimits())
           .metadata(metadataFor(request))
@@ -65,6 +67,21 @@ public class OpenSandboxGateway implements SandboxGateway {
         "agentSessionId", request.agentSessionId(),
         "provider", request.provider().name().toLowerCase(Locale.ROOT),
         "runnerMode", request.runnerMode()
+    );
+  }
+
+  private String[] entrypoint() {
+    String startupCommand = properties.startupCommand();
+    if (startupCommand == null || startupCommand.isBlank()) {
+      return new String[] {"tail", "-f", "/dev/null"};
+    }
+    return new String[] {"bash", "-lc", startupCommand};
+  }
+
+  private Map<String, String> agentDialogEnv() {
+    return Map.of(
+        "AGENT_DIALOG_HOST", "0.0.0.0",
+        "AGENT_DIALOG_PORT", String.valueOf(properties.agentDialogPort())
     );
   }
 

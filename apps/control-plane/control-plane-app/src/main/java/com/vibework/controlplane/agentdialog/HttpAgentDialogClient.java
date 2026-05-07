@@ -26,39 +26,71 @@ public class HttpAgentDialogClient implements AgentDialogClient {
 
   @Override
   public AgentDialogSessionResult createSession(CreateAgentDialogSessionRequest input) {
+    Exception lastError = null;
+    for (int attempt = 1; attempt <= 30; attempt++) {
+      try {
+        return tryCreateSession(input);
+      } catch (InterruptedException error) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("AGENT_DIALOG_UNAVAILABLE", error);
+      } catch (Exception error) {
+        lastError = error;
+        if (!shouldRetry(error, attempt)) {
+          break;
+        }
+        sleepBeforeRetry();
+      }
+    }
+    throw new IllegalStateException(
+        "AGENT_DIALOG_UNAVAILABLE:" + (lastError == null ? "unknown" : lastError.getMessage()),
+        lastError
+    );
+  }
+
+  private AgentDialogSessionResult tryCreateSession(CreateAgentDialogSessionRequest input) throws Exception {
+    Map<String, Object> body = Map.of(
+        "projectId", input.projectId(),
+        "agentSessionId", input.agentSessionId(),
+        "provider", input.provider().wireValue(),
+        "runnerMode", input.runnerMode(),
+        "workspacePath", input.workspacePath()
+    );
+    HttpRequest request = HttpRequest.newBuilder()
+        .uri(URI.create(input.agentDialogBaseUrl() + "/v1/sessions"))
+        .timeout(Duration.ofSeconds(5))
+        .header("content-type", "application/json")
+        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+        .build();
+    HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+      throw new IllegalStateException("AGENT_DIALOG_SESSION_CREATE_FAILED:" + response.statusCode());
+    }
+    JsonNode json = objectMapper.readTree(response.body());
+    String agentDialogSessionId = json.path("agentDialogSessionId").asText(null);
+    if (agentDialogSessionId == null || agentDialogSessionId.isBlank()) {
+      throw new IllegalStateException("AGENT_DIALOG_SESSION_ID_MISSING");
+    }
+    String externalSessionId = json.path("externalSessionId").isMissingNode()
+        || json.path("externalSessionId").isNull()
+        ? null
+        : json.path("externalSessionId").asText();
+    return new AgentDialogSessionResult(agentDialogSessionId, externalSessionId);
+  }
+
+  private boolean shouldRetry(Exception error, int attempt) {
+    if (attempt >= 30) {
+      return false;
+    }
+    String message = error.getMessage();
+    return message == null || !message.startsWith("AGENT_DIALOG_SESSION_CREATE_FAILED:4");
+  }
+
+  private void sleepBeforeRetry() {
     try {
-      Map<String, Object> body = Map.of(
-          "projectId", input.projectId(),
-          "agentSessionId", input.agentSessionId(),
-          "provider", input.provider().wireValue(),
-          "runnerMode", input.runnerMode(),
-          "workspacePath", input.workspacePath()
-      );
-      HttpRequest request = HttpRequest.newBuilder()
-          .uri(URI.create(input.agentDialogBaseUrl() + "/v1/sessions"))
-          .timeout(Duration.ofSeconds(5))
-          .header("content-type", "application/json")
-          .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
-          .build();
-      HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-      if (response.statusCode() < 200 || response.statusCode() >= 300) {
-        throw new IllegalStateException("AGENT_DIALOG_SESSION_CREATE_FAILED:" + response.statusCode());
-      }
-      JsonNode json = objectMapper.readTree(response.body());
-      String agentDialogSessionId = json.path("agentDialogSessionId").asText(null);
-      if (agentDialogSessionId == null || agentDialogSessionId.isBlank()) {
-        throw new IllegalStateException("AGENT_DIALOG_SESSION_ID_MISSING");
-      }
-      String externalSessionId = json.path("externalSessionId").isMissingNode()
-          || json.path("externalSessionId").isNull()
-          ? null
-          : json.path("externalSessionId").asText();
-      return new AgentDialogSessionResult(agentDialogSessionId, externalSessionId);
+      Thread.sleep(1000);
     } catch (InterruptedException error) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("AGENT_DIALOG_UNAVAILABLE", error);
-    } catch (Exception error) {
-      throw new IllegalStateException("AGENT_DIALOG_UNAVAILABLE:" + error.getMessage(), error);
     }
   }
 }
