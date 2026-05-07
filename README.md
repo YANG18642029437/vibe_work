@@ -34,6 +34,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-06-control-plane-implementation-design.md`：`apps/control-plane` 具体实现设计。
 - `docs/superpowers/specs/2026-05-06-agent-dialog-implementation-design.md`：参考 yepanywhere `study_example`、docs 和源码的 `apps/agent-dialog` 具体实现设计。
 - `docs/superpowers/specs/2026-05-06-web-react-shadcn-implementation-design.md`：React + shadcn/ui 的 `apps/web` 具体实现设计。
+- `docs/assets/web/2026-05-07-web-project-management-workspace-reference.png`：`apps/web` 第一版项目管理首页和三栏项目工作台视觉参考图。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
 ## 当前状态

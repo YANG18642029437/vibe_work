@@ -161,32 +161,69 @@ apps/web/
 
 ## 页面与布局
 
-### 工作台首屏
+### 视觉参考
 
-首屏直接展示工作台，不做 landing page。
+第一版 Web 实现以项目内设计图为视觉参考：
+
+```text
+docs/assets/web/2026-05-07-web-project-management-workspace-reference.png
+```
+
+![Web 项目管理与项目工作台参考图](../../assets/web/2026-05-07-web-project-management-workspace-reference.png)
+
+该图确定两类核心页面：
+
+- 项目管理首页：只做项目管理，不展示集成管理、资源库、任务中心、API & SDK、文档等后续模块。
+- 项目工作台：进入项目后展示 agent-dialog 对话、sandbox workspace 文件、项目运行预览三栏。
+
+### 项目管理首页
+
+首屏展示项目管理，不做 landing page，也不自动进入某个项目工作台。
 
 布局：
 
 ```text
-AppShell
-  left: ProjectSidebar
-  center: ConversationView + MessageComposer
-  right: RightInspector
+ProjectManagementPage
+  top: page title + search + 新增项目
+  filters: 项目状态 / 运行状态
+  content: ProjectGrid
 ```
 
 设计要求：
 
-- 左侧展示项目列表和当前项目 provider/运行状态；第一版不展示 session 列表。
-- 中间展示 turn-based 对话流和 composer。
-- 右侧使用 `Tabs` 展示 `Files`、`Preview`、`Logs`。
-- 布局使用 `Resizable` 支持中间区和右侧区拖拽宽度。
-- 移动端将右侧 inspector 收进 `Sheet`，左侧 sidebar 使用 shadcn `Sidebar` 的移动模式。
+- 左侧只保留产品标识、`项目管理` 当前导航和 `新建项目` 主按钮。
+- 第一版不展示集成管理、资源库、任务中心、API & SDK、文档等导航项；这些能力进入后续阶段。
+- 主区域展示项目搜索、项目筛选和项目卡片列表。
+- 项目卡片展示项目名称、描述、provider、sandbox 状态、最近更新时间和“打开项目”入口。
+- 项目可以显示 `未启动` 状态，表示只存在项目元数据，尚未创建 session/sandbox。
+- 移动端项目列表使用单列卡片，筛选区折叠到 `Sheet` 或顶部紧凑区域。
+
+### 项目工作台
+
+进入项目后的页面采用三栏布局：
+
+```text
+ProjectWorkspacePage
+  header: 返回 + 项目名称 + sandbox 状态 + provider + 部署入口
+  left: AgentDialogPanel
+  center: WorkspaceFilesPanel
+  right: RuntimePreviewPanel
+```
+
+设计要求：
+
+- 左栏是 `agent-dialog` 对话展示，包含 turn-based 消息、工具调用、approval、状态卡片和 composer。
+- 中栏是 sandbox 工作空间文件，包含文件树、文件工具栏和文件查看区域。
+- 右栏是项目运行预览，包含 URL bar、刷新/打开 controls、启动中/错误/运行中状态、终端/控制台/输出 tab。
+- 布局使用 `Resizable` 支持三栏宽度调整。
+- 当 sandbox 尚未 ready 时，左栏 composer 附近显示“启动会话”或“连接运行环境”，右栏预览显示未启动或启动中状态。
+- 移动端优先展示对话栏，文件和预览通过 `Tabs` 或 `Sheet` 切换。
 
 ### 项目创建
 
 入口：
 
-- 左侧 sidebar 的新建项目按钮。
+- 项目管理首页左侧或顶部的 `新建项目` 按钮。
 - 空项目列表时的 `Empty` action。
 
 表单字段：
@@ -554,11 +591,12 @@ pnpm --dir apps/web build
 
 1. `apps/web` 使用 React + Vite + TypeScript。
 2. `apps/web` 使用 shadcn/ui，并包含 `components.json`。
-3. 页面首屏是可操作工作台，不是 landing page。
+3. 页面首屏是项目管理首页，不是 landing page。
 4. Web 只通过 control-plane 创建/读取项目运行态；运行期直连 agent-dialog，不调用 OpenSandbox server API。
 5. SSE 事件通过 reducer 转为 turn-based UI。
 6. 工具事件按 `toolCallId` 配对。
 7. approval 能完成 Web -> agent-dialog 闭环。
 8. 文件树能在 `file_changed` 后刷新。
 9. shadcn skill 规则写入文档并在实现阶段作为约束。
-10. README 登记本文档入口。
+10. Web 实现参照 `docs/assets/web/2026-05-07-web-project-management-workspace-reference.png`。
+11. README 登记本文档和参考图入口。
