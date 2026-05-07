@@ -1,30 +1,36 @@
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMemo } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { createProjectSession, getProject, listProjectFiles } from "@/lib/api/control-plane-client"
 import { getBrowserClientId } from "@/lib/browser-client-id"
 
 export function useProjectWorkspaceSession(projectId: string) {
+  const browserClientId = useMemo(() => getBrowserClientId(), [])
+
   const projectQuery = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getProject(projectId),
+    enabled: projectId.length > 0,
   })
 
-  const sessionMutation = useMutation({
-    mutationKey: ["project-session", projectId],
-    mutationFn: () =>
+  const sessionQuery = useQuery({
+    queryKey: ["project-session", projectId, browserClientId],
+    queryFn: () =>
       createProjectSession(projectId, {
-        browserClientId: getBrowserClientId(),
+        browserClientId,
       }),
+    enabled: projectId.length > 0,
+    retry: false,
   })
 
   const filesQuery = useQuery({
     queryKey: ["project-files", projectId],
     queryFn: () => listProjectFiles(projectId),
-    enabled: sessionMutation.isSuccess,
+    enabled: sessionQuery.isSuccess,
   })
 
   return {
     projectQuery,
-    sessionMutation,
+    sessionQuery,
     filesQuery,
   }
 }

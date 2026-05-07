@@ -43,7 +43,10 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
       browserClientId: sessionView.browserLease.browserClientId,
     })
 
-    const handleEvent = (message: MessageEvent<string>) => {
+    const handleEvent = (message: MessageEvent<string> | Event) => {
+      if (!("data" in message) || typeof message.data !== "string") {
+        return
+      }
       const event = parseAgentEvent(message)
       dispatch({ type: "event", event })
       if (event.type === "browser_takeover") {
@@ -53,7 +56,7 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
 
     source.onmessage = handleEvent
     for (const eventType of AGENT_EVENT_TYPES) {
-      source.addEventListener(eventType, handleEvent as EventListener)
+      source.addEventListener(eventType, handleEvent)
     }
 
     source.onerror = () => {
@@ -62,7 +65,7 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
 
     return () => {
       for (const eventType of AGENT_EVENT_TYPES) {
-        source.removeEventListener(eventType, handleEvent as EventListener)
+        source.removeEventListener(eventType, handleEvent)
       }
       source.close()
     }

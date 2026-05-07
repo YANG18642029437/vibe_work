@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Bot, Cloud, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
@@ -15,21 +14,12 @@ import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-sessio
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
-  const { projectQuery, sessionMutation, filesQuery } = useProjectWorkspaceSession(projectId)
-  const sessionStartedRef = useRef(false)
-  const runtimeState = useAgentSessionStream(sessionMutation.data)
+  const { projectQuery, sessionQuery, filesQuery } = useProjectWorkspaceSession(projectId)
+  const runtimeState = useAgentSessionStream(sessionQuery.data)
 
-  useEffect(() => {
-    if (!projectId || sessionStartedRef.current) {
-      return
-    }
-    sessionStartedRef.current = true
-    sessionMutation.mutate()
-  }, [projectId, sessionMutation])
-
-  const sessionView = sessionMutation.data
+  const sessionView = sessionQuery.data
   const project = sessionView?.project ?? projectQuery.data
-  const connecting = sessionMutation.isPending || projectQuery.isLoading
+  const connecting = sessionQuery.isPending || projectQuery.isLoading
 
   return (
     <main className="flex h-svh min-h-[720px] flex-col overflow-hidden bg-background">
@@ -62,19 +52,16 @@ export function ProjectWorkspacePage() {
         </div>
       </header>
 
-      {sessionMutation.isError ? (
+      {sessionQuery.isError ? (
         <Alert variant="destructive" className="m-4">
           <TriangleAlert className="size-4" />
           <AlertTitle>运行环境创建失败</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
-            <span>{sessionMutation.error.message}</span>
+            <span>{sessionQuery.error.message}</span>
             <Button
               variant="secondary"
               className="w-fit"
-              onClick={() => {
-                sessionStartedRef.current = true
-                sessionMutation.mutate()
-              }}
+              onClick={() => sessionQuery.refetch()}
             >
               <RotateCcw data-icon="inline-start" />
               重试连接
