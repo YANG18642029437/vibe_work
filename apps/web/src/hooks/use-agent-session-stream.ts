@@ -5,6 +5,7 @@ import {
   reduceAgentEvent,
   type SessionRuntimeState,
 } from "@/lib/agent-events/event-reducer"
+import { AGENT_EVENT_TYPES } from "@/lib/agent-events/event-types"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 
 type Action =
@@ -42,7 +43,7 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
       browserClientId: sessionView.browserLease.browserClientId,
     })
 
-    source.onmessage = (message) => {
+    const handleEvent = (message: MessageEvent<string>) => {
       const event = parseAgentEvent(message)
       dispatch({ type: "event", event })
       if (event.type === "browser_takeover") {
@@ -50,11 +51,21 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
       }
     }
 
+    source.onmessage = handleEvent
+    for (const eventType of AGENT_EVENT_TYPES) {
+      source.addEventListener(eventType, handleEvent as EventListener)
+    }
+
     source.onerror = () => {
       dispatch({ type: "stream_error", message: "SSE 连接中断，正在等待浏览器自动重连" })
     }
 
-    return () => source.close()
+    return () => {
+      for (const eventType of AGENT_EVENT_TYPES) {
+        source.removeEventListener(eventType, handleEvent as EventListener)
+      }
+      source.close()
+    }
   }, [sessionView])
 
   return state
