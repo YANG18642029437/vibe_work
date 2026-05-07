@@ -24,14 +24,47 @@
 
 | 阶段 | 目标 | 用户核验方式 |
 |---|---|---|
-| 0 | 本地工程骨架和启动脚本 | `bash scripts/dev/check-env.sh` 通过 |
-| 1 | agent-dialog fake provider 可单独运行 | `curl /healthz`、浏览器或 curl 看到 SSE fake 事件 |
-| 2 | control-plane 本地 fake sandbox API 闭环 | `curl POST /projects`、`POST /session` 返回 `ProjectSessionView` |
-| 3 | Web 项目管理首页和工作台静态/Mock 可用 | 浏览器打开 Web，能创建项目卡片、进入工作台、看到三栏 |
-| 4 | Web + control-plane + local agent-dialog 联调 | 浏览器进入项目即创建 session，发送消息看到 fake SSE |
+| 0 | 本地工程骨架和启动脚本 | 已完成：`bash scripts/dev/check-env.sh` 通过 |
+| 1 | agent-dialog fake provider 可单独运行 | 已完成：`curl /healthz`、SSE fake 事件和单浏览器接管可用 |
+| 2 | control-plane 本地 fake sandbox API 闭环 | 已完成：`POST /projects`、`POST /session` 返回 `ProjectSessionView` |
+| 3 | Web 项目管理首页和工作台静态/Mock 可用 | 已完成：浏览器可创建项目、进入工作台、看到三栏 |
+| 4 | Web + control-plane + local agent-dialog 联调 | 已完成：进入项目即创建 session，发送消息看到 fake SSE |
 | 5 | OpenSandbox official SDK 接入 | control-plane 通过 OpenSandbox 创建真实 sandbox 并拿到 agent-dialog endpoint |
 | 6 | Codex/Claude provider 最小真实链路 | 至少一个真实 provider smoke 通过，另一个 fake contract 通过 |
 | 7 | 收尾、文档、handover 和验收脚本 | 一条命令跑 smoke，README 有清晰验收路径 |
+
+## 已完成记录
+
+截至 2026-05-07，当前分支 `codex/redesign-implementation-plan-20260506` 已完成 Task 0 到 Task 4。
+
+| 阶段 | 完成提交 | 结果 |
+|---|---|---|
+| Task 0 | `43bb4c9 chore: add local dev environment scripts` | 新增 `.env.example`、`scripts/with-env.sh`、`scripts/dev/check-env.sh`，本地 JDK 21 检查链路可用。 |
+| Task 1 | `a0cc9dc feat(agent-dialog): add fake provider runtime` | `apps/agent-dialog` 可创建 session、收消息、输出 fake SSE 事件。 |
+| Task 2 | `32490c6 feat(control-plane): add project session fake sandbox flow`、`7b7f544 refactor(control-plane): use java 21 and split session packages` | `apps/control-plane` 完成 Java 21 多模块 fake sandbox API 闭环。 |
+| Task 3 | `2436e95 feat(web): add project management workspace`、`67dc304 fix(web): listen to named agent sse events`、`d4eae7e fix(web): stabilize workspace session loading` | `apps/web` 完成项目管理、项目工作台、进入工作台创建/恢复 session、直连 agent-dialog SSE。 |
+| Task 4 | `e662e1c fix(web): keep takeover state after sse closes`、`ed2cf06 fix(agent-dialog): allow browser sse cors`、`c49fce2 test(web): complete single browser takeover flow` | 完成单项目单浏览器接管验收，修复浏览器 EventSource CORS 和 takeover 状态覆盖问题。 |
+
+已完成阶段的验证命令：
+
+```bash
+bash scripts/dev/check-env.sh
+pnpm --dir apps/agent-dialog test
+pnpm --dir apps/agent-dialog typecheck
+bash ./scripts/with-env.sh mvn -q -f apps/control-plane/pom.xml test
+pnpm --dir apps/web test
+pnpm --dir apps/web typecheck
+pnpm --dir apps/web lint
+pnpm --dir apps/web build
+```
+
+当前已知边界：
+
+- Codex/Claude 真实 provider 尚未接入，当前回复仍来自 fake provider。
+- OpenSandbox official SDK 尚未接入，当前 sandbox 仍为 fake sandbox。
+- `control-plane` 和 `agent-dialog` 当前使用内存态；重启服务后旧 project/session 可能失效。
+- agent-dialog 重启后 `SESSION_NOT_FOUND` 的自动恢复逻辑尚未实现，后续 Task 5/Task 7 需要补齐。
+- 右侧运行预览和真实文件树仍为占位。
 
 ## 文件结构规划
 
@@ -113,7 +146,7 @@
 
 ---
 
-## Task 0: 本地开发环境与脚本
+## Task 0: 本地开发环境与脚本（已完成）
 
 **Files:**
 - Create: `scripts/with-env.sh`
@@ -121,7 +154,7 @@
 - Create: `.env.example`
 - Modify: `README.md`
 
-- [ ] **Step 0.1: 创建 `.env.example`**
+- [x] **Step 0.1: 创建 `.env.example`**
 
 ```dotenv
 CONTROL_PLANE_PORT=8080
@@ -138,7 +171,7 @@ AGENT_DIALOG_IMAGE=vibe-work/agent-dialog:local
 VIBE_WORK_FAKE_SANDBOX=true
 ```
 
-- [ ] **Step 0.2: 创建 `scripts/with-env.sh`**
+- [x] **Step 0.2: 创建 `scripts/with-env.sh`**
 
 ```bash
 #!/usr/bin/env bash
@@ -156,7 +189,7 @@ fi
 exec "$@"
 ```
 
-- [ ] **Step 0.3: 创建 `scripts/dev/check-env.sh`**
+- [x] **Step 0.3: 创建 `scripts/dev/check-env.sh`**
 
 ```bash
 #!/usr/bin/env bash
@@ -183,7 +216,7 @@ echo "docker: $(docker --version)"
 echo "ok"
 ```
 
-- [ ] **Step 0.4: 验证环境**
+- [x] **Step 0.4: 验证环境**
 
 Run:
 
@@ -203,7 +236,7 @@ docker: <installed docker version>
 ok
 ```
 
-- [ ] **Step 0.5: 提交阶段 0**
+- [x] **Step 0.5: 提交阶段 0**
 
 ```bash
 git add .env.example scripts/with-env.sh scripts/dev/check-env.sh README.md
@@ -215,14 +248,14 @@ git push origin codex/redesign-implementation-plan-20260506
 
 ---
 
-## Task 1: agent-dialog fake provider 可运行
+## Task 1: agent-dialog fake provider 可运行（已完成）
 
 **Files:**
 - Create: `apps/agent-dialog/**`
 - Test: `apps/agent-dialog/tests/message-queue.test.ts`
 - Test: `apps/agent-dialog/tests/session-routes.test.ts`
 
-- [ ] **Step 1.1: 初始化 TypeScript 服务**
+- [x] **Step 1.1: 初始化 TypeScript 服务**
 
 Run:
 
@@ -261,7 +294,7 @@ pnpm --dir apps/agent-dialog init
 }
 ```
 
-- [ ] **Step 1.2: 先写 MessageQueue 测试**
+- [x] **Step 1.2: 先写 MessageQueue 测试**
 
 `apps/agent-dialog/tests/message-queue.test.ts`:
 
@@ -290,7 +323,7 @@ describe("MessageQueue", () => {
 });
 ```
 
-- [ ] **Step 1.3: 运行失败测试**
+- [x] **Step 1.3: 运行失败测试**
 
 Run:
 
@@ -300,7 +333,7 @@ pnpm --dir apps/agent-dialog test
 
 Expected: FAIL，因为 `MessageQueue` 尚未实现。
 
-- [ ] **Step 1.4: 实现 `MessageQueue`**
+- [x] **Step 1.4: 实现 `MessageQueue`**
 
 `apps/agent-dialog/src/sessions/message-queue.ts`:
 
@@ -360,7 +393,7 @@ export class MessageQueue<T> {
 }
 ```
 
-- [ ] **Step 1.5: 实现 fake provider、session 和 SSE**
+- [x] **Step 1.5: 实现 fake provider、session 和 SSE**
 
 最低验收接口：
 
@@ -389,7 +422,7 @@ complete
 browser_takeover
 ```
 
-- [ ] **Step 1.6: 验证 agent-dialog**
+- [x] **Step 1.6: 验证 agent-dialog**
 
 Terminal A:
 
@@ -415,7 +448,7 @@ Expected:
 
 and a JSON response containing `agentDialogSessionId`.
 
-- [ ] **Step 1.7: 提交阶段 1**
+- [x] **Step 1.7: 提交阶段 1**
 
 ```bash
 git add apps/agent-dialog
@@ -427,14 +460,14 @@ git push origin codex/redesign-implementation-plan-20260506
 
 ---
 
-## Task 2: control-plane 本地 fake sandbox API 闭环
+## Task 2: control-plane 本地 fake sandbox API 闭环（已完成）
 
 **Files:**
 - Create: `apps/control-plane/**`
 - Test: `apps/control-plane/**/AgentSessionServiceTest.java`
 - Test: `apps/control-plane/**/ProjectControllerTest.java`
 
-- [ ] **Step 2.1: 创建 Maven 多模块骨架**
+- [x] **Step 2.1: 创建 Maven 多模块骨架**
 
 Run:
 
@@ -455,7 +488,7 @@ mkdir -p apps/control-plane
 </modules>
 ```
 
-- [ ] **Step 2.2: 建立数据库 migration**
+- [x] **Step 2.2: 建立数据库 migration**
 
 `V1__init.sql` 必须创建：
 
@@ -503,7 +536,7 @@ create table vw_sandbox_bindings (
 );
 ```
 
-- [ ] **Step 2.3: 先实现 fake sandbox profile**
+- [x] **Step 2.3: 先实现 fake sandbox profile**
 
 `VIBE_WORK_FAKE_SANDBOX=true` 时，`SandboxGateway.create()` 不调用 OpenSandbox，只返回：
 
@@ -516,7 +549,7 @@ create table vw_sandbox_bindings (
 }
 ```
 
-- [ ] **Step 2.4: 实现 API**
+- [x] **Step 2.4: 实现 API**
 
 最低验收接口：
 
@@ -553,7 +586,7 @@ GET  /projects/{projectId}/files/read
 
 响应必须包含 `ProjectSessionView` 和 `browserLease`。
 
-- [ ] **Step 2.5: 验证 control-plane fake 闭环**
+- [x] **Step 2.5: 验证 control-plane fake 闭环**
 
 Terminal A:
 
@@ -587,7 +620,7 @@ Expected:
 - `/projects` list contains `sandboxStatus=not_started`.
 - `/session` returns `sandboxStatus=ready`, `agentDialogPublicBaseUrl=http://127.0.0.1:8787`, `runtimeAccess.authMode=none`.
 
-- [ ] **Step 2.6: 提交阶段 2**
+- [x] **Step 2.6: 提交阶段 2**
 
 ```bash
 git add apps/control-plane
@@ -599,14 +632,14 @@ git push origin codex/redesign-implementation-plan-20260506
 
 ---
 
-## Task 3: Web 项目管理首页和工作台
+## Task 3: Web 项目管理首页和工作台（已完成）
 
 **Files:**
 - Create: `apps/web/**`
 - Test: `apps/web/src/lib/agent-events/event-reducer.test.ts`
 - Test: `apps/web/src/**/*.test.tsx`
 
-- [ ] **Step 3.1: 创建 Vite React 项目并初始化 shadcn/ui**
+- [x] **Step 3.1: 创建 Vite React 项目并初始化 shadcn/ui**
 
 Run:
 
@@ -617,7 +650,7 @@ pnpm --dir apps/web dlx shadcn@latest init
 pnpm --dir apps/web dlx shadcn@latest add button card sidebar tabs badge dialog sheet alert sonner skeleton tooltip separator scroll-area resizable input textarea select toggle-group field
 ```
 
-- [ ] **Step 3.2: 实现项目管理首页**
+- [x] **Step 3.2: 实现项目管理首页**
 
 页面必须匹配参考图：
 
@@ -632,7 +665,7 @@ docs/assets/web/2026-05-07-web-project-management-home-reference.png
 - 项目卡片展示 `sandboxStatus`。
 - 点击“打开项目”进入 `/projects/:projectId`。
 
-- [ ] **Step 3.3: 实现项目工作台**
+- [x] **Step 3.3: 实现项目工作台**
 
 页面必须匹配参考图：
 
@@ -651,7 +684,7 @@ enable composer after connected
 
 右栏预览第一版只显示占位，不调用 preview API。
 
-- [ ] **Step 3.4: 实现事件 reducer**
+- [x] **Step 3.4: 实现事件 reducer**
 
 必须支持：
 
@@ -676,7 +709,7 @@ browser_takeover
 
 `browser_takeover` 后 UI 必须关闭 EventSource、禁用 composer、显示“该项目已在另一个浏览器中打开”。
 
-- [ ] **Step 3.5: 验证 Web**
+- [x] **Step 3.5: 验证 Web**
 
 Terminal A:
 
@@ -693,7 +726,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 Terminal C:
 
 ```bash
-pnpm --dir apps/web dev -- --host 127.0.0.1 --port 5173
+pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
 ```
 
 Browser:
@@ -711,7 +744,7 @@ Expected:
 - 发送消息后看到 fake assistant 流式返回。
 - 右栏显示预览占位。
 
-- [ ] **Step 3.6: 提交阶段 3**
+- [x] **Step 3.6: 提交阶段 3**
 
 ```bash
 git add apps/web
@@ -723,7 +756,7 @@ git push origin codex/redesign-implementation-plan-20260506
 
 ---
 
-## Task 4: 单项目单浏览器接管验收
+## Task 4: 单项目单浏览器接管验收（已完成）
 
 **Files:**
 - Modify: `apps/agent-dialog/src/sessions/session-subscription.ts`
@@ -732,7 +765,7 @@ git push origin codex/redesign-implementation-plan-20260506
 - Test: `apps/agent-dialog/tests/session-subscription.test.ts`
 - Test: `apps/web/src/lib/agent-events/event-reducer.test.ts`
 
-- [ ] **Step 4.1: 写 agent-dialog 接管测试**
+- [x] **Step 4.1: 写 agent-dialog 接管测试**
 
 测试流程：
 
@@ -744,7 +777,7 @@ browser A connection closes
 browser B remains connected
 ```
 
-- [ ] **Step 4.2: 写 Web reducer 测试**
+- [x] **Step 4.2: 写 Web reducer 测试**
 
 输入：
 
@@ -760,12 +793,12 @@ composerDisabled = true
 system message = "该项目已在另一个浏览器中打开"
 ```
 
-- [ ] **Step 4.3: 本地双浏览器验收**
+- [x] **Step 4.3: 本地双浏览器验收**
 
 Run:
 
 ```bash
-pnpm --dir apps/web dev -- --host 127.0.0.1 --port 5173
+pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
 ```
 
 Browser A:
@@ -786,7 +819,7 @@ Expected:
 - Browser A 显示“该项目已在另一个浏览器中打开”。
 - Browser A composer 禁用。
 
-- [ ] **Step 4.4: 提交阶段 4**
+- [x] **Step 4.4: 提交阶段 4**
 
 ```bash
 git add apps/agent-dialog apps/web
@@ -971,7 +1004,7 @@ cp .env.example .env
 bash scripts/dev/check-env.sh
 pnpm --dir apps/agent-dialog dev
 bash scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
-pnpm --dir apps/web dev -- --host 127.0.0.1 --port 5173
+pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
 ```
 
 并说明：
