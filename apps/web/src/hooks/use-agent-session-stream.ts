@@ -20,6 +20,9 @@ function reducer(state: SessionRuntimeState, action: Action): SessionRuntimeStat
     case "event":
       return reduceAgentEvent(state, action.event)
     case "stream_error":
+      if (state.connectionState === "closed") {
+        return state
+      }
       return {
         ...state,
         connectionState: "reconnecting",
