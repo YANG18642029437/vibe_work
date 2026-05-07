@@ -7,6 +7,8 @@
 
 `apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；项目生命周期 API 经由 `apps/control-plane`，运行期消息、控制命令和 SSE 直连 sandbox 暴露的 `agent-dialog` 浏览器 API。内部 MVP 阶段暂不设计浏览器 token。
 
+项目创建时必须选择 `codex` 或 `claude`。provider 是项目固定属性，第一版创建后不允许修改；Web 只能展示项目 provider，不能在启动 session 时临时覆盖。
+
 用户明确要求：
 
 1. 使用 React 创建 Web 项目。
@@ -92,7 +94,7 @@ pnpm dlx shadcn@latest add button card sidebar tabs table badge dialog sheet dra
 ### 表单规则
 
 - 表单布局必须使用 `FieldGroup` + `Field`，不使用裸 `div` 堆表单项。
-- 2 到 7 个选项使用 `ToggleGroup`，例如 provider 选择、runner mode 选择。
+- 2 到 7 个选项使用 `ToggleGroup`，例如创建项目时的 provider 选择。
 - 校验错误使用 `data-invalid` + `aria-invalid`。
 - 二元选项使用 `Switch` 或 `Checkbox`。
 
@@ -233,11 +235,13 @@ ProjectWorkspacePage
 
 - project name
 - description
+- provider：`codex` / `claude`
 
 组件约束：
 
 - 使用 `Dialog` 或 `Sheet`。
 - 表单使用 `FieldGroup`。
+- provider 使用 `ToggleGroup` 或 `Select`，创建成功后不可编辑。
 - 创建中按钮使用 `Spinner` + `disabled`。
 - 创建成功后进入项目工作台，但不自动创建 session，不自动创建 sandbox，也不连接 SSE。
 - 项目创建后的工作台显示空对话 composer；用户第一次发送消息、手动点击连接，或进入需要 runtime 的视图时，才创建或恢复该项目唯一 session。
@@ -250,15 +254,11 @@ ProjectWorkspacePage
 - 用户点击连接/恢复运行环境。
 - 用户打开需要 sandbox runtime 的功能入口。
 
-表单字段：
-
-- provider：`codex` / `claude`
-- runnerMode：`codex_exec` / `codex_app_server` / `claude_sdk`
-- prompt text
-
 行为：
 
-- 如果当前项目没有 ready session，Web 先调用 `POST /projects/{projectId}/session`。
+- 如果当前项目没有 ready session，Web 先调用 Java control-plane 的 `POST /projects/{projectId}/session`。
+- Web 不直接调用 `agent-dialog POST /v1/sessions`。
+- Web 不在启动对话时传 provider 或 runnerMode；control-plane 从项目元数据读取固定 provider 并派生 runnerMode。
 - control-plane 返回 `ProjectSessionView` 后，Web 再连接 `agent-dialog` SSE。
 - SSE 连接成功后，Web 将用户输入发送到 `agent-dialog /messages`。
 - 如果新 sandbox 或 session 创建失败，用户输入保留在 composer，不丢失，并用弹窗或 toast 展示 control-plane 返回的失败原因。
@@ -292,7 +292,9 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 规则：
 
 - Web 通过 control-plane `ProjectSessionView` 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和 `runtimeAccess.authMode`。
-- `POST /projects` 只创建项目元数据，不返回 `agentDialogPublicBaseUrl`，也不触发 OpenSandbox 创建。
+- `POST /projects` 只创建项目元数据和固定 provider，不返回 `agentDialogPublicBaseUrl`，也不触发 OpenSandbox 创建。
+- `POST /projects/{projectId}/session` 是 Web 调用 Java control-plane 的运行态懒创建接口，不是 agent-dialog 接口。
+- Web 不在 session 创建请求中覆盖 provider。
 - Web 不因为项目创建成功而自动连接 `agent-dialog`。
 - Web 运行期消息、interrupt、approval、transcript 和 SSE 直接调用 `agent-dialog`。
 - Web 不调用 OpenSandbox。
@@ -302,7 +304,7 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 
 `ProjectSessionView` 分为四段：
 
-- `project`：左侧项目列表和标题使用。
+- `project`：左侧项目列表和标题使用，包含项目固定 provider 和派生 runnerMode。
 - `session`：provider、runner、状态和 `agentDialogSessionId`。
 - `sandbox`：workspace、sandbox 状态和 `agentDialogPublicBaseUrl`。
 - `runtimeAccess`：内部 MVP 阶段固定为 `{ "authMode": "none" }`。

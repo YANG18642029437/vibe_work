@@ -607,6 +607,8 @@ control-plane-redis
 | `project_id` | varchar(64) | 主键 |
 | `name` | varchar(128) | 项目名称 |
 | `description` | text | 项目描述 |
+| `provider` | varchar(32) | 项目固定 provider：`codex` / `claude`，创建后第一版不允许修改 |
+| `runner_mode` | varchar(64) | 由 provider 决定的默认 runner mode：`codex_exec` / `claude_sdk` |
 | `workspace_key` | varchar(128) | workspace 标识 |
 | `status` | varchar(32) | `active` / `archived` |
 | `created_at` | timestamptz | 创建时间 |
@@ -701,10 +703,25 @@ GET  /projects/{projectId}
 语义：
 
 - `POST /projects` 只创建 `vw_projects` 元数据。
+- 创建项目时必须选择 provider：`codex` 或 `claude`。
+- provider 是项目级固定属性，创建完成后第一版不允许修改。
+- `runner_mode` 由 provider 派生：`codex -> codex_exec`，`claude -> claude_sdk`；后续 `codex_app_server` 单独升级。
 - 创建项目不会创建 `vw_agent_sessions`。
 - 创建项目不会创建 `vw_sandbox_bindings`。
 - 创建项目不会调用 OpenSandbox，也不会连接 `agent-dialog`。
 - 项目可以处于没有运行态的状态；只有用户进入对话、需要 SSE，或需要与 sandbox 内 Codex/Claude 沟通时，才进入 session 创建或恢复流程。
+
+创建请求：
+
+```json
+{
+  "name": "Todo App",
+  "description": "A small task tracker",
+  "provider": "codex"
+}
+```
+
+创建响应必须返回项目固定 provider 和派生 runnerMode，便于项目列表直接展示。
 
 ### Agent Session
 
@@ -717,7 +734,10 @@ DELETE /projects/{projectId}/session
 语义：
 
 - `POST /projects/{projectId}/session` 是幂等的项目运行态懒创建入口。
+- 该接口属于 Java control-plane，调用方是 Web，不是 `agent-dialog`。
+- Web 不直接调用 `agent-dialog POST /v1/sessions`；只有 control-plane 在创建或恢复运行态时调用 agent-dialog 内部管理 API。
 - Web 只有在用户准备开始对话、连接 SSE 或需要与 sandbox 内 Codex/Claude 沟通时才调用该接口。
+- `POST /projects/{projectId}/session` 不允许覆盖项目 provider；provider 和 runnerMode 必须从 `vw_projects` 读取。
 - 如果项目已存在 active session 和 ready sandbox binding，直接返回现有 `ProjectSessionView`。
 - 如果项目没有 session，才创建 agent session、OpenSandbox sandbox 和 agent-dialog session。
 - 第一版不提供“列出项目下多个 session”的 API。
@@ -727,8 +747,6 @@ DELETE /projects/{projectId}/session
 
 ```json
 {
-  "provider": "codex",
-  "runnerMode": "codex_exec",
   "workspacePath": "/workspace/projects/project_123"
 }
 ```
@@ -740,6 +758,8 @@ DELETE /projects/{projectId}/session
   "project": {
     "projectId": "project_123",
     "name": "Todo App",
+    "provider": "codex",
+    "runnerMode": "codex_exec",
     "status": "active"
   },
   "session": {
@@ -829,7 +849,9 @@ Files / Preview 访问前必须先校验项目运行态：
 ```text
 Controller
   -> ProjectService.createProject()
-     -> ProjectMapper.insert(status=active)
+     -> 校验 provider 为 codex 或 claude
+     -> 根据 provider 派生 runner_mode
+     -> ProjectMapper.insert(status=active, provider, runner_mode)
      -> 返回 project
 ```
 
@@ -854,7 +876,7 @@ Controller
      -> 如果旧 sandbox ready 且 agent-dialog 可用，直接返回现有 ProjectSessionView
      -> 如果旧 sandbox ready 但 agent-dialog 不可用，按 sandbox 不可用处理并创建新 sandbox
      -> 如果旧 sandbox expired/deleted/inspect 失败，创建新 sandbox
-     -> 如果完全不存在 session/binding，AgentSessionMapper.insert(status=creating)
+     -> 如果完全不存在 session/binding，从 project 读取 provider/runner_mode，AgentSessionMapper.insert(status=creating)
      -> SandboxLifecycleService.create()
         -> OpenSandboxGateway.create()
         -> OpenSandboxGateway.resolveEndpoint(agent-dialog port)

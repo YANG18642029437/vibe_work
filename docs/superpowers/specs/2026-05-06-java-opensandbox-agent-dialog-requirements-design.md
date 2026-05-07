@@ -56,18 +56,19 @@ yepanywhere 是一个面向 Claude Code 和 Codex 的自托管 Web UI。README �
 第一版要形成一个可验证的 AI coding sandbox 主链路：
 
 1. 用户在 Web 工作台创建项目。
-2. Java control-plane 只保存项目元数据，不创建 agent session，不创建 OpenSandbox sandbox，也不连接 `agent-dialog`。
-3. 用户进入对话、需要 SSE 或需要与 sandbox 内 Codex/Claude 沟通时，Web 再调用 `POST /projects/{projectId}/session`。
-4. Java control-plane 创建或恢复项目级 session，并通过 OpenSandbox 创建或恢复 sandbox。
-5. sandbox 容器内启动 `agent-dialog`。
-6. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-dialog` 内部管理 API。
-7. `agent-dialog` 选择 Codex 或 Claude provider，启动或恢复对应会话。
-8. Java control-plane 返回项目级 `agent-dialog` 浏览器访问入口。
-9. Web 直接连接 sandbox 暴露的 `agent-dialog` HTTP/SSE API。
-10. 用户消息发送到 `agent-dialog`，provider 与容器内 CLI/SDK 交互。
-11. `agent-dialog` 把 provider 原始事件归一化成稳定 `AgentEvent`。
-12. Web 展示 turn-based 对话、思考、命令、文件变更、批准请求、错误和完成状态。
-13. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
+2. 创建项目时用户必须选择 `codex` 或 `claude`，该 provider 保存为项目固定属性，第一版创建后不允许修改。
+3. Java control-plane 只保存项目元数据，不创建 agent session，不创建 OpenSandbox sandbox，也不连接 `agent-dialog`。
+4. 用户进入对话、需要 SSE 或需要与 sandbox 内 Codex/Claude 沟通时，Web 再调用 Java control-plane 的 `POST /projects/{projectId}/session`。
+5. Java control-plane 从项目元数据读取固定 provider，创建或恢复项目级 session，并通过 OpenSandbox 创建或恢复 sandbox。
+6. sandbox 容器内启动 `agent-dialog`。
+7. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-dialog` 内部管理 API。
+8. `agent-dialog` 使用项目固定 provider，启动或恢复对应 Codex/Claude 会话。
+9. Java control-plane 返回项目级 `agent-dialog` 浏览器访问入口。
+10. Web 直接连接 sandbox 暴露的 `agent-dialog` HTTP/SSE API。
+11. 用户消息发送到 `agent-dialog`，provider 与容器内 CLI/SDK 交互。
+12. `agent-dialog` 把 provider 原始事件归一化成稳定 `AgentEvent`。
+13. Web 展示 turn-based 对话、思考、命令、文件变更、批准请求、错误和完成状态。
+14. 项目文件留在 sandbox workspace，Codex/Claude transcript 留在容器内或 provider 原生目录。
 
 ## 非目标
 
@@ -181,7 +182,7 @@ Browser
 职责：
 
 - 项目列表和项目创建。
-- Agent session 创建、provider 选择和连接状态展示。
+- 项目创建时选择固定 provider，Agent session 创建和连接状态展示。
 - 对话 composer。
 - turn-based 消息视图。
 - 工具调用行、命令输出、文件变更和批准请求展示。
@@ -229,6 +230,8 @@ Browser
 | `id` | 项目 ID |
 | `name` | 项目名称 |
 | `description` | 项目描述 |
+| `provider` | 项目固定 provider：`codex` / `claude`，创建后第一版不允许修改 |
+| `runner_mode` | 由 provider 派生的默认 runner mode：`codex_exec` / `claude_sdk` |
 | `workspace_key` | workspace 标识 |
 | `status` | `active` / `archived` |
 | `created_at` | 创建时间 |
@@ -313,6 +316,8 @@ GET    /projects/{projectId}/deployments
   "project": {
     "projectId": "project_123",
     "name": "Todo App",
+    "provider": "codex",
+    "runnerMode": "codex_exec",
     "status": "active"
   },
   "session": {
@@ -440,6 +445,7 @@ CodexProvider 必须输出统一 `AgentEvent`，不把 Codex 原始 JSON 直接�
 Web
   -> POST /projects/{projectId}/session
   -> Java 查询 project 是否已有 session/sandbox
+  -> Java 从 project 读取固定 provider/runner_mode
   -> 如果已有 ready/running/waiting_approval session，直接返回现有 session
   -> Java 创建 agent_sessions 记录
   -> Java 调 OpenSandbox 创建或恢复 sandbox
@@ -454,7 +460,8 @@ Web
 ```text
 Web
   -> POST /projects
-  -> Java 只写 vw_projects
+  -> Java 校验 provider 为 codex 或 claude
+  -> Java 写 vw_projects，包括固定 provider 和派生 runner_mode
   -> 返回 project
 ```
 
@@ -464,7 +471,9 @@ Web
 - 创建项目不会创建 `sandbox_bindings`。
 - 创建项目不会调用 OpenSandbox。
 - 创建项目不会连接 `agent-dialog`。
-- provider、runnerMode 和首条用户消息在创建或恢复 session 时确定，项目元数据本身不代表运行态已经存在。
+- provider 在创建项目时确定，创建后第一版不允许修改。
+- runnerMode 由 provider 派生：`codex -> codex_exec`，`claude -> claude_sdk`。
+- 首条用户消息在创建或恢复 session 后发送给 `agent-dialog`；项目元数据本身不代表运行态已经存在。
 
 ### 发送消息
 
