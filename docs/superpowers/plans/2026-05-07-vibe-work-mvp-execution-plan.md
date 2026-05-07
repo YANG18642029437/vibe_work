@@ -30,7 +30,7 @@
 | 3 | Web 项目管理首页和工作台静态/Mock 可用 | 已完成：浏览器可创建项目、进入工作台、看到三栏 |
 | 4 | Web + control-plane + local agent-dialog 联调 | 已完成：进入项目即创建 session，发送消息看到 fake SSE |
 | 5 | OpenSandbox official SDK 接入 | 已完成：SDK 接入、Docker 镜像验证、真实 OpenSandbox lifecycle smoke 通过 |
-| 6 | Codex/Claude provider 最小真实链路 | 至少一个真实 provider smoke 通过，另一个 fake contract 通过 |
+| 6 | Codex/Claude provider 最小真实链路 | 本地 Codex/Claude provider smoke 通过；Docker/OpenSandbox 集成按本地通过后再执行 |
 | 7 | 收尾、文档、handover 和验收脚本 | 一条命令跑 smoke，README 有清晰验收路径 |
 
 ## 已完成记录
@@ -61,7 +61,7 @@ pnpm --dir apps/web build
 
 当前已知边界：
 
-- Codex/Claude 真实 provider 尚未接入，当前回复仍来自 fake provider。
+- Codex/Claude provider 最小真实链路已接入本地调试模式；Web/OpenSandbox 默认环境是否使用真实 provider 取决于对应 project provider 和 sandbox 镜像。
 - 真实 OpenSandbox lifecycle 已通过；默认 `code-interpreter` 镜像不内置本项目 `agent-dialog`，完整 agent-dialog `/healthz` 与 session 创建仍需后续派生镜像或启动编排。
 - `control-plane` 和 `agent-dialog` 当前使用内存态；重启服务后旧 project/session 可能失效。
 - agent-dialog 重启后 `SESSION_NOT_FOUND` 的自动恢复逻辑尚未实现，后续 Task 5/Task 7 需要补齐。
@@ -939,13 +939,32 @@ git push origin codex/redesign-implementation-plan-20260506
 ## Task 6: Codex/Claude provider 最小真实链路
 
 **Files:**
-- Create: `apps/agent-dialog/src/providers/codex-provider.ts`
+- Create: `apps/agent-dialog/src/providers/codex-exec-provider.ts`
 - Create: `apps/agent-dialog/src/providers/claude-provider.ts`
 - Modify: `apps/agent-dialog/src/providers/provider-registry.ts`
-- Test: `apps/agent-dialog/tests/providers/codex-provider-contract.test.ts`
+- Test: `apps/agent-dialog/tests/providers/codex-exec-provider-contract.test.ts`
 - Test: `apps/agent-dialog/tests/providers/claude-provider-contract.test.ts`
 
-- [ ] **Step 6.1: 先用 fake process / fake SDK 写 contract test**
+**调试原则:**
+
+Task 6 的 provider 开发必须先走本地调试闭环，再做 Docker / OpenSandbox 集成验收。
+
+```text
+contract test
+  -> 本地 agent-dialog + 本机 codex/claude
+  -> Web SSE 验证
+  -> 重建 agent-dialog-code-interpreter 镜像
+  -> OpenSandbox smoke
+```
+
+说明：
+
+- 修改 `agent-dialog` provider 代码后，不立即重建 sandbox 镜像。
+- Codex 先用本机 `codex exec --json` 调试，Claude 先用本机 Claude CLI/SDK 调试。
+- Docker 只验证镜像内安装、PATH、启动脚本、OpenSandbox endpoint 和容器运行环境。
+- 如果本地链路未通过，不进入 Docker smoke。
+
+- [x] **Step 6.1: 先用 fake process / fake SDK 写 contract test**
 
 Codex contract 必须验证：
 
@@ -953,13 +972,15 @@ Codex contract 必须验证：
 user input -> run_started -> assistant_delta -> assistant_message -> complete
 ```
 
+已完成：`CodexExecProvider` 使用 fake `CodexExecRunner` 验证 JSONL normalizer 和 `workspacePath` 传递。
+
 Claude contract 必须验证：
 
 ```text
 user input -> run_started -> assistant_delta -> tool event if present -> complete
 ```
 
-- [ ] **Step 6.2: CodexProvider 最小实现**
+- [x] **Step 6.2: CodexProvider 最小实现**
 
 第一版使用 `codex_exec`，要求：
 
@@ -967,7 +988,23 @@ user input -> run_started -> assistant_delta -> tool event if present -> complet
 - 输出转为 `AgentEvent`，不直接透传原始 provider JSON。
 - 不支持透明 diff 时，`file_changed.visibility = "opaque"`。
 
-- [ ] **Step 6.3: ClaudeProvider 最小实现**
+实现方式：
+
+```bash
+codex exec --json --color never --skip-git-repo-check \
+  --cd <workspacePath> \
+  --sandbox workspace-write \
+  <prompt>
+```
+
+- `CodexExecProvider` 负责 contract 和 JSONL normalizer。
+- `SpawnCodexExecRunner` 负责启动 `codex exec` 并按行读取 stdout。
+- `CODEX_BINARY` 可指定本机 Codex 二进制；`CODEX_SANDBOX_MODE` 可覆盖 sandbox mode，本地 smoke 推荐先用 `read-only`，真实写文件链路再切回默认 `workspace-write`。
+- `provider-registry` 在 `provider=codex && runnerMode=codex_exec` 时返回真实 `CodexExecProvider`。
+- `deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile` 安装 `@openai/codex@0.128.0`。
+- 第一版不做 approval、resume、token usage 和透明 diff；这些留给后续 `codex_app_server`。
+
+- [x] **Step 6.3: ClaudeProvider 最小实现**
 
 第一版使用 `@anthropic-ai/claude-agent-sdk`，要求：
 
@@ -976,26 +1013,69 @@ user input -> run_started -> assistant_delta -> tool event if present -> complet
 - 支持 AbortController interrupt。
 - tool approval 映射为 `approval_requested`。
 
-- [ ] **Step 6.4: 真实 provider smoke**
+已完成：
 
-如果本地具备 provider 凭证和二进制：
+- `apps/agent-dialog/src/providers/claude-provider.ts` 使用官方 `@anthropic-ai/claude-agent-sdk@0.2.132`。
+- SDK `query()` 固定传入 `cwd=workspacePath`、`includePartialMessages=true`。
+- 默认 `CLAUDE_PERMISSION_MODE=dontAsk`，避免本地 smoke 阶段卡在交互式权限弹窗；后续 approval 阶段再接入 `canUseTool`。
+- partial `stream_event` 转为 `assistant_delta`，最终 `assistant` message 转为 `assistant_message`。
+- `session_id` 转为 `externalSessionId` 输出到 `assistant_message/complete`。
+- `@anthropic-ai/claude-agent-sdk` 要求 `zod@^4`，本阶段将 `apps/agent-dialog` 的 `zod` 升级到 `4.4.3`。
+
+- [x] **Step 6.4: 本地真实 provider smoke**
+
+本阶段遵循本地优先调试，不在每次 provider 修改后重建 Docker 镜像。
+
+验证命令：
 
 ```bash
 pnpm --dir apps/agent-dialog test
-bash ./examples/smoke-local-fake.sh
+pnpm --dir apps/agent-dialog typecheck
+pnpm --dir apps/agent-dialog build
 ```
 
-真实 provider smoke 记录到 summary：
+本地 Codex 直接命令：
 
-```text
-provider:
-runnerMode:
-binary/sdk version:
-workspace path:
-events observed:
-interrupt tested:
-approval tested:
+```bash
+mkdir -p /tmp/vibe-work-codex-local-debug
+/opt/homebrew/bin/codex exec --json --color never --skip-git-repo-check \
+  --cd /tmp/vibe-work-codex-local-debug \
+  --sandbox read-only \
+  '只回复 OK，不要其他内容。'
 ```
+
+观察到真实 Codex JSONL：`thread.started`、`turn.started`、`item.completed`，其中 `item.type=agent_message`、`text=OK`。
+
+本地 `agent-dialog` smoke：
+
+```bash
+CODEX_BINARY=/opt/homebrew/bin/codex \
+CODEX_SANDBOX_MODE=read-only \
+CLAUDE_PERMISSION_MODE=dontAsk \
+AGENT_DIALOG_HOST=127.0.0.1 \
+AGENT_DIALOG_PORT=8789 \
+pnpm --dir apps/agent-dialog dev
+```
+
+Codex session smoke：
+
+- provider: `codex`
+- runnerMode: `codex_exec`
+- workspace path: `/tmp/vibe-work-codex-local-debug`
+- events observed: `run_started`、`user_message`、`assistant_delta=OK`、`assistant_message=OK`、`complete`
+- interrupt tested: 未测，留给后续控制命令阶段
+- approval tested: 未测，留给后续 approval 阶段
+
+Claude session smoke：
+
+- provider: `claude`
+- runnerMode: `claude_sdk`
+- binary/sdk version: `claude 2.1.132`、`@anthropic-ai/claude-agent-sdk 0.2.132`
+- workspace path: `/tmp/vibe-work-claude-local-debug`
+- events observed: `run_started`、`user_message`、`assistant_delta=OK`、`assistant_message=OK`、`complete`
+- externalSessionId observed: `58f4434e-807a-45d8-b1ac-bbf76097a055`
+- interrupt tested: 未测，留给后续控制命令阶段
+- approval tested: 未测，留给后续 approval 阶段
 
 如果缺少 key 或 provider binary，summary 必须明确写：
 

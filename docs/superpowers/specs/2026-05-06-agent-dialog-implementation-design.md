@@ -48,6 +48,29 @@
 
 它接收 Web 直接发来的运行期用户消息，通过 `SessionSupervisor` 找到对应 `DialogProcess`，`DialogProcess` 把消息 push 到 `MessageQueue`，provider 从队列读取消息并产出事件，`DialogProcess` 将事件归一化、缓存、广播给 SSE 订阅者。control-plane 只负责创建 session 和检查 readiness。
 
+### Provider 开发调试约束
+
+Codex/Claude provider 的代码调试必须先走本地运行链路，不把 Docker 镜像构建作为日常内循环。
+
+约束：
+
+- 每次修改 `apps/agent-dialog/src/providers/**`、provider normalizer、session/process 事件流时，优先启动本地 `agent-dialog`，调用本机 `codex` 或 `claude` 做调试。
+- Codex 第一版本地调试使用本机 `codex exec --json`，Claude 第一版本地调试使用本机 Claude CLI/SDK 能力。
+- 本地调试要先确认：provider 能启动、输入会传入正确 `workspacePath`、输出能归一成 `AgentEvent`、SSE 能被 Web 消费。
+- 本地 provider 链路确认无误后，才重建 `deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile` 镜像。
+- Docker / OpenSandbox smoke 只作为集成验收，用来验证镜像内 CLI/SDK 安装、PATH、环境变量、sandbox endpoint 和容器启动脚本；不用于每次 provider 代码改动的快速验证。
+- 如果本地 provider 能跑通但 Docker smoke 失败，优先排查镜像依赖、启动脚本、PATH、环境变量和 OpenSandbox endpoint，不回头改 provider 业务逻辑。
+
+推荐调试顺序：
+
+```text
+provider contract test
+  -> 本地 agent-dialog + 本机 codex/claude
+  -> 本地 Web SSE 验证
+  -> 重建 sandbox 镜像
+  -> OpenSandbox smoke
+```
+
 ### 从 yepanywhere 学习材料转化
 
 | study_example 概念 | 学习材料里的含义 | agent-dialog 设计落点 |
@@ -112,6 +135,7 @@ apps/agent-dialog/
     providers/
       provider-registry.ts
       provider-adapter.ts
+      codex-exec-provider.ts
       codex-provider.ts
       claude-provider.ts
       fake-provider.ts
@@ -685,13 +709,33 @@ Web SSE reconnect
 
 第一版支持 `codex_exec`：
 
-- 使用 `child_process.spawn` 启动 Codex CLI。
+- 使用 `child_process.spawn` 启动 Codex CLI，命令形态为：
+
+```bash
+codex exec --json --color never --skip-git-repo-check \
+  --cd <workspacePath> \
+  --sandbox workspace-write \
+  <prompt>
+```
+
+- `codex_exec` 对应实现文件为 `apps/agent-dialog/src/providers/codex-exec-provider.ts`。
+- `CodexExecProvider` 只负责 provider contract 和 JSONL normalizer。
+- `SpawnCodexExecRunner` 只负责启动 `codex exec` 子进程并按行返回 stdout，方便后续替换为 app-server runner。
 - cwd 固定为 `workspacePath`。
+- sandbox mode 默认 `workspace-write`；本地安全 smoke 可通过 `CODEX_SANDBOX_MODE=read-only` 覆盖，避免调试阶段误改宿主机工作区。
 - 输入来自 `MessageQueue`。
-- 解析 Codex 结构化输出为 `ProviderEvent`。
-- 完成后提取 `externalSessionId`，用于 resume。
+- 解析 Codex `--json` JSONL 输出为统一 `AgentEvent`，不向 Web 透传原始 Codex JSON。
+- 第一版输出线性事件：`run_started`、`user_message`、`assistant_delta`、`assistant_message`、`complete`、`error`。
+- 第一版不承诺提取 `externalSessionId`，resume 留给 `codex_app_server`。
 - `codex_exec` 透明度有限：内部编辑可能只能产生 opaque summary，不承诺每个 diff。
 - 如果 CLI 输出没有稳定事件 ID，normalizer 必须生成 `providerEventId` 为空、`correlationKey` 有值的事件。
+- `codex` 二进制缺失、认证失败或非 0 退出时，`DialogProcess` 进入 `failed` 并输出 `error` 事件；不让子进程异常成为未处理异常。
+
+镜像要求：
+
+- `deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile` 基于默认 `code-interpreter:v1.0.2` 安装 `@openai/codex@0.128.0`。
+- provider key / Codex auth 只从环境变量或挂载的运行时配置读取，禁止硬编码进仓库。
+- 缺少 Codex auth 时，contract test 仍可验证 normalizer；真实 smoke 必须记录“缺少认证”而不是伪造成功。
 
 接口保留 `codex_app_server`：
 
@@ -702,16 +746,27 @@ Web SSE reconnect
 
 ## ClaudeProvider 设计
 
-第一版使用 `@anthropic-ai/claude-agent-sdk`：
+第一版使用 `@anthropic-ai/claude-agent-sdk@0.2.132`：
 
-- `query({ prompt: queue.generator(), options })`。
+- 本阶段使用 `query({ prompt: input.text, options })` 先跑通单 turn；后续多 turn 再升级为 `query({ prompt: queue.generator(), options })`。
 - cwd 固定为 `workspacePath`。
 - 支持 `resume`。
 - 支持 partial messages。
 - 支持 `AbortController` interrupt。
 - 支持工具 approval callback。
 
-Claude SDK message 必须转为 `ProviderEvent`，再由 `EventNormalizer` 转为 `AgentEvent`。
+当前 MVP 实现文件为 `apps/agent-dialog/src/providers/claude-provider.ts`。第一版为了快速形成本地可核验闭环，先使用单 turn `query({ prompt: input.text, options })`，不启动长期 SDK message queue；后续接 interrupt、approval 和多 turn resume 时，再升级为 queue generator。
+
+当前实现约束：
+
+- `query()` options 固定传入 `cwd=workspacePath`。
+- `includePartialMessages=true`，将 SDK `stream_event/content_block_delta/text_delta` 转为 `assistant_delta`。
+- SDK `assistant` message 转为最终 `assistant_message`。
+- SDK `session_id` 转为 `externalSessionId`，写入 `assistant_message/complete` payload，供后续 resume 使用。
+- 默认 `CLAUDE_PERMISSION_MODE=dontAsk`，避免本地 smoke 卡在交互式权限确认；后续 approval 阶段通过 SDK `canUseTool` 映射为 `approval_requested`。
+- `@anthropic-ai/claude-agent-sdk` peer dependency 要求 `zod@^4`，`apps/agent-dialog` 使用 `zod@4.4.3`。
+
+Claude SDK message 必须转为统一 `AgentEvent`，不向 Web 直接暴露 SDK 原始事件。
 
 Claude 特殊规则：
 

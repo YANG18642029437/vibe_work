@@ -8,6 +8,7 @@ export interface ProviderUserMessage {
   text: string;
   runId: string;
   sessionId: string;
+  workspacePath: string;
 }
 
 export interface ProviderAdapter {

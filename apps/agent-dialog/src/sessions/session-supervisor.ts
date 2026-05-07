@@ -23,7 +23,8 @@ export class SessionSupervisor {
         projectId: input.projectId,
         agentSessionId: input.agentSessionId,
         provider: input.provider,
-        runnerMode: input.runnerMode
+        runnerMode: input.runnerMode,
+        workspacePath: input.workspacePath
       },
       resolveProvider(input.provider, input.runnerMode)
     );

@@ -16,6 +16,7 @@ export interface DialogProcessView {
   agentSessionId: string;
   provider: string;
   runnerMode: string;
+  workspacePath: string;
   processState: string;
   externalSessionId: string | null;
 }
@@ -69,7 +70,8 @@ export class DialogProcess {
         messageId: input.messageId,
         runId: input.runId,
         text: input.text,
-        sessionId: this.view.agentDialogSessionId
+        sessionId: this.view.agentDialogSessionId,
+        workspacePath: this.view.workspacePath
       })) {
         this.appendEvent(event);
       }

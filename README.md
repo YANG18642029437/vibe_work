@@ -43,6 +43,8 @@ React Web 工作台
 - `docs/handover/2026-05-07-task-3-web-project-management-workspace-handover.md`：Task 3 Web 项目管理和工作台后续交接说明。
 - `docs/summaries/2026-05-07-task-4-single-browser-takeover-summary.md`：Task 4 单项目单浏览器接管和 SSE 浏览器联调总结。
 - `docs/handover/2026-05-07-task-4-single-browser-takeover-handover.md`：Task 4 单项目单浏览器接管后续交接说明。
+- `docs/summaries/2026-05-07-task-6-provider-real-chain-summary.md`：Task 6 Codex/Claude provider 最小真实链路阶段总结。
+- `docs/handover/2026-05-07-task-6-provider-real-chain-handover.md`：Task 6 Codex/Claude provider 本地验收和后续交接说明。
 - `docs/assets/web/2026-05-07-web-project-management-home-reference.png`：`apps/web` 第一版项目管理首页视觉参考图。
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
 - `apps/agent-dialog/`：容器内 Agent Dialog 服务第一版 fake provider runtime。
@@ -177,4 +179,4 @@ bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialo
 
 ## 当前状态
 
-项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收，以及 Task 5 OpenSandbox official JVM SDK lifecycle + agent-dialog 派生镜像 smoke。下一步进入 Task 6：Codex/Claude provider 最小真实链路。
+项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收、Task 5 OpenSandbox official JVM SDK lifecycle + agent-dialog 派生镜像 smoke，以及 Task 6 Codex/Claude provider 本地最小真实链路。下一步进入 Web 真实 provider 联调、Docker 镜像重建和 OpenSandbox smoke。

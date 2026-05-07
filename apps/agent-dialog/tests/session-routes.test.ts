@@ -28,8 +28,8 @@ describe("session routes", () => {
       payload: {
         projectId: "project_demo",
         agentSessionId: "as_demo",
-        provider: "codex",
-        runnerMode: "codex_exec",
+        provider: "fake",
+        runnerMode: "fake",
         workspacePath: "/tmp/project_demo"
       }
     });

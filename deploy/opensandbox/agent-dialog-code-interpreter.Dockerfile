@@ -9,7 +9,7 @@ COPY apps/agent-dialog/package.json ./package.json
 COPY apps/agent-dialog/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY apps/agent-dialog/tsconfig.json ./tsconfig.json
 
-RUN npm install -g pnpm@10.33.0 \
+RUN npm install -g pnpm@10.33.0 @openai/codex@0.128.0 \
   && pnpm install --frozen-lockfile
 
 COPY apps/agent-dialog/src ./src
