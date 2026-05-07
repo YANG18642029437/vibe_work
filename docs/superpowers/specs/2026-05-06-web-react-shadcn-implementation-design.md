@@ -166,10 +166,13 @@ apps/web/
 第一版 Web 实现以项目内设计图为视觉参考：
 
 ```text
-docs/assets/web/2026-05-07-web-project-management-workspace-reference.png
+docs/assets/web/2026-05-07-web-project-management-home-reference.png
+docs/assets/web/2026-05-07-web-project-workspace-reference.png
 ```
 
-![Web 项目管理与项目工作台参考图](../../assets/web/2026-05-07-web-project-management-workspace-reference.png)
+![Web 项目管理首页参考图](../../assets/web/2026-05-07-web-project-management-home-reference.png)
+
+![Web 项目工作台参考图](../../assets/web/2026-05-07-web-project-workspace-reference.png)
 
 该图确定两类核心页面：
 
@@ -598,5 +601,5 @@ pnpm --dir apps/web build
 7. approval 能完成 Web -> agent-dialog 闭环。
 8. 文件树能在 `file_changed` 后刷新。
 9. shadcn skill 规则写入文档并在实现阶段作为约束。
-10. Web 实现参照 `docs/assets/web/2026-05-07-web-project-management-workspace-reference.png`。
+10. Web 实现参照 `docs/assets/web/2026-05-07-web-project-management-home-reference.png` 和 `docs/assets/web/2026-05-07-web-project-workspace-reference.png`。
 11. README 登记本文档和参考图入口。
