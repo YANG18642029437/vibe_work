@@ -1,0 +1,212 @@
+package com.vibework.controlplane.session;
+
+import com.vibework.controlplane.common.Ids;
+import com.vibework.controlplane.sandbox.CreateSandboxRequest;
+import com.vibework.controlplane.sandbox.SandboxGateway;
+import com.vibework.controlplane.sandbox.SandboxInstance;
+import java.time.Clock;
+import java.time.Instant;
+
+public class AgentSessionService {
+  private final ProjectRepository projectRepository;
+  private final AgentSessionRepository agentSessionRepository;
+  private final SandboxBindingRepository sandboxBindingRepository;
+  private final SandboxGateway sandboxGateway;
+  private final AgentDialogClient agentDialogClient;
+  private final Clock clock;
+
+  public AgentSessionService(
+      ProjectRepository projectRepository,
+      AgentSessionRepository agentSessionRepository,
+      SandboxBindingRepository sandboxBindingRepository,
+      SandboxGateway sandboxGateway,
+      AgentDialogClient agentDialogClient,
+      Clock clock
+  ) {
+    this.projectRepository = projectRepository;
+    this.agentSessionRepository = agentSessionRepository;
+    this.sandboxBindingRepository = sandboxBindingRepository;
+    this.sandboxGateway = sandboxGateway;
+    this.agentDialogClient = agentDialogClient;
+    this.clock = clock;
+  }
+
+  public synchronized ProjectCardView createProject(CreateProjectCommand command) {
+    Instant now = clock.instant();
+    String projectId = Ids.newId("project");
+    ProjectRecord project = new ProjectRecord(
+        projectId,
+        command.name(),
+        command.description(),
+        command.provider(),
+        command.provider().defaultRunnerMode(),
+        "workspace_" + projectId,
+        "active",
+        now,
+        now
+    );
+    projectRepository.save(project);
+    return toProjectCard(project);
+  }
+
+  public ProjectListView listProjects() {
+    return new ProjectListView(projectRepository.findAll().stream().map(this::toProjectCard).toList());
+  }
+
+  public ProjectCardView getProject(String projectId) {
+    return toProjectCard(requireProject(projectId));
+  }
+
+  public synchronized ProjectSessionView createOrGetProjectSession(String projectId, CreateProjectSessionCommand command) {
+    ProjectRecord project = requireProject(projectId);
+    Instant now = clock.instant();
+    AgentSessionRecord existingSession = agentSessionRepository.findByProjectId(projectId).orElse(null);
+    boolean replacedPrevious = existingSession != null
+        && existingSession.activeBrowserClientId() != null
+        && !existingSession.activeBrowserClientId().equals(command.browserClientId());
+
+    AgentSessionRecord session = existingSession;
+    if (session == null) {
+      session = new AgentSessionRecord(
+          Ids.newId("as"),
+          projectId,
+          project.provider(),
+          project.runnerMode(),
+          null,
+          null,
+          "creating",
+          null,
+          null,
+          command.browserClientId(),
+          now,
+          now,
+          now
+      );
+    } else {
+      session = session.withBrowser(command.browserClientId(), now);
+    }
+    agentSessionRepository.save(session);
+
+    SandboxBindingRecord binding = sandboxBindingRepository.findByProjectId(projectId).orElse(null);
+    if (binding == null || !"ready".equals(binding.sandboxStatus()) || session.agentDialogSessionId() == null) {
+      String workspacePath = command.workspacePath() == null || command.workspacePath().isBlank()
+          ? "/workspace/projects/" + projectId
+          : command.workspacePath();
+      SandboxInstance sandbox = sandboxGateway.create(new CreateSandboxRequest(
+          project.projectId(),
+          session.agentSessionId(),
+          project.provider(),
+          project.runnerMode(),
+          workspacePath
+      ));
+      binding = new SandboxBindingRecord(
+          Ids.newId("sbb"),
+          projectId,
+          session.agentSessionId(),
+          sandbox.sandboxId(),
+          sandbox.agentDialogBaseUrl(),
+          sandbox.workspacePath(),
+          sandbox.status(),
+          sandbox.expiresAt(),
+          null,
+          now,
+          now
+      );
+      sandboxBindingRepository.save(binding);
+      AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
+          new CreateAgentDialogSessionRequest(
+              sandbox.agentDialogBaseUrl(),
+              project.projectId(),
+              session.agentSessionId(),
+              project.provider(),
+              project.runnerMode(),
+              sandbox.workspacePath()
+          )
+      );
+      session = session.ready(agentDialogSession.agentDialogSessionId(), agentDialogSession.externalSessionId(), now);
+      agentSessionRepository.save(session);
+    } else {
+      session = session.withBrowser(command.browserClientId(), now);
+      agentSessionRepository.save(session);
+    }
+
+    return toProjectSessionView(project, session, binding, command.browserClientId(), replacedPrevious);
+  }
+
+  public ProjectSessionView getProjectSession(String projectId) {
+    ProjectRecord project = requireProject(projectId);
+    AgentSessionRecord session = agentSessionRepository.findByProjectId(projectId)
+        .orElseThrow(() -> new ProjectNotFoundException(projectId + ":SESSION_NOT_STARTED"));
+    SandboxBindingRecord binding = sandboxBindingRepository.findByProjectId(projectId)
+        .orElseThrow(() -> new ProjectNotFoundException(projectId + ":SANDBOX_NOT_STARTED"));
+    return toProjectSessionView(project, session, binding, session.activeBrowserClientId(), false);
+  }
+
+  public Object listFiles(String projectId) {
+    requireProject(projectId);
+    return new FileListView(projectId, sandboxBindingRepository.findByProjectId(projectId).map(SandboxBindingRecord::workspacePath).orElse(null));
+  }
+
+  public Object readFile(String projectId, String path) {
+    requireProject(projectId);
+    return new FileReadView(path, "");
+  }
+
+  private ProjectRecord requireProject(String projectId) {
+    return projectRepository.findById(projectId).orElseThrow(() -> new ProjectNotFoundException(projectId));
+  }
+
+  private ProjectCardView toProjectCard(ProjectRecord project) {
+    String sandboxStatus = sandboxBindingRepository.findByProjectId(project.projectId())
+        .map(SandboxBindingRecord::sandboxStatus)
+        .orElse("not_started");
+    String lastError = sandboxBindingRepository.findByProjectId(project.projectId())
+        .map(SandboxBindingRecord::lastError)
+        .orElse(null);
+    return new ProjectCardView(
+        project.projectId(),
+        project.name(),
+        project.description(),
+        project.provider(),
+        project.runnerMode(),
+        project.status(),
+        sandboxStatus,
+        lastError,
+        project.updatedAt()
+    );
+  }
+
+  private ProjectSessionView toProjectSessionView(
+      ProjectRecord project,
+      AgentSessionRecord session,
+      SandboxBindingRecord binding,
+      String browserClientId,
+      boolean replacedPrevious
+  ) {
+    return new ProjectSessionView(
+        new ProjectSessionView.ProjectView(project.projectId(), project.name(), project.provider(), project.runnerMode(), project.status()),
+        new ProjectSessionView.SessionView(
+            session.agentSessionId(),
+            session.agentDialogSessionId(),
+            session.provider(),
+            session.runnerMode(),
+            session.sessionStatus(),
+            session.externalSessionId(),
+            session.lastActiveAt()
+        ),
+        new ProjectSessionView.SandboxView(
+            binding.opensandboxId(),
+            binding.sandboxStatus(),
+            binding.workspacePath(),
+            binding.agentDialogBaseUrl(),
+            binding.expiresAt()
+        ),
+        new ProjectSessionView.RuntimeAccessView("none"),
+        new ProjectSessionView.BrowserLeaseView(browserClientId, replacedPrevious)
+    );
+  }
+
+  public record FileListView(String projectId, String workspacePath) {}
+
+  public record FileReadView(String path, String content) {}
+}

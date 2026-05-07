@@ -1,0 +1,64 @@
+package com.vibework.controlplane.config;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vibework.controlplane.session.AgentDialogClient;
+import com.vibework.controlplane.session.AgentDialogSessionResult;
+import com.vibework.controlplane.session.CreateAgentDialogSessionRequest;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+
+@Component
+public class HttpAgentDialogClient implements AgentDialogClient {
+  private final HttpClient httpClient = HttpClient.newBuilder()
+      .connectTimeout(Duration.ofSeconds(3))
+      .build();
+  private final ObjectMapper objectMapper;
+
+  public HttpAgentDialogClient(ObjectMapper objectMapper) {
+    this.objectMapper = objectMapper;
+  }
+
+  @Override
+  public AgentDialogSessionResult createSession(CreateAgentDialogSessionRequest input) {
+    try {
+      Map<String, Object> body = Map.of(
+          "projectId", input.projectId(),
+          "agentSessionId", input.agentSessionId(),
+          "provider", input.provider().wireValue(),
+          "runnerMode", input.runnerMode(),
+          "workspacePath", input.workspacePath()
+      );
+      HttpRequest request = HttpRequest.newBuilder()
+          .uri(URI.create(input.agentDialogBaseUrl() + "/v1/sessions"))
+          .timeout(Duration.ofSeconds(5))
+          .header("content-type", "application/json")
+          .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+          .build();
+      HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() < 200 || response.statusCode() >= 300) {
+        throw new IllegalStateException("AGENT_DIALOG_SESSION_CREATE_FAILED:" + response.statusCode());
+      }
+      JsonNode json = objectMapper.readTree(response.body());
+      String agentDialogSessionId = json.path("agentDialogSessionId").asText(null);
+      if (agentDialogSessionId == null || agentDialogSessionId.isBlank()) {
+        throw new IllegalStateException("AGENT_DIALOG_SESSION_ID_MISSING");
+      }
+      String externalSessionId = json.path("externalSessionId").isMissingNode()
+          || json.path("externalSessionId").isNull()
+          ? null
+          : json.path("externalSessionId").asText();
+      return new AgentDialogSessionResult(agentDialogSessionId, externalSessionId);
+    } catch (InterruptedException error) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("AGENT_DIALOG_UNAVAILABLE", error);
+    } catch (Exception error) {
+      throw new IllegalStateException("AGENT_DIALOG_UNAVAILABLE:" + error.getMessage(), error);
+    }
+  }
+}

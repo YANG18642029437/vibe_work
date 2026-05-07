@@ -1,0 +1,10 @@
+server:
+  port: ${CONTROL_PLANE_PORT:8080}
+
+vibe-work:
+  agent-dialog:
+    base-url: ${AGENT_DIALOG_BASE_URL:http://127.0.0.1:8787}
+
+spring:
+  main:
+    banner-mode: off

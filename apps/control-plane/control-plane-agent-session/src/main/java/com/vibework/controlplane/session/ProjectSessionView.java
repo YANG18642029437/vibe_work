@@ -1,0 +1,42 @@
+package com.vibework.controlplane.session;
+
+import com.vibework.controlplane.common.Provider;
+import java.time.Instant;
+
+public record ProjectSessionView(
+    ProjectView project,
+    SessionView session,
+    SandboxView sandbox,
+    RuntimeAccessView runtimeAccess,
+    BrowserLeaseView browserLease
+) {
+  public record ProjectView(
+      String projectId,
+      String name,
+      Provider provider,
+      String runnerMode,
+      String status
+  ) {}
+
+  public record SessionView(
+      String agentSessionId,
+      String agentDialogSessionId,
+      Provider provider,
+      String runnerMode,
+      String sessionStatus,
+      String externalSessionId,
+      Instant lastActiveAt
+  ) {}
+
+  public record SandboxView(
+      String opensandboxId,
+      String sandboxStatus,
+      String workspacePath,
+      String agentDialogPublicBaseUrl,
+      Instant expiresAt
+  ) {}
+
+  public record RuntimeAccessView(String authMode) {}
+
+  public record BrowserLeaseView(String browserClientId, boolean replacedPrevious) {}
+}

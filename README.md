@@ -37,9 +37,12 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
 - `docs/summaries/2026-05-07-task-1-agent-dialog-fake-provider-summary.md`：Task 1 agent-dialog fake provider 阶段总结。
 - `docs/handover/2026-05-07-task-1-agent-dialog-fake-provider-handover.md`：Task 1 agent-dialog fake provider 后续交接说明。
+- `docs/summaries/2026-05-07-task-2-control-plane-fake-sandbox-summary.md`：Task 2 control-plane fake sandbox API 阶段总结。
+- `docs/handover/2026-05-07-task-2-control-plane-fake-sandbox-handover.md`：Task 2 control-plane fake sandbox API 后续交接说明。
 - `docs/assets/web/2026-05-07-web-project-management-home-reference.png`：`apps/web` 第一版项目管理首页视觉参考图。
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
 - `apps/agent-dialog/`：容器内 Agent Dialog 服务第一版 fake provider runtime。
+- `apps/control-plane/`：Java control-plane 第一版 fake sandbox API runtime。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
 ## 本地环境检查
@@ -53,6 +56,39 @@ bash scripts/dev/check-env.sh
 
 脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。后续实现阶段的启动命令统一通过 `scripts/with-env.sh` 加载仓库根目录 `.env`。
 
+## 本地 fake runtime 验收
+
+终端 A：
+
+```bash
+AGENT_DIALOG_PORT=8787 pnpm --dir apps/agent-dialog dev
+```
+
+终端 B：
+
+```bash
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+```
+
+终端 C：
+
+```bash
+curl -s http://127.0.0.1:8080/healthz
+curl -s -X POST http://127.0.0.1:8080/projects \
+  -H 'content-type: application/json' \
+  -d '{"name":"Todo App","description":"demo","provider":"codex"}'
+```
+
+创建项目只返回 `sandboxStatus=not_started`。进入项目工作台时再调用：
+
+```bash
+curl -s -X POST http://127.0.0.1:8080/projects/<projectId>/session \
+  -H 'content-type: application/json' \
+  -d '{"browserClientId":"browser_demo"}'
+```
+
+预期返回 `sandboxStatus=ready`、`agentDialogPublicBaseUrl=http://127.0.0.1:8787`、`runtimeAccess.authMode=none`。
+
 ## 当前状态
 
-项目已完成 Task 0 本地环境脚本和 Task 1 `agent-dialog` fake provider runtime。下一阶段进入 `apps/control-plane` fake sandbox API 闭环。
+项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环。下一阶段进入 `apps/web` 项目管理页面和工作台页面。
