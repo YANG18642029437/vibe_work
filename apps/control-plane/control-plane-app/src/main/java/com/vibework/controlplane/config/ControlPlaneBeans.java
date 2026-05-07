@@ -10,6 +10,7 @@ import com.vibework.controlplane.session.repository.InMemoryAgentSessionReposito
 import com.vibework.controlplane.session.repository.InMemoryProjectRepository;
 import com.vibework.controlplane.session.repository.InMemorySandboxBindingRepository;
 import java.time.Clock;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,8 @@ public class ControlPlaneBeans {
       @Value("${vibe-work.opensandbox.sandbox-image:vibe-work/agent-dialog:local}") String opensandboxImage,
       @Value("${vibe-work.opensandbox.agent-dialog-port:8787}") int agentDialogPort,
       @Value("${vibe-work.opensandbox.sandbox-timeout-seconds:3600}") long sandboxTimeoutSeconds,
+      @Value("${vibe-work.opensandbox.resource-cpu:1000m}") String resourceCpu,
+      @Value("${vibe-work.opensandbox.resource-memory:1Gi}") String resourceMemory,
       Clock clock
   ) {
     if (fakeSandbox) {
@@ -43,7 +46,8 @@ public class ControlPlaneBeans {
         opensandboxUseServerProxy,
         opensandboxImage,
         agentDialogPort,
-        sandboxTimeoutSeconds
+        sandboxTimeoutSeconds,
+        Map.of("cpu", resourceCpu, "memory", resourceMemory)
     );
     return new OpenSandboxGateway(properties, clock);
   }
@@ -52,7 +56,8 @@ public class ControlPlaneBeans {
   AgentSessionService agentSessionService(
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
-      Clock clock
+      Clock clock,
+      @Value("${vibe-work.agent-dialog.skip-session-create:false}") boolean skipAgentDialogSession
   ) {
     return new AgentSessionService(
         new InMemoryProjectRepository(),
@@ -60,7 +65,8 @@ public class ControlPlaneBeans {
         new InMemorySandboxBindingRepository(),
         sandboxGateway,
         agentDialogClient,
-        clock
+        clock,
+        skipAgentDialogSession
     );
   }
 }

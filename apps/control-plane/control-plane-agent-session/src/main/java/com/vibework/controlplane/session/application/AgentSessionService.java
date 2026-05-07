@@ -29,6 +29,7 @@ public class AgentSessionService {
   private final SandboxGateway sandboxGateway;
   private final AgentDialogClient agentDialogClient;
   private final Clock clock;
+  private final boolean skipAgentDialogSession;
 
   public AgentSessionService(
       ProjectRepository projectRepository,
@@ -38,12 +39,33 @@ public class AgentSessionService {
       AgentDialogClient agentDialogClient,
       Clock clock
   ) {
+    this(
+        projectRepository,
+        agentSessionRepository,
+        sandboxBindingRepository,
+        sandboxGateway,
+        agentDialogClient,
+        clock,
+        false
+    );
+  }
+
+  public AgentSessionService(
+      ProjectRepository projectRepository,
+      AgentSessionRepository agentSessionRepository,
+      SandboxBindingRepository sandboxBindingRepository,
+      SandboxGateway sandboxGateway,
+      AgentDialogClient agentDialogClient,
+      Clock clock,
+      boolean skipAgentDialogSession
+  ) {
     this.projectRepository = projectRepository;
     this.agentSessionRepository = agentSessionRepository;
     this.sandboxBindingRepository = sandboxBindingRepository;
     this.sandboxGateway = sandboxGateway;
     this.agentDialogClient = agentDialogClient;
     this.clock = clock;
+    this.skipAgentDialogSession = skipAgentDialogSession;
   }
 
   public synchronized ProjectCardView createProject(CreateProjectCommand command) {
@@ -128,17 +150,21 @@ public class AgentSessionService {
           now
       );
       sandboxBindingRepository.save(binding);
-      AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
-          new CreateAgentDialogSessionRequest(
-              sandbox.agentDialogBaseUrl(),
-              project.projectId(),
-              session.agentSessionId(),
-              project.provider(),
-              project.runnerMode(),
-              sandbox.workspacePath()
-          )
-      );
-      session = session.ready(agentDialogSession.agentDialogSessionId(), agentDialogSession.externalSessionId(), now);
+      if (skipAgentDialogSession) {
+        session = session.ready("adlg_skipped_" + session.agentSessionId(), null, now);
+      } else {
+        AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
+            new CreateAgentDialogSessionRequest(
+                sandbox.agentDialogBaseUrl(),
+                project.projectId(),
+                session.agentSessionId(),
+                project.provider(),
+                project.runnerMode(),
+                sandbox.workspacePath()
+            )
+        );
+        session = session.ready(agentDialogSession.agentDialogSessionId(), agentDialogSession.externalSessionId(), now);
+      }
       agentSessionRepository.save(session);
     } else {
       session = session.withBrowser(command.browserClientId(), now);

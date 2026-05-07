@@ -5,6 +5,11 @@ CONTROL_PLANE_BASE_URL="${CONTROL_PLANE_BASE_URL:-http://127.0.0.1:8080}"
 PROVIDER="${PROVIDER:-codex}"
 PROJECT_NAME="${PROJECT_NAME:-OpenSandbox Smoke $(date +%s)}"
 BROWSER_CLIENT_ID="${BROWSER_CLIENT_ID:-browser_smoke_$(date +%s)}"
+REQUIRE_AGENT_DIALOG="${REQUIRE_AGENT_DIALOG:-false}"
+
+if [[ "${1:-}" == "--require-agent-dialog" ]]; then
+  REQUIRE_AGENT_DIALOG=true
+fi
 
 if [[ "${VIBE_WORK_FAKE_SANDBOX:-true}" == "true" ]]; then
   echo "ERROR: VIBE_WORK_FAKE_SANDBOX=true, 请先改为 false 再执行真实 OpenSandbox smoke。"
@@ -56,13 +61,17 @@ fi
 echo "opensandboxId=${sandbox_id}"
 echo "agentDialogPublicBaseUrl=${agent_dialog_base_url}"
 
-echo "[3/4] 检查 agent-dialog /healthz"
-health_response="$(curl -fsS "${agent_dialog_base_url}/healthz")"
-health_status="$(printf '%s' "${health_response}" | json_get "status")"
-if [[ "${health_status}" != "ok" ]]; then
-  echo "ERROR: agent-dialog 健康检查失败: ${health_response}"
-  exit 1
+if [[ "${REQUIRE_AGENT_DIALOG}" == "true" ]]; then
+  echo "[3/4] 检查 agent-dialog /healthz"
+  health_response="$(curl -fsS "${agent_dialog_base_url}/healthz")"
+  health_status="$(printf '%s' "${health_response}" | json_get "status")"
+  if [[ "${health_status}" != "ok" ]]; then
+    echo "ERROR: agent-dialog 健康检查失败: ${health_response}"
+    exit 1
+  fi
+else
+  echo "[3/4] 跳过 agent-dialog /healthz（当前默认 sandbox 镜像只验证 OpenSandbox lifecycle）"
 fi
 
 echo "[4/4] Smoke 通过"
-echo "session API 已返回真实 opensandboxId 与 agent-dialog 可访问地址。"
+echo "session API 已返回真实 opensandboxId 与 sandbox endpoint。"

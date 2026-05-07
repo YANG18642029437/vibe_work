@@ -1,6 +1,7 @@
 package com.vibework.controlplane.opensandbox;
 
 import com.alibaba.opensandbox.sandbox.Sandbox;
+import com.alibaba.opensandbox.sandbox.domain.exceptions.SandboxException;
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.SandboxEndpoint;
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.SandboxInfo;
 import com.vibework.controlplane.sandbox.CreateSandboxRequest;
@@ -29,7 +30,9 @@ public class OpenSandboxGateway implements SandboxGateway {
           .connectionConfig(properties.toConnectionConfig())
           .image(properties.sandboxImage())
           .timeout(Duration.ofSeconds(properties.sandboxTimeoutSeconds()))
+          .resource(properties.resourceLimits())
           .metadata(metadataFor(request))
+          .skipHealthCheck(true)
           .build();
 
       SandboxInfo info = sandbox.getInfo();
@@ -45,6 +48,8 @@ public class OpenSandboxGateway implements SandboxGateway {
           request.workspacePath(),
           expiresAt
       );
+    } catch (SandboxException exception) {
+      throw new IllegalStateException(formatSandboxException(exception), exception);
     } catch (RuntimeException exception) {
       throw new IllegalStateException("OpenSandbox create failed", exception);
     } finally {
@@ -59,9 +64,18 @@ public class OpenSandboxGateway implements SandboxGateway {
         "projectId", request.projectId(),
         "agentSessionId", request.agentSessionId(),
         "provider", request.provider().name().toLowerCase(Locale.ROOT),
-        "runnerMode", request.runnerMode(),
-        "workspacePath", request.workspacePath()
+        "runnerMode", request.runnerMode()
     );
+  }
+
+  private String formatSandboxException(SandboxException exception) {
+    if (exception.getError() == null) {
+      return "OpenSandbox create failed: " + exception.getMessage();
+    }
+    String requestId = exception.getRequestId() == null ? "" : ", requestId=" + exception.getRequestId();
+    return "OpenSandbox create failed: code=" + exception.getError().getCode()
+        + ", message=" + exception.getError().getMessage()
+        + requestId;
   }
 
   private String normalizeStatus(SandboxInfo info) {

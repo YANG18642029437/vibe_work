@@ -3,6 +3,7 @@ package com.vibework.controlplane.opensandbox;
 import com.alibaba.opensandbox.sandbox.config.ConnectionConfig;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Map;
 
 public record OpenSandboxProperties(
     String baseUrl,
@@ -10,7 +11,8 @@ public record OpenSandboxProperties(
     boolean useServerProxy,
     String sandboxImage,
     int agentDialogPort,
-    long sandboxTimeoutSeconds
+    long sandboxTimeoutSeconds,
+    Map<String, String> resourceLimits
 ) {
   public ConnectionConfig toConnectionConfig() {
     URI uri = URI.create(baseUrl);
