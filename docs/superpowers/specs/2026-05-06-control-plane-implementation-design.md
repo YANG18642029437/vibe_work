@@ -627,6 +627,8 @@ control-plane-redis
 | `session_status` | varchar(32) | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
 | `last_error` | text | 最近一次创建或恢复失败原因，用于 Web 提示和排查 |
 | `last_active_at` | timestamptz | 最近活动时间 |
+| `active_browser_client_id` | varchar(128) | 当前占用该项目工作台的浏览器实例 ID |
+| `browser_connected_at` | timestamptz | 当前浏览器工作台接管时间 |
 | `created_at` | timestamptz | 创建时间 |
 | `updated_at` | timestamptz | 更新时间 |
 
@@ -709,7 +711,7 @@ GET  /projects/{projectId}
 - 创建项目不会创建 `vw_agent_sessions`。
 - 创建项目不会创建 `vw_sandbox_bindings`。
 - 创建项目不会调用 OpenSandbox，也不会连接 `agent-dialog`。
-- 项目可以处于没有运行态的状态；只有用户进入对话、需要 SSE，或需要与 sandbox 内 Codex/Claude 沟通时，才进入 session 创建或恢复流程。
+- 项目可以处于没有运行态的状态；用户进入项目工作台时，Web 必须调用 `POST /projects/{projectId}/session` 创建或恢复 session/sandbox。
 
 创建请求：
 
@@ -722,6 +724,35 @@ GET  /projects/{projectId}
 ```
 
 创建响应必须返回项目固定 provider 和派生 runnerMode，便于项目列表直接展示。
+
+`GET /projects` 返回项目卡片 DTO，不要求逐个再查询 session：
+
+```json
+{
+  "items": [
+    {
+      "projectId": "project_123",
+      "name": "Todo App",
+      "description": "A small task tracker",
+      "provider": "codex",
+      "runnerMode": "codex_exec",
+      "projectStatus": "active",
+      "sandboxStatus": "not_started",
+      "lastError": null,
+      "lastEditedAt": "2026-05-07T03:00:00Z"
+    }
+  ]
+}
+```
+
+`sandboxStatus` 取值：
+
+- `not_started`：只有项目元数据，没有 agent session 或 sandbox binding。
+- `creating`：session/sandbox 正在创建或上次创建失败后保持可重试状态。
+- `ready`：sandbox 和 agent-dialog 可用。
+- `expired`：sandbox 已过期。
+- `deleted`：sandbox 已删除。
+- `failed`：保留给后续不可自动重试的失败态；第一版创建失败仍优先保持 `creating`。
 
 ### Agent Session
 
@@ -736,8 +767,9 @@ DELETE /projects/{projectId}/session
 - `POST /projects/{projectId}/session` 是幂等的项目运行态懒创建入口。
 - 该接口属于 Java control-plane，调用方是 Web，不是 `agent-dialog`。
 - Web 不直接调用 `agent-dialog POST /v1/sessions`；只有 control-plane 在创建或恢复运行态时调用 agent-dialog 内部管理 API。
-- Web 只有在用户准备开始对话、连接 SSE 或需要与 sandbox 内 Codex/Claude 沟通时才调用该接口。
+- Web 进入项目工作台时必须调用该接口；该接口成功后，项目工作台才连接 `agent-dialog` SSE 并允许发送消息。
 - `POST /projects/{projectId}/session` 不允许覆盖项目 provider；provider 和 runnerMode 必须从 `vw_projects` 读取。
+- 同一项目第一版只允许一个浏览器工作台访问；请求中的 `browserClientId` 会接管该项目的浏览器租约。
 - 如果项目已存在 active session 和 ready sandbox binding，直接返回现有 `ProjectSessionView`。
 - 如果项目没有 session，才创建 agent session、OpenSandbox sandbox 和 agent-dialog session。
 - 第一版不提供“列出项目下多个 session”的 API。
@@ -747,7 +779,8 @@ DELETE /projects/{projectId}/session
 
 ```json
 {
-  "workspacePath": "/workspace/projects/project_123"
+  "workspacePath": "/workspace/projects/project_123",
+  "browserClientId": "browser_abc123"
 }
 ```
 
@@ -780,6 +813,10 @@ DELETE /projects/{projectId}/session
   },
   "runtimeAccess": {
     "authMode": "none"
+  },
+  "browserLease": {
+    "browserClientId": "browser_abc123",
+    "replacedPrevious": false
   }
 }
 ```
@@ -789,6 +826,7 @@ DELETE /projects/{projectId}/session
 - 不返回 provider key、OpenSandbox API key 或内部 `AGENT_DIALOG_TOKEN`。
 - 内部 MVP 阶段 `runtimeAccess.authMode` 固定为 `none`，Web 直连 agent-dialog runtime API 暂不携带浏览器 token。
 - 浏览器鉴权、stream token、cookie、CORS 收紧等安全能力后续单独设计，不阻塞第一版功能闭环。
+- `browserClientId` 不是安全 token，只用于内部 MVP 的单浏览器接管和旧连接中断。
 
 ### Message
 
@@ -821,26 +859,30 @@ Web 直接调用 `agent-dialog` runtime `/messages`。
 - 第一版不由 control-plane 代理这些 runtime 控制 API。
 - Web 直接调用 `agent-dialog` runtime API。
 
-### Files / Preview / Deployment
+### Files / Deployment
 
-第一版通过 OpenSandbox files / endpoint 能力实现最小只读入口：
+第一版通过 OpenSandbox files 能力实现最小只读入口；预览先不实现，只记录为后续待办：
 
 ```text
 GET  /projects/{projectId}/files
 GET  /projects/{projectId}/files/read
-GET  /projects/{projectId}/preview
 POST /projects/{projectId}/deployments
 GET  /projects/{projectId}/deployments
 ```
 
 部署第一版只保存记录，不做真实生产发布。
 
-Files / Preview 访问前必须先校验项目运行态：
+Files 访问前必须先校验项目运行态：
 
 - 如果没有 session/binding，返回 `AGENT_SESSION_NOT_FOUND` 或引导 Web 先创建 session。
 - 如果已有 binding，先执行 OpenSandbox `inspect/getInfo`。
-- 如果 sandbox 已过期、已删除或 inspect 失败，更新 `sandbox_status`，返回 `SESSION_EXPIRED`，不在文件/预览接口里静默创建新 sandbox。
+- 如果 sandbox 已过期、已删除或 inspect 失败，更新 `sandbox_status`，返回 `SESSION_EXPIRED`，不在文件接口里静默创建新 sandbox。
 - 如果 sandbox ready 但 endpoint 或 agent-dialog 健康检查不可用，按 sandbox 不可用处理，返回 `SESSION_EXPIRED` 或上游不可用错误，由 Web 提示用户重新连接。
+
+预览后续待办：
+
+- 后续再设计 `GET /projects/{projectId}/preview`、端口发现、启动命令和预览健康检查。
+- 第一版 Web 右侧预览区域只展示占位状态，不调用 preview API。
 
 ## 主流程
 
@@ -871,6 +913,8 @@ Controller
      -> ProjectMapper.selectById()
      -> AgentSessionMapper.selectByProjectId()
      -> SandboxBindingMapper.findByProjectId()
+     -> 获取 browserClientId，更新当前项目 active_browser_client_id
+     -> 如果存在旧 browserClientId，标记 replacedPrevious=true
      -> 如果已存在 session/binding，先 OpenSandboxGateway.inspect(opensandboxId)
      -> 如果旧 sandbox ready，继续解析 endpoint 并检查 agent-dialog /healthz
      -> 如果旧 sandbox ready 且 agent-dialog 可用，直接返回现有 ProjectSessionView
@@ -884,8 +928,17 @@ Controller
      -> SandboxBindingMapper.insert(status=ready)
      -> AgentDialogClient.createSession()
      -> AgentSessionMapper.update(agent_dialog_session_id, status=ready)
-     -> 返回 ProjectSessionView(agentDialogPublicBaseUrl, runtimeAccess.authMode=none)
+     -> 返回 ProjectSessionView(agentDialogPublicBaseUrl, runtimeAccess.authMode=none, browserLease)
 ```
+
+单浏览器接管规则：
+
+- Web 每个浏览器 tab 使用 `sessionStorage` 生成一个 `browserClientId`。
+- 进入项目工作台时，Web 调用 `POST /projects/{projectId}/session` 并带上 `browserClientId`。
+- control-plane 将该值写入 `vw_agent_sessions.active_browser_client_id`。
+- 如果已有不同 `active_browser_client_id`，新浏览器接管该项目；旧浏览器后续 SSE 会被 `agent-dialog` 发送 `browser_takeover` 事件并关闭连接。
+- 接管旧浏览器只中断旧浏览器访问，不主动中断容器内 provider run；新浏览器通过 replay/snapshot 接续当前状态。
+- 第一版不允许同一项目多个浏览器同时保持工作台连接。
 
 创建新 sandbox 失败处理：
 
@@ -898,7 +951,7 @@ Controller
 
 - 打开项目并请求 `GET /projects/{projectId}/session` 时。
 - 创建或恢复运行态 `POST /projects/{projectId}/session` 时。
-- 文件和预览接口访问前。
+- 文件接口访问前。
 - Web 直连 `agent-dialog` SSE 建连失败、推流断开或持续错误时，由 Web 回调 `GET /projects/{projectId}/session` 触发 control-plane inspect。
 
 用户主动重置运行环境：

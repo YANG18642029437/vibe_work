@@ -232,6 +232,7 @@ interface DialogProcess {
 - 封装 session 的 SSE 订阅流程，避免 route 里散落 replay、heartbeat、cleanup。
 - 使用 yepanywhere `subscriptions.ts` 的关键顺序：先注册 live subscriber，再采集 snapshot/connected，再 replay。
 - 统一输出 `connected`、`message/event replay`、`heartbeat`、`complete`。
+- 第一版同一 agent-dialog session 只允许一个浏览器 SSE subscriber；新浏览器连接会接管并中断旧浏览器连接。
 
 订阅顺序：
 
@@ -251,6 +252,9 @@ interface DialogProcess {
 - `Last-Event-ID` 只代表 `seq`，不代表 provider 原生消息 ID。
 - 如果 `Last-Event-ID` 早于 replay buffer 最小 seq，返回 `replay_gap` 事件，control-plane 必须重新拉 transcript 摘要。
 - 慢 subscriber 只能丢自己的连接，不能阻塞 provider 主循环。
+- `browserClientId` 由 Web 生成并通过 control-plane session 视图传入浏览器；它不是安全 token，只用于单浏览器接管。
+- 当新的 `browserClientId` 订阅同一个 session 时，旧 subscriber 先收到 `browser_takeover` 事件，然后服务端关闭旧 SSE 连接。
+- `browser_takeover` 只中断旧浏览器访问，不主动 interrupt provider run。
 
 ### `MessageQueue`
 
@@ -377,7 +381,7 @@ interface ReplayBuffer {
 
 要求：
 
-- 每个 subscriber 有独立队列，慢消费者不能阻塞 provider 主循环。
+- 第一版每个 session 只保留一个 active subscriber；实现内部仍可使用独立队列，避免慢消费者阻塞 provider 主循环。
 - subscriber 断开后必须释放资源。
 - heartbeat 由 SSE 层或 Process 定时发出。
 
@@ -512,6 +516,8 @@ GET /v1/sessions/{agentDialogSessionId}/events/stream
 
 行为：
 
+- 读取 `browserClientId` 查询参数或 header。
+- 如果该 session 已有不同浏览器 subscriber，先向旧 subscriber 发送 `browser_takeover` 并关闭旧连接。
 - 读取 `Last-Event-ID`。
 - 先订阅 live event bus。
 - 再发送 `connected`，payload 包含当前状态、deferred queue、provider capabilities 和 latestSeq。
@@ -601,6 +607,7 @@ error
 complete
 heartbeat
 replay_gap
+browser_takeover
 ```
 
 工具事件要求：

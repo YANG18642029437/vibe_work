@@ -58,7 +58,7 @@ yepanywhere 是一个面向 Claude Code 和 Codex 的自托管 Web UI。README �
 1. 用户在 Web 工作台创建项目。
 2. 创建项目时用户必须选择 `codex` 或 `claude`，该 provider 保存为项目固定属性，第一版创建后不允许修改。
 3. Java control-plane 只保存项目元数据，不创建 agent session，不创建 OpenSandbox sandbox，也不连接 `agent-dialog`。
-4. 用户进入对话、需要 SSE 或需要与 sandbox 内 Codex/Claude 沟通时，Web 再调用 Java control-plane 的 `POST /projects/{projectId}/session`。
+4. 用户进入项目工作台时，Web 调用 Java control-plane 的 `POST /projects/{projectId}/session` 创建或恢复 session/sandbox。
 5. Java control-plane 从项目元数据读取固定 provider，创建或恢复项目级 session，并通过 OpenSandbox 创建或恢复 sandbox。
 6. sandbox 容器内启动 `agent-dialog`。
 7. Java control-plane 通过 OpenSandbox 端口代理或 endpoint 调用 `agent-dialog` 内部管理 API。
@@ -143,7 +143,7 @@ Browser
 
 职责：
 
-- 提供项目、Agent session、文件、预览和部署占位 API。
+- 提供项目、Agent session、文件和部署占位 API；预览后续单独设计。
 - 创建或恢复项目级 sandbox/session 后，向 Web 返回 `agentDialogPublicBaseUrl`。
 - 使用 OpenSandbox Java/Kotlin SDK 创建、恢复、续期、删除 sandbox。
 - 保存项目元数据和 session 路由元数据。
@@ -186,7 +186,7 @@ Browser
 - 对话 composer。
 - turn-based 消息视图。
 - 工具调用行、命令输出、文件变更和批准请求展示。
-- 文件树、日志、预览入口和部署占位入口。
+- 文件树、日志和部署占位入口；预览入口第一版只展示占位，不接真实 API。
 
 第一版 UI 不做营销页，默认打开工作台。
 
@@ -303,10 +303,29 @@ DELETE /projects/{projectId}/session
 
 GET    /projects/{projectId}/files
 GET    /projects/{projectId}/files/read
-GET    /projects/{projectId}/preview
 
 POST   /projects/{projectId}/deployments
 GET    /projects/{projectId}/deployments
+```
+
+`GET /projects` 返回项目卡片 DTO，用于项目管理首页展示：
+
+```json
+{
+  "items": [
+    {
+      "projectId": "project_123",
+      "name": "Todo App",
+      "description": "A small task tracker",
+      "provider": "codex",
+      "runnerMode": "codex_exec",
+      "projectStatus": "active",
+      "sandboxStatus": "not_started",
+      "lastError": null,
+      "lastEditedAt": "2026-05-07T03:00:00Z"
+    }
+  ]
+}
 ```
 
 `POST /projects/{projectId}/session` 和 `GET /projects/{projectId}/session` 返回统一 `ProjectSessionView`：
@@ -338,6 +357,10 @@ GET    /projects/{projectId}/deployments
   },
   "runtimeAccess": {
     "authMode": "none"
+  },
+  "browserLease": {
+    "browserClientId": "browser_abc123",
+    "replacedPrevious": false
   }
 }
 ```
@@ -444,6 +467,7 @@ CodexProvider 必须输出统一 `AgentEvent`，不把 Codex 原始 JSON 直接�
 ```text
 Web
   -> POST /projects/{projectId}/session
+  -> 请求包含 browserClientId
   -> Java 查询 project 是否已有 session/sandbox
   -> Java 从 project 读取固定 provider/runner_mode
   -> 如果已有 ready/running/waiting_approval session，直接返回现有 session
@@ -452,8 +476,15 @@ Web
   -> Java 等待 agent-dialog /healthz
   -> Java 调 agent-dialog POST /v1/sessions
   -> Java 写 sandbox_bindings
-  -> 返回 session + agentDialogPublicBaseUrl + runtimeAccess.authMode=none
+  -> 返回 session + agentDialogPublicBaseUrl + runtimeAccess.authMode=none + browserLease
 ```
+
+约束：
+
+- Web 进入项目工作台时调用 `POST /projects/{projectId}/session`，不是等到首次发送消息时才调用。
+- 同一项目第一版只允许一个浏览器工作台访问；新浏览器携带新的 `browserClientId` 调用该接口时，会接管项目工作台。
+- 被接管的旧浏览器通过 `agent-dialog` SSE 收到 `browser_takeover` 后中断连接。
+- 接管只中断旧浏览器访问，不主动中断容器内 provider run。
 
 ### 创建项目
 
@@ -479,7 +510,7 @@ Web
 
 ```text
 Web
-  -> 如果当前 project 没有 ready session，先 POST /projects/{projectId}/session
+  -> 进入项目工作台时已完成 POST /projects/{projectId}/session
   -> POST {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/messages
   -> agent-dialog 启动 provider run
   -> agent-dialog 写入 replay buffer
@@ -526,7 +557,7 @@ Web EventSource reconnect
 - 左侧：项目列表、当前项目 provider/运行状态。
 - 中间：turn-based 对话区。
 - 底部：composer，支持发送和停止。
-- 右侧：文件、预览、日志/运行状态。
+- 右侧：文件、日志/运行状态；预览第一版只展示占位。
 
 对话展示规则：
 
@@ -538,6 +569,11 @@ Web EventSource reconnect
 - file_changed 展示文件路径、变更类型和摘要。
 - approval_requested 显示批准/拒绝操作。
 - error 作为醒目但紧凑的系统行。
+
+预览能力后续待办：
+
+- 第一版不实现真实预览 API 和右侧运行预览。
+- 后续再设计端口发现、服务启动命令、预览 URL、刷新/打开 controls 和终端/控制台/输出 tab。
 
 ## 错误处理
 

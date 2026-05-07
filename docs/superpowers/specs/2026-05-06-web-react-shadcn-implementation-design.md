@@ -5,7 +5,7 @@
 
 ## 背景
 
-`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件、预览和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；项目生命周期 API 经由 `apps/control-plane`，运行期消息、控制命令和 SSE 直连 sandbox 暴露的 `agent-dialog` 浏览器 API。内部 MVP 阶段暂不设计浏览器 token。
+`apps/web` 是面向用户的 Coze Code 风格工作台，负责项目创建、项目级唯一 session、对话、工具调用、文件和运行状态展示。它不直接调用 OpenSandbox，也不接触 provider key；项目生命周期 API 经由 `apps/control-plane`，运行期消息、控制命令和 SSE 直连 sandbox 暴露的 `agent-dialog` 浏览器 API。内部 MVP 阶段暂不设计浏览器 token。
 
 项目创建时必须选择 `codex` 或 `claude`。provider 是项目固定属性，第一版创建后不允许修改；Web 只能展示项目 provider，不能在启动 session 时临时覆盖。
 
@@ -179,7 +179,7 @@ docs/assets/web/2026-05-07-web-project-workspace-reference.png
 该图确定两类核心页面：
 
 - 项目管理首页：只做项目管理，不展示集成管理、资源库、任务中心、API & SDK、文档等后续模块。
-- 项目工作台：进入项目后展示 agent-dialog 对话、sandbox workspace 文件、项目运行预览三栏。
+- 项目工作台：进入项目后展示 agent-dialog 对话、sandbox workspace 文件和预览占位三栏；真实预览能力后续再做。
 
 ### 项目管理首页
 
@@ -201,9 +201,12 @@ ProjectManagementPage
 - 主区域展示项目搜索、项目筛选和项目卡片列表。
 - 项目卡片展示项目名称、描述、provider、sandbox 状态、最近更新时间和“打开项目”入口。
 - 项目可以显示 `未启动` 状态，表示只存在项目元数据，尚未创建 session/sandbox。
+- 项目卡片数据来自 `GET /projects` 的项目列表 DTO，包含 `provider`、`runnerMode`、`sandboxStatus`、`lastError` 和 `lastEditedAt`，避免前端逐个请求 session。
 - 移动端项目列表使用单列卡片，筛选区折叠到 `Sheet` 或顶部紧凑区域。
 
 ### 项目工作台
+
+进入项目工作台时，Web 必须先调用 `POST /projects/{projectId}/session`，等待 session/sandbox 创建或恢复成功后再连接 SSE。项目创建成功本身仍不创建 session/sandbox。
 
 进入项目后的页面采用三栏布局：
 
@@ -212,17 +215,17 @@ ProjectWorkspacePage
   header: 返回 + 项目名称 + sandbox 状态 + provider + 部署入口
   left: AgentDialogPanel
   center: WorkspaceFilesPanel
-  right: RuntimePreviewPanel
+  right: RuntimePreviewPlaceholder
 ```
 
 设计要求：
 
 - 左栏是 `agent-dialog` 对话展示，包含 turn-based 消息、工具调用、approval、状态卡片和 composer。
 - 中栏是 sandbox 工作空间文件，包含文件树、文件工具栏和文件查看区域。
-- 右栏是项目运行预览，包含 URL bar、刷新/打开 controls、启动中/错误/运行中状态、终端/控制台/输出 tab。
+- 右栏第一版只展示预览占位和待办说明，不调用预览 API；真实运行预览、URL bar、端口发现和控制台后续单独设计。
 - 布局使用 `Resizable` 支持三栏宽度调整。
-- 当 sandbox 尚未 ready 时，左栏 composer 附近显示“启动会话”或“连接运行环境”，右栏预览显示未启动或启动中状态。
-- 移动端优先展示对话栏，文件和预览通过 `Tabs` 或 `Sheet` 切换。
+- 当 session/sandbox 创建中时，工作台显示全局连接中状态；创建失败时保留项目页并展示失败原因与“重试连接”。
+- 移动端优先展示对话栏，文件和预览占位通过 `Tabs` 或 `Sheet` 切换。
 
 ### 项目创建
 
@@ -243,25 +246,26 @@ ProjectWorkspacePage
 - 表单使用 `FieldGroup`。
 - provider 使用 `ToggleGroup` 或 `Select`，创建成功后不可编辑。
 - 创建中按钮使用 `Spinner` + `disabled`。
-- 创建成功后进入项目工作台，但不自动创建 session，不自动创建 sandbox，也不连接 SSE。
-- 项目创建后的工作台显示空对话 composer；用户第一次发送消息、手动点击连接，或进入需要 runtime 的视图时，才创建或恢复该项目唯一 session。
+- 创建成功后可以进入项目工作台；进入项目工作台时才创建或恢复该项目唯一 session/sandbox。
+- 创建项目本身不自动创建 session，不自动创建 sandbox，也不连接 SSE。
 
-### 启动对话
+### 进入项目工作台
 
 入口：
 
-- 工作台 composer 第一次发送消息。
-- 用户点击连接/恢复运行环境。
-- 用户打开需要 sandbox runtime 的功能入口。
+- 用户点击项目卡片的“打开项目”。
+- 用户直接访问 `/projects/:projectId`。
 
 行为：
 
-- 如果当前项目没有 ready session，Web 先调用 Java control-plane 的 `POST /projects/{projectId}/session`。
+- Web 每个 tab 使用 `sessionStorage` 生成 `browserClientId`。
+- Web 进入项目工作台时调用 Java control-plane 的 `POST /projects/{projectId}/session`，请求带上 `browserClientId`。
 - Web 不直接调用 `agent-dialog POST /v1/sessions`。
-- Web 不在启动对话时传 provider 或 runnerMode；control-plane 从项目元数据读取固定 provider 并派生 runnerMode。
+- Web 不传 provider 或 runnerMode；control-plane 从项目元数据读取固定 provider 并派生 runnerMode。
 - control-plane 返回 `ProjectSessionView` 后，Web 再连接 `agent-dialog` SSE。
-- SSE 连接成功后，Web 将用户输入发送到 `agent-dialog /messages`。
-- 如果新 sandbox 或 session 创建失败，用户输入保留在 composer，不丢失，并用弹窗或 toast 展示 control-plane 返回的失败原因。
+- SSE 连接成功后，用户才能发送消息到 `agent-dialog /messages`。
+- 如果新 sandbox 或 session 创建失败，Web 停留在项目工作台并用弹窗或 toast 展示 control-plane 返回的失败原因，提供“重试连接”。
+- 同一项目只允许一个浏览器工作台访问；新浏览器进入并接管后，旧浏览器收到 `browser_takeover` 事件并中断连接。
 
 ## 数据流
 
@@ -277,7 +281,6 @@ POST /projects/{projectId}/session
 GET  /projects/{projectId}/session
 GET  /projects/{projectId}/files
 GET  /projects/{projectId}/files/read
-GET  /projects/{projectId}/preview
 ```
 
 `agent-dialog-client.ts` 封装 sandbox runtime API：
@@ -293,7 +296,8 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 
 - Web 通过 control-plane `ProjectSessionView` 获取 `agentDialogPublicBaseUrl`、`agentDialogSessionId` 和 `runtimeAccess.authMode`。
 - `POST /projects` 只创建项目元数据和固定 provider，不返回 `agentDialogPublicBaseUrl`，也不触发 OpenSandbox 创建。
-- `POST /projects/{projectId}/session` 是 Web 调用 Java control-plane 的运行态懒创建接口，不是 agent-dialog 接口。
+- `GET /projects` 返回项目列表卡片 DTO，至少包含 `provider`、`runnerMode`、`sandboxStatus`、`lastError` 和 `lastEditedAt`。
+- `POST /projects/{projectId}/session` 是 Web 进入项目工作台时调用 Java control-plane 的运行态创建/恢复接口，不是 agent-dialog 接口。
 - Web 不在 session 创建请求中覆盖 provider。
 - Web 不因为项目创建成功而自动连接 `agent-dialog`。
 - Web 运行期消息、interrupt、approval、transcript 和 SSE 直接调用 `agent-dialog`。
@@ -308,21 +312,24 @@ GET  {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/transcript
 - `session`：provider、runner、状态和 `agentDialogSessionId`。
 - `sandbox`：workspace、sandbox 状态和 `agentDialogPublicBaseUrl`。
 - `runtimeAccess`：内部 MVP 阶段固定为 `{ "authMode": "none" }`。
+- `browserLease`：当前 tab 的 `browserClientId` 和是否接管了旧浏览器连接。
 
 ### SSE Client
 
 `event-stream-client.ts` 使用浏览器 `EventSource` 连接：
 
 ```text
-GET {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/events/stream
+GET {agentDialogPublicBaseUrl}/v1/sessions/{agentDialogSessionId}/events/stream?browserClientId={browserClientId}
 ```
 
 规则：
 
 - 内部 MVP 阶段 EventSource 不携带浏览器 token；后续安全阶段再设计 stream token 或 cookie。
+- `browserClientId` 只用于单浏览器接管，不作为鉴权凭证。
 - 使用浏览器原生 `Last-Event-ID` 机制。
 - 断线时展示 `ConnectionStatus`。
 - EventSource 建连失败、推流断开或持续错误时，Web 先调用 `GET /projects/{projectId}/session` 触发 control-plane 过期检测；如果返回 sandbox 不可用，再提示用户重新连接或等待后续 reset 能力。
+- 收到 `browser_takeover` 时，关闭当前 EventSource，禁用 composer，并提示“该项目已在另一个浏览器中打开”。
 - 收到 `connected` 更新 session snapshot。
 - 收到 `heartbeat` 更新 lastSeenAt。
 - 收到 `replay_gap` 后调用 transcript API 或展示恢复提示。
@@ -493,7 +500,7 @@ shadcn 组件：
 
 - 文件树。
 - 文件内容。
-- 预览入口。
+- 预览占位。
 - 日志/运行状态。
 
 shadcn 组件：
@@ -512,6 +519,7 @@ shadcn 组件：
 - TanStack Query 管 REST 数据。
 - React local state / reducer 管 SSE runtime state。
 - URL 管 active project/session。
+- `browserClientId` 保存在 `sessionStorage`，用于单项目单浏览器接管，不作为安全 token。
 
 不引入：
 
@@ -537,6 +545,8 @@ shadcn 组件：
 - session 或 sandbox 创建失败：弹窗或 `toast()` 展示失败原因，表单内保留 `Alert`，composer 输入不清空。
 - SSE 断线：顶部紧凑 `ConnectionStatus`。
 - SSE 建连失败或推流持续错误：回查 control-plane session 后再展示运行环境不可用提示。
+- `browser_takeover`：展示另一个浏览器已接管项目工作台，当前页面进入只读/断开状态。
+- 预览：第一版展示“预览能力后续开放”占位，不发起 preview API。
 - `replay_gap`：显示可恢复提示，并提供“加载 transcript 摘要”按钮。
 - 文件读取失败：右侧 `Alert`。
 - approval 失败：toast，并保留 approval panel。
@@ -567,7 +577,7 @@ shadcn 组件：
 
 - mock control-plane。
 - 创建项目。
-- 创建 session。
+- 打开项目工作台并创建 session。
 - 发送消息。
 - 接收 SSE：`connected -> run_started -> assistant_delta -> complete`。
 - 触发 approval 并 approve。
@@ -592,6 +602,10 @@ pnpm --dir apps/web build
 7. 接 mock control-plane 完成端到端前端 smoke。
 8. 接真实 control-plane API。
 
+后续待办：
+
+- 实现真实项目运行预览，包括端口发现、URL bar、刷新/打开 controls、终端/控制台/输出 tab。
+
 ## 验收标准
 
 1. `apps/web` 使用 React + Vite + TypeScript。
@@ -602,6 +616,8 @@ pnpm --dir apps/web build
 6. 工具事件按 `toolCallId` 配对。
 7. approval 能完成 Web -> agent-dialog 闭环。
 8. 文件树能在 `file_changed` 后刷新。
-9. shadcn skill 规则写入文档并在实现阶段作为约束。
-10. Web 实现参照 `docs/assets/web/2026-05-07-web-project-management-home-reference.png` 和 `docs/assets/web/2026-05-07-web-project-workspace-reference.png`。
-11. README 登记本文档和参考图入口。
+9. 同一项目第二个浏览器打开时，旧浏览器收到 `browser_takeover` 并中断连接。
+10. 预览第一版只展示占位和待办，不调用 preview API。
+11. shadcn skill 规则写入文档并在实现阶段作为约束。
+12. Web 实现参照 `docs/assets/web/2026-05-07-web-project-management-home-reference.png` 和 `docs/assets/web/2026-05-07-web-project-workspace-reference.png`。
+13. README 登记本文档和参考图入口。
