@@ -29,13 +29,13 @@
 | 2 | control-plane 本地 fake sandbox API 闭环 | 已完成：`POST /projects`、`POST /session` 返回 `ProjectSessionView` |
 | 3 | Web 项目管理首页和工作台静态/Mock 可用 | 已完成：浏览器可创建项目、进入工作台、看到三栏 |
 | 4 | Web + control-plane + local agent-dialog 联调 | 已完成：进入项目即创建 session，发送消息看到 fake SSE |
-| 5 | OpenSandbox official SDK 接入 | control-plane 通过 OpenSandbox 创建真实 sandbox 并拿到 agent-dialog endpoint |
+| 5 | OpenSandbox official SDK 接入 | 进行中：已接入 SDK 与 smoke 资产，待真实 OpenSandbox + Docker 环境验收 |
 | 6 | Codex/Claude provider 最小真实链路 | 至少一个真实 provider smoke 通过，另一个 fake contract 通过 |
 | 7 | 收尾、文档、handover 和验收脚本 | 一条命令跑 smoke，README 有清晰验收路径 |
 
 ## 已完成记录
 
-截至 2026-05-07，当前分支 `codex/redesign-implementation-plan-20260506` 已完成 Task 0 到 Task 4。
+截至 2026-05-07，当前分支 `codex/redesign-implementation-plan-20260506` 已完成 Task 0 到 Task 4，并完成 Task 5 的代码接入阶段（待环境 smoke）。
 
 | 阶段 | 完成提交 | 结果 |
 |---|---|---|
@@ -44,6 +44,7 @@
 | Task 2 | `32490c6 feat(control-plane): add project session fake sandbox flow`、`7b7f544 refactor(control-plane): use java 21 and split session packages` | `apps/control-plane` 完成 Java 21 多模块 fake sandbox API 闭环。 |
 | Task 3 | `2436e95 feat(web): add project management workspace`、`67dc304 fix(web): listen to named agent sse events`、`d4eae7e fix(web): stabilize workspace session loading` | `apps/web` 完成项目管理、项目工作台、进入工作台创建/恢复 session、直连 agent-dialog SSE。 |
 | Task 4 | `e662e1c fix(web): keep takeover state after sse closes`、`ed2cf06 fix(agent-dialog): allow browser sse cors`、`c49fce2 test(web): complete single browser takeover flow` | 完成单项目单浏览器接管验收，修复浏览器 EventSource CORS 和 takeover 状态覆盖问题。 |
+| Task 5（进行中） | 本次工作树改动（待提交） | `control-plane-opensandbox` 已接入 `com.alibaba.opensandbox:sandbox:1.0.10`，新增 `deploy/opensandbox/agent-dialog.Dockerfile` 与 `examples/smoke-opensandbox.sh`。 |
 
 已完成阶段的验证命令：
 
@@ -61,7 +62,8 @@ pnpm --dir apps/web build
 当前已知边界：
 
 - Codex/Claude 真实 provider 尚未接入，当前回复仍来自 fake provider。
-- OpenSandbox official SDK 尚未接入，当前 sandbox 仍为 fake sandbox。
+- OpenSandbox official SDK 已在 `control-plane-opensandbox` 接入，但尚未完成真实 OpenSandbox 环境 smoke 验收。
+- 本机 Docker daemon 未启动，`deploy/opensandbox/agent-dialog.Dockerfile` 尚未在当前环境完成镜像构建验收。
 - `control-plane` 和 `agent-dialog` 当前使用内存态；重启服务后旧 project/session 可能失效。
 - agent-dialog 重启后 `SESSION_NOT_FOUND` 的自动恢复逻辑尚未实现，后续 Task 5/Task 7 需要补齐。
 - 右侧运行预览和真实文件树仍为占位。
@@ -838,11 +840,11 @@ git push origin codex/redesign-implementation-plan-20260506
 - Create: `deploy/opensandbox/agent-dialog.Dockerfile`
 - Create: `examples/smoke-opensandbox.sh`
 
-- [ ] **Step 5.1: 保留 fake sandbox profile**
+- [x] **Step 5.1: 保留 fake sandbox profile**
 
 `VIBE_WORK_FAKE_SANDBOX=true` 继续可用，确保没有 OpenSandbox 的机器仍能验收前端和 control-plane。
 
-- [ ] **Step 5.2: 接入 OpenSandbox JVM SDK**
+- [x] **Step 5.2: 接入 OpenSandbox JVM SDK**
 
 约束：
 
@@ -850,7 +852,7 @@ git push origin codex/redesign-implementation-plan-20260506
 - Controller、service、common 不允许出现 OpenSandbox SDK 类型。
 - 不手写 OpenSandbox lifecycle/file/command/endpoint HTTP。
 
-- [ ] **Step 5.3: 构建 agent-dialog sandbox 镜像**
+- [ ] **Step 5.3: 构建 agent-dialog sandbox 镜像**（代码已完成，待本机 Docker daemon 可用后验收）
 
 Run:
 

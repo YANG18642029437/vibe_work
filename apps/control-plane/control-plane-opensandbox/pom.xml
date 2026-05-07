@@ -15,5 +15,10 @@
       <artifactId>control-plane-sandbox-core</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.alibaba.opensandbox</groupId>
+      <artifactId>sandbox</artifactId>
+      <version>1.0.10</version>
+    </dependency>
   </dependencies>
 </project>

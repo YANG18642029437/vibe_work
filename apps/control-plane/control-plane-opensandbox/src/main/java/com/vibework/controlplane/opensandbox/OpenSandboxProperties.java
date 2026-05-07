@@ -1,0 +1,33 @@
+package com.vibework.controlplane.opensandbox;
+
+import com.alibaba.opensandbox.sandbox.config.ConnectionConfig;
+import java.net.URI;
+import java.time.Duration;
+
+public record OpenSandboxProperties(
+    String baseUrl,
+    String apiKey,
+    boolean useServerProxy,
+    String sandboxImage,
+    int agentDialogPort,
+    long sandboxTimeoutSeconds
+) {
+  public ConnectionConfig toConnectionConfig() {
+    URI uri = URI.create(baseUrl);
+    if (uri.getHost() == null || uri.getHost().isBlank()) {
+      throw new IllegalArgumentException("OPEN_SANDBOX_BASE_URL must include host, current: " + baseUrl);
+    }
+    String protocol = uri.getScheme() == null || uri.getScheme().isBlank() ? "http" : uri.getScheme();
+    String domain = uri.getPort() > 0 ? uri.getHost() + ":" + uri.getPort() : uri.getHost();
+
+    ConnectionConfig.Builder builder = ConnectionConfig.builder()
+        .protocol(protocol)
+        .domain(domain)
+        .useServerProxy(useServerProxy)
+        .requestTimeout(Duration.ofSeconds(30));
+    if (apiKey != null && !apiKey.isBlank()) {
+      builder.apiKey(apiKey);
+    }
+    return builder.build();
+  }
+}

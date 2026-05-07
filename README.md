@@ -136,4 +136,4 @@ pnpm --dir apps/web build
 
 ## 当前状态
 
-项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收。下一阶段进入 OpenSandbox official SDK 接入。
+项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收。当前正在执行 Task 5：`control-plane-opensandbox` 已接入 OpenSandbox official JVM SDK，并新增 `deploy/opensandbox/agent-dialog.Dockerfile` 与 `examples/smoke-opensandbox.sh`，待真实 OpenSandbox + Docker 环境 smoke 验收。

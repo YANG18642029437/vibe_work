@@ -1,5 +1,7 @@
 package com.vibework.controlplane.config;
 
+import com.vibework.controlplane.opensandbox.OpenSandboxGateway;
+import com.vibework.controlplane.opensandbox.OpenSandboxProperties;
 import com.vibework.controlplane.sandbox.FakeSandboxGateway;
 import com.vibework.controlplane.sandbox.SandboxGateway;
 import com.vibework.controlplane.session.application.AgentSessionService;
@@ -22,10 +24,28 @@ public class ControlPlaneBeans {
 
   @Bean
   SandboxGateway sandboxGateway(
+      @Value("${vibe-work.fake-sandbox:true}") boolean fakeSandbox,
       @Value("${vibe-work.agent-dialog.base-url:http://127.0.0.1:8787}") String agentDialogBaseUrl,
+      @Value("${vibe-work.opensandbox.base-url:http://127.0.0.1:8081}") String opensandboxBaseUrl,
+      @Value("${vibe-work.opensandbox.api-key:}") String opensandboxApiKey,
+      @Value("${vibe-work.opensandbox.use-server-proxy:true}") boolean opensandboxUseServerProxy,
+      @Value("${vibe-work.opensandbox.sandbox-image:vibe-work/agent-dialog:local}") String opensandboxImage,
+      @Value("${vibe-work.opensandbox.agent-dialog-port:8787}") int agentDialogPort,
+      @Value("${vibe-work.opensandbox.sandbox-timeout-seconds:3600}") long sandboxTimeoutSeconds,
       Clock clock
   ) {
-    return new FakeSandboxGateway(agentDialogBaseUrl, clock);
+    if (fakeSandbox) {
+      return new FakeSandboxGateway(agentDialogBaseUrl, clock);
+    }
+    OpenSandboxProperties properties = new OpenSandboxProperties(
+        opensandboxBaseUrl,
+        opensandboxApiKey,
+        opensandboxUseServerProxy,
+        opensandboxImage,
+        agentDialogPort,
+        sandboxTimeoutSeconds
+    );
+    return new OpenSandboxGateway(properties, clock);
   }
 
   @Bean

@@ -2,6 +2,14 @@ server:
   port: ${CONTROL_PLANE_PORT:8080}
 
 vibe-work:
+  fake-sandbox: ${VIBE_WORK_FAKE_SANDBOX:true}
+  opensandbox:
+    base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8081}
+    api-key: ${OPEN_SANDBOX_API_KEY:}
+    use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:true}
+    sandbox-image: ${AGENT_DIALOG_IMAGE:vibe-work/agent-dialog:local}
+    agent-dialog-port: ${AGENT_DIALOG_PORT:8787}
+    sandbox-timeout-seconds: ${OPEN_SANDBOX_SANDBOX_TIMEOUT_SECONDS:3600}
   agent-dialog:
     base-url: ${AGENT_DIALOG_BASE_URL:http://127.0.0.1:8787}
 
