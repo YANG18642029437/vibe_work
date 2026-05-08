@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { createEvent } from "../events/agent-event";
 import { writeSseEvent, writeSseHeaders } from "../events/sse-writer";
 import { assertInternalToken } from "../security/auth";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
@@ -76,21 +77,60 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     }
   });
 
-  app.get("/v1/sessions/:sessionId/events/stream", async (request, reply) => {
+  app.post("/v1/sessions/:sessionId/interrupt", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
-    const query = z.object({ browserClientId: z.string().default("browser_dev") }).parse(request.query);
-    const lastEventId = Number(request.headers["last-event-id"]);
-    const process = options.supervisor.requireProcess(params.sessionId);
+    try {
+      const result = options.supervisor.interruptSession(params.sessionId);
+      return {
+        interrupted: result.interrupted,
+        runId: result.runId,
+        ...(result.reason ? { reason: result.reason } : {})
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "interrupt failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
 
-    writeSseHeaders(reply.raw);
+  app.get("/v1/sessions/:sessionId/events/stream", async (request, reply) => {
+    try {
+      const params = z.object({ sessionId: z.string() }).parse(request.params);
+      const query = z.object({ browserClientId: z.string().default("browser_dev") }).parse(request.query);
+      const lastEventId = Number(request.headers["last-event-id"]);
+      const process = options.supervisor.requireProcess(params.sessionId);
+      reply.hijack();
+      writeSseHeaders(reply.raw);
 
-    const cleanup = subscribeToProcess(process, {
-      browserClientId: query.browserClientId,
-      lastEventId: Number.isFinite(lastEventId) ? lastEventId : undefined,
-      write: (event) => writeSseEvent(reply.raw, event),
-      close: () => reply.raw.end()
-    });
+      const cleanupSubscription = subscribeToProcess(process, {
+        browserClientId: query.browserClientId,
+        lastEventId: Number.isFinite(lastEventId) ? lastEventId : undefined,
+        write: (event) => writeSseEvent(reply.raw, event),
+        close: () => reply.raw.end()
+      });
 
-    request.raw.on("close", cleanup);
+      const heartbeatTimer = setInterval(() => {
+        writeSseEvent(
+          reply.raw,
+          process.replayBuffer.transient(
+            createEvent({
+              sessionId: process.view.agentDialogSessionId,
+              type: "heartbeat",
+              payload: {}
+            })
+          )
+        );
+      }, 10_000);
+
+      const cleanup = () => {
+        clearInterval(heartbeatTimer);
+        cleanupSubscription();
+      };
+      request.raw.on("close", cleanup);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "stream failed";
+      if (!reply.sent) {
+        return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+      }
+    }
   });
 }

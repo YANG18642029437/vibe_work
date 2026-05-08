@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { initialSessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
@@ -40,12 +40,14 @@ describe("AgentDialogPanel", () => {
     )
 
     expect(screen.getByText("正在思考")).toBeInTheDocument()
-    expect(screen.getAllByText("gpt-5.5").length).toBeGreaterThan(0)
     expect(screen.getByText("85% remaining")).toBeInTheDocument()
     expect(screen.getByText("分析项目结构")).toBeInTheDocument()
-    expect(screen.getByLabelText("权限模式")).toBeInTheDocument()
+    expect(screen.getByLabelText("权限模式快捷切换")).toBeInTheDocument()
+    expect(screen.getByLabelText("工具与 slash 命令")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText("工具与 slash 命令"))
     expect(screen.getByLabelText("模型选择")).toBeInTheDocument()
-    expect(screen.getByLabelText("工具")).toBeInTheDocument()
+    expect(screen.getAllByText("gpt-5.5").length).toBeGreaterThan(0)
   })
 })
 

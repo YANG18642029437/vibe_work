@@ -272,6 +272,8 @@ idle -> running -> waiting_approval -> running -> idle
 1. 连接先注册 live subscriber，再推 `connected + replay`。
 2. 新浏览器连接同 session 时，旧连接收到 `browser.takeover` 并断开。
 3. 浏览器断开不自动中断 provider turn（只影响观察者）。
+4. Fastify SSE 路由必须 `reply.hijack()`，避免框架自动结束长连接。
+5. 每 10 秒发送 `heartbeat` 事件，降低浏览器和代理层空闲断流导致的“重连中”。
 
 ## 6. 设计决策清单（已确认）
 
@@ -282,4 +284,3 @@ idle -> running -> waiting_approval -> running -> idle
 5. 状态目录固定 `/workspace/.agent-state/`，不加 `project_<id>` 子目录。
 6. 配置生效策略：会话默认值 + 单条覆盖值。
 7. provider 仅保留 `codex_app_server`（Codex）与 `claude_sdk`（Claude）。
-

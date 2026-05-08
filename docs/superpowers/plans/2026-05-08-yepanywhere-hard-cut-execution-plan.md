@@ -155,11 +155,11 @@ pnpm --dir apps/agent-dialog test
 
 ## 关卡 D：Web 对话区交互硬切
 
-- [ ] D1. 输入区改为“输入框下工具条”布局
-- [ ] D2. 回车发送 + Shift+Enter 换行
-- [ ] D3. 运行中发送按钮切中断按钮
-- [ ] D4. 展示思考块、工具块、上下文使用、错误块
-- [ ] D5. 支持权限模式、模型选择、`/` 工具入口
+- [x] D1. 输入区改为“输入框下工具条”布局
+- [x] D2. 回车发送 + Shift+Enter 换行
+- [x] D3. 运行中发送按钮切中断按钮
+- [x] D4. 展示思考块、工具块、上下文使用、错误块
+- [x] D5. 支持权限模式、模型选择、`/` 工具入口
 
 验收命令：
 
@@ -175,12 +175,33 @@ pnpm --dir apps/web lint
 2. 运行中点击中断，收到对应状态事件。  
 3. 切换权限模式后发送，观察本条消息生效配置。
 
+执行记录（2026-05-08）：
+
+1. Web `AgentDialogPanel` 改为 yepanywhere 风格输入区：
+   - 文本框在上、工具条在下。
+   - 工具条顺序：权限模式、附件（占位）、历史消息、语音（占位）、`/` 工具入口、上下文占比、发送/中断按钮。
+2. 输入行为：
+   - `Enter` 发送，`Shift+Enter` 换行。
+   - 运行中占位文本切换为“加入一条排队消息...”。
+3. `/` 工具入口：
+   - 工具面板内支持模型选择、权限模式切换。
+   - 提供 slash 命令快捷插入：`/model`、`/permission`、`/context`、`/help`。
+4. 运行态展示：
+   - 思考块使用 `Ruminating...` 展示流式思考。
+   - 保留工具块、审批块、错误块、上下文剩余占比展示。
+5. 中断能力：
+   - agent-dialog 新增 `POST /v1/sessions/{sessionId}/interrupt`。
+   - Web 运行中可切换为中断按钮调用该接口。
+6. SSE 稳定性修复：
+   - `events/stream` 路由改为 `reply.hijack()`，避免框架自动结束连接。
+   - 增加 heartbeat（10 秒）保活，降低浏览器“重连中”概率。
+
 ## 关卡 E：默认值与单条覆盖闭环
 
-- [ ] E1. 会话默认值初始化和展示
-- [ ] E2. 单条消息覆盖 `model/permissionMode/thinkingEnabled`
-- [ ] E3. 消息响应返回 `effectiveConfig`
-- [ ] E4. replay 后仍能恢复当前默认值状态
+- [x] E1. 会话默认值初始化和展示
+- [x] E2. 单条消息覆盖 `model/permissionMode/thinkingEnabled`
+- [x] E3. 消息响应返回 `effectiveConfig`
+- [x] E4. replay 后仍能恢复当前默认值状态
 
 验收命令：
 
@@ -194,6 +215,13 @@ pnpm --dir apps/web test
 1. 默认 `acceptEdits` 发送一条消息。  
 2. 下一条临时切 `plan`。  
 3. 观察事件和回执中 `effective` 已变化，后续仍可回默认。
+
+执行记录（2026-05-08）：
+
+1. `control-plane` 会话响应包含 `runtimeDefaults`，Web 以其作为会话级默认配置。
+2. `POST /messages` 请求统一发送 `overrides.model/permissionMode/thinkingEnabled`。
+3. `POST /messages` 响应包含 `effective`，用于核验单条覆盖是否生效。
+4. Web reducer 在 `connected` 事件里恢复 `snapshot.defaults`（`model/permissionMode`），断线重连后可恢复当前会话默认配置显示。
 
 ## 关卡 F：端到端回归与文档收口
 

@@ -90,6 +90,37 @@ describe("reduceAgentEvent", () => {
 
     expect(state.reasoningBlocks[0]?.streaming).toBe(false)
   })
+
+  it("updates process state from status event", () => {
+    let state = reduceAgentEvent(initialSessionRuntimeState, event(1, "connected"))
+    state = reduceAgentEvent(state, event(2, "status", { payload: { processState: "interrupting" } }))
+    expect(state.processState).toBe("interrupting")
+
+    state = reduceAgentEvent(state, event(3, "status", { payload: { processState: "idle" } }))
+    expect(state.processState).toBe("idle")
+    expect(state.waitingForAssistant).toBe(false)
+  })
+
+  it("restores model and permission mode from connected snapshot", () => {
+    const state = reduceAgentEvent(
+      initialSessionRuntimeState,
+      event(1, "connected", {
+        payload: {
+          snapshot: {
+            processState: "idle",
+            defaults: {
+              model: "gpt-5.5",
+              permissionMode: "plan",
+            },
+          },
+        },
+      }),
+    )
+
+    expect(state.model).toBe("gpt-5.5")
+    expect(state.permissionMode).toBe("plan")
+    expect(state.processState).toBe("idle")
+  })
 })
 
 function event(

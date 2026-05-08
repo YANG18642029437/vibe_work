@@ -11,6 +11,12 @@ export interface SendAgentMessageResult {
   }
 }
 
+export interface InterruptAgentRunResult {
+  interrupted: boolean
+  runId?: string
+  reason?: string
+}
+
 export interface SendAgentMessageInput {
   messageId?: string
   input: {
@@ -49,6 +55,25 @@ export async function sendAgentMessage(input: {
   }
 
   return response.json() as Promise<SendAgentMessageResult>
+}
+
+export async function interruptAgentRun(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+}): Promise<InterruptAgentRunResult> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/interrupt`,
+    {
+      method: "POST",
+    },
+  )
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `中断失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<InterruptAgentRunResult>
 }
 
 export function createAgentEventSource(input: {

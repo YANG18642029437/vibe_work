@@ -44,6 +44,9 @@ export class DialogProcess {
   private readonly defaults: RuntimeDefaults;
   private readonly stateStore: RuntimeStateStore;
   private providerChain: Promise<void> = Promise.resolve();
+  private activeRunAbortController: AbortController | null = null;
+  private activeRunId: string | null = null;
+  private interruptRequestedRunId: string | null = null;
 
   constructor(
     readonly view: Omit<DialogProcessView, "processState" | "externalSessionId" | "defaults">,
@@ -102,11 +105,48 @@ export class DialogProcess {
     };
   }
 
+  interruptActiveRun(): { interrupted: boolean; runId?: string; reason?: string } {
+    if (!this.activeRunAbortController || !this.activeRunId) {
+      return {
+        interrupted: false,
+        reason: "NO_ACTIVE_RUN"
+      };
+    }
+
+    if (this.processState === "interrupting") {
+      return {
+        interrupted: true,
+        runId: this.activeRunId
+      };
+    }
+
+    this.interruptRequestedRunId = this.activeRunId;
+    this.setProcessState("interrupting", this.activeRunId);
+    this.appendEvent(
+      createEvent({
+        sessionId: this.view.agentDialogSessionId,
+        runId: this.activeRunId,
+        type: "status",
+        payload: {
+          processState: "interrupting"
+        }
+      })
+    );
+    this.activeRunAbortController.abort();
+    return {
+      interrupted: true,
+      runId: this.activeRunId
+    };
+  }
+
   private async runProvider(input: QueueMessageInput & {
     runId: string;
     messageId: string;
     effective: RuntimeDefaults;
   }) {
+    const abortController = new AbortController();
+    this.activeRunAbortController = abortController;
+    this.activeRunId = input.runId;
     this.setProcessState("running", input.runId);
     try {
       for await (const event of this.provider.run({
@@ -121,13 +161,29 @@ export class DialogProcess {
         permissionMode: input.effective.permissionMode,
         thinkingEnabled: input.effective.thinkingEnabled,
         attachments: input.input.attachments ?? [],
-        browserClientId: input.client?.browserClientId
+        browserClientId: input.client?.browserClientId,
+        abortSignal: abortController.signal
       })) {
         this.captureExternalSessionId(event);
         this.appendEvent(event);
       }
       this.setProcessState("idle");
     } catch (error) {
+      if (this.interruptRequestedRunId === input.runId && isAbortError(error)) {
+        this.appendEvent(
+          createEvent({
+            sessionId: this.view.agentDialogSessionId,
+            runId: input.runId,
+            type: "turn.completed",
+            payload: {
+              status: "interrupted",
+              externalSessionId: this.externalSessionId
+            }
+          })
+        );
+        this.setProcessState("idle");
+        return;
+      }
       this.setProcessState("failed");
       this.appendEvent(
         createEvent({
@@ -139,6 +195,14 @@ export class DialogProcess {
           }
         })
       );
+    } finally {
+      if (this.activeRunId === input.runId) {
+        this.activeRunAbortController = null;
+        this.activeRunId = null;
+      }
+      if (this.interruptRequestedRunId === input.runId) {
+        this.interruptRequestedRunId = null;
+      }
     }
   }
 
@@ -188,6 +252,14 @@ export class DialogProcess {
       defaults: this.defaults
     };
   }
+}
+
+function isAbortError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const message = error.message.toLowerCase();
+  return message === "aborted" || message.includes("abort");
 }
 
 function applyOverrides(defaults: RuntimeDefaults, overrides?: RuntimeOverrides): RuntimeDefaults {

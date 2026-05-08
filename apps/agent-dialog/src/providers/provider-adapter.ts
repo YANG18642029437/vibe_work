@@ -29,6 +29,7 @@ export interface ProviderUserMessage {
   thinkingEnabled?: boolean;
   attachments?: unknown[];
   browserClientId?: string;
+  abortSignal?: AbortSignal;
 }
 
 export interface ProviderAdapter {

@@ -42,6 +42,10 @@ export class SessionSupervisor {
     return this.requireProcess(sessionId).snapshot();
   }
 
+  interruptSession(sessionId: string) {
+    return this.requireProcess(sessionId).interruptActiveRun();
+  }
+
   requireProcess(sessionId: string): DialogProcess {
     const process = this.processes.get(sessionId);
     if (!process) {

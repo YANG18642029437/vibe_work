@@ -10,6 +10,7 @@ export interface CodexAppServerRunInput {
   cwd: string;
   resumeSessionId?: string | null;
   stateRoot?: string;
+  abortSignal?: AbortSignal;
 }
 
 export interface CodexAppServerRunner {
@@ -349,8 +350,21 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
     const env = await this.buildCodexEnv(input.stateRoot);
     const client = new CodexAppServerClient(this.command, input.cwd, env);
     const abortController = new AbortController();
+    let interrupted = false;
+    const onAbort = () => {
+      interrupted = true;
+      abortController.abort();
+    };
 
     try {
+      if (input.abortSignal) {
+        if (input.abortSignal.aborted) {
+          onAbort();
+        } else {
+          input.abortSignal.addEventListener("abort", onAbort, { once: true });
+        }
+      }
+
       await client.connect();
 
       await client.request("initialize", {
@@ -400,7 +414,16 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
 
       let turnCompleted = turnStatusFromStart(turnResult) !== "inProgress";
       while (!turnCompleted) {
-        const notification = await client.nextNotification(abortController.signal);
+        let notification: JsonRpcNotification;
+        try {
+          notification = await client.nextNotification(abortController.signal);
+        } catch (error) {
+          if (isAbortError(error)) {
+            interrupted = true;
+            break;
+          }
+          throw error;
+        }
         const record = {
           type: notification.method,
           params: notification.params
@@ -415,15 +438,25 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
           continue;
         }
 
-      if (notification.method === "error") {
-        const willRetry = extractWillRetry(notification.params);
-        const errorTurnId = extractErrorTurnId(notification.params);
-        if (!willRetry && (!turnId || !errorTurnId || errorTurnId === turnId)) {
-          turnCompleted = true;
+        if (notification.method === "error") {
+          const willRetry = extractWillRetry(notification.params);
+          const errorTurnId = extractErrorTurnId(notification.params);
+          if (!willRetry && (!turnId || !errorTurnId || errorTurnId === turnId)) {
+            turnCompleted = true;
           }
         }
       }
+
+      if (interrupted) {
+        yield {
+          type: "turn/interrupted",
+          turn_id: turnId
+        };
+      }
     } finally {
+      if (input.abortSignal) {
+        input.abortSignal.removeEventListener("abort", onAbort);
+      }
       abortController.abort();
       client.close();
     }
@@ -475,16 +508,23 @@ export class CodexAppServerProvider implements ProviderAdapter {
 
     let assistantText = "";
     let externalSessionId = input.externalSessionId ?? null;
+    let interrupted = false;
     const runner = this.options.runner ?? new SpawnCodexAppServerRunner();
 
     for await (const event of runner.run({
       prompt: input.text,
       cwd: input.workspacePath,
       resumeSessionId: input.externalSessionId ?? null,
+      abortSignal: input.abortSignal,
       ...(input.stateRoot ? { stateRoot: input.stateRoot } : {})
     })) {
       if (event.type === "error" && !extractWillRetry(event.params)) {
         throw new Error(extractErrorMessage(event.params) ?? "CODEX_APP_SERVER_TURN_FAILED");
+      }
+
+      if (event.type === "turn/interrupted") {
+        interrupted = true;
+        break;
       }
 
       externalSessionId = externalSessionId ?? extractExternalSessionId(event);
@@ -525,7 +565,7 @@ export class CodexAppServerProvider implements ProviderAdapter {
       runId: input.runId,
       type: "turn.completed",
       payload: {
-        status: "completed",
+        status: interrupted ? "interrupted" : "completed",
         externalSessionId
       }
     });
@@ -676,4 +716,11 @@ function textFromUnknown(value: unknown): string | null {
   }
 
   return textFromUnknown(record.text ?? record.content);
+}
+
+function isAbortError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return error.message === "ABORTED" || error.message === "The operation was aborted";
 }

@@ -76,13 +76,12 @@ describe("CodexAppServerProvider", () => {
       // drain
     }
 
-    expect(calls).toEqual([
-      {
-        prompt: "继续",
-        cwd: "/workspace/projects/project_1",
-        resumeSessionId: "thread_1"
-      }
-    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      prompt: "继续",
+      cwd: "/workspace/projects/project_1",
+      resumeSessionId: "thread_1"
+    });
   });
 
   it("throws when app-server emits non-retryable error", async () => {

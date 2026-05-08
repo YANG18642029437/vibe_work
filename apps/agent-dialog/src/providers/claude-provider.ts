@@ -43,6 +43,11 @@ export class ClaudeProvider implements ProviderAdapter {
     let streamedText = "";
     let externalSessionId = input.externalSessionId ?? null;
     const abortController = new AbortController();
+    let interrupted = false;
+    const onAbort = () => {
+      interrupted = true;
+      abortController.abort();
+    };
     await mkdir(input.workspacePath, { recursive: true });
     if (input.stateRoot) {
       const dirs = providerStateDirs(input.stateRoot);
@@ -50,26 +55,46 @@ export class ClaudeProvider implements ProviderAdapter {
       await mkdir(dirs.claude, { recursive: true });
       await mkdir(dirs.yep, { recursive: true });
     }
+
+    if (input.abortSignal) {
+      if (input.abortSignal.aborted) {
+        onAbort();
+      } else {
+        input.abortSignal.addEventListener("abort", onAbort, { once: true });
+      }
+    }
+
     const messages = this.createQuery(input, abortController);
 
-    for await (const message of messages) {
-      externalSessionId = externalSessionId ?? sessionIdFromMessage(message);
-      const delta = extractClaudeDelta(message);
-      if (delta) {
-        streamedText += delta;
-        yield createEvent({
-          sessionId: input.sessionId,
-          runId: input.runId,
-          type: "assistant.delta",
-          payload: {
-            text: delta
-          }
-        });
-      }
+    try {
+      for await (const message of messages) {
+        externalSessionId = externalSessionId ?? sessionIdFromMessage(message);
+        const delta = extractClaudeDelta(message);
+        if (delta) {
+          streamedText += delta;
+          yield createEvent({
+            sessionId: input.sessionId,
+            runId: input.runId,
+            type: "assistant.delta",
+            payload: {
+              text: delta
+            }
+          });
+        }
 
-      const assistantMessage = extractClaudeAssistantMessage(message);
-      if (assistantMessage) {
-        assistantText = assistantMessage;
+        const assistantMessage = extractClaudeAssistantMessage(message);
+        if (assistantMessage) {
+          assistantText = assistantMessage;
+        }
+      }
+    } catch (error) {
+      if (!isAbortError(error)) {
+        throw error;
+      }
+      interrupted = true;
+    } finally {
+      if (input.abortSignal) {
+        input.abortSignal.removeEventListener("abort", onAbort);
       }
     }
 
@@ -105,7 +130,7 @@ export class ClaudeProvider implements ProviderAdapter {
       runId: input.runId,
       type: "turn.completed",
       payload: {
-        status: "completed",
+        status: interrupted ? "interrupted" : "completed",
         externalSessionId
       }
     });
@@ -220,4 +245,11 @@ function textFromUnknown(value: unknown): string | null {
   }
 
   return textFromUnknown(record.text ?? record.content);
+}
+
+function isAbortError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return error.message === "ABORTED" || error.message.toLowerCase().includes("abort");
 }

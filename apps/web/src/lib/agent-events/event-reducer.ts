@@ -103,15 +103,22 @@ export function reduceAgentEvent(
 
   switch (event.type) {
     case "connected":
-    case "session.state":
+    case "session.state": {
+      const connectedPayload = toRecord(event.payload)
+      const snapshot = toRecord(connectedPayload?.snapshot)
+      const defaults = toRecord(snapshot?.defaults)
+      const processStateFromSnapshot = toProcessState(snapshot?.processState)
       return {
         ...next,
         connectionState: "connected",
-        processState: "idle",
+        processState: processStateFromSnapshot ?? "idle",
+        model: stringOrUndefined(defaults?.model) ?? next.model,
+        permissionMode: stringOrUndefined(defaults?.permissionMode) ?? next.permissionMode,
         composerDisabled: false,
         takeoverMessage: undefined,
         errorMessage: undefined,
       }
+    }
     case "turn.started":
       return {
         ...next,
@@ -408,16 +415,47 @@ function normalizeDeferredMessages(payload: DeferredQueuePayload) {
 
 function mergeStatus(state: SessionRuntimeState, event: AgentEventEnvelope): SessionRuntimeState {
   const payload = event.payload as StatusPayload
+  const nextProcessState = payload.processState ?? state.processState
   return {
     ...state,
     model: payload.model ?? state.model,
     availableModels: payload.availableModels ?? state.availableModels,
     contextUsage: payload.context ?? state.contextUsage,
     permissionMode: payload.permissionMode ?? state.permissionMode,
+    processState: nextProcessState,
+    waitingForAssistant:
+      nextProcessState === "idle" || nextProcessState === "failed" || nextProcessState === "terminated"
+        ? false
+        : state.waitingForAssistant,
   }
 }
 
 function errorMessage(event: AgentEventEnvelope) {
   const payload = event.payload as ErrorPayload
   return payload.message ?? payload.code ?? "运行事件处理失败"
+}
+
+function toRecord(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined
+  }
+  return value as Record<string, unknown>
+}
+
+function stringOrUndefined(value: unknown) {
+  return typeof value === "string" && value.length > 0 ? value : undefined
+}
+
+function toProcessState(value: unknown): ProcessState | undefined {
+  if (
+    value === "idle" ||
+    value === "running" ||
+    value === "waiting_approval" ||
+    value === "interrupting" ||
+    value === "failed" ||
+    value === "terminated"
+  ) {
+    return value
+  }
+  return undefined
 }

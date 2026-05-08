@@ -8,6 +8,10 @@ export class FakeProvider implements ProviderAdapter {
   runnerMode = "fake" as const;
 
   async *run(input: ProviderUserMessage) {
+    if (input.abortSignal?.aborted) {
+      return;
+    }
+
     yield createEvent({
       sessionId: input.sessionId,
       runId: input.runId,
@@ -27,7 +31,10 @@ export class FakeProvider implements ProviderAdapter {
       }
     });
 
-    await delay(20);
+    await abortableDelay(20, input.abortSignal);
+    if (input.abortSignal?.aborted) {
+      return;
+    }
 
     yield createEvent({
       sessionId: input.sessionId,
@@ -38,7 +45,10 @@ export class FakeProvider implements ProviderAdapter {
       }
     });
 
-    await delay(20);
+    await abortableDelay(20, input.abortSignal);
+    if (input.abortSignal?.aborted) {
+      return;
+    }
 
     yield createEvent({
       sessionId: input.sessionId,
@@ -58,4 +68,20 @@ export class FakeProvider implements ProviderAdapter {
       }
     });
   }
+}
+
+async function abortableDelay(ms: number, signal?: AbortSignal) {
+  if (!signal) {
+    await delay(ms);
+    return;
+  }
+  if (signal.aborted) {
+    return;
+  }
+  await Promise.race([
+    delay(ms),
+    new Promise<void>((resolve) => {
+      signal.addEventListener("abort", () => resolve(), { once: true });
+    })
+  ]);
 }

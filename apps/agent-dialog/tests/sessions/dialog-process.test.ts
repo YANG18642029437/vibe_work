@@ -88,6 +88,62 @@ describe("DialogProcess", () => {
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });
+
+  it("interrupts active provider run and emits interrupted completion", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-interrupt-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "codex",
+      runnerMode: "codex_app_server",
+      async *run(input) {
+        await new Promise<void>((_resolve, reject) => {
+          if (input.abortSignal?.aborted) {
+            reject(new Error("ABORTED"));
+            return;
+          }
+          input.abortSignal?.addEventListener("abort", () => reject(new Error("ABORTED")), { once: true });
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_interrupt",
+        projectId: "project_interrupt",
+        agentSessionId: "as_interrupt",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    await process.queueMessage({
+      messageId: "msg_interrupt",
+      input: {
+        text: "请中断这次执行"
+      }
+    });
+
+    await waitFor(() => process.snapshot().processState === "running");
+    expect(process.interruptActiveRun().interrupted).toBe(true);
+    await waitFor(() => process.snapshot().processState === "idle");
+
+    const events = process.replayBuffer.replayAfter();
+    const completed = [...events].reverse().find((event) => event.type === "turn.completed");
+    expect(completed?.payload).toMatchObject({
+      status: "interrupted"
+    });
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
 });
 
 function readJsonFile(path: string): any {

@@ -76,6 +76,17 @@ describe("session routes", () => {
         thinkingEnabled: true
       }
     });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    const interruptResponse = await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${created.agentDialogSessionId}/interrupt`
+    });
+    expect(interruptResponse.statusCode).toBe(200);
+    expect(interruptResponse.json()).toMatchObject({
+      interrupted: false,
+      reason: "NO_ACTIVE_RUN"
+    });
 
     await app.close();
     rmSync(sandboxDir, { recursive: true, force: true });

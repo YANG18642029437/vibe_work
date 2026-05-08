@@ -89,4 +89,5 @@ export interface StatusPayload {
   availableModels?: string[]
   context?: ContextUsagePayload
   permissionMode?: string
+  processState?: "idle" | "running" | "waiting_approval" | "interrupting" | "failed" | "terminated"
 }
