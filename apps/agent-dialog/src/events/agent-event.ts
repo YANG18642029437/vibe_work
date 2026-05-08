@@ -1,22 +1,22 @@
 export type AgentEventType =
   | "connected"
-  | "session_started"
-  | "run_started"
-  | "user_message"
-  | "assistant_delta"
-  | "assistant_message"
-  | "tool_started"
-  | "tool_output"
+  | "session.state"
+  | "turn.started"
+  | "message.user"
+  | "assistant.delta"
+  | "assistant.message"
+  | "tool.started"
+  | "tool.output"
   | "file_changed"
-  | "approval_requested"
-  | "approval_resolved"
+  | "approval.requested"
+  | "approval.resolved"
   | "deferred_queue_changed"
   | "status"
   | "error"
-  | "complete"
+  | "turn.completed"
   | "heartbeat"
   | "replay_gap"
-  | "browser_takeover";
+  | "browser.takeover";
 
 export interface AgentEventEnvelope {
   seq: number;

@@ -40,14 +40,14 @@ describe("CodexAppServerProvider", () => {
     }
 
     expect(normalized.map((event) => event.type)).toEqual([
-      "run_started",
-      "user_message",
-      "assistant_delta",
-      "assistant_message",
-      "complete"
+      "turn.started",
+      "message.user",
+      "assistant.delta",
+      "assistant.message",
+      "turn.completed"
     ]);
     expect(normalized[3]).toMatchObject({
-      type: "assistant_message",
+      type: "assistant.message",
       payload: {
         text: "真实 Codex 回复",
         externalSessionId: "thread_1"

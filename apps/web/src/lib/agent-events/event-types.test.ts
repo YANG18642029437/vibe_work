@@ -4,8 +4,8 @@ import { AGENT_EVENT_TYPES } from "./event-types"
 describe("AGENT_EVENT_TYPES", () => {
   it("includes named SSE events emitted by agent-dialog", () => {
     expect(AGENT_EVENT_TYPES).toContain("connected")
-    expect(AGENT_EVENT_TYPES).toContain("assistant_delta")
-    expect(AGENT_EVENT_TYPES).toContain("reasoning")
-    expect(AGENT_EVENT_TYPES).toContain("browser_takeover")
+    expect(AGENT_EVENT_TYPES).toContain("assistant.delta")
+    expect(AGENT_EVENT_TYPES).toContain("reasoning.delta")
+    expect(AGENT_EVENT_TYPES).toContain("browser.takeover")
   })
 })

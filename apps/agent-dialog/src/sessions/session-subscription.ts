@@ -27,7 +27,7 @@ export function subscribeToProcess(process: DialogProcess, options: Subscription
         process.replayBuffer.transient(
           createEvent({
             sessionId: process.view.agentDialogSessionId,
-            type: "browser_takeover",
+            type: "browser.takeover",
             payload: {
               browserClientId: options.browserClientId
             }

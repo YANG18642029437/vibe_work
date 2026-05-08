@@ -107,7 +107,7 @@ export class DialogProcess {
     messageId: string;
     effective: RuntimeDefaults;
   }) {
-    this.setProcessState("in_turn", input.runId);
+    this.setProcessState("running", input.runId);
     try {
       for await (const event of this.provider.run({
         messageId: input.messageId,

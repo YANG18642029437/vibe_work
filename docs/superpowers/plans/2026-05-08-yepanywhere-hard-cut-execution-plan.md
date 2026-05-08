@@ -119,10 +119,10 @@ cat /workspace/.agent-state/runtime-defaults.json
 
 ## 关卡 C：SSE 事件与状态机硬切
 
-- [ ] C1. 事件类型统一为 `assistant.delta` 等目标命名
-- [ ] C2. 建连顺序改为 `subscribe -> connected -> replay -> live`
-- [ ] C3. 新浏览器接管旧浏览器触发 `browser.takeover`
-- [ ] C4. `DialogProcess` 状态机对齐 `idle/running/waiting_approval/failed`
+- [x] C1. 事件类型统一为 `assistant.delta` 等目标命名
+- [x] C2. 建连顺序改为 `subscribe -> connected -> replay -> live`
+- [x] C3. 新浏览器接管旧浏览器触发 `browser.takeover`
+- [x] C4. `DialogProcess` 状态机对齐 `idle/running/waiting_approval/failed`
 
 验收命令：
 
@@ -135,6 +135,23 @@ pnpm --dir apps/agent-dialog test
 1. 浏览器 A 打开项目页并连上 SSE。  
 2. 浏览器 B 打开同项目。  
 3. 观察 A 收到 `browser.takeover` 并断流，B 正常接管。
+
+执行记录（2026-05-08）：
+
+1. `agent-dialog` 事件命名切换：
+   - `turn.started`
+   - `message.user`
+   - `assistant.delta`
+   - `assistant.message`
+   - `tool.started`
+   - `tool.output`
+   - `approval.requested`
+   - `approval.resolved`
+   - `turn.completed`
+   - `browser.takeover`
+2. `web` 事件订阅和 reducer 同步切换到 dot-style 事件名。
+3. `subscribe -> connected -> replay -> live` 顺序保持不变，`connected` 后 replay 历史事件。
+4. `DialogProcess` 运行态从 `in_turn` 对齐为 `running`（其余保持 `idle/waiting_approval/failed` 语义）。
 
 ## 关卡 D：Web 对话区交互硬切
 

@@ -17,7 +17,7 @@ describe("AgentDialogPanel", () => {
         runtimeState={{
           ...initialSessionRuntimeState,
           connectionState: "connected",
-          processState: "in_turn",
+          processState: "running",
           waitingForAssistant: true,
           model: "gpt-5.5",
           contextUsage: {

@@ -37,7 +37,7 @@ describe("DialogProcess", () => {
         yield createEvent({
           sessionId: input.sessionId,
           runId: input.runId,
-          type: "complete",
+          type: "turn.completed",
           payload: {
             status: "completed",
             externalSessionId: "codex_session_1"

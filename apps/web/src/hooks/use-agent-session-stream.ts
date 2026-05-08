@@ -52,7 +52,7 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
       }
       const event = parseAgentEvent(message)
       dispatch({ type: "event", event })
-      if (event.type === "browser_takeover") {
+      if (event.type === "browser.takeover") {
         source.close()
       }
     }

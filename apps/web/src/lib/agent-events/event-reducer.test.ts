@@ -7,11 +7,11 @@ describe("reduceAgentEvent", () => {
     let state = initialSessionRuntimeState
 
     state = reduceAgentEvent(state, event(1, "connected"))
-    state = reduceAgentEvent(state, event(2, "run_started", { runId: "run_1" }))
-    state = reduceAgentEvent(state, event(3, "user_message", { runId: "run_1", payload: { text: "做一个待办应用" } }))
-    state = reduceAgentEvent(state, event(4, "assistant_delta", { runId: "run_1", payload: { text: "好的，" } }))
-    state = reduceAgentEvent(state, event(5, "assistant_delta", { runId: "run_1", payload: { text: "我开始处理。" } }))
-    state = reduceAgentEvent(state, event(6, "complete", { runId: "run_1" }))
+    state = reduceAgentEvent(state, event(2, "turn.started", { runId: "run_1" }))
+    state = reduceAgentEvent(state, event(3, "message.user", { runId: "run_1", payload: { text: "做一个待办应用" } }))
+    state = reduceAgentEvent(state, event(4, "assistant.delta", { runId: "run_1", payload: { text: "好的，" } }))
+    state = reduceAgentEvent(state, event(5, "assistant.delta", { runId: "run_1", payload: { text: "我开始处理。" } }))
+    state = reduceAgentEvent(state, event(6, "turn.completed", { runId: "run_1" }))
 
     expect(state.connectionState).toBe("connected")
     expect(state.processState).toBe("idle")
@@ -25,7 +25,7 @@ describe("reduceAgentEvent", () => {
 
   it("closes the runtime after browser takeover", () => {
     const connected = reduceAgentEvent(initialSessionRuntimeState, event(1, "connected"))
-    const state = reduceAgentEvent(connected, event(2, "browser_takeover"))
+    const state = reduceAgentEvent(connected, event(2, "browser.takeover"))
 
     expect(state.connectionState).toBe("closed")
     expect(state.processState).toBe("terminated")
@@ -39,13 +39,13 @@ describe("reduceAgentEvent", () => {
 
   it("shows a waiting state after run start before assistant output", () => {
     const connected = reduceAgentEvent(initialSessionRuntimeState, event(1, "connected"))
-    const running = reduceAgentEvent(connected, event(2, "run_started", { runId: "run_1" }))
+    const running = reduceAgentEvent(connected, event(2, "turn.started", { runId: "run_1" }))
 
-    expect(running.processState).toBe("in_turn")
+    expect(running.processState).toBe("running")
     expect(running.activeRunId).toBe("run_1")
     expect(running.waitingForAssistant).toBe(true)
 
-    const withDelta = reduceAgentEvent(running, event(3, "assistant_delta", { runId: "run_1", payload: { text: "OK" } }))
+    const withDelta = reduceAgentEvent(running, event(3, "assistant.delta", { runId: "run_1", payload: { text: "OK" } }))
 
     expect(withDelta.waitingForAssistant).toBe(false)
   })
@@ -53,8 +53,8 @@ describe("reduceAgentEvent", () => {
   it("captures reasoning blocks and context usage from runtime events", () => {
     let state = reduceAgentEvent(initialSessionRuntimeState, event(1, "connected"))
 
-    state = reduceAgentEvent(state, event(2, "run_started", { runId: "run_1" }))
-    state = reduceAgentEvent(state, event(3, "reasoning", { runId: "run_1", payload: { text: "分析项目结构" } }))
+    state = reduceAgentEvent(state, event(2, "turn.started", { runId: "run_1" }))
+    state = reduceAgentEvent(state, event(3, "reasoning.delta", { runId: "run_1", payload: { text: "分析项目结构" } }))
     state = reduceAgentEvent(state, event(4, "status", {
       payload: {
         model: "gpt-5.5",
@@ -86,7 +86,7 @@ describe("reduceAgentEvent", () => {
       source: "provider",
     })
 
-    state = reduceAgentEvent(state, event(5, "complete", { runId: "run_1" }))
+    state = reduceAgentEvent(state, event(5, "turn.completed", { runId: "run_1" }))
 
     expect(state.reasoningBlocks[0]?.streaming).toBe(false)
   })

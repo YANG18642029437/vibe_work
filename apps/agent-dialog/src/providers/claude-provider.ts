@@ -22,7 +22,7 @@ export class ClaudeProvider implements ProviderAdapter {
     yield createEvent({
       sessionId: input.sessionId,
       runId: input.runId,
-      type: "run_started",
+      type: "turn.started",
       payload: {
         messageId: input.messageId,
         runnerMode: this.runnerMode
@@ -32,7 +32,7 @@ export class ClaudeProvider implements ProviderAdapter {
     yield createEvent({
       sessionId: input.sessionId,
       runId: input.runId,
-      type: "user_message",
+      type: "message.user",
       payload: {
         messageId: input.messageId,
         text: input.text
@@ -60,7 +60,7 @@ export class ClaudeProvider implements ProviderAdapter {
         yield createEvent({
           sessionId: input.sessionId,
           runId: input.runId,
-          type: "assistant_delta",
+          type: "assistant.delta",
           payload: {
             text: delta
           }
@@ -82,7 +82,7 @@ export class ClaudeProvider implements ProviderAdapter {
         yield createEvent({
           sessionId: input.sessionId,
           runId: input.runId,
-          type: "assistant_delta",
+          type: "assistant.delta",
           payload: {
             text: assistantText
           }
@@ -92,7 +92,7 @@ export class ClaudeProvider implements ProviderAdapter {
       yield createEvent({
         sessionId: input.sessionId,
         runId: input.runId,
-        type: "assistant_message",
+        type: "assistant.message",
         payload: {
           text: assistantText,
           externalSessionId
@@ -103,7 +103,7 @@ export class ClaudeProvider implements ProviderAdapter {
     yield createEvent({
       sessionId: input.sessionId,
       runId: input.runId,
-      type: "complete",
+      type: "turn.completed",
       payload: {
         status: "completed",
         externalSessionId

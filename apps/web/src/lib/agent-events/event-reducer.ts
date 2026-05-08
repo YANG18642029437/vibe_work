@@ -12,7 +12,7 @@ import type {
 } from "./event-types"
 
 export type ConnectionState = "connecting" | "connected" | "reconnecting" | "closed"
-export type ProcessState = "idle" | "in_turn" | "waiting_approval" | "interrupting" | "failed" | "terminated"
+export type ProcessState = "idle" | "running" | "waiting_approval" | "interrupting" | "failed" | "terminated"
 
 export interface ConversationMessage {
   id: string
@@ -103,7 +103,7 @@ export function reduceAgentEvent(
 
   switch (event.type) {
     case "connected":
-    case "session_started":
+    case "session.state":
       return {
         ...next,
         connectionState: "connected",
@@ -112,43 +112,43 @@ export function reduceAgentEvent(
         takeoverMessage: undefined,
         errorMessage: undefined,
       }
-    case "run_started":
+    case "turn.started":
       return {
         ...next,
         activeRunId: event.runId,
-        processState: "in_turn",
+        processState: "running",
         waitingForAssistant: true,
       }
-    case "reasoning":
+    case "reasoning.delta":
       return {
         ...next,
         reasoningBlocks: appendReasoningBlock(next.reasoningBlocks, event),
-        processState: "in_turn",
+        processState: "running",
       }
-    case "user_message":
+    case "message.user":
       return {
         ...next,
         messages: appendMessage(next.messages, event, "user"),
       }
-    case "assistant_delta":
+    case "assistant.delta":
       return {
         ...next,
         messages: appendAssistantDelta(next.messages, event),
-        processState: "in_turn",
+        processState: "running",
         waitingForAssistant: false,
       }
-    case "assistant_message":
+    case "assistant.message":
       return {
         ...next,
         messages: finalizeAssistantMessage(next.messages, event),
         waitingForAssistant: false,
       }
-    case "tool_started":
+    case "tool.started":
       return {
         ...next,
         tools: appendToolStarted(next.tools, event),
       }
-    case "tool_output":
+    case "tool.output":
       return {
         ...next,
         tools: appendToolOutput(next.tools, event),
@@ -158,17 +158,17 @@ export function reduceAgentEvent(
         ...next,
         changedFiles: appendChangedFile(next.changedFiles, event),
       }
-    case "approval_requested":
+    case "approval.requested":
       return {
         ...next,
         processState: "waiting_approval",
         pendingApprovals: appendApproval(next.pendingApprovals, event),
       }
-    case "approval_resolved":
+    case "approval.resolved":
       return {
         ...next,
         pendingApprovals: removeApproval(next.pendingApprovals, event),
-        processState: "in_turn",
+        processState: "running",
       }
     case "deferred_queue_changed":
       return {
@@ -184,7 +184,7 @@ export function reduceAgentEvent(
         errorMessage: errorMessage(event),
         waitingForAssistant: false,
       }
-    case "complete": {
+    case "turn.completed": {
       const completed = mergeStatus(next, event)
       return {
         ...completed,
@@ -203,7 +203,7 @@ export function reduceAgentEvent(
         replayGap: true,
         connectionState: "reconnecting",
       }
-    case "browser_takeover":
+    case "browser.takeover":
       {
         const takeoverMessage = "该项目已在另一个浏览器中打开"
         return {

@@ -76,27 +76,27 @@ describe("ClaudeProvider", () => {
     }
 
     expect(events.map((event) => event.type)).toEqual([
-      "run_started",
-      "user_message",
-      "assistant_delta",
-      "assistant_delta",
-      "assistant_message",
-      "complete"
+      "turn.started",
+      "message.user",
+      "assistant.delta",
+      "assistant.delta",
+      "assistant.message",
+      "turn.completed"
     ]);
     expect(events[2]).toMatchObject({
-      type: "assistant_delta",
+      type: "assistant.delta",
       payload: { text: "真实 Claude " }
     });
     expect(events[3]).toMatchObject({
-      type: "assistant_delta",
+      type: "assistant.delta",
       payload: { text: "回复" }
     });
     expect(events[4]).toMatchObject({
-      type: "assistant_message",
+      type: "assistant.message",
       payload: { text: "真实 Claude 回复", externalSessionId: "claude_session_1" }
     });
     expect(events[5]).toMatchObject({
-      type: "complete",
+      type: "turn.completed",
       payload: { status: "completed", externalSessionId: "claude_session_1" }
     });
   });

@@ -296,7 +296,7 @@ function connectionText(state: SessionRuntimeState["connectionState"]) {
 function processText(state: SessionRuntimeState["processState"]) {
   const mapping: Record<SessionRuntimeState["processState"], string> = {
     idle: "idle",
-    in_turn: "running",
+    running: "running",
     waiting_approval: "approval",
     interrupting: "interrupting",
     failed: "failed",
