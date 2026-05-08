@@ -16,6 +16,9 @@
 4. 新增 F 关卡交接文档：
    - `docs/handover/2026-05-08-yepanywhere-hard-cut-phase-f-handover.md`
    - 包含最终验收步骤与“重连中/failed”等高频问题排查。
+5. 修复 Web 重连状态展示：
+   - `apps/web/src/lib/agent-events/event-reducer.ts` 在收到 live 事件后自动恢复 `connectionState=connected`；
+   - 避免 SSE 一次 `onerror` 后界面长时间停留“重连中”。
 
 ## 结果
 

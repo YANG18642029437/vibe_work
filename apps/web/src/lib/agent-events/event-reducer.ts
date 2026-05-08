@@ -95,10 +95,15 @@ export function reduceAgentEvent(
   state: SessionRuntimeState,
   event: AgentEventEnvelope,
 ): SessionRuntimeState {
+  const shouldMarkConnected =
+    state.connectionState !== "closed" && event.type !== "replay_gap" && event.type !== "browser.takeover"
+
   const next = {
     ...state,
     lastSeq: event.seq,
     lastSeenAt: event.timestamp,
+    connectionState: shouldMarkConnected ? "connected" : state.connectionState,
+    errorMessage: shouldMarkConnected ? undefined : state.errorMessage,
   }
 
   switch (event.type) {

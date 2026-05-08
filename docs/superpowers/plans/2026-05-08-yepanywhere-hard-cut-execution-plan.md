@@ -251,6 +251,7 @@ bash ./scripts/with-env.sh mvn -q -f apps/control-plane/pom.xml test
    - `docs/handover/2026-05-07-task-6-provider-real-chain-handover.md` 改为 `input + client` 请求体；
    - 相关事件名统一到 dot-style（如 `assistant.delta`、`assistant.message`、`turn.completed`）。
 5. `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md` 新增 F 关卡收口产物章节（smoke + 排查清单）。
+6. 修复 Web SSE 重连状态展示：`event-reducer` 在收到任意 live 事件后自动从 `reconnecting` 恢复为 `connected`，避免页面长期显示“重连中”。
 
 ## 4. 执行顺序约束
 

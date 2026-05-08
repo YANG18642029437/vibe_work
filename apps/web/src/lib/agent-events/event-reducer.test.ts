@@ -121,6 +121,19 @@ describe("reduceAgentEvent", () => {
     expect(state.permissionMode).toBe("plan")
     expect(state.processState).toBe("idle")
   })
+
+  it("switches back to connected when reconnecting state receives live events", () => {
+    const reconnectingState = {
+      ...initialSessionRuntimeState,
+      connectionState: "reconnecting" as const,
+      errorMessage: "SSE 连接中断，正在等待浏览器自动重连",
+    }
+
+    const state = reduceAgentEvent(reconnectingState, event(1, "heartbeat"))
+
+    expect(state.connectionState).toBe("connected")
+    expect(state.errorMessage).toBeUndefined()
+  })
 })
 
 function event(
