@@ -1,0 +1,58 @@
+# web
+
+## Summary
+
+React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台、Agent Dialog 对话区、workspace 文件树和 runtime preview UI。
+
+## Path
+
+`apps/web`
+
+## Tech Stack
+
+- Language: TypeScript
+- Framework: React
+- Build Tool: Vite
+- UI: shadcn/ui, Tailwind CSS, lucide-react
+- Data Fetching: TanStack Query
+- Test Runner: Vitest
+
+## Responsibilities
+
+- 展示项目管理首页，创建和筛选项目。
+- 进入项目工作台时通过 control-plane 创建或恢复唯一 sandbox/session。
+- 通过 agent-dialog 浏览器 API 发送消息、中断 turn、解决 approval。
+- 连接 agent-dialog SSE，并在连接前预加载 transcript。
+- 展示 workspace 文件树和文件内容。
+- 展示 control-plane 返回的 preview descriptor。
+
+## Entry Points
+
+- `apps/web/src/main.tsx`
+- `apps/web/src/app.tsx`
+- `apps/web/src/pages/project-management-page.tsx`
+- `apps/web/src/pages/project-workspace-page.tsx`
+- `apps/web/src/hooks/use-project-workspace-session.ts`
+- `apps/web/src/hooks/use-agent-session-stream.ts`
+
+## Read Next
+
+- 架构与目录：`ARCHITECTURE.md`
+- 核心流程：`FLOWS.md`
+- 全局模块清单：`../../MODULES.md`
+
+## Commands
+
+- Run: `pnpm --dir apps/web dev --host 127.0.0.1 --port 5173`
+- Test: `pnpm --dir apps/web test`
+- Typecheck: `pnpm --dir apps/web typecheck`
+- Lint: `pnpm --dir apps/web lint`
+- Build: `pnpm --dir apps/web build`
+
+## Hard Rules
+
+- 项目和 session 生命周期走 control-plane。
+- 运行期消息、SSE、workspace 文件、transcript、approval 直接走 agent-dialog。
+- UI 控件优先使用现有 shadcn/ui 组件和 lucide-react 图标。
+- `agent-dialog` API client 负责 token/header/query 细节，组件不要拼接底层 URL。
+- `AgentEvent` 合并、去重和状态派生放在 reducer，不散落到组件里。

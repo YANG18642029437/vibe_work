@@ -1,0 +1,78 @@
+modules:
+  - id: control-plane
+    path: apps/control-plane
+    docs: docs/modules/control-plane
+    language: java
+    type: backend-control-plane
+    entrypoints:
+      - apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/ControlPlaneApplication.java
+      - apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java
+      - apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/application/AgentSessionService.java
+    run:
+      cwd: .
+      command: bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+    test:
+      cwd: .
+      command: bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml test
+    build:
+      cwd: .
+      command: bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml package
+    depends_on:
+      - agent-dialog
+      - opensandbox
+    related_support_paths:
+      - deploy/opensandbox
+      - scripts/with-env.sh
+
+  - id: agent-dialog
+    path: apps/agent-dialog
+    docs: docs/modules/agent-dialog
+    language: typescript
+    type: runtime-service
+    entrypoints:
+      - apps/agent-dialog/src/index.ts
+      - apps/agent-dialog/src/server.ts
+      - apps/agent-dialog/src/routes/session-routes.ts
+      - apps/agent-dialog/src/sessions/session-supervisor.ts
+    run:
+      cwd: apps/agent-dialog
+      command: pnpm dev
+    test:
+      cwd: apps/agent-dialog
+      command: pnpm test
+    build:
+      cwd: apps/agent-dialog
+      command: pnpm build
+    depends_on:
+      - codex-app-server
+      - claude-sdk
+    related_support_paths:
+      - deploy/opensandbox
+      - examples/smoke-session-runtime.sh
+      - examples/smoke-workbench-runtime.sh
+
+  - id: web
+    path: apps/web
+    docs: docs/modules/web
+    language: typescript
+    type: frontend-workbench
+    entrypoints:
+      - apps/web/src/main.tsx
+      - apps/web/src/app.tsx
+      - apps/web/src/pages/project-management-page.tsx
+      - apps/web/src/pages/project-workspace-page.tsx
+    run:
+      cwd: apps/web
+      command: pnpm dev --host 127.0.0.1 --port 5173
+    test:
+      cwd: apps/web
+      command: pnpm test
+    build:
+      cwd: apps/web
+      command: pnpm build
+    depends_on:
+      - control-plane
+      - agent-dialog
+    related_support_paths:
+      - examples/smoke-session-runtime.sh
+      - examples/smoke-workbench-runtime.sh

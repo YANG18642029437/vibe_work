@@ -1,0 +1,46 @@
+# 文档索引
+
+## 当前主线
+
+`vibe_work` 当前主线是 Coze Code 风格用户工作台 + Java control-plane + OpenSandbox 容器执行层 + 容器内 agent-dialog + Codex/Claude coding agent。
+
+当前事实入口以 `README.md`、本文档、`docs/MODULES.md`、`docs/modules/*` 和最新执行计划的已完成项为准。`docs/superpowers/specs/` 记录设计来源，不能直接等同于全部已实现能力。
+
+## 推荐阅读顺序
+
+1. `README.md`：项目目标、当前状态、本地运行和 smoke 命令。
+2. `docs/INDEX.md`：文档总入口和当前事实边界。
+3. `docs/MODULES.md`：核心模块职责、入口、命令和依赖。
+4. `docs/modules/<module-id>/README.md`：目标模块首读入口。
+5. `docs/modules/<module-id>/ARCHITECTURE.md`：目标模块结构和边界。
+6. `docs/modules/<module-id>/FLOWS.md`：目标模块核心流程。
+7. `docs/superpowers/specs/` 与 `docs/superpowers/plans/`：设计和实施计划。
+8. `docs/summaries/` 与 `docs/handover/`：历史任务总结和交接。
+
+## 当前事实与历史文档边界
+
+- `README.md` 和 `docs/modules/*` 用于快速理解当前项目形态。
+- `docs/superpowers/specs/` 是设计依据，部分内容可能描述目标态或历史方案。
+- `docs/superpowers/plans/` 的勾选项反映执行进度，但以代码和最新模块文档交叉校验。
+- `docs/summaries/` 和 `docs/handover/` 用于解释历史任务为什么这样改。
+
+## 核心模块
+
+- `control-plane`：Java 后台控制面，管理项目、session、sandbox 生命周期和 OpenSandbox SDK 边界。
+- `agent-dialog`：容器内 runtime 服务，管理 provider、session、SSE、workspace 文件、transcript 和 approval。
+- `web`：React 工作台，承载项目管理、三栏工作台、agent-dialog 直连、文件树和 preview 面板。
+
+## 支撑目录
+
+- `deploy/opensandbox/`：OpenSandbox 镜像和启动脚本，不单独建立模块文档包。
+- `examples/`：端到端 smoke 和验收脚本，不单独建立模块文档包。
+- `scripts/`：本地环境和命令包装脚本。
+- `skills/ai-project-docs/`：项目内 AI 文档维护 skill。
+
+## 常用文档入口
+
+- 模块清单：`docs/MODULES.md`
+- 机器索引：`.ai/module-index.yaml`
+- Control-plane 文档：`docs/modules/control-plane/README.md`
+- Agent-dialog 文档：`docs/modules/agent-dialog/README.md`
+- Web 文档：`docs/modules/web/README.md`

@@ -35,8 +35,14 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-06-agent-dialog-implementation-design.md`：参考 yepanywhere `study_example`、docs 和源码的 `apps/agent-dialog` 具体实现设计。
 - `docs/superpowers/specs/2026-05-06-web-react-shadcn-implementation-design.md`：React + shadcn/ui 的 `apps/web` 具体实现设计。
 - `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md`：一次性硬切到 yepanywhere 语义的联动设计（agent-dialog + web + control-plane）。
+- `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
 - `docs/superpowers/plans/2026-05-08-yepanywhere-hard-cut-execution-plan.md`：yepanywhere 语义硬切执行计划（A-F 关卡验收）。
+- `docs/superpowers/plans/2026-05-08-ai-project-docs-initialization-plan.md`：AI 友好项目文档初始化实施计划。
+- `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
+- `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
+- `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
+- `.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。
 - `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md`：yepanywhere 语义硬切 F 关卡（回归与文档收口）阶段总结。
 - `docs/handover/2026-05-08-yepanywhere-hard-cut-phase-f-handover.md`：yepanywhere 语义硬切 F 关卡交接说明、最终验收步骤与排查清单。

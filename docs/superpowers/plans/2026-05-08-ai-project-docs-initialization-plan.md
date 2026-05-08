@@ -49,7 +49,7 @@ Do not create:
 - Create: `docs/MODULES.md`
 - Create: `.ai/module-index.yaml`
 
-- [ ] **Step 1: Create directory skeleton**
+- [x] **Step 1: Create directory skeleton**
 
 Run:
 
@@ -59,7 +59,7 @@ mkdir -p .ai docs/modules/control-plane docs/modules/agent-dialog docs/modules/w
 
 Expected: command exits with code 0.
 
-- [ ] **Step 2: Create `docs/INDEX.md`**
+- [x] **Step 2: Create `docs/INDEX.md`**
 
 Create `docs/INDEX.md` with these facts:
 
@@ -112,7 +112,7 @@ Create `docs/INDEX.md` with these facts:
 - Web 文档：`docs/modules/web/README.md`
 ```
 
-- [ ] **Step 3: Create `docs/MODULES.md`**
+- [x] **Step 3: Create `docs/MODULES.md`**
 
 Create `docs/MODULES.md` with a module table containing only `control-plane`, `agent-dialog`, and `web`. Include support directories in a separate section.
 
@@ -144,7 +144,7 @@ Create `docs/MODULES.md` with a module table containing only `control-plane`, `a
 | `scripts/` | 本地环境检查和命令包装 | 包含 `scripts/with-env.sh` 与 `scripts/dev/check-env.sh` |
 ```
 
-- [ ] **Step 4: Create `.ai/module-index.yaml`**
+- [x] **Step 4: Create `.ai/module-index.yaml`**
 
 Create `.ai/module-index.yaml` with this shape and only three modules:
 
@@ -229,7 +229,7 @@ modules:
       - examples/smoke-workbench-runtime.sh
 ```
 
-- [ ] **Step 5: Verify global docs**
+- [x] **Step 5: Verify global docs**
 
 Run:
 
@@ -250,7 +250,7 @@ Expected: first three commands pass; the `rg` command exits with no matches.
 - Create: `docs/modules/control-plane/ARCHITECTURE.md`
 - Create: `docs/modules/control-plane/FLOWS.md`
 
-- [ ] **Step 1: Create `docs/modules/control-plane/README.md`**
+- [x] **Step 1: Create `docs/modules/control-plane/README.md`**
 
 Include:
 
@@ -267,7 +267,7 @@ Include:
   - control-plane 不代理 Web 运行期消息、SSE、workspace 文件和 approval。
   - Web 运行期直接访问 sandbox 暴露的 agent-dialog 浏览器 API。
 
-- [ ] **Step 2: Create `docs/modules/control-plane/ARCHITECTURE.md`**
+- [x] **Step 2: Create `docs/modules/control-plane/ARCHITECTURE.md`**
 
 Record:
 
@@ -294,7 +294,7 @@ Record:
   - opensandbox 模块只封装官方 SDK。
   - app 模块装配配置和 HTTP client。
 
-- [ ] **Step 3: Create `docs/modules/control-plane/FLOWS.md`**
+- [x] **Step 3: Create `docs/modules/control-plane/FLOWS.md`**
 
 Document these flows:
 
@@ -303,7 +303,7 @@ Document these flows:
 - Preview descriptor：`GET /projects/{projectId}/preview` -> `SandboxGateway.describePreview`.
 - Fake runtime smoke and OpenSandbox smoke commands from README.
 
-- [ ] **Step 4: Verify control-plane docs**
+- [x] **Step 4: Verify control-plane docs**
 
 Run:
 
@@ -324,7 +324,7 @@ Expected: files exist and `rg` finds all key terms.
 - Create: `docs/modules/agent-dialog/ARCHITECTURE.md`
 - Create: `docs/modules/agent-dialog/FLOWS.md`
 
-- [ ] **Step 1: Create `docs/modules/agent-dialog/README.md`**
+- [x] **Step 1: Create `docs/modules/agent-dialog/README.md`**
 
 Include:
 
@@ -345,7 +345,7 @@ Include:
   - `pnpm --dir apps/agent-dialog typecheck`
   - `pnpm --dir apps/agent-dialog build`
 
-- [ ] **Step 2: Create `docs/modules/agent-dialog/ARCHITECTURE.md`**
+- [x] **Step 2: Create `docs/modules/agent-dialog/ARCHITECTURE.md`**
 
 Record:
 
@@ -375,7 +375,7 @@ Record:
   - workspace helpers guard paths inside workspace root.
   - state store owns `.agent-state` persistence.
 
-- [ ] **Step 3: Create `docs/modules/agent-dialog/FLOWS.md`**
+- [x] **Step 3: Create `docs/modules/agent-dialog/FLOWS.md`**
 
 Document these flows:
 
@@ -386,7 +386,7 @@ Document these flows:
 - Transcript through transcript route.
 - Approval through approval resolve route and `/approve-demo` fake trigger.
 
-- [ ] **Step 4: Verify agent-dialog docs**
+- [x] **Step 4: Verify agent-dialog docs**
 
 Run:
 
@@ -407,7 +407,7 @@ Expected: files exist and `rg` finds all key terms.
 - Create: `docs/modules/web/ARCHITECTURE.md`
 - Create: `docs/modules/web/FLOWS.md`
 
-- [ ] **Step 1: Create `docs/modules/web/README.md`**
+- [x] **Step 1: Create `docs/modules/web/README.md`**
 
 Include:
 
@@ -428,7 +428,7 @@ Include:
   - `pnpm --dir apps/web lint`
   - `pnpm --dir apps/web build`
 
-- [ ] **Step 2: Create `docs/modules/web/ARCHITECTURE.md`**
+- [x] **Step 2: Create `docs/modules/web/ARCHITECTURE.md`**
 
 Record:
 
@@ -461,7 +461,7 @@ Record:
   - reducer owns AgentEvent merge/dedupe.
   - shadcn/ui components remain generic.
 
-- [ ] **Step 3: Create `docs/modules/web/FLOWS.md`**
+- [x] **Step 3: Create `docs/modules/web/FLOWS.md`**
 
 Document these flows:
 
@@ -473,7 +473,7 @@ Document these flows:
 - Load workspace files from agent-dialog.
 - Load preview descriptor from control-plane.
 
-- [ ] **Step 4: Verify web docs**
+- [x] **Step 4: Verify web docs**
 
 Run:
 
@@ -492,7 +492,7 @@ Expected: files exist and `rg` finds all key terms.
 
 - Modify: `README.md`
 
-- [ ] **Step 1: Register docs in README**
+- [x] **Step 1: Register docs in README**
 
 Add these bullets to the `## 当前内容` list near the existing docs entries:
 
@@ -503,7 +503,7 @@ Add these bullets to the `## 当前内容` list near the existing docs entries:
 - `.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 ```
 
-- [ ] **Step 2: Verify support directories are not module packages**
+- [x] **Step 2: Verify support directories are not module packages**
 
 Run:
 
@@ -514,7 +514,7 @@ test ! -e docs/modules/examples-smoke
 
 Expected: both commands pass.
 
-- [ ] **Step 3: Verify module docs structure**
+- [x] **Step 3: Verify module docs structure**
 
 Run:
 
@@ -536,7 +536,7 @@ docs/modules/web/FLOWS.md
 docs/modules/web/README.md
 ```
 
-- [ ] **Step 4: Validate YAML parse**
+- [x] **Step 4: Validate YAML parse**
 
 Run:
 
@@ -546,7 +546,7 @@ ruby -e 'require "yaml"; data = YAML.load_file(".ai/module-index.yaml"); ids = d
 
 Expected: command exits with code 0 and prints nothing.
 
-- [ ] **Step 5: Check for placeholders and forbidden module packages**
+- [x] **Step 5: Check for placeholders and forbidden module packages**
 
 Run:
 
@@ -560,7 +560,7 @@ Expected:
 - First `rg` returns no matches.
 - Second `rg` may match only text explicitly saying those directories are not created. If it matches path references inside created docs, confirm every match is a negative statement.
 
-- [ ] **Step 6: Diff and commit docs initialization**
+- [x] **Step 6: Diff and commit docs initialization**
 
 Run:
 
