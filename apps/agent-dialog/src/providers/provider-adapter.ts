@@ -23,6 +23,7 @@ export interface ProviderUserMessage {
   sessionId: string;
   externalSessionId?: string | null;
   workspacePath: string;
+  stateRoot?: string;
   model?: string;
   permissionMode?: PermissionMode;
   thinkingEnabled?: boolean;

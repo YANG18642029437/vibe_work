@@ -2,12 +2,14 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { createEvent } from "../events/agent-event";
+import { providerStateDirs } from "../sessions/runtime-state-store";
 import type { ProviderAdapter, ProviderUserMessage } from "./provider-adapter";
 
 export interface CodexAppServerRunInput {
   prompt: string;
   cwd: string;
   resumeSessionId?: string | null;
+  stateRoot?: string;
 }
 
 export interface CodexAppServerRunner {
@@ -344,7 +346,8 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
 
   async *run(input: CodexAppServerRunInput): AsyncIterable<Record<string, unknown>> {
     await mkdir(input.cwd, { recursive: true });
-    const client = new CodexAppServerClient(this.command, input.cwd, process.env);
+    const env = await this.buildCodexEnv(input.stateRoot);
+    const client = new CodexAppServerClient(this.command, input.cwd, env);
     const abortController = new AbortController();
 
     try {
@@ -425,6 +428,22 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
       client.close();
     }
   }
+
+  private async buildCodexEnv(stateRoot?: string): Promise<NodeJS.ProcessEnv> {
+    if (!stateRoot || stateRoot.length === 0) {
+      return process.env;
+    }
+    const dirs = providerStateDirs(stateRoot);
+    await mkdir(dirs.codex, { recursive: true });
+    await mkdir(dirs.claude, { recursive: true });
+    await mkdir(dirs.yep, { recursive: true });
+    return {
+      ...process.env,
+      CODEX_HOME: dirs.codex,
+      CLAUDE_CONFIG_DIR: dirs.claude,
+      YEP_ANYWHERE_DATA_DIR: dirs.yep
+    };
+  }
 }
 
 export class CodexAppServerProvider implements ProviderAdapter {
@@ -461,7 +480,8 @@ export class CodexAppServerProvider implements ProviderAdapter {
     for await (const event of runner.run({
       prompt: input.text,
       cwd: input.workspacePath,
-      resumeSessionId: input.externalSessionId ?? null
+      resumeSessionId: input.externalSessionId ?? null,
+      ...(input.stateRoot ? { stateRoot: input.stateRoot } : {})
     })) {
       if (event.type === "error" && !extractWillRetry(event.params)) {
         throw new Error(extractErrorMessage(event.params) ?? "CODEX_APP_SERVER_TURN_FAILED");

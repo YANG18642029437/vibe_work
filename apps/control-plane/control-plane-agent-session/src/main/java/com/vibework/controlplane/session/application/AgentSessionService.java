@@ -38,6 +38,7 @@ public class AgentSessionService {
   private final Clock clock;
   private final boolean skipAgentDialogSession;
   private final String defaultWorkspaceRoot;
+  private final String defaultStateRoot;
 
   public AgentSessionService(
       ProjectRepository projectRepository,
@@ -55,7 +56,8 @@ public class AgentSessionService {
         agentDialogClient,
         clock,
         false,
-        DEFAULT_WORKSPACE_ROOT
+        DEFAULT_WORKSPACE_ROOT,
+        DEFAULT_STATE_ROOT
     );
   }
 
@@ -76,7 +78,8 @@ public class AgentSessionService {
         agentDialogClient,
         clock,
         skipAgentDialogSession,
-        DEFAULT_WORKSPACE_ROOT
+        DEFAULT_WORKSPACE_ROOT,
+        DEFAULT_STATE_ROOT
     );
   }
 
@@ -88,7 +91,8 @@ public class AgentSessionService {
       AgentDialogClient agentDialogClient,
       Clock clock,
       boolean skipAgentDialogSession,
-      String defaultWorkspaceRoot
+      String defaultWorkspaceRoot,
+      String defaultStateRoot
   ) {
     this.projectRepository = projectRepository;
     this.agentSessionRepository = agentSessionRepository;
@@ -98,6 +102,7 @@ public class AgentSessionService {
     this.clock = clock;
     this.skipAgentDialogSession = skipAgentDialogSession;
     this.defaultWorkspaceRoot = normalizeWorkspaceRoot(defaultWorkspaceRoot);
+    this.defaultStateRoot = normalizeStateRoot(defaultStateRoot);
   }
 
   public synchronized ProjectCardView createProject(CreateProjectCommand command) {
@@ -191,7 +196,7 @@ public class AgentSessionService {
                 project.provider(),
                 project.runnerMode(),
                 sandbox.workspacePath(),
-                DEFAULT_STATE_ROOT,
+                defaultStateRoot,
                 new CreateAgentDialogSessionRequest.RuntimeDefaults(
                     DEFAULT_RUNTIME_DEFAULTS.model(),
                     DEFAULT_RUNTIME_DEFAULTS.permissionMode(),
@@ -305,5 +310,16 @@ public class AgentSessionService {
       normalized = normalized.substring(0, normalized.length() - 1);
     }
     return normalized.isBlank() ? DEFAULT_WORKSPACE_ROOT : normalized;
+  }
+
+  private String normalizeStateRoot(String stateRoot) {
+    if (stateRoot == null || stateRoot.isBlank()) {
+      return DEFAULT_STATE_ROOT;
+    }
+    String normalized = stateRoot.trim();
+    if (normalized.endsWith("/")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    return normalized.isBlank() ? DEFAULT_STATE_ROOT : normalized;
   }
 }

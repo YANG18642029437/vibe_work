@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildServer } from "../src/server";
 
 describe("session routes", () => {
@@ -20,6 +23,7 @@ describe("session routes", () => {
   });
 
   it("creates a session and accepts a message", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-routes-"));
     const app = await buildServer();
 
     const createResponse = await app.inject({
@@ -31,7 +35,7 @@ describe("session routes", () => {
         provider: "fake",
         runnerMode: "fake",
         workspacePath: "/tmp/project_demo",
-        stateRoot: "/workspace/.agent-state",
+        stateRoot: join(sandboxDir, ".agent-state"),
         defaults: {
           model: "default",
           permissionMode: "acceptEdits",
@@ -74,5 +78,6 @@ describe("session routes", () => {
     });
 
     await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
   });
 });

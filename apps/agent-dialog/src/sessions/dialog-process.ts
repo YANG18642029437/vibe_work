@@ -4,6 +4,7 @@ import type { ProviderAdapter, RuntimeDefaults, RuntimeOverrides } from "../prov
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
 import { ReplayBuffer } from "./replay-buffer";
+import { RuntimeStateStore } from "./runtime-state-store";
 
 export interface QueueMessageInput {
   messageId?: string;
@@ -41,6 +42,7 @@ export class DialogProcess {
   private processState = "idle";
   private externalSessionId: string | null;
   private readonly defaults: RuntimeDefaults;
+  private readonly stateStore: RuntimeStateStore;
   private providerChain: Promise<void> = Promise.resolve();
 
   constructor(
@@ -51,6 +53,8 @@ export class DialogProcess {
   ) {
     this.defaults = defaults;
     this.externalSessionId = initialExternalSessionId;
+    this.stateStore = new RuntimeStateStore(this.view.stateRoot);
+    this.stateStore.initialize(this.toSessionRecord());
   }
 
   snapshot(): DialogProcessView {
@@ -77,6 +81,15 @@ export class DialogProcess {
       effective
     };
 
+    this.stateStore.appendHistoryInput({
+      messageId: queued.messageId,
+      runId: queued.runId,
+      text: queued.input.text,
+      attachments: queued.input.attachments ?? [],
+      browserClientId: queued.client?.browserClientId,
+      effective: queued.effective,
+      queuedAt: new Date().toISOString()
+    });
     const queuedLength = this.queue.push(queued);
     this.providerChain = this.providerChain.then(() => this.runProvider(queued));
     void this.providerChain;
@@ -94,7 +107,7 @@ export class DialogProcess {
     messageId: string;
     effective: RuntimeDefaults;
   }) {
-    this.processState = "in_turn";
+    this.setProcessState("in_turn", input.runId);
     try {
       for await (const event of this.provider.run({
         messageId: input.messageId,
@@ -103,6 +116,7 @@ export class DialogProcess {
         sessionId: this.view.agentDialogSessionId,
         externalSessionId: this.externalSessionId,
         workspacePath: this.view.workspacePath,
+        stateRoot: this.view.stateRoot,
         model: input.effective.model,
         permissionMode: input.effective.permissionMode,
         thinkingEnabled: input.effective.thinkingEnabled,
@@ -112,9 +126,9 @@ export class DialogProcess {
         this.captureExternalSessionId(event);
         this.appendEvent(event);
       }
-      this.processState = "idle";
+      this.setProcessState("idle");
     } catch (error) {
-      this.processState = "failed";
+      this.setProcessState("failed");
       this.appendEvent(
         createEvent({
           sessionId: this.view.agentDialogSessionId,
@@ -128,6 +142,13 @@ export class DialogProcess {
     }
   }
 
+  recordBrowserLease(browserClientId: string, replacedPrevious: boolean): void {
+    this.stateStore.persistBrowserLease({
+      browserClientId,
+      replacedPrevious
+    });
+  }
+
   private captureExternalSessionId(event: Omit<AgentEventEnvelope, "seq">) {
     const payload = event.payload;
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
@@ -137,7 +158,35 @@ export class DialogProcess {
     const externalSessionId = (payload as Record<string, unknown>).externalSessionId;
     if (typeof externalSessionId === "string" && externalSessionId.length > 0) {
       this.externalSessionId = externalSessionId;
+      this.stateStore.persistSession(this.toSessionRecord());
+      this.stateStore.persistProcessState({
+        processState: this.processState,
+        externalSessionId: this.externalSessionId
+      });
     }
+  }
+
+  private setProcessState(nextState: string, activeRunId?: string) {
+    this.processState = nextState;
+    this.stateStore.persistProcessState({
+      processState: this.processState,
+      externalSessionId: this.externalSessionId,
+      activeRunId
+    });
+  }
+
+  private toSessionRecord() {
+    return {
+      agentDialogSessionId: this.view.agentDialogSessionId,
+      projectId: this.view.projectId,
+      agentSessionId: this.view.agentSessionId,
+      provider: this.view.provider,
+      runnerMode: this.view.runnerMode,
+      workspacePath: this.view.workspacePath,
+      stateRoot: this.view.stateRoot,
+      externalSessionId: this.externalSessionId,
+      defaults: this.defaults
+    };
   }
 }
 

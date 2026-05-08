@@ -68,10 +68,10 @@ curl -sS -X POST http://127.0.0.1:8080/projects/<projectId>/session \
 
 ## 关卡 B：状态落盘到 `/workspace/.agent-state/`
 
-- [ ] B1. `agent-dialog` 创建 session 时初始化状态目录和文件
-- [ ] B2. 持久化 `externalSessionId`、`runtimeDefaults`、`browserLease`
-- [ ] B3. 持久化 `history-inputs` 与 `process-state`
-- [ ] B4. provider 环境变量映射到 `.agent-state` 子目录
+- [x] B1. `agent-dialog` 创建 session 时初始化状态目录和文件
+- [x] B2. 持久化 `externalSessionId`、`runtimeDefaults`、`browserLease`
+- [x] B3. 持久化 `history-inputs` 与 `process-state`
+- [x] B4. provider 环境变量映射到 `.agent-state` 子目录
 
 验收命令：
 
@@ -89,6 +89,33 @@ cat /workspace/.agent-state/runtime-defaults.json
 ```
 
 预期：文件存在且字段完整。
+
+执行记录（2026-05-08）：
+
+1. `agent-dialog` 新增 `runtime-state-store`：
+   - 创建 session 时初始化：
+     - `session.json`
+     - `runtime-defaults.json`
+     - `browser-lease.json`
+     - `process-state.json`
+     - `history-inputs.json`
+     - `transcript-index.json`
+     - `codex/`、`claude/`、`yep/`
+2. `DialogProcess`：
+   - 消息入队时落盘 `history-inputs.json`
+   - 状态切换时落盘 `process-state.json`
+   - 捕获到 `externalSessionId` 后同步写入 `session.json` 与 `process-state.json`
+3. `session-subscription`：
+   - 浏览器接管时落盘 `browser-lease.json`
+4. provider 环境映射：
+   - `CODEX_HOME=<stateRoot>/codex`
+   - `CLAUDE_CONFIG_DIR=<stateRoot>/claude`
+   - `YEP_ANYWHERE_DATA_DIR=<stateRoot>/yep`
+   - Codex/Claude provider 启动前确保目录存在
+5. control-plane（fake sandbox 本地调试增强）：
+   - 默认 workspace 根目录：`/tmp/vibe-work-web-projects`
+   - 默认 state root：`/tmp/vibe-work-web-projects/.agent-state`
+   - 避免本机调试时写入 `/workspace/*` 导致 `ENOENT/EACCES`
 
 ## 关卡 C：SSE 事件与状态机硬切
 

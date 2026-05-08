@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createEvent } from "../../src/events/agent-event";
 import type { ProviderAdapter, ProviderUserMessage } from "../../src/providers/provider-adapter";
 import { DialogProcess } from "../../src/sessions/dialog-process";
@@ -22,6 +25,9 @@ function waitFor(condition: () => boolean): Promise<void> {
 
 describe("DialogProcess", () => {
   it("reuses provider external session id for later messages", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-process-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
     const inputs: ProviderUserMessage[] = [];
     const provider: ProviderAdapter = {
       name: "codex",
@@ -47,8 +53,8 @@ describe("DialogProcess", () => {
         agentSessionId: "as_1",
         provider: "codex",
         runnerMode: "codex_app_server",
-        workspacePath: "/workspace/projects/project_1",
-        stateRoot: "/workspace/.agent-state"
+        workspacePath,
+        stateRoot
       },
       provider,
       {
@@ -75,5 +81,15 @@ describe("DialogProcess", () => {
 
     expect(inputs.map((input) => input.externalSessionId)).toEqual([null, "codex_session_1"]);
     expect(process.snapshot().externalSessionId).toBe("codex_session_1");
+    expect(readJsonFile(join(stateRoot, "session.json")).externalSessionId).toBe("codex_session_1");
+    expect(readJsonFile(join(stateRoot, "process-state.json")).processState).toBe("idle");
+    expect(readJsonFile(join(stateRoot, "history-inputs.json")).items).toHaveLength(2);
+    expect(readJsonFile(join(stateRoot, "history-inputs.json")).items[1].text).toBe("第二条");
+
+    rmSync(sandboxDir, { recursive: true, force: true });
   });
 });
+
+function readJsonFile(path: string): any {
+  return JSON.parse(readFileSync(path, "utf8"));
+}

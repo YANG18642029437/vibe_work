@@ -1,6 +1,7 @@
 import { query, type PermissionMode, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { mkdir } from "node:fs/promises";
 import { createEvent } from "../events/agent-event";
+import { providerStateDirs } from "../sessions/runtime-state-store";
 import type { ProviderAdapter, ProviderUserMessage } from "./provider-adapter";
 
 export type ClaudeQueryFactory = (input: {
@@ -43,6 +44,12 @@ export class ClaudeProvider implements ProviderAdapter {
     let externalSessionId = input.externalSessionId ?? null;
     const abortController = new AbortController();
     await mkdir(input.workspacePath, { recursive: true });
+    if (input.stateRoot) {
+      const dirs = providerStateDirs(input.stateRoot);
+      await mkdir(dirs.codex, { recursive: true });
+      await mkdir(dirs.claude, { recursive: true });
+      await mkdir(dirs.yep, { recursive: true });
+    }
     const messages = this.createQuery(input, abortController);
 
     for await (const message of messages) {
@@ -125,11 +132,21 @@ export class ClaudeProvider implements ProviderAdapter {
         permissionMode: resolveClaudePermissionMode(process.env.CLAUDE_PERMISSION_MODE),
         env: {
           ...process.env,
+          ...(input.stateRoot ? toProviderEnv(input.stateRoot) : {}),
           CLAUDE_AGENT_SDK_CLIENT_APP: "vibe-work-agent-dialog/0.1.0"
         }
       }
     });
   }
+}
+
+function toProviderEnv(stateRoot: string) {
+  const dirs = providerStateDirs(stateRoot);
+  return {
+    CODEX_HOME: dirs.codex,
+    CLAUDE_CONFIG_DIR: dirs.claude,
+    YEP_ANYWHERE_DATA_DIR: dirs.yep
+  };
 }
 
 function resolveClaudePermissionMode(value: string | undefined): PermissionMode {

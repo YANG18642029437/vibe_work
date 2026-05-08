@@ -91,7 +91,10 @@ class AgentSessionServiceTest {
         new InMemorySandboxBindingRepository(),
         new FakeSandboxGateway("http://127.0.0.1:8787", clock),
         input -> new AgentDialogSessionResult("adlg_as_demo", null),
-        clock
+        clock,
+        false,
+        "/tmp/vibe-work-web-projects",
+        "/tmp/vibe-work-web-projects/.agent-state"
     );
   }
 }

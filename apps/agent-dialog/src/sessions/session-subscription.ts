@@ -19,6 +19,8 @@ export function subscribeToProcess(process: DialogProcess, options: Subscription
   };
 
   const previous = process.eventBus.replaceSubscriber(subscriber);
+  const replacedPrevious = previous?.browserClientId !== undefined && previous.browserClientId !== options.browserClientId;
+  process.recordBrowserLease(options.browserClientId, replacedPrevious);
   if (previous) {
     if (previous.browserClientId !== options.browserClientId) {
       previous.send(
