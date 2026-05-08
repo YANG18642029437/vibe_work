@@ -48,6 +48,39 @@
 
 它接收 Web 直接发来的运行期用户消息，通过 `SessionSupervisor` 找到对应 `DialogProcess`，`DialogProcess` 把消息 push 到 `MessageQueue`，provider 从队列读取消息并产出事件，`DialogProcess` 将事件归一化、缓存、广播给 SSE 订阅者。control-plane 只负责创建 session 和检查 readiness。
 
+### yepanywhere 母版迁移策略（2026-05-08 补充）
+
+后续 `agent-dialog` 实现策略统一为：
+
+1. 以 yepanywhere 已有实现为母版，对应能力优先采用同构逻辑，不自行发明新协议。  
+2. 迁移时优先保留核心链路：`routes -> supervisor -> process -> message queue -> provider -> subscription`。  
+3. 对非目标功能做减法，不做“半实现占位假装完成”。
+
+本项目明确裁剪项：
+
+- 不实现 remote relay / 加密远程通道。
+- 不实现移动端 push / 设备桥接。
+- 不实现多租户账号与复杂鉴权。
+- 不实现完整 session index/cache 与全量生态 provider。
+
+本项目明确保留项（必须对齐 yepanywhere 核心语义）：
+
+- session 复用：同一 session 优先复用已有 process。
+- process 持有 `externalSessionId`，provider 通过 resume 继续对话。
+- 订阅顺序：`subscribe -> connected -> replay -> live`。
+- busy 场景 server-side deferred queue。
+- provider 能力差异通过事件/能力矩阵显式暴露，不在 Web 层隐式猜测。
+
+### Codex 执行模式收敛（2026-05-08 补充）
+
+从本次迭代开始，`codex_exec` 在本项目中正式下线，Codex 只保留：
+
+- `provider=codex`
+- `runnerMode=codex_app_server`
+- 通过 `codex app-server --listen stdio://` 的 JSON-RPC 形态运行
+
+文档中历史出现的 `codex_exec` 描述仅用于回溯先前实验阶段，不再作为当前实现或后续计划。
+
 ### Provider 开发调试约束
 
 Codex/Claude provider 的代码调试必须先走本地运行链路，不把 Docker 镜像构建作为日常内循环。
@@ -55,7 +88,7 @@ Codex/Claude provider 的代码调试必须先走本地运行链路，不把 Doc
 约束：
 
 - 每次修改 `apps/agent-dialog/src/providers/**`、provider normalizer、session/process 事件流时，优先启动本地 `agent-dialog`，调用本机 `codex` 或 `claude` 做调试。
-- Codex 第一版本地调试使用本机 `codex exec --json`，Claude 第一版本地调试使用本机 Claude CLI/SDK 能力。
+- Codex 本地调试使用本机 `codex app-server --listen stdio://`，Claude 本地调试使用本机 Claude CLI/SDK 能力。
 - 本地调试要先确认：provider 能启动、输入会传入正确 `workspacePath`、输出能归一成 `AgentEvent`、SSE 能被 Web 消费。
 - 本地 provider 链路确认无误后，才重建 `deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile` 镜像。
 - Docker / OpenSandbox smoke 只作为集成验收，用来验证镜像内 CLI/SDK 安装、PATH、环境变量、sandbox endpoint 和容器启动脚本；不用于每次 provider 代码改动的快速验证。
@@ -97,6 +130,108 @@ provider contract test
 | `messageQueue.ts` | queue 与 async generator 是 provider 输入解耦的最小机制 | `MessageQueue` 支持等待、push、close、depth 和 snapshot |
 | `subscriptions.ts` | 订阅逻辑要统一抽象，避免 SSE/WS/relay 多套路径漂移 | 第一版只实现 SSE，但订阅核心仍独立为 `SessionSubscription` |
 
+### yepanywhere 会话复用对照（2026-05-08 补充）
+
+用户实测发现：如果每条消息都新建 provider 会话，yepanywhere 的“全部会话”里会出现大量同项目重复会话。对照 yepanywhere 源码后确认，正确模型不是“每条 HTTP 消息启动一次 provider”，而是：
+
+```text
+SessionSupervisor
+  -> sessionId -> Process 映射
+  -> Process 持有 provider iterator / MessageQueue / external session id
+  -> 后续消息优先 queue 到已有 Process
+  -> 进程不存在或重启时，使用 provider 原生 session id resume
+```
+
+yepanywhere 对应实现：
+
+- `packages/server/src/supervisor/Process.ts`：`queueMessage()` 将用户消息推入同一个 `MessageQueue`，并从 SDK `system/init` 消息更新真实 `session_id`。
+- `packages/server/src/supervisor/Supervisor.ts`：`resumeSession()` 先查 `sessionToProcess`，已有活跃 process 时直接 `queueMessage()`；只有没有活跃 process 时才启动 provider resume。
+- `packages/server/src/sdk/providers/claude.ts`：Claude SDK 使用 `query({ prompt: queue.generator(), options: { resume } })`。
+- `packages/server/src/sdk/providers/codex.ts`：Codex app-server 使用 `thread/start` / `thread/resume`。
+- `packages/server/src/sdk/providers/codex-oss.ts`：Codex CLI 路径在后续轮次使用 `codex exec resume <session_id> <prompt>`。
+
+本项目第一版落地：
+
+- `DialogProcess` 保存 provider 返回的 `externalSessionId`，`snapshot()` 对外返回该值。
+- `DialogProcess` 后续调用 provider 时传入当前 `externalSessionId`，并串行执行 provider turn，避免短时间连续消息并发创建多个 provider 会话。
+- `CodexAppServerProvider` 从 `thread/start` / `thread/resume` / 事件流中提取 `threadId` 作为 `externalSessionId`，后续消息传给 runner。
+- `ClaudeProvider` 将 `externalSessionId` 传入 SDK `options.resume`。
+
+本阶段仍不是 yepanywhere 的完整长期 iterator 模型：Claude 仍是单 turn `query()`。但从用户视角已经避免“每条消息创建一个新的 provider 会话”，并为后续升级到 queue generator 保留接口。
+
+### yepanywhere 消息从 Web 发起到返回的完整链路（2026-05-08 补充）
+
+这部分用于回答“为什么 yepanywhere 不会每条消息都新建会话，以及消息如何回到前端”。
+
+#### 1. 前端发送入口（Web -> API）
+
+- `packages/client/src/components/MessageInput.tsx`
+  - `handleSubmit()` 调 `onSend(message)`。
+- `packages/client/src/pages/SessionPage.tsx`
+  - `handleSend()`：
+    - 当前会话无 owner 时：`resumeSession(...)`（恢复并发送首条）。
+    - 当前已有活跃 owner 时：`queueMessage(...)`（给现有 process 入队）。
+    - 如果 `queueMessage` 返回无活跃 process，会 fallback 到 `resumeSession(...)`。
+- `packages/client/src/api/client.ts`
+  - `resumeSession` -> `POST /projects/:projectId/sessions/:sessionId/resume`
+  - `queueMessage` -> `POST /sessions/:sessionId/messages`
+
+#### 2. 服务端入口与会话调度（API -> Supervisor）
+
+- `packages/server/src/routes/sessions.ts`
+  - `POST /projects/:projectId/sessions/:sessionId/resume`
+  - `POST /sessions/:sessionId/messages`
+- `packages/server/src/supervisor/Supervisor.ts`
+  - `resumeSession()` 先查 `sessionToProcess`。
+  - 如果已有活跃 process：直接 `existingProcess.queueMessage(...)`，不会新建 provider 会话。
+  - 如果没有活跃 process：才调用 provider resume 路径。
+  - `queueMessageToSession()` 负责向现有 process 入队，必要时按策略重启 process。
+
+#### 3. Process 内部执行（Supervisor -> Process -> Provider）
+
+- `packages/server/src/supervisor/Process.ts`
+  - `queueMessage()`：
+    - 先发 optimistic user 事件到订阅端。
+    - 再把消息 push 到 `MessageQueue`。
+  - `processMessages()`：
+    - 持续消费 provider iterator。
+    - 从 provider `system/init` 抽取并更新真实 `session_id`（后续 resume 依赖它）。
+  - `transitionToIdle()`：
+    - 当前 turn 结束后，优先处理 deferred queue。
+- `packages/server/src/sdk/messageQueue.ts`
+  - `push()` + `generator()` 解耦“Web 发送时机”和“provider 消费时机”。
+
+#### 4. Provider 执行（Process -> Claude/Codex）
+
+- Claude：
+  - `packages/server/src/sdk/providers/claude.ts`
+  - 使用 `query({ prompt: queue.generator(), options: { resume } })`。
+- Codex app-server：
+  - `packages/server/src/sdk/providers/codex.ts`
+  - 使用 `thread/start`、`thread/resume`、`turn/start`。
+- Codex OSS：
+  - `packages/server/src/sdk/providers/codex-oss.ts`
+  - 通过 `codex exec` 首轮启动，后续 `codex exec resume`。
+
+#### 5. 回流到前端（Provider -> Subscription -> Web）
+
+- 服务端订阅：
+  - `packages/server/src/subscriptions.ts`
+  - 顺序：`subscribe` -> `connected` -> `replay` -> `live events`。
+- 前端连接：
+  - `packages/client/src/hooks/useSession.ts`
+  - `packages/client/src/hooks/useSessionStream.ts`
+  - 传输层在 `packages/client/src/lib/connection/WebSocketConnection.ts` 与 `RelayProtocol.ts`。
+- 前端渲染：
+  - `SessionPage` 订阅状态与消息增量，逐步更新 UI（包含 partial/thinking/tool/complete）。
+
+#### 6. 关键结论（对本项目实现的直接约束）
+
+- 正确实现不是“每个 HTTP 请求建一个 provider 会话”，而是“每个 session 绑定一个 server-owned process，消息持续入队”。
+- `externalSessionId` 必须由 process 维护，resume 必须走 provider 原生 session id。
+- 断网重连依赖 replay + live 组合，不能只靠一次性 HTTP 返回。
+- busy 场景应优先 deferred queue，而不是让前端自己缓存待发消息。
+
 ## 非目标
 
 第一版不实现：
@@ -135,8 +270,7 @@ apps/agent-dialog/
     providers/
       provider-registry.ts
       provider-adapter.ts
-      codex-exec-provider.ts
-      codex-provider.ts
+      codex-app-server-provider.ts
       claude-provider.ts
       fake-provider.ts
       process-runner.ts
@@ -351,7 +485,7 @@ interface ProviderSession {
 第一版 provider：
 
 - `FakeProvider`：必须先实现，用于 contract test 和 control-plane 联调。
-- `CodexProvider`：支持 `codex_exec`，为 `codex_app_server` 留接口。
+- `CodexAppServerProvider`：使用 `codex app-server --listen stdio://`。
 - `ClaudeProvider`：使用 `@anthropic-ai/claude-agent-sdk`，支持 streaming 和 interrupt。
 
 能力矩阵：
@@ -359,7 +493,6 @@ interface ProviderSession {
 | provider | runnerMode | streaming | interrupt | approval | 文件变更透明度 | transcript |
 |---|---|---:|---:|---:|---|---|
 | `fake` | `fake` | 是 | 是 | 是 | diff | 内存 |
-| `codex` | `codex_exec` | 部分 | 进程级 | 否 | opaque | summary/jsonl 预留 |
 | `codex` | `codex_app_server` | 是 | 是 | 是，取决于协议事件 | diff/opaque 取决于事件 | jsonl |
 | `claude` | `claude_sdk` | 是 | 是 | 是 | diff/tool_result | jsonl |
 
@@ -430,7 +563,6 @@ interface ReplayBuffer {
 Codex 特殊规则：
 
 - 不假设 live stream 与 JSONL 拥有相同 message UUID。
-- `codex_exec` 第一版只做线性事件流，不做 DAG。
 - `codex_app_server` 后续接入 JSON-RPC 后，必须保留 `threadId`、`turnId`、`itemId`、`callId`。
 - 对于语义相同但 ID 不同的事件，优先让持久 transcript 成为最终权威；live 事件用于低延迟显示。
 
@@ -469,7 +601,7 @@ POST /v1/sessions
   "projectId": "project_123",
   "agentSessionId": "agent_session_123",
   "provider": "codex",
-  "runnerMode": "codex_exec",
+  "runnerMode": "codex_app_server",
   "workspacePath": "/workspace/projects/project_123",
   "externalSessionId": null
 }
@@ -483,7 +615,7 @@ POST /v1/sessions
   "projectId": "project_123",
   "agentSessionId": "agent_session_123",
   "provider": "codex",
-  "runnerMode": "codex_exec",
+  "runnerMode": "codex_app_server",
   "processState": "idle",
   "externalSessionId": null
 }
@@ -642,6 +774,57 @@ browser_takeover
 - 所有事件进入 replay buffer 前必须脱敏。
 - provider 原始事件只允许在测试或诊断模式通过 `rawDebug` 查看，默认不进入 control-plane。
 
+### 状态与控制面事件扩展
+
+为了支持 Web 侧参考 yepanywhere 的 Agent 控制台体验，`agent-dialog` 需要把 provider 运行态收敛成稳定的控制面 payload，不让 Web 直接理解 Codex/Claude 私有事件。
+
+`status` payload 第一版约定：
+
+```ts
+interface AgentStatusPayload {
+  processState?: "idle" | "in_turn" | "waiting_approval" | "interrupting" | "failed" | "terminated";
+  model?: string;
+  availableModels?: string[];
+  permissionMode?: string;
+  providerCapabilities?: {
+    streaming: boolean;
+    interrupt: boolean;
+    approval: boolean;
+    contextUsage: boolean;
+    modelSelection: boolean;
+    skillSelection: boolean;
+  };
+  context?: {
+    usedTokens?: number;
+    totalTokens?: number;
+    remainingTokens?: number;
+    remainingPercent?: number;
+    source: "provider" | "estimated" | "unknown";
+  };
+}
+```
+
+消息请求需要允许 Web 传入可选运行参数：
+
+```ts
+interface SendMessageRequest {
+  messageId?: string;
+  text: string;
+  model?: string;
+  skills?: string[];
+  permissionMode?: string;
+  attachments?: unknown[];
+}
+```
+
+实现约束：
+
+- `model` 和 `skills` 是当前消息或当前 turn 的运行上下文，不改变项目创建时固定的 `provider`。
+- provider 不支持指定模型时，agent-dialog 返回 `status` 降级提示或 `error`，不能静默忽略。
+- 第一版 `skills` 可以被转成 prompt context；后续再映射到 Codex/Claude 原生 skills。
+- token usage 只能来自 provider 真实返回或明确的估算，缺失时必须使用 `source="unknown"`，不能伪造剩余上下文。
+- `approval_requested` 必须包含足够的 UI 信息：工具名称、命令或文件路径摘要、风险说明、approvalId。
+
 ## 主流程
 
 ### 创建 session
@@ -707,29 +890,19 @@ Web SSE reconnect
 
 ## CodexProvider 设计
 
-第一版支持 `codex_exec`：
+第一版固定 `codex_app_server`：
 
-- 使用 `child_process.spawn` 启动 Codex CLI，命令形态为：
-
-```bash
-codex exec --json --color never --skip-git-repo-check \
-  --cd <workspacePath> \
-  --sandbox workspace-write \
-  <prompt>
-```
-
-- `codex_exec` 对应实现文件为 `apps/agent-dialog/src/providers/codex-exec-provider.ts`。
-- `CodexExecProvider` 只负责 provider contract 和 JSONL normalizer。
-- `SpawnCodexExecRunner` 只负责启动 `codex exec` 子进程并按行返回 stdout，方便后续替换为 app-server runner。
+- 使用 `child_process.spawn` 启动 `codex app-server --listen stdio://`。
+- 对应实现文件为 `apps/agent-dialog/src/providers/codex-app-server-provider.ts`。
+- `CodexAppServerProvider` 负责 provider contract 与 JSON-RPC 事件归一化。
+- `SpawnCodexAppServerRunner` 负责 app-server 进程生命周期、请求/通知收发和回收。
 - cwd 固定为 `workspacePath`。
 - sandbox mode 默认 `workspace-write`；本地安全 smoke 可通过 `CODEX_SANDBOX_MODE=read-only` 覆盖，避免调试阶段误改宿主机工作区。
-- 输入来自 `MessageQueue`。
-- 解析 Codex `--json` JSONL 输出为统一 `AgentEvent`，不向 Web 透传原始 Codex JSON。
-- 第一版输出线性事件：`run_started`、`user_message`、`assistant_delta`、`assistant_message`、`complete`、`error`。
-- 第一版不承诺提取 `externalSessionId`，resume 留给 `codex_app_server`。
-- `codex_exec` 透明度有限：内部编辑可能只能产生 opaque summary，不承诺每个 diff。
-- 如果 CLI 输出没有稳定事件 ID，normalizer 必须生成 `providerEventId` 为空、`correlationKey` 有值的事件。
-- `codex` 二进制缺失、认证失败或非 0 退出时，`DialogProcess` 进入 `failed` 并输出 `error` 事件；不让子进程异常成为未处理异常。
+- 第一版执行顺序：`initialize -> initialized -> thread/start|thread/resume -> turn/start -> turn/completed`。
+- 事件归一输出：`run_started`、`user_message`、`assistant_delta`、`assistant_message`、`complete`、`error`。
+- `threadId` 作为 `externalSessionId` 写入 `assistant_message/complete`，由 `DialogProcess` 保存并在后续消息走 resume。
+- app-server 发起的 approval/userInput 请求由 provider 统一接收并返回最小可运行响应（后续再接 Web 侧交互确认）。
+- app-server 退出、请求失败或非 retryable error 时，`DialogProcess` 进入 `failed` 并输出 `error` 事件；不让子进程异常成为未处理异常。
 
 镜像要求：
 
@@ -737,12 +910,11 @@ codex exec --json --color never --skip-git-repo-check \
 - provider key / Codex auth 只从环境变量或挂载的运行时配置读取，禁止硬编码进仓库。
 - 缺少 Codex auth 时，contract test 仍可验证 normalizer；真实 smoke 必须记录“缺少认证”而不是伪造成功。
 
-接口保留 `codex_app_server`：
+接口扩展方向：
 
-- 后续使用 JSON-RPC `thread/start`、`thread/resume`、`turn/start`。
-- provider event normalizer 不暴露 Codex 原始事件给上层。
-- 接入后优先支持 Codex 的 command/file approval request、token usage、turn complete 和 thread resume。
-- 子进程退出必须先 `SIGTERM`，超时再 `SIGKILL`，并输出 `complete` 或 `error` 事件。
+- 深化 JSON-RPC 事件：补齐 token usage、tool 事件和结构化 reasoning block。
+- 接入 Web 侧 approval/interrupt 闭环，替换当前最小自动确认策略。
+- 子进程退出策略保持先 `SIGTERM`，超时再 `SIGKILL`，并输出 `complete` 或 `error` 事件。
 
 ## ClaudeProvider 设计
 
@@ -763,6 +935,7 @@ codex exec --json --color never --skip-git-repo-check \
 - `includePartialMessages=true`，将 SDK `stream_event/content_block_delta/text_delta` 转为 `assistant_delta`。
 - SDK `assistant` message 转为最终 `assistant_message`。
 - SDK `session_id` 转为 `externalSessionId`，写入 `assistant_message/complete` payload，供后续 resume 使用。
+- 如果 `DialogProcess` 已保存 `externalSessionId`，则下一次 `query()` 通过 SDK `options.resume` 恢复同一个 Claude 原生 session。
 - 默认 `CLAUDE_PERMISSION_MODE=dontAsk`，避免本地 smoke 卡在交互式权限确认；后续 approval 阶段通过 SDK `canUseTool` 映射为 `approval_requested`。
 - `@anthropic-ai/claude-agent-sdk` peer dependency 要求 `zod@^4`，`apps/agent-dialog` 使用 `zod@4.4.3`。
 

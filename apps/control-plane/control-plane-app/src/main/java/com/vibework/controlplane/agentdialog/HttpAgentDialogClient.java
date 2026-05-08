@@ -53,7 +53,13 @@ public class HttpAgentDialogClient implements AgentDialogClient {
         "agentSessionId", input.agentSessionId(),
         "provider", input.provider().wireValue(),
         "runnerMode", input.runnerMode(),
-        "workspacePath", input.workspacePath()
+        "workspacePath", input.workspacePath(),
+        "stateRoot", input.stateRoot(),
+        "defaults", Map.of(
+            "model", input.defaults().model(),
+            "permissionMode", input.defaults().permissionMode(),
+            "thinkingEnabled", input.defaults().thinkingEnabled()
+        )
     );
     HttpRequest request = HttpRequest.newBuilder()
         .uri(URI.create(input.agentDialogBaseUrl() + "/v1/sessions"))

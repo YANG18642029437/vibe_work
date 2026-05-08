@@ -1,4 +1,5 @@
 import { query, type PermissionMode, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { mkdir } from "node:fs/promises";
 import { createEvent } from "../events/agent-event";
 import type { ProviderAdapter, ProviderUserMessage } from "./provider-adapter";
 
@@ -7,6 +8,7 @@ export type ClaudeQueryFactory = (input: {
   cwd: string;
   abortController: AbortController;
   permissionMode: PermissionMode;
+  resumeSessionId?: string | null;
 }) => AsyncIterable<SDKMessage>;
 
 export class ClaudeProvider implements ProviderAdapter {
@@ -38,8 +40,9 @@ export class ClaudeProvider implements ProviderAdapter {
 
     let assistantText = "";
     let streamedText = "";
-    let externalSessionId: string | null = null;
+    let externalSessionId = input.externalSessionId ?? null;
     const abortController = new AbortController();
+    await mkdir(input.workspacePath, { recursive: true });
     const messages = this.createQuery(input, abortController);
 
     for await (const message of messages) {
@@ -107,7 +110,8 @@ export class ClaudeProvider implements ProviderAdapter {
         prompt: input.text,
         cwd: input.workspacePath,
         abortController,
-        permissionMode: resolveClaudePermissionMode(process.env.CLAUDE_PERMISSION_MODE)
+        permissionMode: resolveClaudePermissionMode(process.env.CLAUDE_PERMISSION_MODE),
+        resumeSessionId: input.externalSessionId ?? null
       });
     }
 
@@ -115,6 +119,7 @@ export class ClaudeProvider implements ProviderAdapter {
       prompt: input.text,
       options: {
         cwd: input.workspacePath,
+        resume: input.externalSessionId ?? undefined,
         abortController,
         includePartialMessages: true,
         permissionMode: resolveClaudePermissionMode(process.env.CLAUDE_PERMISSION_MODE),

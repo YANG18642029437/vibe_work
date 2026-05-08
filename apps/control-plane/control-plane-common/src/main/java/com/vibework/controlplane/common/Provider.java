@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Locale;
 
 public enum Provider {
-  CODEX("codex", "codex_exec"),
+  CODEX("codex", "codex_app_server"),
   CLAUDE("claude", "claude_sdk");
 
   private final String wireValue;

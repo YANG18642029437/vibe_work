@@ -30,7 +30,13 @@ describe("session routes", () => {
         agentSessionId: "as_demo",
         provider: "fake",
         runnerMode: "fake",
-        workspacePath: "/tmp/project_demo"
+        workspacePath: "/tmp/project_demo",
+        stateRoot: "/workspace/.agent-state",
+        defaults: {
+          model: "default",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
       }
     });
     expect(createResponse.statusCode).toBe(200);
@@ -42,14 +48,29 @@ describe("session routes", () => {
       url: `/v1/sessions/${created.agentDialogSessionId}/messages`,
       payload: {
         messageId: "msg_demo",
-        text: "hello"
+        input: {
+          text: "hello"
+        },
+        overrides: {
+          model: "gpt-5.5",
+          permissionMode: "plan",
+          thinkingEnabled: true
+        },
+        client: {
+          browserClientId: "browser_demo"
+        }
       }
     });
 
     expect(messageResponse.statusCode).toBe(200);
     expect(messageResponse.json()).toMatchObject({
       accepted: true,
-      queuedAs: "current"
+      queuedPosition: 0,
+      effective: {
+        model: "gpt-5.5",
+        permissionMode: "plan",
+        thinkingEnabled: true
+      }
     });
 
     await app.close();

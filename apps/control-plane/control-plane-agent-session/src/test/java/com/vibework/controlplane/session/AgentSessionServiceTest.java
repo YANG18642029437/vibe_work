@@ -27,7 +27,7 @@ class AgentSessionServiceTest {
     ProjectCardView project = service.createProject(new CreateProjectCommand("Todo App", "demo", Provider.CODEX));
 
     assertThat(project.provider()).isEqualTo(Provider.CODEX);
-    assertThat(project.runnerMode()).isEqualTo("codex_exec");
+    assertThat(project.runnerMode()).isEqualTo("codex_app_server");
     assertThat(project.sandboxStatus()).isEqualTo("not_started");
     assertThat(service.listProjects().items()).hasSize(1);
     assertThat(service.listProjects().items().get(0).projectId()).isEqualTo(project.projectId());
@@ -50,6 +50,14 @@ class AgentSessionServiceTest {
     assertThat(session.sandbox().opensandboxId()).isEqualTo("fake-sandbox-" + project.projectId());
     assertThat(session.sandbox().sandboxStatus()).isEqualTo("ready");
     assertThat(session.sandbox().agentDialogPublicBaseUrl()).isEqualTo("http://127.0.0.1:8787");
+    assertThat(session.runtimeDefaults().model()).isEqualTo("default");
+    assertThat(session.runtimeDefaults().permissionMode()).isEqualTo("acceptEdits");
+    assertThat(session.runtimeDefaults().thinkingEnabled()).isTrue();
+    assertThat(session.capabilities().supportsInterrupt()).isTrue();
+    assertThat(session.capabilities().supportsApproval()).isTrue();
+    assertThat(session.capabilities().supportsReasoning()).isTrue();
+    assertThat(session.capabilities().supportsAttachments()).isTrue();
+    assertThat(session.capabilities().supportsSlashTools()).isTrue();
     assertThat(session.runtimeAccess().authMode()).isEqualTo("none");
     assertThat(session.browserLease().browserClientId()).isEqualTo("browser_one");
     assertThat(session.browserLease().replacedPrevious()).isFalse();

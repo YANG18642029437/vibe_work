@@ -2,14 +2,35 @@ import type { AgentEventEnvelope } from "@/lib/agent-events/event-types"
 
 export interface SendAgentMessageResult {
   accepted: boolean
-  queued?: boolean
+  runId?: string
+  queuedPosition?: number
+  effective?: {
+    model: string
+    permissionMode: string
+    thinkingEnabled: boolean
+  }
+}
+
+export interface SendAgentMessageInput {
   messageId?: string
+  input: {
+    text: string
+    attachments?: unknown[]
+  }
+  overrides?: {
+    model?: string
+    permissionMode?: "default" | "acceptEdits" | "plan" | "bypassPermissions"
+    thinkingEnabled?: boolean
+  }
+  client?: {
+    browserClientId?: string
+  }
 }
 
 export async function sendAgentMessage(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
-  text: string
+  message: SendAgentMessageInput
 }): Promise<SendAgentMessageResult> {
   const response = await fetch(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/messages`,
@@ -18,7 +39,7 @@ export async function sendAgentMessage(input: {
       headers: {
         "content-type": "application/json",
       },
-      body: JSON.stringify({ text: input.text }),
+      body: JSON.stringify(input.message),
     },
   )
 

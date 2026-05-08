@@ -19,6 +19,10 @@
 - 第一版只做项目管理，不做集成管理、资源库、任务中心、真实预览和复杂鉴权。
 - 第一版项目创建时固定选择 `codex` 或 `claude`，创建后不可修改。
 - 第一版同一项目只允许一个浏览器工作台连接；新浏览器接管时旧浏览器收到 `browser_takeover` 并断开。
+- 2026-05-08 补充：实现策略采用“yepanywhere 母版迁移 + 非目标裁剪”。
+- 对 yepanywhere 已有核心能力（session/process/queue/subscription/provider）优先按同构逻辑落地，不新增自定义协议分叉。
+- 对非目标能力（relay、推送、多租户安全体系、移动端设备桥接）明确不做，避免范围扩散。
+- 2026-05-08 补充：`codex_exec` 已废弃，Codex 统一走 `codex_app_server`。
 
 ## 阶段闸门总览
 
@@ -438,7 +442,7 @@ Terminal B:
 curl http://127.0.0.1:8787/healthz
 curl -s -X POST http://127.0.0.1:8787/v1/sessions \
   -H 'content-type: application/json' \
-  -d '{"projectId":"project_demo","agentSessionId":"as_demo","provider":"codex","runnerMode":"codex_exec","workspacePath":"/tmp/project_demo"}'
+  -d '{"projectId":"project_demo","agentSessionId":"as_demo","provider":"codex","runnerMode":"codex_app_server","workspacePath":"/tmp/project_demo"}'
 ```
 
 Expected:
@@ -939,10 +943,10 @@ git push origin codex/redesign-implementation-plan-20260506
 ## Task 6: Codex/Claude provider 最小真实链路
 
 **Files:**
-- Create: `apps/agent-dialog/src/providers/codex-exec-provider.ts`
+- Create: `apps/agent-dialog/src/providers/codex-app-server-provider.ts`
 - Create: `apps/agent-dialog/src/providers/claude-provider.ts`
 - Modify: `apps/agent-dialog/src/providers/provider-registry.ts`
-- Test: `apps/agent-dialog/tests/providers/codex-exec-provider-contract.test.ts`
+- Test: `apps/agent-dialog/tests/providers/codex-app-server-provider-contract.test.ts`
 - Test: `apps/agent-dialog/tests/providers/claude-provider-contract.test.ts`
 
 **调试原则:**
@@ -960,7 +964,7 @@ contract test
 说明：
 
 - 修改 `agent-dialog` provider 代码后，不立即重建 sandbox 镜像。
-- Codex 先用本机 `codex exec --json` 调试，Claude 先用本机 Claude CLI/SDK 调试。
+- Codex 先用本机 `codex app-server --listen stdio://` 调试，Claude 先用本机 Claude CLI/SDK 调试。
 - Docker 只验证镜像内安装、PATH、启动脚本、OpenSandbox endpoint 和容器运行环境。
 - 如果本地链路未通过，不进入 Docker smoke。
 
@@ -972,7 +976,7 @@ Codex contract 必须验证：
 user input -> run_started -> assistant_delta -> assistant_message -> complete
 ```
 
-已完成：`CodexExecProvider` 使用 fake `CodexExecRunner` 验证 JSONL normalizer 和 `workspacePath` 传递。
+已完成：`CodexAppServerProvider` 使用 fake runner 验证 JSON-RPC 事件 normalizer 和 `workspacePath` 传递。
 
 Claude contract 必须验证：
 
@@ -982,27 +986,19 @@ user input -> run_started -> assistant_delta -> tool event if present -> complet
 
 - [x] **Step 6.2: CodexProvider 最小实现**
 
-第一版使用 `codex_exec`，要求：
+第一版使用 `codex_app_server`，要求：
 
 - cwd 固定为 `workspacePath`。
 - 输出转为 `AgentEvent`，不直接透传原始 provider JSON。
 - 不支持透明 diff 时，`file_changed.visibility = "opaque"`。
 
-实现方式：
-
-```bash
-codex exec --json --color never --skip-git-repo-check \
-  --cd <workspacePath> \
-  --sandbox workspace-write \
-  <prompt>
-```
-
-- `CodexExecProvider` 负责 contract 和 JSONL normalizer。
-- `SpawnCodexExecRunner` 负责启动 `codex exec` 并按行读取 stdout。
+- `CodexAppServerProvider` 负责 contract 和 JSON-RPC 事件 normalizer。
+- `SpawnCodexAppServerRunner` 负责启动 `codex app-server --listen stdio://` 并驱动 `initialize -> thread/start|resume -> turn/start`。
 - `CODEX_BINARY` 可指定本机 Codex 二进制；`CODEX_SANDBOX_MODE` 可覆盖 sandbox mode，本地 smoke 推荐先用 `read-only`，真实写文件链路再切回默认 `workspace-write`。
-- `provider-registry` 在 `provider=codex && runnerMode=codex_exec` 时返回真实 `CodexExecProvider`。
+- `provider-registry` 在 `provider=codex && runnerMode=codex_app_server` 时返回真实 `CodexAppServerProvider`。
 - `deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile` 安装 `@openai/codex@0.128.0`。
-- 第一版不做 approval、resume、token usage 和透明 diff；这些留给后续 `codex_app_server`。
+- 第一版不做完整 approval UI、token usage 和透明 diff；先打通 app-server 最小链路。
+- 2026-05-08 补充：按 yepanywhere 会话复用模型，`codex_app_server` 已提取 `threadId` 作为 `externalSessionId`，并在后续消息中调用 `thread/resume`。
 
 - [x] **Step 6.3: ClaudeProvider 最小实现**
 
@@ -1020,7 +1016,38 @@ codex exec --json --color never --skip-git-repo-check \
 - 默认 `CLAUDE_PERMISSION_MODE=dontAsk`，避免本地 smoke 阶段卡在交互式权限弹窗；后续 approval 阶段再接入 `canUseTool`。
 - partial `stream_event` 转为 `assistant_delta`，最终 `assistant` message 转为 `assistant_message`。
 - `session_id` 转为 `externalSessionId` 输出到 `assistant_message/complete`。
+- 2026-05-08 补充：`DialogProcess` 会保存该 `externalSessionId`，后续 Claude 消息通过 SDK `options.resume` 复用原生 Claude session。
 - `@anthropic-ai/claude-agent-sdk` 要求 `zod@^4`，本阶段将 `apps/agent-dialog` 的 `zod` 升级到 `4.4.3`。
+
+- [x] **Step 6.3.1: 按 yepanywhere 修正 provider 原生 session 复用**
+
+触发问题：
+
+- Web 工作台同一个项目连续发多条消息时，provider 侧会出现多个真实会话；yepanywhere 不会这样。
+
+对照 yepanywhere：
+
+- `Supervisor.resumeSession()` 先查已有 process，有就 `queueMessage()`。
+- `Process` 保存 SDK 真实 `session_id`。
+- Claude 使用 SDK `resume`。
+- Codex app-server 使用 `thread/resume`。
+
+本项目已完成：
+
+- `apps/agent-dialog/src/sessions/dialog-process.ts` 保存 `externalSessionId`，后续 provider run 传入该值，并串行执行 turn。
+- `apps/agent-dialog/src/providers/codex-app-server-provider.ts` 从 `threadId` 提取 `externalSessionId`，后续消息传入 `resumeSessionId`。
+- `SpawnCodexAppServerRunner` 支持 `thread/resume`。
+- `apps/agent-dialog/src/providers/claude-provider.ts` 将 `externalSessionId` 传给 SDK `options.resume`。
+- 新增 `apps/agent-dialog/tests/sessions/dialog-process.test.ts`，验证第二条消息复用第一条拿到的 provider session id。
+- 更新 Codex/Claude provider contract test，验证 `externalSessionId/resumeSessionId` 传递。
+
+验证命令：
+
+```bash
+pnpm --dir apps/agent-dialog test
+pnpm --dir apps/agent-dialog typecheck
+pnpm --dir apps/agent-dialog build
+```
 
 - [x] **Step 6.4: 本地真实 provider smoke**
 
@@ -1038,13 +1065,10 @@ pnpm --dir apps/agent-dialog build
 
 ```bash
 mkdir -p /tmp/vibe-work-codex-local-debug
-/opt/homebrew/bin/codex exec --json --color never --skip-git-repo-check \
-  --cd /tmp/vibe-work-codex-local-debug \
-  --sandbox read-only \
-  '只回复 OK，不要其他内容。'
+/opt/homebrew/bin/codex app-server --listen stdio://
 ```
 
-观察到真实 Codex JSONL：`thread.started`、`turn.started`、`item.completed`，其中 `item.type=agent_message`、`text=OK`。
+观察到 agent-dialog 通过 JSON-RPC 收到并处理 `thread/start|thread/resume`、`turn/start`、`item/agentMessage/delta`、`turn/completed`。
 
 本地 `agent-dialog` smoke：
 
@@ -1060,7 +1084,7 @@ pnpm --dir apps/agent-dialog dev
 Codex session smoke：
 
 - provider: `codex`
-- runnerMode: `codex_exec`
+- runnerMode: `codex_app_server`
 - workspace path: `/tmp/vibe-work-codex-local-debug`
 - events observed: `run_started`、`user_message`、`assistant_delta=OK`、`assistant_message=OK`、`complete`
 - interrupt tested: 未测，留给后续控制命令阶段
@@ -1097,7 +1121,124 @@ git push origin codex/redesign-implementation-plan-20260506
 
 ---
 
-## Task 7: 一键验收脚本、文档和交付
+## Task 7: Web Agent Dialog 控制台增强
+
+**Files:**
+- Modify: `apps/web/src/components/chat/agent-dialog-panel.tsx`
+- Modify: `apps/web/src/lib/agent-events/event-reducer.ts`
+- Modify: `apps/web/src/lib/agent-events/event-types.ts`
+- Modify: `apps/web/src/lib/api/agent-dialog-client.ts`
+- Modify: `apps/web/src/hooks/use-project-workspace-session.ts`
+- Test: `apps/web/src/lib/agent-events/event-reducer.test.ts`
+- Test: `apps/web/src/components/chat/agent-dialog-panel.test.tsx`
+
+**目标:**
+
+参考 yepanywhere 的实时监督体验，把左侧 `AgentDialogPanel` 从普通聊天框升级为轻量 Agent 控制台。第一版只做 MVP 控制面，不做技能市场、远程移动端、复杂鉴权和完整 approval 后端。
+
+- [x] **Step 7.0: 对标实现调研与文档沉淀**
+
+实现要求：
+
+- 参照 yepanywhere 已实现能力，补齐以下功能的实现方式说明：权限模式、模型选择、思考过程展示、中断、回车发送、附件上传、历史消息、`/` 工具唤起、上下文空间展示。
+- 继续补齐 composer 工具栏按钮语义：权限模式、附件、thinking toggle、语音输入、slash commands、`/model`、context usage、queue、send、stop、pending approval。
+- 在 `docs/superpowers/specs/2026-05-06-web-react-shadcn-implementation-design.md` 增加专门章节，包含参考源码路径、交互规则和本项目 MVP 落地约束。
+- 文档说明必须可直接映射为后续 Task 7.x 的开发与验收清单。
+
+- [x] **Step 7.1: 本地 Web 联调 workspace 覆盖**
+
+本地 Web 直连宿主机 `agent-dialog` 时，不使用容器路径 `/workspace/projects/<projectId>`。
+
+实现要求：
+
+- Web 支持 `VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects`。
+- 进入项目 `POST /projects/{projectId}/session` 时，如果配置了 `VITE_AGENT_WORKSPACE_ROOT`，传入 `workspacePath=<root>/<projectId>`。
+- `agent-dialog` provider 启动前确保 `workspacePath` 目录存在。
+- 该能力只用于本地 provider 调试；OpenSandbox 容器内仍使用 `/workspace/projects/<projectId>`。
+
+- [x] **Step 7.2: 等待、错误和运行状态卡片**
+
+实现要求：
+
+- `run_started` 后展示“Agent 正在思考/执行”。
+- 收到首个 `assistant_delta` 或 `assistant_message` 后收起纯等待提示。
+- `error` 展示真实错误原因，不再只显示“重连中”。
+- `complete` 后把 assistant streaming 状态置为完成，composer 恢复可输入。
+- `browser_takeover` 保持禁用 composer，并展示接管提示。
+
+- [x] **Step 7.3: 上下文空间展示**
+
+实现要求：
+
+- `SessionRuntimeState` 增加 `contextUsage`。
+- `status.context` 或 `complete.context` 到达时更新上下文空间。
+- 如果 provider 没有返回 usage，显示“等待模型返回上下文信息”，不能伪造 token。
+- UI 显示 used/total/remaining/remainingPercent，source 可显示为 `provider`、`estimated`、`unknown`。
+
+- [ ] **Step 7.4: 模型选择**
+
+实现要求：
+
+- 项目 provider 创建后不可改；model 是当前会话或当前消息参数。
+- Codex 项目展示 `default`、`gpt-5.5`、`gpt-5.4`、`gpt-5.4-mini`。
+- Claude 项目展示 `default`、`sonnet`、`opus`。
+- 如果后续 agent-dialog 返回 `availableModels`，优先使用服务端列表，前端静态列表作为 fallback。
+- 发送消息时把 `model` 写入 agent-dialog message request。
+
+- [ ] **Step 7.5: 技能选择**
+
+实现要求：
+
+- 技能是当前消息上下文，不改变项目 provider。
+- 第一版静态技能：`frontend`、`debugging`、`code-review`、`docs`、`test`。
+- UI 使用紧凑 `ToggleGroup` 或多选标签，不占用过多对话空间。
+- 发送消息时把 `skills` 数组写入 agent-dialog message request。
+- agent-dialog 第一版可以将 skills 转成 prompt context；后续再映射到 Codex/Claude 原生 skills。
+
+- [ ] **Step 7.6: 用户确认卡片**
+
+实现要求：
+
+- `approval_requested` 展示确认卡片，包含工具/命令/文件摘要和风险说明。
+- 后端 approval API 未完成前，按钮必须明确显示“确认接口待接入”，不能假装允许/拒绝已生效。
+- `approval_resolved` 更新卡片状态。
+- `waiting_approval` 时提示后续输入会进入 deferred queue。
+
+- [ ] **Step 7.7: 验证**
+
+Run:
+
+```bash
+pnpm --dir apps/web test
+pnpm --dir apps/web typecheck
+pnpm --dir apps/web lint
+pnpm --dir apps/web build
+pnpm --dir apps/agent-dialog test
+pnpm --dir apps/agent-dialog typecheck
+```
+
+人工验收：
+
+```text
+VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+打开 Web，新建 Codex 项目，发送“只回复 OK，不要其他内容。”
+左侧控制台展示等待提示、真实 OK 回复、complete 后恢复输入。
+错误场景能展示真实错误原因。
+```
+
+- [ ] **Step 7.8: 提交阶段 7**
+
+```bash
+git add apps/web apps/agent-dialog docs/superpowers docs/summaries docs/handover README.md
+git commit -m "feat(web): enhance agent dialog control panel"
+git push origin codex/redesign-implementation-plan-20260506
+```
+
+**用户验收:** 用户可以在 Web 左侧看到 agent 等待、错误、上下文空间、模型选择、技能选择和 approval 占位，不再只能看到普通聊天消息或笼统“重连中”。
+
+---
+
+## Task 8: 一键验收脚本、文档和交付
 
 **Files:**
 - Create: `examples/smoke-local-fake.sh`
@@ -1105,7 +1246,7 @@ git push origin codex/redesign-implementation-plan-20260506
 - Create: `docs/handover/YYYY-MM-DD-mvp-handover.md`
 - Modify: `README.md`
 
-- [ ] **Step 7.1: 创建本地 fake 一键 smoke**
+- [ ] **Step 8.1: 创建本地 fake 一键 smoke**
 
 `examples/smoke-local-fake.sh` 必须验证：
 
@@ -1120,7 +1261,7 @@ POST /messages
 assistant response complete
 ```
 
-- [ ] **Step 7.2: README 写清楚用户验收路径**
+- [ ] **Step 8.2: README 写清楚用户验收路径**
 
 README 必须包含：
 
@@ -1143,7 +1284,7 @@ pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
 观察 fake assistant 回复
 ```
 
-- [ ] **Step 7.3: 最终验证**
+- [ ] **Step 8.3: 最终验证**
 
 Run:
 
@@ -1163,7 +1304,7 @@ all tests pass
 smoke-local-fake ok
 ```
 
-- [ ] **Step 7.4: 提交阶段 7**
+- [ ] **Step 8.4: 提交阶段 8**
 
 ```bash
 git add README.md examples docs/summaries docs/handover

@@ -5,6 +5,7 @@ import { getBrowserClientId } from "@/lib/browser-client-id"
 
 export function useProjectWorkspaceSession(projectId: string) {
   const browserClientId = useMemo(() => getBrowserClientId(), [])
+  const localWorkspaceRoot = import.meta.env.VITE_AGENT_WORKSPACE_ROOT as string | undefined
 
   const projectQuery = useQuery({
     queryKey: ["project", projectId],
@@ -17,6 +18,7 @@ export function useProjectWorkspaceSession(projectId: string) {
     queryFn: () =>
       createProjectSession(projectId, {
         browserClientId,
+        workspacePath: localWorkspaceRoot ? `${localWorkspaceRoot.replace(/\/$/, "")}/${projectId}` : undefined,
       }),
     enabled: projectId.length > 0,
     retry: false,

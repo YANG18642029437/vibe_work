@@ -22,6 +22,12 @@ Java 作为后台控制面，模块目录固定为 `apps/control-plane`。OpenSa
 
 本设计是“需求设计”，不是实施计划。它只确定第一版要做什么、边界在哪里、关键 API 和验收条件是什么。
 
+## 版本更新（2026-05-08）
+
+- Codex 运行模式已收敛为 `codex_app_server`。
+- `codex_exec` 不再作为本项目当前实现选项。
+- 文档中历史 `codex_exec` 描述仅用于记录演进过程，不作为后续执行依据。
+
 ## 外部参考结论
 
 ### OpenSandbox
@@ -231,7 +237,7 @@ Browser
 | `name` | 项目名称 |
 | `description` | 项目描述 |
 | `provider` | 项目固定 provider：`codex` / `claude`，创建后第一版不允许修改 |
-| `runner_mode` | 由 provider 派生的默认 runner mode：`codex_exec` / `claude_sdk` |
+| `runner_mode` | 由 provider 派生的默认 runner mode：`codex_app_server` / `claude_sdk` |
 | `workspace_key` | workspace 标识 |
 | `status` | `active` / `archived` |
 | `created_at` | 创建时间 |
@@ -244,7 +250,7 @@ Browser
 | `id` | 本系统 session ID |
 | `project_id` | 项目 ID，唯一 |
 | `provider` | `codex` / `claude` |
-| `runner_mode` | `codex_exec` / `codex_app_server` / `claude_sdk` |
+| `runner_mode` | `codex_app_server` / `claude_sdk` |
 | `agent_dialog_session_id` | 容器内 agent-dialog session ID |
 | `external_session_id` | Codex/Claude 原生 session ID |
 | `status` | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
@@ -318,7 +324,7 @@ GET    /projects/{projectId}/deployments
       "name": "Todo App",
       "description": "A small task tracker",
       "provider": "codex",
-      "runnerMode": "codex_exec",
+      "runnerMode": "codex_app_server",
       "projectStatus": "active",
       "sandboxStatus": "not_started",
       "lastError": null,
@@ -336,14 +342,14 @@ GET    /projects/{projectId}/deployments
     "projectId": "project_123",
     "name": "Todo App",
     "provider": "codex",
-    "runnerMode": "codex_exec",
+    "runnerMode": "codex_app_server",
     "status": "active"
   },
   "session": {
     "agentSessionId": "as_123",
     "agentDialogSessionId": "adlg_123",
     "provider": "codex",
-    "runnerMode": "codex_exec",
+    "runnerMode": "codex_app_server",
     "sessionStatus": "ready",
     "externalSessionId": null,
     "lastActiveAt": "2026-05-06T08:00:00Z"
@@ -440,12 +446,9 @@ SSE 传输统一使用：
 
 ### CodexProvider
 
-第一版支持两种 runner mode：
+第一版 Codex runner mode 固定为：
 
-- `codex_exec`：通过 Codex CLI 的 JSON/结构化输出启动单轮或 resume。
 - `codex_app_server`：通过 Codex app-server JSON-RPC 维持长连接。
-
-MVP 可以先实现 `codex_exec`，但接口必须为 `codex_app_server` 留出模式字段和事件映射位置。
 
 CodexProvider 必须输出统一 `AgentEvent`，不把 Codex 原始 JSON 直接暴露给 Web。
 
@@ -503,7 +506,7 @@ Web
 - 创建项目不会调用 OpenSandbox。
 - 创建项目不会连接 `agent-dialog`。
 - provider 在创建项目时确定，创建后第一版不允许修改。
-- runnerMode 由 provider 派生：`codex -> codex_exec`，`claude -> claude_sdk`。
+- runnerMode 由 provider 派生：`codex -> codex_app_server`，`claude -> claude_sdk`。
 - 首条用户消息在创建或恢复 session 后发送给 `agent-dialog`；项目元数据本身不代表运行态已经存在。
 
 ### 发送消息

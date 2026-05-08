@@ -33,6 +33,21 @@ apps/web
   -> agent-dialog runtime API/SSE
 ```
 
+### yepanywhere 母版迁移策略（2026-05-08 补充）
+
+Web 端实现同样采用“yepanywhere 母版迁移 + 非目标裁剪”：
+
+1. 会话页行为优先对齐 yepanywhere `SessionPage` 主链路：发送、队列、重连、状态展示。  
+2. 输入区优先对齐 `MessageInput` 的交互语义：回车发送、队列发送、工具入口、模型与权限模式控制。  
+3. 事件消费优先对齐“connected/replay/live 合并”思路，避免只做一次性请求后静态渲染。
+
+Web 端裁剪边界：
+
+- 不实现 yepanywhere remote 模式、relay、E2E 加密连接。
+- 不实现 push notification 与移动端系统级交互。
+- 不实现非项目管理模块（集成管理、资源库、任务中心等）。
+- 右侧运行预览继续保留占位，不提前接入复杂端口发现和代理。
+
 理由：
 
 - Vite + React 足够轻，适合当前本地 MVP。
@@ -221,11 +236,232 @@ ProjectWorkspacePage
 设计要求：
 
 - 左栏是 `agent-dialog` 对话展示，包含 turn-based 消息、工具调用、approval、状态卡片和 composer。
+- 左栏第一版要演进为轻量 Agent 控制台，参考 yepanywhere 的实时监督体验，但只保留本项目 MVP 需要的控制面：等待提示、错误可见、用户确认、上下文空间、模型选择和技能选择。
 - 中栏是 sandbox 工作空间文件，包含文件树、文件工具栏和文件查看区域。
 - 右栏第一版只展示预览占位和待办说明，不调用预览 API；真实运行预览、URL bar、端口发现和控制台后续单独设计。
 - 布局使用 `Resizable` 支持三栏宽度调整。
 - 当 session/sandbox 创建中时，工作台显示全局连接中状态；创建失败时保留项目页并展示失败原因与“重试连接”。
 - 移动端优先展示对话栏，文件和预览占位通过 `Tabs` 或 `Sheet` 切换。
+
+### Agent Dialog 控制台增强
+
+`AgentDialogPanel` 不再只是一个 chat composer，而是当前项目 agent 会话的控制台。第一版参考 yepanywhere 的“server-owned process + event stream + approval/replay”体验，但不引入移动端远程控制、push、复杂权限策略和技能市场。
+
+控制台布局：
+
+```text
+AgentDialogPanel
+  header: 连接状态 + processState + provider/runnerMode
+  stream: messages + waiting indicator + tool cards + approval cards + error cards
+  composer: textarea + bottom toolbar(permission mode + attachments + model select + "/" tools + context usage + send)
+```
+
+顶部状态区：
+
+- `connectionState` 显示 `connecting`、`connected`、`running`、`waiting_approval`、`failed`、`reconnecting`、`closed`，避免所有异常都被展示成“重连中”。
+- `processState=in_turn` 且尚未收到 assistant 输出时，消息流里展示“Agent 正在思考/执行”的等待提示。
+- `processState=failed` 时展示 `error` 事件的真实错误原因，例如 provider binary 缺失、workspace 不存在、认证失败或 SDK 启动失败。
+- `complete` 到达后，等待提示收起，composer 恢复可输入。
+
+上下文空间：
+
+- 上下文窗口占用放在 composer 底部工具栏右侧，参考 yepanywhere 输入框下方的紧凑百分比指示器，不放在控制台顶部。
+- 第一版字段来自 `status` 或 `complete` payload，结构为：
+
+```ts
+interface ContextUsageView {
+  usedTokens?: number;
+  totalTokens?: number;
+  remainingTokens?: number;
+  remainingPercent?: number;
+  source: "provider" | "estimated" | "unknown";
+}
+```
+
+- 如果 provider 尚未返回 token usage，则显示“等待模型返回上下文信息”，不能伪造具体 token。
+- Codex `usage.input_tokens/output_tokens/cached_input_tokens/reasoning_output_tokens` 和 Claude SDK `usage` 后续由 agent-dialog normalizer 收敛为统一 `context` payload。
+
+模型选择：
+
+- 模型选择放在 composer 底部工具栏里，和权限模式、附件、`/` 工具入口并列。
+- 项目 provider 创建后不可修改，但当前会话或单次消息可以选择 model。
+- `codex` 项目只展示 Codex 模型候选；`claude` 项目只展示 Claude 模型候选。
+- 第一版模型列表可以使用前端静态候选：
+  - Codex：`default`、`gpt-5.5`、`gpt-5.4`、`gpt-5.4-mini`
+  - Claude：`default`、`sonnet`、`opus`
+- 如果 agent-dialog 后续提供 `/models` 或 `status.availableModels`，以前端静态候选为 fallback。
+- 发送消息时把 `model` 作为 message metadata 传给 agent-dialog；provider 不支持时由 agent-dialog 返回 `status` 或 `error` 明确降级。
+
+技能选择：
+
+- 技能选择是当前消息的执行上下文，不改变项目 provider。
+- 第一版入口放在 composer 底部 `/` 工具按钮内；后续如果技能较多，再升级为 Command/Popover 面板。
+- 第一版使用前端静态技能候选，参考当前工作流：
+  - `frontend`
+  - `debugging`
+  - `code-review`
+  - `docs`
+  - `test`
+- UI 使用 `ToggleGroup` 或紧凑多选控件，展示为可扫描的技能标签。
+- 发送消息时把 `skills` 数组作为 message metadata 传给 agent-dialog；agent-dialog 第一版可将其转成 prompt context，后续再映射到 Codex/Claude 原生 skills。
+
+用户确认：
+
+- `approval_requested` 在消息流中展示确认卡片，包含工具名称、目标文件/命令、风险摘要和“允许 / 拒绝”按钮。
+- 如果后端 approval API 尚未完成，按钮必须明确显示“确认接口待接入”，不能假装已批准。
+- `approval_resolved` 到达后，卡片状态更新为已允许或已拒绝。
+- `waiting_approval` 时 composer 可以输入后续消息，但需要提示这些消息会进入 deferred queue。
+
+事件卡片：
+
+- `tool_started/tool_output` 展示为工具事件卡片。
+- `file_changed` 展示为文件变更条目，透明度不足时显示 `opaque` 摘要。
+- `deferred_queue_changed` 展示排队消息数量。
+- `replay_gap` 展示“历史事件缺口”，提示 transcript 恢复能力后续接入。
+
+本地 Web 联调约束：
+
+- sandbox 内正式 workspace 仍是 `/workspace/projects/<projectId>`。
+- 当 Web 临时连接宿主机本地 `agent-dialog` 时，可以通过 `VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects` 覆盖进入项目时传给 control-plane 的 `workspacePath`。
+- 该覆盖只用于本地 provider 调试，不改变 OpenSandbox 容器内路径约定。
+
+### 对标 yepanywhere 功能实现方式（图1/图2）
+
+以下能力参考 yepanywhere 当前实现，按“可直接复用的交互模式 + 本项目 MVP 落地约束”整理。目标是让 `apps/web` 左侧 Agent 区域从“能发消息”升级为“可监督、可中断、可恢复”的工程控制台。
+
+参考源码（yepanywhere）：
+
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/NewSessionForm.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/MessageInput.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/MessageInputToolbar.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/ModeSelector.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/ThinkingIndicator.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/renderers/blocks/ThinkingRenderer.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/ToolApprovalPanel.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/ModelSwitchModal.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/SlashCommandButton.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/components/ContextUsageIndicator.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/client/src/pages/SessionPage.tsx`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/server/src/routes/processes.ts`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/packages/server/src/routes/sessions.ts`
+
+#### yepanywhere composer 工具栏按钮对照
+
+yepanywhere 的 composer 是 `Textarea` 在上、工具栏在下。工具栏左侧是会影响“下一条消息或当前 process 行为”的输入辅助，右侧是上下文状态和发送/中断动作。按钮语义如下：
+
+| 位置/按钮 | yepanywhere 功能 | 关键源码 | 运行时连接点 | 本项目落地规则 |
+|---|---|---|---|---|
+| `Edit automatically` 权限模式 | 切换工具权限策略。可选 `Ask before edits`、`Edit automatically`、`Plan mode`、`Bypass permissions`，并支持 `Hold` 软暂停 | `ModeSelector.tsx`、`MessageInputToolbar.tsx` | `MessageInput` 将 `mode` 传入 `queueMessage/resumeSession`；独立切换时可调用 `PUT /sessions/:sessionId/mode` | 底部工具栏保留权限模式选择；第一版发送消息时带 `permissionMode`，后续补独立 mode API |
+| 回形针 | 附件上传，支持文件选择和粘贴上传。上传与发送解耦，发送前等待 in-flight upload 完成 | `MessageInput.tsx`、`SessionPage.tsx handleAttach` | `connection.upload(projectId, sessionId, file)`，最终进入 message `attachments` | 第一版先做按钮占位；正式接入时按“先上传、再随消息发送”实现，不能把本地 File 直接塞进 message |
+| 时钟图标 | Thinking 开关，不是历史按钮。循环 `off -> auto -> on`；`auto` 状态图标带 `A` 标记 | `MessageInputToolbar.tsx`、`useModelSettings.ts` | `getThinkingSetting()` 进入 `resumeSession/queueMessage`；provider 支持时可动态调整 thinking tokens | 按 yepanywhere 语义实现为 thinking toggle；不要命名为历史记录 |
+| 麦克风 | 语音输入。使用 Web Speech API，将 final transcript 追加到输入框，interim transcript 临时展示 | `VoiceInputButton.tsx`、`useSpeechRecognition` | 前端能力，无后端必需；受浏览器支持和 server capability 影响 | 可后置；第一版按钮不展示，避免误以为已支持语音 |
+| `/` | Slash commands。展示 provider/process 支持的命令；选择后插入 `/<command>`；前端可拦截本地命令 | `SlashCommandButton.tsx`、`SessionPage.tsx handleCustomCommand` | `GET /processes/:processId/commands` 获取命令；`/model` 被前端拦截打开模型弹窗 | 底部工具栏保留 `/`；模型切换应优先通过 `/model` 弹窗触发，不做顶部常驻模型卡片 |
+| `/model` | 模型切换入口，不是独立常驻按钮。打开模型切换弹窗 | `ModelSwitchModal.tsx`、`SessionPage.tsx handleCustomCommand` | `GET /processes/:processId/models`、`POST /processes/:processId/model` | agent-dialog 后续补 `/models` 与 `/model` runtime API；第一版可静态列表占位 |
+| 百分比上下文 | 当前 context usage 指示。显示用量百分比，75%/90% 分级预警 | `ContextUsageIndicator.tsx` | session detail / metadata 返回 `contextUsage`，也可来自 runtime `status/complete` payload | 放在 composer 工具栏右侧；未拿到 usage 时显示 unknown/等待，不伪造 token |
+| 三横线 queue | 运行中且输入有内容时出现，把消息加入 deferred queue，当前 turn 结束后自动发送 | `MessageInputToolbar.tsx`、`MessageInput.tsx handleQueue` | `POST /sessions/:sessionId/messages`，body 带 `deferred=true`；可 `DELETE /sessions/:sessionId/deferred/:tempId` 取消 | 运行中发送行为应转为 queue，不直接并发写入 provider stdin |
+| 绿色上箭头 | 发送消息。空内容禁用；桌面 Enter 也可发送 | `MessageInput.tsx handleSubmit` | `resumeSession` 或 `queueMessage`，带 `mode`、`thinking`、`attachments`、`tempId` | 第一版继续用 `POST /messages`；下一步补 `model/permissionMode/skills/thinking` metadata |
+| 红色方块 stop | 中断当前 turn。优先 graceful interrupt，失败再 abort process | `MessageInputToolbar.tsx`、`SessionPage.tsx handleAbort` | `POST /processes/:processId/interrupt`，fallback `POST /processes/:processId/abort` | agent-dialog 要区分 `interrupt` 和 `abort`；UI 显示 `interrupting`，不能只显示“重连中” |
+| 待审批提示 | approval panel 折叠后，工具栏显示待处理 approval/question 指示，点击可展开 | `ToolApprovalPanel.tsx`、`MessageInputToolbar.tsx pendingApproval` | `POST /sessions/:sessionId/input` 提交 approve/deny/feedback | 第一版 approval 卡片可以占位，但按钮必须标注未接入，避免假成功 |
+
+注意事项：
+
+- 模型选择不是截图里常驻顶部控件；yepanywhere 通过 `/model` 唤起模型切换弹窗。
+- 时钟图标是 thinking toggle，不是历史记录。
+- 权限模式、thinking、model、attachments 都是“发送消息上下文”的一部分，应随下一条消息或 process runtime API 生效。
+- 上下文百分比是状态指示器，不是可点击配置入口。
+
+1. 权限模式与模型选择
+
+- 权限模式采用独立控件（移动端 bottom sheet + 桌面端 dropdown），模式包含 `default`、`acceptEdits`、`plan`、`bypassPermissions`，并带 `hold`（软暂停）开关。
+- 模型切换分两层：
+  - 新会话前选择 provider/model 默认值。
+  - 会话进行中通过 modal 切换模型（调用 process 级 API）。
+- 本项目落地：
+  - 保留项目级 provider 不可改。
+  - `permissionMode` 放在 composer 底部工具栏，`model` 优先通过 `/model` 打开模型切换弹窗。
+  - Web 消息发送时带 `model`/`permissionMode` metadata；agent-dialog 返回不支持时必须显式提示，不静默降级。
+
+2. 思考过程展示（Thinking / Ruminating）
+
+- yepanywhere 分为两类展示：
+  - 紧凑状态指示器：`ThinkingIndicator`（dot/pill）。
+  - 内容块渲染：`thinking` block 默认折叠、可展开查看完整 reasoning 文本。
+- 本项目落地：
+  - `processState=in_turn` 且 assistant 未产出正文时展示“思考中”占位。
+  - 接到 `reasoning` 或 `thinking` 类事件时渲染可折叠块，默认折叠。
+  - 推理文本和最终回答分区显示，避免混在同一气泡中。
+
+3. 中断与停止
+
+- yepanywhere 先调用 `interrupt`（优雅中断），失败再 fallback `abort`（强制终止进程）。
+- 工具栏在“运行中且当前无可发送内容”时显示红色 stop 按钮。
+- 本项目落地：
+  - `POST /interrupt` 作为首选。
+  - `interrupt` 不支持或失败时 fallback `abort`。
+  - UI 状态区要区分 `interrupting` 和 `failed`，不能统一成“重连中”。
+
+4. 输入体验：回车发送、排队消息、历史草稿
+
+- yepanywhere 的键盘行为：
+  - 桌面端：Enter 发送；`Shift/Ctrl+Enter` 换行（可配置）。
+  - 移动端：Enter 换行，使用发送按钮提交。
+  - 运行中支持 `Ctrl+Enter` 进入 deferred queue。
+- 本项目落地：
+  - 复用上述 Enter 策略。
+  - 运行中发送行为改为 Queue（不丢消息）。
+  - 输入草稿按 `projectId/sessionId` 持久化，发送成功清草稿，失败自动恢复。
+
+5. 附件上传
+
+- yepanywhere 采用“上传与发送解耦”：
+  - 文件先异步上传，显示逐文件进度。
+  - 点击发送时如果仍有上传中任务，先等待上传完成再一起发消息。
+  - 上传失败的文件不进入最终 message attachments。
+- 本项目落地：
+  - composer 支持点击上传与粘贴上传。
+  - `attachments` 与 `uploadProgress` 分开管理。
+  - 发送前等待 in-flight 上传 promise 全部 settle，再组装 message payload。
+
+6. 历史消息与分页恢复
+
+- yepanywhere session detail API 支持增量与反向分页：
+  - `afterMessageId`：向前增量拉新消息。
+  - `beforeMessageId + tailCompactions`：回拉旧消息块。
+  - 返回 `pagination.hasOlderMessages` 驱动“加载更早消息”。
+- 本项目落地：
+  - 第一版至少支持 transcript 全量读取 + SSE replay。
+  - 第二版补充 `before/after` 游标分页，避免长会话首屏过重。
+  - `replay_gap` 出现时给出“恢复历史”提示，不伪装为网络抖动。
+
+7. `/` 唤出工具与技能命令
+
+- yepanywhere 通过 `SlashCommandButton` 展示命令菜单，命令来源于 process 动态能力接口（`GET /processes/:processId/commands`）。
+- 输入框支持插入 `/<command>`，并允许拦截本地命令（例如 `/model` 打开模型切换）。
+- 本项目落地：
+  - 左侧 composer 增加 `/` 按钮和命令面板。
+  - 命令源优先用 agent-dialog 返回的 `availableCommands`，静态命令作为 fallback。
+  - 支持本地命令分发：`/model`、`/skill`、`/help`。
+
+8. 审批与用户确认
+
+- yepanywhere `ToolApprovalPanel` 包含：
+  - 明确的问题文案（是否允许某工具执行）。
+  - 快捷键 `1/2/3` 决策。
+  - 可选“拒绝并给反馈”输入框。
+  - 折叠态下在工具栏显示“待处理 approval”指示器。
+- 本项目落地：
+  - 保留折叠/展开、待处理指示、快捷批准/拒绝。
+  - approval 未接后端时按钮明确标注“待接入”，避免假成功。
+  - `waiting_approval` 下仍允许用户输入，但提示会进入 deferred queue。
+
+9. 上下文空间可视化
+
+- yepanywhere 用 `ContextUsageIndicator` 显示 context 百分比饼图，并按阈值（75%/90%）变色预警。
+- 数据来自最近一次 assistant usage，服务端会在 session API 返回 `contextUsage`。
+- 本项目落地：
+  - 顶部展示 `used/total/remaining/percent`。
+  - 未拿到 usage 时展示 `unknown` 占位，不显示伪造 token。
+  - 预警阈值沿用 75%/90%，并在达到 90% 时给出压缩建议提示。
 
 ### 项目创建
 
@@ -369,6 +605,10 @@ interface SessionRuntimeState {
   connectionState: "connecting" | "connected" | "reconnecting" | "closed";
   processState: "idle" | "in_turn" | "waiting_approval" | "interrupting" | "failed" | "terminated";
   turns: ConversationTurn[];
+  model?: string;
+  availableModels: string[];
+  selectedSkills: string[];
+  contextUsage: ContextUsageView;
   activeRunId?: string;
   pendingApprovals: ApprovalRequest[];
   deferredMessages: DeferredMessage[];
@@ -388,7 +628,10 @@ interface SessionRuntimeState {
 - `approval_requested` 添加到 pending approvals。
 - `approval_resolved` 移除对应 approval。
 - `deferred_queue_changed` 替换 deferred queue 展示。
-- `error` 生成系统行，并用 `Alert` 展示当前错误。
+- `status` 更新 model、availableModels、contextUsage、permissionMode 或 provider capability hint。
+- `error` 生成系统行，并用 `Alert` 展示当前真实错误，不能只把状态切成“重连中”。
+- `complete` 清理 active run，并把当前 streaming assistant turn 标记为完成。
+- `browser_takeover` 设置 `connectionState=closed`，禁用 composer，并展示接管提示。
 
 ## 核心组件设计
 
@@ -460,12 +703,14 @@ shadcn 组件：
 - `Field`
 - `Textarea`
 - `Button`
+- `Select`
 - `ToggleGroup`
 - `Tooltip`
 - `Spinner`
 
 规则：
 
+- 输入区采用 yepanywhere 风格：`Textarea` 在上，底部一行工具栏承载权限模式、附件、模型、`/` 工具、上下文用量和发送/停止按钮。
 - `idle` 时主按钮为 Send。
 - `in_turn` 时主按钮为 Queue，旁边显示 Stop。
 - `waiting_approval` 时允许 Queue，但突出 approval panel。

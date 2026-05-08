@@ -25,7 +25,7 @@ curl -s http://127.0.0.1:8787/healthz
 ```bash
 curl -s -X POST http://127.0.0.1:8787/v1/sessions \
   -H 'content-type: application/json' \
-  -d '{"projectId":"project_demo","agentSessionId":"as_demo","provider":"codex","runnerMode":"codex_exec","workspacePath":"/tmp/project_demo"}'
+  -d '{"projectId":"project_demo","agentSessionId":"as_demo","provider":"codex","runnerMode":"codex_app_server","workspacePath":"/tmp/project_demo"}'
 ```
 
 消息和 SSE：

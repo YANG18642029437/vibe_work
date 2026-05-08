@@ -16,7 +16,7 @@ describe("ProjectManagementPage", () => {
               name: "数据助手网站",
               description: "数据处理 Web 版本",
               provider: "codex",
-              runnerMode: "codex_exec",
+              runnerMode: "codex_app_server",
               projectStatus: "active",
               sandboxStatus: "not_started",
               lastError: null,

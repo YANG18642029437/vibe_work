@@ -7,6 +7,8 @@ public record ProjectSessionView(
     ProjectView project,
     SessionView session,
     SandboxView sandbox,
+    RuntimeDefaultsView runtimeDefaults,
+    CapabilitiesView capabilities,
     RuntimeAccessView runtimeAccess,
     BrowserLeaseView browserLease
 ) {
@@ -34,6 +36,20 @@ public record ProjectSessionView(
       String workspacePath,
       String agentDialogPublicBaseUrl,
       Instant expiresAt
+  ) {}
+
+  public record RuntimeDefaultsView(
+      String model,
+      String permissionMode,
+      boolean thinkingEnabled
+  ) {}
+
+  public record CapabilitiesView(
+      boolean supportsInterrupt,
+      boolean supportsApproval,
+      boolean supportsReasoning,
+      boolean supportsAttachments,
+      boolean supportsSlashTools
   ) {}
 
   public record RuntimeAccessView(String authMode) {}

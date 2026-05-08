@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import { resolveProvider } from "../providers/provider-registry";
-import type { ProviderName, RunnerMode } from "../providers/provider-adapter";
+import type { ProviderName, RunnerMode, RuntimeDefaults } from "../providers/provider-adapter";
 import { DialogProcess } from "./dialog-process";
 
 export interface CreateSessionInput {
@@ -9,6 +9,8 @@ export interface CreateSessionInput {
   provider: ProviderName;
   runnerMode: RunnerMode;
   workspacePath: string;
+  stateRoot: string;
+  defaults: RuntimeDefaults;
   externalSessionId?: string | null;
 }
 
@@ -24,9 +26,12 @@ export class SessionSupervisor {
         agentSessionId: input.agentSessionId,
         provider: input.provider,
         runnerMode: input.runnerMode,
-        workspacePath: input.workspacePath
+        workspacePath: input.workspacePath,
+        stateRoot: input.stateRoot
       },
-      resolveProvider(input.provider, input.runnerMode)
+      resolveProvider(input.provider, input.runnerMode),
+      input.defaults,
+      input.externalSessionId ?? null
     );
 
     this.processes.set(agentDialogSessionId, process);

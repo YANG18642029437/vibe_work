@@ -5,6 +5,7 @@ export const AGENT_EVENT_TYPES = [
   "user_message",
   "assistant_delta",
   "assistant_message",
+  "reasoning",
   "tool_started",
   "tool_output",
   "file_changed",
@@ -41,6 +42,12 @@ export interface MessagePayload {
   role?: "user" | "assistant"
 }
 
+export interface ReasoningPayload {
+  blockId?: string
+  text?: string
+  content?: string
+}
+
 export interface ToolPayload {
   toolCallId?: string
   name?: string
@@ -67,4 +74,19 @@ export interface DeferredQueuePayload {
 export interface ErrorPayload {
   code?: string
   message?: string
+}
+
+export interface ContextUsagePayload {
+  usedTokens?: number
+  totalTokens?: number
+  remainingTokens?: number
+  remainingPercent?: number
+  source: "provider" | "estimated" | "unknown"
+}
+
+export interface StatusPayload {
+  model?: string
+  availableModels?: string[]
+  context?: ContextUsagePayload
+  permissionMode?: string
 }

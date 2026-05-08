@@ -1,10 +1,13 @@
 import type {
   AgentEventEnvelope,
   ApprovalPayload,
+  ContextUsagePayload,
   DeferredQueuePayload,
   ErrorPayload,
   FileChangedPayload,
   MessagePayload,
+  ReasoningPayload,
+  StatusPayload,
   ToolPayload,
 } from "./event-types"
 
@@ -38,6 +41,13 @@ export interface DeferredMessage {
   text: string
 }
 
+export interface ReasoningBlock {
+  id: string
+  runId?: string
+  text: string
+  streaming: boolean
+}
+
 export interface ChangedFile {
   path: string
   changeType: "created" | "updated" | "deleted"
@@ -47,15 +57,21 @@ export interface SessionRuntimeState {
   connectionState: ConnectionState
   processState: ProcessState
   messages: ConversationMessage[]
+  reasoningBlocks: ReasoningBlock[]
   tools: ToolActivity[]
   pendingApprovals: ApprovalRequest[]
   deferredMessages: DeferredMessage[]
   changedFiles: ChangedFile[]
+  contextUsage?: ContextUsagePayload
+  model?: string
+  availableModels: string[]
+  permissionMode?: string
   activeRunId?: string
   lastSeq?: number
   lastSeenAt?: string
   replayGap: boolean
   composerDisabled: boolean
+  waitingForAssistant: boolean
   takeoverMessage?: string
   errorMessage?: string
 }
@@ -64,12 +80,15 @@ export const initialSessionRuntimeState: SessionRuntimeState = {
   connectionState: "connecting",
   processState: "idle",
   messages: [],
+  reasoningBlocks: [],
   tools: [],
   pendingApprovals: [],
   deferredMessages: [],
   changedFiles: [],
+  availableModels: [],
   replayGap: false,
   composerDisabled: false,
+  waitingForAssistant: false,
 }
 
 export function reduceAgentEvent(
@@ -98,6 +117,13 @@ export function reduceAgentEvent(
         ...next,
         activeRunId: event.runId,
         processState: "in_turn",
+        waitingForAssistant: true,
+      }
+    case "reasoning":
+      return {
+        ...next,
+        reasoningBlocks: appendReasoningBlock(next.reasoningBlocks, event),
+        processState: "in_turn",
       }
     case "user_message":
       return {
@@ -109,11 +135,13 @@ export function reduceAgentEvent(
         ...next,
         messages: appendAssistantDelta(next.messages, event),
         processState: "in_turn",
+        waitingForAssistant: false,
       }
     case "assistant_message":
       return {
         ...next,
         messages: finalizeAssistantMessage(next.messages, event),
+        waitingForAssistant: false,
       }
     case "tool_started":
       return {
@@ -148,20 +176,25 @@ export function reduceAgentEvent(
         deferredMessages: normalizeDeferredMessages(event.payload as DeferredQueuePayload),
       }
     case "status":
-      return next
+      return mergeStatus(next, event)
     case "error":
       return {
         ...next,
         processState: "failed",
         errorMessage: errorMessage(event),
+        waitingForAssistant: false,
       }
-    case "complete":
+    case "complete": {
+      const completed = mergeStatus(next, event)
       return {
-        ...next,
+        ...completed,
         activeRunId: undefined,
         processState: "idle",
-        messages: next.messages.map((message) => ({ ...message, streaming: false })),
+        messages: completed.messages.map((message) => ({ ...message, streaming: false })),
+        reasoningBlocks: completed.reasoningBlocks.map((block) => ({ ...block, streaming: false })),
+        waitingForAssistant: false,
       }
+    }
     case "heartbeat":
       return next
     case "replay_gap":
@@ -178,6 +211,7 @@ export function reduceAgentEvent(
           connectionState: "closed",
           processState: "terminated",
           composerDisabled: true,
+          waitingForAssistant: false,
           takeoverMessage,
           messages: appendSystemMessage(next.messages, event, takeoverMessage),
         }
@@ -246,6 +280,27 @@ function appendAssistantDelta(messages: ConversationMessage[], event: AgentEvent
   return messages.map((message, index) =>
     index === existingIndex ? { ...message, text: message.text + text } : message,
   )
+}
+
+function appendReasoningBlock(blocks: ReasoningBlock[], event: AgentEventEnvelope) {
+  const payload = event.payload as ReasoningPayload
+  const text = payload.text ?? payload.content ?? ""
+  const id = payload.blockId ?? `reasoning-${event.runId ?? event.seq}`
+  const existing = blocks.some((block) => block.id === id)
+
+  if (!existing) {
+    return [
+      ...blocks,
+      {
+        id,
+        runId: event.runId,
+        text,
+        streaming: true,
+      },
+    ]
+  }
+
+  return blocks.map((block) => (block.id === id ? { ...block, text: block.text + text, streaming: true } : block))
 }
 
 function finalizeAssistantMessage(messages: ConversationMessage[], event: AgentEventEnvelope) {
@@ -349,6 +404,17 @@ function removeApproval(approvals: ApprovalRequest[], event: AgentEventEnvelope)
 
 function normalizeDeferredMessages(payload: DeferredQueuePayload) {
   return payload.messages ?? []
+}
+
+function mergeStatus(state: SessionRuntimeState, event: AgentEventEnvelope): SessionRuntimeState {
+  const payload = event.payload as StatusPayload
+  return {
+    ...state,
+    model: payload.model ?? state.model,
+    availableModels: payload.availableModels ?? state.availableModels,
+    contextUsage: payload.context ?? state.contextUsage,
+    permissionMode: payload.permissionMode ?? state.permissionMode,
+  }
 }
 
 function errorMessage(event: AgentEventEnvelope) {

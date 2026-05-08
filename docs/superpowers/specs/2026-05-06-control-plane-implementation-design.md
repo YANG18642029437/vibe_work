@@ -25,6 +25,12 @@ apps/web
 
 本设计只细化 `apps/control-plane`，不展开 `apps/web` 和 `apps/agent-dialog` 的内部实现。
 
+## 版本更新（2026-05-08）
+
+- `Provider.CODEX` 默认 `runnerMode` 已统一为 `codex_app_server`。
+- `codex_exec` 在当前实现中不再使用。
+- 本文档中历史出现的 `codex_exec` 示例仅用于回溯旧方案，不再作为现行实现依据。
+
 ## Git 历史参考
 
 参考旧分支 `codex/open-sandbox-replacement` 的以下提交和文档：
@@ -609,7 +615,7 @@ control-plane-redis
 | `name` | varchar(128) | 项目名称 |
 | `description` | text | 项目描述 |
 | `provider` | varchar(32) | 项目固定 provider：`codex` / `claude`，创建后第一版不允许修改 |
-| `runner_mode` | varchar(64) | 由 provider 决定的默认 runner mode：`codex_exec` / `claude_sdk` |
+| `runner_mode` | varchar(64) | 由 provider 决定的默认 runner mode：`codex_app_server` / `claude_sdk` |
 | `workspace_key` | varchar(128) | workspace 标识 |
 | `status` | varchar(32) | `active` / `archived` |
 | `created_at` | timestamptz | 创建时间 |
@@ -622,7 +628,7 @@ control-plane-redis
 | `agent_session_id` | varchar(64) | 主键 |
 | `project_id` | varchar(64) | 项目 ID，唯一 |
 | `provider` | varchar(32) | `codex` / `claude` |
-| `runner_mode` | varchar(64) | `codex_exec` / `codex_app_server` / `claude_sdk` |
+| `runner_mode` | varchar(64) | `codex_app_server` / `claude_sdk` |
 | `agent_dialog_session_id` | varchar(128) | 容器内 agent-dialog session ID |
 | `external_session_id` | varchar(256) | provider 原生 session ID |
 | `session_status` | varchar(32) | `creating` / `ready` / `running` / `waiting_approval` / `failed` / `terminated` |
@@ -708,7 +714,7 @@ GET  /projects/{projectId}
 - `POST /projects` 只创建 `vw_projects` 元数据。
 - 创建项目时必须选择 provider：`codex` 或 `claude`。
 - provider 是项目级固定属性，创建完成后第一版不允许修改。
-- `runner_mode` 由 provider 派生：`codex -> codex_exec`，`claude -> claude_sdk`；后续 `codex_app_server` 单独升级。
+- `runner_mode` 由 provider 派生：`codex -> codex_app_server`，`claude -> claude_sdk`。
 - 创建项目不会创建 `vw_agent_sessions`。
 - 创建项目不会创建 `vw_sandbox_bindings`。
 - 创建项目不会调用 OpenSandbox，也不会连接 `agent-dialog`。
@@ -736,7 +742,7 @@ GET  /projects/{projectId}
       "name": "Todo App",
       "description": "A small task tracker",
       "provider": "codex",
-      "runnerMode": "codex_exec",
+      "runnerMode": "codex_app_server",
       "projectStatus": "active",
       "sandboxStatus": "not_started",
       "lastError": null,
@@ -793,14 +799,14 @@ DELETE /projects/{projectId}/session
     "projectId": "project_123",
     "name": "Todo App",
     "provider": "codex",
-    "runnerMode": "codex_exec",
+    "runnerMode": "codex_app_server",
     "status": "active"
   },
   "session": {
     "agentSessionId": "as_123",
     "agentDialogSessionId": "adlg_123",
     "provider": "codex",
-    "runnerMode": "codex_exec",
+    "runnerMode": "codex_app_server",
     "sessionStatus": "ready",
     "externalSessionId": null,
     "lastActiveAt": "2026-05-06T08:00:00Z"

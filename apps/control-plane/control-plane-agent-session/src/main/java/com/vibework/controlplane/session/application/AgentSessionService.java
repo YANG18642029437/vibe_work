@@ -23,6 +23,13 @@ import java.time.Clock;
 import java.time.Instant;
 
 public class AgentSessionService {
+  private static final String DEFAULT_WORKSPACE_ROOT = "/workspace/projects";
+  private static final String DEFAULT_STATE_ROOT = "/workspace/.agent-state";
+  private static final ProjectSessionView.RuntimeDefaultsView DEFAULT_RUNTIME_DEFAULTS =
+      new ProjectSessionView.RuntimeDefaultsView("default", "acceptEdits", true);
+  private static final ProjectSessionView.CapabilitiesView DEFAULT_CAPABILITIES =
+      new ProjectSessionView.CapabilitiesView(true, true, true, true, true);
+
   private final ProjectRepository projectRepository;
   private final AgentSessionRepository agentSessionRepository;
   private final SandboxBindingRepository sandboxBindingRepository;
@@ -30,6 +37,7 @@ public class AgentSessionService {
   private final AgentDialogClient agentDialogClient;
   private final Clock clock;
   private final boolean skipAgentDialogSession;
+  private final String defaultWorkspaceRoot;
 
   public AgentSessionService(
       ProjectRepository projectRepository,
@@ -46,7 +54,8 @@ public class AgentSessionService {
         sandboxGateway,
         agentDialogClient,
         clock,
-        false
+        false,
+        DEFAULT_WORKSPACE_ROOT
     );
   }
 
@@ -59,6 +68,28 @@ public class AgentSessionService {
       Clock clock,
       boolean skipAgentDialogSession
   ) {
+    this(
+        projectRepository,
+        agentSessionRepository,
+        sandboxBindingRepository,
+        sandboxGateway,
+        agentDialogClient,
+        clock,
+        skipAgentDialogSession,
+        DEFAULT_WORKSPACE_ROOT
+    );
+  }
+
+  public AgentSessionService(
+      ProjectRepository projectRepository,
+      AgentSessionRepository agentSessionRepository,
+      SandboxBindingRepository sandboxBindingRepository,
+      SandboxGateway sandboxGateway,
+      AgentDialogClient agentDialogClient,
+      Clock clock,
+      boolean skipAgentDialogSession,
+      String defaultWorkspaceRoot
+  ) {
     this.projectRepository = projectRepository;
     this.agentSessionRepository = agentSessionRepository;
     this.sandboxBindingRepository = sandboxBindingRepository;
@@ -66,6 +97,7 @@ public class AgentSessionService {
     this.agentDialogClient = agentDialogClient;
     this.clock = clock;
     this.skipAgentDialogSession = skipAgentDialogSession;
+    this.defaultWorkspaceRoot = normalizeWorkspaceRoot(defaultWorkspaceRoot);
   }
 
   public synchronized ProjectCardView createProject(CreateProjectCommand command) {
@@ -126,9 +158,7 @@ public class AgentSessionService {
 
     SandboxBindingRecord binding = sandboxBindingRepository.findByProjectId(projectId).orElse(null);
     if (binding == null || !"ready".equals(binding.sandboxStatus()) || session.agentDialogSessionId() == null) {
-      String workspacePath = command.workspacePath() == null || command.workspacePath().isBlank()
-          ? "/workspace/projects/" + projectId
-          : command.workspacePath();
+      String workspacePath = resolveWorkspacePath(projectId, command.workspacePath());
       SandboxInstance sandbox = sandboxGateway.create(new CreateSandboxRequest(
           project.projectId(),
           session.agentSessionId(),
@@ -160,7 +190,13 @@ public class AgentSessionService {
                 session.agentSessionId(),
                 project.provider(),
                 project.runnerMode(),
-                sandbox.workspacePath()
+                sandbox.workspacePath(),
+                DEFAULT_STATE_ROOT,
+                new CreateAgentDialogSessionRequest.RuntimeDefaults(
+                    DEFAULT_RUNTIME_DEFAULTS.model(),
+                    DEFAULT_RUNTIME_DEFAULTS.permissionMode(),
+                    DEFAULT_RUNTIME_DEFAULTS.thinkingEnabled()
+                )
             )
         );
         session = session.ready(agentDialogSession.agentDialogSessionId(), agentDialogSession.externalSessionId(), now);
@@ -242,6 +278,8 @@ public class AgentSessionService {
             binding.agentDialogBaseUrl(),
             binding.expiresAt()
         ),
+        DEFAULT_RUNTIME_DEFAULTS,
+        DEFAULT_CAPABILITIES,
         new ProjectSessionView.RuntimeAccessView("none"),
         new ProjectSessionView.BrowserLeaseView(browserClientId, replacedPrevious)
     );
@@ -250,4 +288,22 @@ public class AgentSessionService {
   public record FileListView(String projectId, String workspacePath) {}
 
   public record FileReadView(String path, String content) {}
+
+  private String resolveWorkspacePath(String projectId, String requestedWorkspacePath) {
+    if (requestedWorkspacePath != null && !requestedWorkspacePath.isBlank()) {
+      return requestedWorkspacePath;
+    }
+    return defaultWorkspaceRoot + "/" + projectId;
+  }
+
+  private String normalizeWorkspaceRoot(String workspaceRoot) {
+    if (workspaceRoot == null || workspaceRoot.isBlank()) {
+      return DEFAULT_WORKSPACE_ROOT;
+    }
+    String normalized = workspaceRoot.trim();
+    if (normalized.endsWith("/")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    return normalized.isBlank() ? DEFAULT_WORKSPACE_ROOT : normalized;
+  }
 }

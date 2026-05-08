@@ -34,7 +34,10 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-06-control-plane-implementation-design.md`：`apps/control-plane` 具体实现设计。
 - `docs/superpowers/specs/2026-05-06-agent-dialog-implementation-design.md`：参考 yepanywhere `study_example`、docs 和源码的 `apps/agent-dialog` 具体实现设计。
 - `docs/superpowers/specs/2026-05-06-web-react-shadcn-implementation-design.md`：React + shadcn/ui 的 `apps/web` 具体实现设计。
+- `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md`：一次性硬切到 yepanywhere 语义的联动设计（agent-dialog + web + control-plane）。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
+- `docs/superpowers/plans/2026-05-08-yepanywhere-hard-cut-execution-plan.md`：yepanywhere 语义硬切执行计划（A-F 关卡验收）。
+- `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。
 - `docs/summaries/2026-05-07-task-1-agent-dialog-fake-provider-summary.md`：Task 1 agent-dialog fake provider 阶段总结。
 - `docs/handover/2026-05-07-task-1-agent-dialog-fake-provider-handover.md`：Task 1 agent-dialog fake provider 后续交接说明。
 - `docs/summaries/2026-05-07-task-2-control-plane-fake-sandbox-summary.md`：Task 2 control-plane fake sandbox API 阶段总结。
@@ -111,6 +114,15 @@ curl -s -X POST http://127.0.0.1:8080/projects/<projectId>/session \
 ```bash
 pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
 ```
+
+如果临时让 Web 连接宿主机本地 `agent-dialog` 来调试真实 Codex/Claude provider，而不是连接 OpenSandbox 容器内服务，Web 需要覆盖 workspace root：
+
+```bash
+VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects \
+pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+```
+
+该覆盖只用于本地 provider 调试；OpenSandbox 容器内正式 workspace 仍是 `/workspace/projects/<projectId>`。
 
 浏览器打开：
 

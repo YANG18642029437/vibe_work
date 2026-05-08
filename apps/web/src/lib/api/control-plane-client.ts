@@ -40,6 +40,18 @@ export interface ProjectSessionView {
     agentDialogPublicBaseUrl: string
     expiresAt: string
   }
+  runtimeDefaults: {
+    model: string
+    permissionMode: "default" | "acceptEdits" | "plan" | "bypassPermissions" | string
+    thinkingEnabled: boolean
+  }
+  capabilities: {
+    supportsInterrupt: boolean
+    supportsApproval: boolean
+    supportsReasoning: boolean
+    supportsAttachments: boolean
+    supportsSlashTools: boolean
+  }
   runtimeAccess: {
     authMode: "none" | string
   }
@@ -82,7 +94,7 @@ export async function createProject(input: {
 
 export async function createProjectSession(
   projectId: string,
-  input: { browserClientId: string },
+  input: { browserClientId: string; workspacePath?: string },
 ): Promise<ProjectSessionView> {
   return request<ProjectSessionView>(`/projects/${projectId}/session`, {
     method: "POST",

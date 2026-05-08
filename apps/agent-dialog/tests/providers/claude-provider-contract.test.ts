@@ -101,13 +101,14 @@ describe("ClaudeProvider", () => {
     });
   });
 
-  it("passes workspace path and prompt to claude sdk query", async () => {
-    const calls: Array<{ prompt: string; cwd: string; permissionMode: string }> = [];
+  it("passes workspace path, prompt, and resume id to claude sdk query", async () => {
+    const calls: Array<{ prompt: string; cwd: string; permissionMode: string; resumeSessionId?: string | null }> = [];
     const queryFactory: ClaudeQueryFactory = (input) => {
       calls.push({
         prompt: input.prompt,
         cwd: input.cwd,
-        permissionMode: input.permissionMode
+        permissionMode: input.permissionMode,
+        resumeSessionId: input.resumeSessionId
       });
       return messages([{ type: "result", subtype: "success", session_id: "claude_session_1" }]);
     };
@@ -117,8 +118,9 @@ describe("ClaudeProvider", () => {
       messageId: "msg_1",
       runId: "run_1",
       sessionId: "adlg_1",
+      externalSessionId: "claude_session_0",
       text: "请修改项目",
-      workspacePath: "/workspace/projects/project_1"
+      workspacePath: "/tmp/vibe-work-agent-dialog-test/project_1"
     })) {
       // drain
     }
@@ -126,8 +128,9 @@ describe("ClaudeProvider", () => {
     expect(calls).toEqual([
       {
         prompt: "请修改项目",
-        cwd: "/workspace/projects/project_1",
-        permissionMode: "dontAsk"
+        cwd: "/tmp/vibe-work-agent-dialog-test/project_1",
+        permissionMode: "dontAsk",
+        resumeSessionId: "claude_session_0"
       }
     ]);
   });

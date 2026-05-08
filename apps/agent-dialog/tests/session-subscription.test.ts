@@ -10,8 +10,14 @@ describe("session subscription", () => {
       projectId: "project_demo",
       agentSessionId: "as_demo",
       provider: "codex",
-      runnerMode: "codex_exec",
-      workspacePath: "/tmp/project_demo"
+      runnerMode: "codex_app_server",
+      workspacePath: "/tmp/project_demo",
+      stateRoot: "/workspace/.agent-state",
+      defaults: {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
     });
     const process = supervisor.requireProcess(session.agentDialogSessionId);
     const firstEvents: AgentEventEnvelope[] = [];

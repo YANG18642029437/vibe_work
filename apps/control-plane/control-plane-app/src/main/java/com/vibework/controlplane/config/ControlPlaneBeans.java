@@ -59,8 +59,12 @@ public class ControlPlaneBeans {
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
       Clock clock,
-      @Value("${vibe-work.agent-dialog.skip-session-create:false}") boolean skipAgentDialogSession
+      @Value("${vibe-work.fake-sandbox:true}") boolean fakeSandbox,
+      @Value("${vibe-work.agent-dialog.skip-session-create:false}") boolean skipAgentDialogSession,
+      @Value("${vibe-work.session.local-workspace-root:/tmp/vibe-work-web-projects}") String localWorkspaceRoot,
+      @Value("${vibe-work.session.sandbox-workspace-root:/workspace/projects}") String sandboxWorkspaceRoot
   ) {
+    String workspaceRoot = fakeSandbox ? localWorkspaceRoot : sandboxWorkspaceRoot;
     return new AgentSessionService(
         new InMemoryProjectRepository(),
         new InMemoryAgentSessionRepository(),
@@ -68,7 +72,8 @@ public class ControlPlaneBeans {
         sandboxGateway,
         agentDialogClient,
         clock,
-        skipAgentDialogSession
+        skipAgentDialogSession,
+        workspaceRoot
     );
   }
 }

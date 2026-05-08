@@ -9,15 +9,31 @@ const createSessionSchema = z.object({
   projectId: z.string().min(1),
   agentSessionId: z.string().min(1),
   provider: z.enum(["codex", "claude", "fake"]),
-  runnerMode: z.enum(["codex_exec", "codex_app_server", "claude_sdk", "fake"]),
+  runnerMode: z.enum(["codex_app_server", "claude_sdk", "fake"]),
   workspacePath: z.string().min(1),
+  stateRoot: z.string().min(1),
+  defaults: z.object({
+    model: z.string().min(1),
+    permissionMode: z.enum(["default", "acceptEdits", "plan", "bypassPermissions"]),
+    thinkingEnabled: z.boolean()
+  }),
   externalSessionId: z.string().nullable().optional()
 });
 
 const messageSchema = z.object({
   messageId: z.string().optional(),
-  text: z.string().min(1),
-  attachments: z.array(z.unknown()).optional()
+  input: z.object({
+    text: z.string().min(1),
+    attachments: z.array(z.unknown()).optional()
+  }),
+  overrides: z.object({
+    model: z.string().min(1).optional(),
+    permissionMode: z.enum(["default", "acceptEdits", "plan", "bypassPermissions"]).optional(),
+    thinkingEnabled: z.boolean().optional()
+  }).optional(),
+  client: z.object({
+    browserClientId: z.string().min(1).optional()
+  }).optional()
 });
 
 export interface SessionRouteOptions {

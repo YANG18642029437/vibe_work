@@ -8,5 +8,13 @@ public record CreateAgentDialogSessionRequest(
     String agentSessionId,
     Provider provider,
     String runnerMode,
-    String workspacePath
-) {}
+    String workspacePath,
+    String stateRoot,
+    RuntimeDefaults defaults
+) {
+  public record RuntimeDefaults(
+      String model,
+      String permissionMode,
+      boolean thinkingEnabled
+  ) {}
+}
