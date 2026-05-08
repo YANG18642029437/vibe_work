@@ -6,14 +6,14 @@
 
 - 新增 `CodexAppServerProvider`：
   - 使用本机或容器内 `codex app-server --listen stdio://`。
-  - 将 app-server JSON-RPC 事件归一为 `run_started`、`user_message`、`assistant_delta`、`assistant_message`、`complete`。
+  - 将 app-server JSON-RPC 事件归一为 `turn.started`、`message.user`、`assistant.delta`、`assistant.message`、`turn.completed`。
   - `CODEX_BINARY` 可指定二进制路径。
   - `CODEX_SANDBOX_MODE` 可覆盖 sandbox mode；本地 smoke 使用 `read-only`，真实写文件链路默认 `workspace-write`。
 - 新增 `ClaudeProvider`：
   - 使用官方 `@anthropic-ai/claude-agent-sdk@0.2.132`。
   - 固定 `cwd=workspacePath`。
-  - 将 partial `stream_event` 转为 `assistant_delta`。
-  - 将最终 `assistant` message 转为 `assistant_message`。
+  - 将 partial `stream_event` 转为 `assistant.delta`。
+  - 将最终 `assistant` message 转为 `assistant.message`。
   - 将 SDK `session_id` 作为 `externalSessionId` 输出，给后续 resume 使用。
   - 默认 `CLAUDE_PERMISSION_MODE=dontAsk`，避免本地 smoke 阶段卡在交互式权限确认。
 - `provider-registry` 已按 `provider/runnerMode` 选择真实 provider：
@@ -71,7 +71,7 @@ Codex smoke 观察：
 - provider: `codex`
 - runnerMode: `codex_app_server`
 - workspace path: `/tmp/vibe-work-codex-local-debug`
-- observed events: `run_started`、`user_message`、`assistant_delta=OK`、`assistant_message=OK`、`complete`
+- observed events: `turn.started`、`message.user`、`assistant.delta=OK`、`assistant.message=OK`、`turn.completed`
 
 Claude smoke 观察：
 
@@ -79,7 +79,7 @@ Claude smoke 观察：
 - runnerMode: `claude_sdk`
 - SDK: `@anthropic-ai/claude-agent-sdk@0.2.132`
 - workspace path: `/tmp/vibe-work-claude-local-debug`
-- observed events: `run_started`、`user_message`、`assistant_delta=OK`、`assistant_message=OK`、`complete`
+- observed events: `turn.started`、`message.user`、`assistant.delta=OK`、`assistant.message=OK`、`turn.completed`
 - observed externalSessionId: `58f4434e-807a-45d8-b1ac-bbf76097a055`
 
 ## 当前边界
@@ -95,7 +95,7 @@ Claude smoke 观察：
 
 后续实现范围：
 
-- 等待提示：`run_started` 后展示 Agent 正在思考/执行，收到输出或 `complete` 后收起。
+- 等待提示：`turn.started` 后展示 Agent 正在思考/执行，收到输出或 `turn.completed` 后收起。
 - 错误可见：`error` 事件展示真实失败原因，不再只显示“重连中”。
 - 上下文空间：展示 provider 返回的上下文 token 使用和剩余空间；缺失时显示 unknown，不伪造数据。
 - 模型选择：项目 provider 固定，但当前消息可以选择对应 provider 的 model。

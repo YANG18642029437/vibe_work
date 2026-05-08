@@ -1,7 +1,7 @@
 # yepanywhere 语义硬切设计（agent-dialog + web + control-plane）
 
 日期：2026-05-08  
-分支：`codex/redesign-implementation-plan-20260506`
+分支：`codex/yepanywhere-core-mapping-20260508`
 
 ## 1. 目标与范围
 
@@ -284,3 +284,37 @@ idle -> running -> waiting_approval -> running -> idle
 5. 状态目录固定 `/workspace/.agent-state/`，不加 `project_<id>` 子目录。
 6. 配置生效策略：会话默认值 + 单条覆盖值。
 7. provider 仅保留 `codex_app_server`（Codex）与 `claude_sdk`（Claude）。
+
+## 7. F 关卡收口产物
+
+### 7.1 端到端 smoke
+
+新增脚本：
+
+```text
+examples/smoke-session-runtime.sh
+```
+
+覆盖链路：
+
+1. `POST /projects` 创建项目
+2. `POST /projects/{projectId}/session` 创建/恢复唯一 session
+3. browser A 连接 `events/stream`
+4. `POST /messages` 发消息
+5. 使用 `Last-Event-ID` 重连并校验 replay
+6. browser B 连接触发 `browser.takeover`
+7. browser B 接管后继续发消息
+
+### 7.2 最终验收和排查
+
+最终验收与排查清单统一维护在：
+
+```text
+docs/handover/2026-05-08-yepanywhere-hard-cut-phase-f-handover.md
+```
+
+排查重点包含：
+
+1. SSE“重连中”定位顺序（CORS -> SSE 响应头 -> provider 运行失败）。
+2. 消息发送后立刻失败（provider 执行与 workspace 路径错配）。
+3. replay 不生效（`Last-Event-ID`、buffer 容量、latest seq）。

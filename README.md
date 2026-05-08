@@ -38,6 +38,8 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
 - `docs/superpowers/plans/2026-05-08-yepanywhere-hard-cut-execution-plan.md`：yepanywhere 语义硬切执行计划（A-F 关卡验收）。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。
+- `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md`：yepanywhere 语义硬切 F 关卡（回归与文档收口）阶段总结。
+- `docs/handover/2026-05-08-yepanywhere-hard-cut-phase-f-handover.md`：yepanywhere 语义硬切 F 关卡交接说明、最终验收步骤与排查清单。
 - `docs/summaries/2026-05-07-task-1-agent-dialog-fake-provider-summary.md`：Task 1 agent-dialog fake provider 阶段总结。
 - `docs/handover/2026-05-07-task-1-agent-dialog-fake-provider-handover.md`：Task 1 agent-dialog fake provider 后续交接说明。
 - `docs/summaries/2026-05-07-task-2-control-plane-fake-sandbox-summary.md`：Task 2 control-plane fake sandbox API 阶段总结。
@@ -50,7 +52,7 @@ React Web 工作台
 - `docs/handover/2026-05-07-task-6-provider-real-chain-handover.md`：Task 6 Codex/Claude provider 本地验收和后续交接说明。
 - `docs/assets/web/2026-05-07-web-project-management-home-reference.png`：`apps/web` 第一版项目管理首页视觉参考图。
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
-- `apps/agent-dialog/`：容器内 Agent Dialog 服务第一版 fake provider runtime。
+- `apps/agent-dialog/`：容器内 Agent Dialog 服务（Codex app-server / Claude SDK / fake provider）。
 - `apps/control-plane/`：Java control-plane 第一版 fake sandbox API runtime。
 - `apps/web/`：React + Vite + shadcn/ui 项目管理首页和项目工作台第一版。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
@@ -148,6 +150,32 @@ pnpm --dir apps/web lint
 pnpm --dir apps/web build
 ```
 
+## 项目会话链路 smoke（创建->发送->重连->接管）
+
+在 `agent-dialog` + `control-plane` 可访问时执行：
+
+```bash
+bash ./examples/smoke-session-runtime.sh
+```
+
+可选参数：
+
+```bash
+CONTROL_PLANE_BASE_URL=http://127.0.0.1:8080 \
+PROVIDER=codex \
+TIMEOUT_SECONDS=40 \
+REQUIRE_SUCCESSFUL_ASSISTANT=false \
+bash ./examples/smoke-session-runtime.sh
+```
+
+该脚本会自动验证：
+
+1. 创建项目与 session（唯一 session）。
+2. browser A 建立 SSE 并发送消息。
+3. 用 `Last-Event-ID` 做断线重连与 replay 验证。
+4. browser B 打开同项目后触发 `browser.takeover`。
+5. browser B 接管后继续发送消息可用。
+
 ## OpenSandbox 真实验收
 
 本地 Docker runtime 的完整 agent-dialog smoke 使用 OpenSandbox official JVM SDK 创建 sandbox，并让 `agent-dialog` 在 OpenSandbox 已开放的 `8080` 端口启动。默认基础镜像仍是：
@@ -191,4 +219,4 @@ bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialo
 
 ## 当前状态
 
-项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收、Task 5 OpenSandbox official JVM SDK lifecycle + agent-dialog 派生镜像 smoke，以及 Task 6 Codex/Claude provider 本地最小真实链路。下一步进入 Web 真实 provider 联调、Docker 镜像重建和 OpenSandbox smoke。
+项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收、Task 5 OpenSandbox official JVM SDK lifecycle + agent-dialog 派生镜像 smoke、Task 6 Codex/Claude provider 本地最小真实链路，以及 2026-05-08 yepanywhere 语义硬切 A-E + F 关卡收口（smoke 脚本、验收清单、排查清单）。下一步进入 preview/runtime 能力和工作目录持久化能力。

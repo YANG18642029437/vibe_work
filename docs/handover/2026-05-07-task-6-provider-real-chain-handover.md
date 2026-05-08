@@ -1,5 +1,7 @@
 # Task 6 Codex/Claude provider 最小真实链路交接说明
 
+> 2026-05-08 协议更新：本文件示例已切到 yepanywhere 硬切后的新协议（`input + overrides + client`、`assistant.delta` 等）。
+
 ## 本地启动
 
 本地只测 `agent-dialog` provider 时：
@@ -45,7 +47,7 @@ SESSION_ID=$(SESSION_JSON="$SESSION_JSON" node -e 'const data = JSON.parse(proce
 
 curl -sS -X POST "http://127.0.0.1:8789/v1/sessions/${SESSION_ID}/messages" \
   -H 'content-type: application/json' \
-  -d '{"messageId":"msg_local_codex","text":"只回复 OK，不要其他内容。"}'
+  -d '{"messageId":"msg_local_codex","input":{"text":"只回复 OK，不要其他内容。","attachments":[]},"client":{"browserClientId":"browser_local_codex"}}'
 
 curl -sS -N --max-time 120 \
   "http://127.0.0.1:8789/v1/sessions/${SESSION_ID}/events/stream?browserClientId=browser_local_codex"
@@ -54,13 +56,13 @@ curl -sS -N --max-time 120 \
 预期看到：
 
 ```text
-event: assistant_delta
+event: assistant.delta
 data: ... "text":"OK" ...
 
-event: assistant_message
+event: assistant.message
 data: ... "text":"OK" ...
 
-event: complete
+event: turn.completed
 ```
 
 ## Claude 验收
@@ -76,7 +78,7 @@ SESSION_ID=$(SESSION_JSON="$SESSION_JSON" node -e 'const data = JSON.parse(proce
 
 curl -sS -X POST "http://127.0.0.1:8789/v1/sessions/${SESSION_ID}/messages" \
   -H 'content-type: application/json' \
-  -d '{"messageId":"msg_local_claude","text":"只回复 OK，不要其他内容。"}'
+  -d '{"messageId":"msg_local_claude","input":{"text":"只回复 OK，不要其他内容。","attachments":[]},"client":{"browserClientId":"browser_local_claude"}}'
 
 curl -sS -N --max-time 120 \
   "http://127.0.0.1:8789/v1/sessions/${SESSION_ID}/events/stream?browserClientId=browser_local_claude"
@@ -85,13 +87,13 @@ curl -sS -N --max-time 120 \
 预期看到：
 
 ```text
-event: assistant_delta
+event: assistant.delta
 data: ... "text":"OK" ...
 
-event: assistant_message
+event: assistant.message
 data: ... "text":"OK","externalSessionId":"..." ...
 
-event: complete
+event: turn.completed
 ```
 
 ## 排查提示

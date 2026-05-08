@@ -1,7 +1,7 @@
 # yepanywhere 语义硬切执行计划（agent-dialog + web + control-plane）
 
 日期：2026-05-08  
-分支：`codex/redesign-implementation-plan-20260506`
+分支：`codex/yepanywhere-core-mapping-20260508`
 
 ## 1. 计划目标
 
@@ -225,10 +225,10 @@ pnpm --dir apps/web test
 
 ## 关卡 F：端到端回归与文档收口
 
-- [ ] F1. 更新 spec/plan/handover/summaries
-- [ ] F2. 增加端到端 smoke 脚本（创建项目 -> 进入工作台 -> 发送 -> 重连 -> 接管）
-- [ ] F3. 清理遗留旧协议描述和无效示例
-- [ ] F4. 形成最终验收步骤与问题排查清单
+- [x] F1. 更新 spec/plan/handover/summaries
+- [x] F2. 增加端到端 smoke 脚本（创建项目 -> 进入工作台 -> 发送 -> 重连 -> 接管）
+- [x] F3. 清理遗留旧协议描述和无效示例
+- [x] F4. 形成最终验收步骤与问题排查清单
 
 验收命令：
 
@@ -239,6 +239,18 @@ pnpm --dir apps/web test
 pnpm --dir apps/web typecheck
 bash ./scripts/with-env.sh mvn -q -f apps/control-plane/pom.xml test
 ```
+
+执行记录（2026-05-08）：
+
+1. 新增 `examples/smoke-session-runtime.sh`，覆盖“创建项目 -> 创建 session -> 发送消息 -> 断线重连 -> 浏览器接管 -> 接管后继续发送”全链路。
+2. 更新 `README.md`，增加“项目会话链路 smoke”章节与参数说明。
+3. 新增 F 关卡文档：
+   - `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md`
+   - `docs/handover/2026-05-08-yepanywhere-hard-cut-phase-f-handover.md`
+4. 清理旧协议示例：
+   - `docs/handover/2026-05-07-task-6-provider-real-chain-handover.md` 改为 `input + client` 请求体；
+   - 相关事件名统一到 dot-style（如 `assistant.delta`、`assistant.message`、`turn.completed`）。
+5. `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md` 新增 F 关卡收口产物章节（smoke + 排查清单）。
 
 ## 4. 执行顺序约束
 
