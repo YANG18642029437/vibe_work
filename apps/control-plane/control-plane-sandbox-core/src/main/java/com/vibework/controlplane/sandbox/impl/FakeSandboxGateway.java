@@ -1,10 +1,10 @@
 package com.vibework.controlplane.sandbox.impl;
 
 import com.vibework.controlplane.sandbox.config.SandboxCoreDefaults;
-import com.vibework.controlplane.sandbox.domain.CreateSandboxRequest;
-import com.vibework.controlplane.sandbox.domain.PreviewDescriptor;
-import com.vibework.controlplane.sandbox.domain.PreviewRequest;
-import com.vibework.controlplane.sandbox.domain.SandboxInstance;
+import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
+import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
+import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
+import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
 import java.time.Clock;
 

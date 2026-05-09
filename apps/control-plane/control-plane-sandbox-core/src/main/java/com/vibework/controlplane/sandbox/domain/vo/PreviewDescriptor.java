@@ -1,4 +1,4 @@
-package com.vibework.controlplane.sandbox.domain;
+package com.vibework.controlplane.sandbox.domain.vo;
 
 import java.time.Instant;
 

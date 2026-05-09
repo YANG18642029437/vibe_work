@@ -33,41 +33,4 @@ public class Project {
   private Instant createdAt;
   @TableField("updated_at")
   private Instant updatedAt;
-
-  // 兼容旧 record 风格调用，减少调用方改动范围
-  public String projectId() {
-    return projectId;
-  }
-
-  public String name() {
-    return name;
-  }
-
-  public String description() {
-    return description;
-  }
-
-  public Provider provider() {
-    return provider;
-  }
-
-  public String runnerMode() {
-    return runnerMode;
-  }
-
-  public String workspaceKey() {
-    return workspaceKey;
-  }
-
-  public String status() {
-    return status;
-  }
-
-  public Instant createdAt() {
-    return createdAt;
-  }
-
-  public Instant updatedAt() {
-    return updatedAt;
-  }
 }

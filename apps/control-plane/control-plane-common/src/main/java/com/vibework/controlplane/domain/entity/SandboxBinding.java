@@ -36,49 +36,4 @@ public class SandboxBinding {
   private Instant createdAt;
   @TableField("updated_at")
   private Instant updatedAt;
-
-  // 兼容旧 record 风格调用，减少调用方改动范围
-  public String bindingId() {
-    return bindingId;
-  }
-
-  public String projectId() {
-    return projectId;
-  }
-
-  public String agentSessionId() {
-    return agentSessionId;
-  }
-
-  public String opensandboxId() {
-    return opensandboxId;
-  }
-
-  public String agentDialogBaseUrl() {
-    return agentDialogBaseUrl;
-  }
-
-  public String workspacePath() {
-    return workspacePath;
-  }
-
-  public String sandboxStatus() {
-    return sandboxStatus;
-  }
-
-  public Instant expiresAt() {
-    return expiresAt;
-  }
-
-  public String lastError() {
-    return lastError;
-  }
-
-  public Instant createdAt() {
-    return createdAt;
-  }
-
-  public Instant updatedAt() {
-    return updatedAt;
-  }
 }

@@ -21,11 +21,11 @@ import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
-import com.vibework.controlplane.sandbox.domain.CreateSandboxRequest;
-import com.vibework.controlplane.sandbox.domain.PreviewDescriptor;
-import com.vibework.controlplane.sandbox.domain.PreviewRequest;
+import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
+import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
+import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
+import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
-import com.vibework.controlplane.sandbox.domain.SandboxInstance;
 import com.vibework.controlplane.service.ProjectService;
 import java.time.Clock;
 import java.time.Instant;
@@ -184,16 +184,16 @@ public class ProjectServiceImpl implements ProjectService {
     Instant now = clock.instant();
     AgentSession existingSession = findAgentSessionByProjectId(projectId).orElse(null);
     boolean replacedPrevious = existingSession != null
-        && existingSession.activeBrowserClientId() != null
-        && !existingSession.activeBrowserClientId().equals(command.browserClientId());
+        && existingSession.getActiveBrowserClientId() != null
+        && !existingSession.getActiveBrowserClientId().equals(command.browserClientId());
 
     AgentSession session = existingSession;
     if (session == null) {
       session = new AgentSession(
           Ids.newId("as"),
           projectId,
-          project.provider(),
-          project.runnerMode(),
+          project.getProvider(),
+          project.getRunnerMode(),
           null,
           null,
           "creating",
@@ -211,19 +211,19 @@ public class ProjectServiceImpl implements ProjectService {
 
     SandboxBinding binding = findSandboxBindingByProjectId(projectId).orElse(null);
     boolean sandboxRecreated = false;
-    if (binding == null || !"ready".equals(binding.sandboxStatus())) {
+    if (binding == null || !"ready".equals(binding.getSandboxStatus())) {
       String workspacePath = resolveWorkspacePath(project, command.workspacePath());
       SandboxInstance sandbox = sandboxGateway.create(new CreateSandboxRequest(
-          project.projectId(),
-          session.agentSessionId(),
-          project.provider(),
-          project.runnerMode(),
+          project.getProjectId(),
+          session.getAgentSessionId(),
+          project.getProvider(),
+          project.getRunnerMode(),
           workspacePath
       ));
       binding = new SandboxBinding(
           Ids.newId("sbb"),
           projectId,
-          session.agentSessionId(),
+          session.getAgentSessionId(),
           sandbox.sandboxId(),
           sandbox.agentDialogBaseUrl(),
           sandbox.workspacePath(),
@@ -238,22 +238,22 @@ public class ProjectServiceImpl implements ProjectService {
     }
 
     if (skipAgentDialogSession) {
-      if (session.agentDialogSessionId() == null) {
-        session = session.ready("adlg_skipped_" + session.agentSessionId(), null, now);
+      if (session.getAgentDialogSessionId() == null) {
+        session = session.ready("adlg_skipped_" + session.getAgentSessionId(), null, now);
       }
       upsertAgentSession(session);
     } else {
-      String requestedSessionId = sandboxRecreated ? null : session.agentDialogSessionId();
+      String requestedSessionId = sandboxRecreated ? null : session.getAgentDialogSessionId();
       String restorePolicy = requestedSessionId == null ? "create" : "restore_or_create";
-      String stateRoot = resolveStateRoot(project, binding.workspacePath());
+      String stateRoot = resolveStateRoot(project, binding.getWorkspacePath());
       AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
           new CreateAgentDialogSessionRequest(
-              binding.agentDialogBaseUrl(),
-              project.projectId(),
-              session.agentSessionId(),
-              project.provider(),
-              project.runnerMode(),
-              binding.workspacePath(),
+              binding.getAgentDialogBaseUrl(),
+              project.getProjectId(),
+              session.getAgentSessionId(),
+              project.getProvider(),
+              project.getRunnerMode(),
+              binding.getWorkspacePath(),
               stateRoot,
               new CreateAgentDialogSessionRequest.RuntimeDefaults(
                   DEFAULT_RUNTIME_DEFAULTS.model(),
@@ -278,7 +278,7 @@ public class ProjectServiceImpl implements ProjectService {
         .orElseThrow(() -> new ProjectNotFoundException(projectId + ":SESSION_NOT_STARTED"));
     SandboxBinding binding = findSandboxBindingByProjectId(projectId)
         .orElseThrow(() -> new ProjectNotFoundException(projectId + ":SANDBOX_NOT_STARTED"));
-    return toProjectSessionView(project, session, binding, session.activeBrowserClientId(), false);
+    return toProjectSessionView(project, session, binding, session.getActiveBrowserClientId(), false);
   }
 
   @Override
@@ -297,7 +297,7 @@ public class ProjectServiceImpl implements ProjectService {
           "SANDBOX_NOT_STARTED"
       );
     }
-    if (!"ready".equals(binding.sandboxStatus())) {
+    if (!"ready".equals(binding.getSandboxStatus())) {
       return new ProjectPreviewView(
           projectId,
           "starting",
@@ -309,7 +309,7 @@ public class ProjectServiceImpl implements ProjectService {
       );
     }
 
-    PreviewDescriptor preview = sandboxGateway.getPreview(new PreviewRequest(binding.opensandboxId(), previewPort));
+    PreviewDescriptor preview = sandboxGateway.getPreview(new PreviewRequest(binding.getOpensandboxId(), previewPort));
     return new ProjectPreviewView(
         projectId,
         preview.status(),
@@ -324,7 +324,7 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   public Object listFiles(String projectId) {
     requireProject(projectId);
-    return new FileListView(projectId, findSandboxBindingByProjectId(projectId).map(SandboxBinding::workspacePath).orElse(null));
+    return new FileListView(projectId, findSandboxBindingByProjectId(projectId).map(SandboxBinding::getWorkspacePath).orElse(null));
   }
 
   @Override
@@ -339,23 +339,23 @@ public class ProjectServiceImpl implements ProjectService {
   }
 
   private ProjectCardView toProjectCard(Project project) {
-    Optional<SandboxBinding> binding = findSandboxBindingByProjectId(project.projectId());
+    Optional<SandboxBinding> binding = findSandboxBindingByProjectId(project.getProjectId());
     String sandboxStatus = binding
-        .map(SandboxBinding::sandboxStatus)
+        .map(SandboxBinding::getSandboxStatus)
         .orElse("not_started");
     String lastError = binding
-        .map(SandboxBinding::lastError)
+        .map(SandboxBinding::getLastError)
         .orElse(null);
     return new ProjectCardView(
-        project.projectId(),
-        project.name(),
-        project.description(),
-        project.provider(),
-        project.runnerMode(),
-        project.status(),
+        project.getProjectId(),
+        project.getName(),
+        project.getDescription(),
+        project.getProvider(),
+        project.getRunnerMode(),
+        project.getStatus(),
         sandboxStatus,
         lastError,
-        project.updatedAt()
+        project.getUpdatedAt()
     );
   }
 
@@ -364,25 +364,25 @@ public class ProjectServiceImpl implements ProjectService {
       AgentSession session,
       SandboxBinding binding,
       String browserClientId,
-      boolean replacedPrevious
+    boolean replacedPrevious
   ) {
     return new ProjectSessionView(
-        new ProjectSessionView.ProjectView(project.projectId(), project.name(), project.provider(), project.runnerMode(), project.status()),
+        new ProjectSessionView.ProjectView(project.getProjectId(), project.getName(), project.getProvider(), project.getRunnerMode(), project.getStatus()),
         new ProjectSessionView.SessionView(
-            session.agentSessionId(),
-            session.agentDialogSessionId(),
-            session.provider(),
-            session.runnerMode(),
-            session.sessionStatus(),
-            session.externalSessionId(),
-            session.lastActiveAt()
+            session.getAgentSessionId(),
+            session.getAgentDialogSessionId(),
+            session.getProvider(),
+            session.getRunnerMode(),
+            session.getSessionStatus(),
+            session.getExternalSessionId(),
+            session.getLastActiveAt()
         ),
         new ProjectSessionView.SandboxView(
-            binding.opensandboxId(),
-            binding.sandboxStatus(),
-            binding.workspacePath(),
-            binding.agentDialogBaseUrl(),
-            binding.expiresAt()
+            binding.getOpensandboxId(),
+            binding.getSandboxStatus(),
+            binding.getWorkspacePath(),
+            binding.getAgentDialogBaseUrl(),
+            binding.getExpiresAt()
         ),
         DEFAULT_RUNTIME_DEFAULTS,
         DEFAULT_CAPABILITIES,
@@ -464,9 +464,9 @@ public class ProjectServiceImpl implements ProjectService {
   }
 
   private String resolveWorkspaceKey(Project project) {
-    String key = project.workspaceKey();
+    String key = project.getWorkspaceKey();
     if (key == null || key.isBlank()) {
-      return "ws_" + fallbackKeyFromProjectId(project.projectId());
+      return "ws_" + fallbackKeyFromProjectId(project.getProjectId());
     }
 
     String normalized = key.trim();
