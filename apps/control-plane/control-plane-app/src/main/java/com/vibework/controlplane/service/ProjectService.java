@@ -1,11 +1,11 @@
 package com.vibework.controlplane.service;
 
-import com.vibework.controlplane.session.domain.bo.CreateProjectCommand;
-import com.vibework.controlplane.session.domain.bo.CreateProjectSessionCommand;
-import com.vibework.controlplane.session.domain.vo.ProjectCardView;
-import com.vibework.controlplane.session.domain.vo.ProjectListView;
-import com.vibework.controlplane.session.domain.vo.ProjectPreviewView;
-import com.vibework.controlplane.session.domain.vo.ProjectSessionView;
+import com.vibework.controlplane.domain.bo.CreateProjectCommand;
+import com.vibework.controlplane.domain.bo.CreateProjectSessionCommand;
+import com.vibework.controlplane.domain.vo.ProjectCardView;
+import com.vibework.controlplane.domain.vo.ProjectListView;
+import com.vibework.controlplane.domain.vo.ProjectPreviewView;
+import com.vibework.controlplane.domain.vo.ProjectSessionView;
 
 public interface ProjectService {
   ProjectCardView createProject(CreateProjectCommand command);

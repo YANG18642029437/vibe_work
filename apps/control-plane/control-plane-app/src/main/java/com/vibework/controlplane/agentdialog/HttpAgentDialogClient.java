@@ -2,8 +2,9 @@ package com.vibework.controlplane.agentdialog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vibework.controlplane.session.domain.dto.AgentDialogSessionResult;
-import com.vibework.controlplane.session.domain.dto.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
+import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.interfaces.AgentDialogClient;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,7 +15,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 @Component
-public class HttpAgentDialogClient {
+public class HttpAgentDialogClient implements AgentDialogClient {
   private final HttpClient httpClient = HttpClient.newBuilder()
       .connectTimeout(Duration.ofSeconds(3))
       .build();
@@ -24,6 +25,7 @@ public class HttpAgentDialogClient {
     this.objectMapper = objectMapper;
   }
 
+  @Override
   public AgentDialogSessionResult createSession(CreateAgentDialogSessionRequest input) {
     Exception lastError = null;
     for (int attempt = 1; attempt <= 30; attempt++) {

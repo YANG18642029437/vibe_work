@@ -7,9 +7,9 @@ import com.vibework.controlplane.sandbox.SandboxGateway;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
-import com.vibework.controlplane.session.service.AgentSessionService;
-import com.vibework.controlplane.session.service.impl.AgentSessionServiceImpl;
-import com.vibework.controlplane.session.interfaces.AgentDialogClient;
+import com.vibework.controlplane.service.ProjectService;
+import com.vibework.controlplane.service.impl.ProjectServiceImpl;
+import com.vibework.controlplane.interfaces.AgentDialogClient;
 import java.time.Clock;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,7 +63,7 @@ public class ControlPlaneBeans {
   }
 
   @Bean
-  AgentSessionService agentSessionService(
+  ProjectService projectService(
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
       ProjectMapper projectMapper,
@@ -80,7 +80,7 @@ public class ControlPlaneBeans {
   ) {
     String workspaceRoot = fakeSandbox ? localWorkspaceRoot : sandboxWorkspaceRoot;
     String stateRoot = fakeSandbox ? localStateRoot : sandboxStateRoot;
-    return new AgentSessionServiceImpl(
+    return new ProjectServiceImpl(
         projectMapper,
         agentSessionMapper,
         sandboxBindingMapper,

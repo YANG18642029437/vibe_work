@@ -23,5 +23,11 @@ vibe-work:
     port: ${VIBE_WORK_PREVIEW_PORT:0}
 
 spring:
+  datasource:
+    url: ${CONTROL_PLANE_DB_URL:jdbc:postgresql://127.0.0.1:5432/vibe_work}
+    username: ${CONTROL_PLANE_DB_USER:postgres}
+    password: ${CONTROL_PLANE_DB_PASSWORD:postgres}
+  flyway:
+    enabled: ${CONTROL_PLANE_FLYWAY_ENABLED:true}
   main:
     banner-mode: off

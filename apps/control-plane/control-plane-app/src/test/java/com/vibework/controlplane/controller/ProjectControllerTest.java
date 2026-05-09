@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.vibework.controlplane.common.response.ResultData;
-import com.vibework.controlplane.session.interfaces.AgentDialogClient;
-import com.vibework.controlplane.session.domain.dto.AgentDialogSessionResult;
+import com.vibework.controlplane.interfaces.AgentDialogClient;
+import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -25,7 +25,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
     "vibe-work.agent-dialog.base-url=http://127.0.0.1:8787",
-    "vibe-work.preview.port=4173"
+    "vibe-work.preview.port=4173",
+    "spring.datasource.url=jdbc:h2:mem:control-plane-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=true",
+    "spring.datasource.username=sa",
+    "spring.datasource.password=",
+    "spring.datasource.driver-class-name=org.h2.Driver",
+    "spring.flyway.enabled=false",
+    "spring.sql.init.mode=always"
 })
 class ProjectControllerTest {
 

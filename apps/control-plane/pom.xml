@@ -21,7 +21,6 @@
     <module>control-plane-postgres-mybatis</module>
     <module>control-plane-sandbox-core</module>
     <module>control-plane-opensandbox</module>
-    <module>control-plane-agent-session</module>
     <module>control-plane-app</module>
   </modules>
 
