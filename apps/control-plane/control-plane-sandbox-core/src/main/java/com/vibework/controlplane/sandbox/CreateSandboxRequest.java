@@ -1,6 +1,6 @@
 package com.vibework.controlplane.sandbox;
 
-import com.vibework.controlplane.common.Provider;
+import com.vibework.controlplane.domain.enums.Provider;
 
 public record CreateSandboxRequest(
     String projectId,

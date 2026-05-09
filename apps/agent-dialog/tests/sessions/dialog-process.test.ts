@@ -85,6 +85,8 @@ describe("DialogProcess", () => {
     expect(readJsonFile(join(stateRoot, "process-state.json")).processState).toBe("idle");
     expect(readJsonFile(join(stateRoot, "history-inputs.json")).items).toHaveLength(2);
     expect(readJsonFile(join(stateRoot, "history-inputs.json")).items[1].text).toBe("第二条");
+    const transcript = readTranscriptFile(join(stateRoot, "transcript-events.jsonl"));
+    expect(transcript.some((event) => event.type === "turn.completed")).toBe(true);
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });
@@ -148,4 +150,11 @@ describe("DialogProcess", () => {
 
 function readJsonFile(path: string): any {
   return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function readTranscriptFile(path: string): Array<{ type: string }> {
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as { type: string });
 }

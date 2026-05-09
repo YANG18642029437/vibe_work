@@ -54,6 +54,8 @@ export interface ProjectSessionView {
   }
   runtimeAccess: {
     authMode: "none" | string
+    accessToken?: string | null
+    expiresAt?: string | null
   }
   browserLease: {
     browserClientId: string
@@ -66,9 +68,26 @@ export interface FileListView {
   workspacePath?: string | null
 }
 
+export interface ProjectPreviewView {
+  projectId: string
+  status: "not_configured" | "starting" | "ready" | "failed" | string
+  port?: number | null
+  url?: string | null
+  source?: string | null
+  checkedAt: string
+  message?: string | null
+}
+
 export interface AppError extends Error {
   status?: number
   code?: string
+}
+
+interface ResultData<T> {
+  code: number
+  data: T
+  message?: string
+  expandData?: Record<string, unknown>
 }
 
 const CONTROL_PLANE_BASE_URL = import.meta.env.VITE_CONTROL_PLANE_BASE_URL ?? "/api"
@@ -110,6 +129,11 @@ export async function listProjectFiles(projectId: string): Promise<FileListView>
   return request<FileListView>(`/projects/${projectId}/files`)
 }
 
+export async function getProjectPreview(projectId: string, port?: number): Promise<ProjectPreviewView> {
+  const query = Number.isFinite(port) && (port as number) > 0 ? `?port=${port}` : ""
+  return request<ProjectPreviewView>(`/projects/${projectId}/preview${query}`)
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${CONTROL_PLANE_BASE_URL}${path}`, {
     ...init,
@@ -122,8 +146,17 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     throw await toAppError(response)
   }
-
-  return response.json() as Promise<T>
+  const body = (await response.json()) as T | ResultData<T>
+  if (isResultData(body)) {
+    if (body.code === 0) {
+      return body.data
+    }
+    const error = new Error(body.message || "Request failed") as AppError
+    error.status = response.status
+    error.code = String(body.code)
+    throw error
+  }
+  return body
 }
 
 async function toAppError(response: Response): Promise<AppError> {
@@ -131,8 +164,13 @@ async function toAppError(response: Response): Promise<AppError> {
   let code: string | undefined
   try {
     const body = await response.json()
-    message = body?.error?.message ?? body?.message ?? message
-    code = body?.error?.code ?? body?.code
+    if (isResultData(body)) {
+      message = body.message ?? message
+      code = String(body.code)
+    } else {
+      message = body?.error?.message ?? body?.message ?? message
+      code = body?.error?.code ?? body?.code
+    }
   } catch {
     // Keep the HTTP status message when the body is not JSON.
   }
@@ -140,4 +178,12 @@ async function toAppError(response: Response): Promise<AppError> {
   error.status = response.status
   error.code = code
   return error
+}
+
+function isResultData<T>(input: unknown): input is ResultData<T> {
+  if (!input || typeof input !== "object") {
+    return false
+  }
+  const value = input as Record<string, unknown>
+  return typeof value.code === "number" && "data" in value
 }

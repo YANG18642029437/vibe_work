@@ -5,6 +5,7 @@ import { writeSseEvent, writeSseHeaders } from "../events/sse-writer";
 import { assertInternalToken } from "../security/auth";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
 import { subscribeToProcess } from "../sessions/session-subscription";
+import { listWorkspaceFiles, readWorkspaceFile } from "../workspace/workspace-files";
 
 const createSessionSchema = z.object({
   projectId: z.string().min(1),
@@ -18,6 +19,8 @@ const createSessionSchema = z.object({
     permissionMode: z.enum(["default", "acceptEdits", "plan", "bypassPermissions"]),
     thinkingEnabled: z.boolean()
   }),
+  requestedSessionId: z.string().min(1).optional(),
+  restorePolicy: z.enum(["create", "restore_or_create"]).default("create"),
   externalSessionId: z.string().nullable().optional()
 });
 
@@ -47,7 +50,7 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     try {
       assertInternalToken(request, options.token);
       const input = createSessionSchema.parse(request.body);
-      return options.supervisor.createSession(input);
+      return options.supervisor.ensureSession(input);
     } catch (error) {
       const message = error instanceof Error ? error.message : "session create failed";
       const statusCode = message === "UNAUTHORIZED" ? 401 : 400;
@@ -74,6 +77,85 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     } catch (error) {
       const message = error instanceof Error ? error.message : "message rejected";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/files", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return {
+        sessionId: params.sessionId,
+        ...listWorkspaceFiles({ workspacePath: process.view.workspacePath })
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "list workspace files failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/files/read", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return readWorkspaceFile({
+        workspacePath: process.view.workspacePath,
+        path: query.path
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "read workspace file failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "INVALID_FILE_PATH") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        return reply.code(404).send({
+          error: {
+            code: "FILE_NOT_FOUND",
+            message: "FILE_NOT_FOUND"
+          }
+        });
+      }
+      return reply.code(400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/transcript", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({
+      afterSeq: z.coerce.number().optional(),
+      limit: z.coerce.number().min(1).max(1000).default(500)
+    }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return process.loadTranscript(query);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "load transcript failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.post("/v1/sessions/:sessionId/approvals/:approvalId", async (request, reply) => {
+    const params = z.object({ sessionId: z.string(), approvalId: z.string() }).parse(request.params);
+    const body = z.object({
+      decision: z.enum(["approved", "denied"]),
+      comment: z.string().optional(),
+      client: z.object({ browserClientId: z.string().optional() }).optional()
+    }).parse(request.body);
+    try {
+      return options.supervisor.requireProcess(params.sessionId).resolveApproval(params.approvalId, body);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "approval resolve failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "APPROVAL_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      return reply.code(400).send({ error: { code: message, message } });
     }
   });
 

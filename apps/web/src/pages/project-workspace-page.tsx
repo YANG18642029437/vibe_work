@@ -1,8 +1,11 @@
+import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Bot, Cloud, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
-import { WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
-import { RuntimePreviewPlaceholder } from "@/components/preview/runtime-preview-placeholder"
+import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
+import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
+import { fileTabId, RUNTIME_PREVIEW_TAB } from "@/components/preview/runtime-preview-tabs"
+import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,12 +17,30 @@ import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-sessio
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
-  const { projectQuery, sessionQuery, filesQuery } = useProjectWorkspaceSession(projectId)
+  const { projectQuery, sessionQuery, filesQuery, previewQuery } = useProjectWorkspaceSession(projectId)
   const runtimeState = useAgentSessionStream(sessionQuery.data)
+  const [openedFiles, setOpenedFiles] = useState<OpenedPreviewFile[]>([])
+  const [activePreviewTab, setActivePreviewTab] = useState(RUNTIME_PREVIEW_TAB)
 
   const sessionView = sessionQuery.data
   const project = sessionView?.project ?? projectQuery.data
   const connecting = sessionQuery.isPending || projectQuery.isLoading
+
+  function onFileOpen(file: OpenedWorkspaceFile) {
+    setOpenedFiles((previous) => {
+      const index = previous.findIndex((item) => item.path === file.path)
+      if (index < 0) {
+        return [...previous, file]
+      }
+      return previous.map((item, current) => (current === index ? { ...item, ...file } : item))
+    })
+    setActivePreviewTab(fileTabId(file.path))
+  }
+
+  function onCloseFile(path: string) {
+    setOpenedFiles((previous) => previous.filter((item) => item.path !== path))
+    setActivePreviewTab((previous) => (previous === fileTabId(path) ? RUNTIME_PREVIEW_TAB : previous))
+  }
 
   return (
     <main className="flex h-svh min-h-[720px] flex-col overflow-hidden bg-background">
@@ -86,14 +107,26 @@ export function ProjectWorkspacePage() {
           <ResizablePanel defaultSize={24} minSize={18}>
             <WorkspaceFilesPanel
               files={filesQuery.data}
+              agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
+              agentDialogSessionId={sessionView?.session.agentDialogSessionId}
+              runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
               changedFiles={runtimeState.changedFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
+              onFileOpen={onFileOpen}
             />
           </ResizablePanel>
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={48} minSize={26}>
-            <RuntimePreviewPlaceholder />
+            <RuntimePreviewPanel
+              preview={previewQuery.data}
+              loading={previewQuery.isFetching}
+              onRefresh={() => previewQuery.refetch()}
+              openedFiles={openedFiles}
+              activeTab={activePreviewTab}
+              onTabChange={setActivePreviewTab}
+              onCloseFile={onCloseFile}
+            />
           </ResizablePanel>
         </ResizablePanelGroup>
       </section>
@@ -112,13 +145,25 @@ export function ProjectWorkspacePage() {
           <TabsContent value="files" className="min-h-0 flex-1">
             <WorkspaceFilesPanel
               files={filesQuery.data}
+              agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
+              agentDialogSessionId={sessionView?.session.agentDialogSessionId}
+              runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
               changedFiles={runtimeState.changedFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
+              onFileOpen={onFileOpen}
             />
           </TabsContent>
           <TabsContent value="preview" className="min-h-0 flex-1">
-            <RuntimePreviewPlaceholder />
+            <RuntimePreviewPanel
+              preview={previewQuery.data}
+              loading={previewQuery.isFetching}
+              onRefresh={() => previewQuery.refetch()}
+              openedFiles={openedFiles}
+              activeTab={activePreviewTab}
+              onTabChange={setActivePreviewTab}
+              onCloseFile={onCloseFile}
+            />
           </TabsContent>
         </Tabs>
       </section>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import {
   Brain,
+  Check,
   CircleStop,
   Clock3,
   History,
@@ -11,9 +12,10 @@ import {
   Slash,
   Terminal,
   TriangleAlert,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
-import { interruptAgentRun, sendAgentMessage } from "@/lib/api/agent-dialog-client"
+import { interruptAgentRun, resolveApproval, sendAgentMessage } from "@/lib/api/agent-dialog-client"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -37,6 +39,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
   const [text, setText] = useState("")
   const [sending, setSending] = useState(false)
   const [interrupting, setInterrupting] = useState(false)
+  const [resolvingApprovalId, setResolvingApprovalId] = useState<string | null>(null)
   const [showSlashMenu, setShowSlashMenu] = useState(false)
   const [showHistoryMenu, setShowHistoryMenu] = useState(false)
   const [permissionModeOverride, setPermissionModeOverride] = useState<PermissionModeValue | undefined>(undefined)
@@ -127,6 +130,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
       await sendAgentMessage({
         agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
         agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
         message: {
           input: {
             text: message,
@@ -152,6 +156,28 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     }
   }
 
+  async function onResolveApproval(approvalId: string, decision: "approved" | "denied") {
+    if (!sessionView) {
+      return
+    }
+    setResolvingApprovalId(approvalId)
+    try {
+      await resolveApproval({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        approvalId,
+        decision,
+        browserClientId: sessionView.browserLease.browserClientId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      })
+      toast.success(decision === "approved" ? "已批准" : "已拒绝")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "审批操作失败")
+    } finally {
+      setResolvingApprovalId(null)
+    }
+  }
+
   async function onInterrupt() {
     if (!sessionView || !canInterrupt) {
       return
@@ -162,6 +188,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
       const result = await interruptAgentRun({
         agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
         agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
       })
       if (!result.interrupted) {
         toast.message("当前没有可中断的运行任务")
@@ -297,6 +324,27 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                     <CircleStop className="size-4" />
                     <AlertTitle>{approval.title}</AlertTitle>
                     {approval.body ? <AlertDescription>{approval.body}</AlertDescription> : null}
+                    <div className="mt-3 flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => void onResolveApproval(approval.id, "approved")}
+                        disabled={resolvingApprovalId === approval.id}
+                      >
+                        <Check data-icon="inline-start" />
+                        允许
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void onResolveApproval(approval.id, "denied")}
+                        disabled={resolvingApprovalId === approval.id}
+                      >
+                        <X data-icon="inline-start" />
+                        拒绝
+                      </Button>
+                    </div>
                   </Alert>
                 ))}
               </div>

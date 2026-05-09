@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 项目文档"
+  short_description: "为多语言多模块项目生成和维护 AI 友好文档索引体系"
+  default_prompt: "Use $ai-project-docs to generate or update AI-friendly module documentation for this repository."

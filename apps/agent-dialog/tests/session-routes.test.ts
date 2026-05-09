@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server";
@@ -24,6 +24,9 @@ describe("session routes", () => {
 
   it("creates a session and accepts a message", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-routes-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(join(workspaceDir, "src"), { recursive: true });
+    writeFileSync(join(workspaceDir, "src", "App.tsx"), "export const App = () => null;\n", "utf8");
     const app = await buildServer();
 
     const createResponse = await app.inject({
@@ -34,7 +37,7 @@ describe("session routes", () => {
         agentSessionId: "as_demo",
         provider: "fake",
         runnerMode: "fake",
-        workspacePath: "/tmp/project_demo",
+        workspacePath: workspaceDir,
         stateRoot: join(sandboxDir, ".agent-state"),
         defaults: {
           model: "default",
@@ -76,7 +79,70 @@ describe("session routes", () => {
         thinkingEnabled: true
       }
     });
+
+    const filesResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files`
+    });
+    expect(filesResponse.statusCode).toBe(200);
+    expect(filesResponse.json().entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "src/App.tsx",
+          type: "file"
+        })
+      ])
+    );
+
+    const readResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/read?path=src/App.tsx`
+    });
+    expect(readResponse.statusCode).toBe(200);
+    expect(readResponse.json()).toMatchObject({
+      path: "src/App.tsx"
+    });
+    expect(readResponse.json().content).toContain("export const App");
+
+    const traversalResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/read?path=../secret.txt`
+    });
+    expect(traversalResponse.statusCode).toBe(400);
+    expect(traversalResponse.json()).toMatchObject({
+      error: {
+        code: "INVALID_FILE_PATH"
+      }
+    });
+
+    const missingFileResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/read?path=src/Missing.tsx`
+    });
+    expect(missingFileResponse.statusCode).toBe(404);
+    expect(missingFileResponse.json()).toMatchObject({
+      error: {
+        code: "FILE_NOT_FOUND"
+      }
+    });
+
     await new Promise((resolve) => setTimeout(resolve, 120));
+
+    const transcriptResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/transcript?afterSeq=0&limit=500`
+    });
+    expect(transcriptResponse.statusCode).toBe(200);
+    expect(transcriptResponse.json()).toMatchObject({
+      sessionId: created.agentDialogSessionId,
+      hasMore: false
+    });
+    expect(transcriptResponse.json().events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "message.user" }),
+        expect.objectContaining({ type: "turn.completed" })
+      ])
+    );
 
     const interruptResponse = await app.inject({
       method: "POST",
@@ -86,6 +152,123 @@ describe("session routes", () => {
     expect(interruptResponse.json()).toMatchObject({
       interrupted: false,
       reason: "NO_ACTIVE_RUN"
+    });
+
+    await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("restores existing session id with restore_or_create", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-restore-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const stateRoot = join(sandboxDir, ".agent-state");
+
+    const appA = await buildServer();
+    const createA = await appA.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_restore",
+        agentSessionId: "as_restore",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
+      }
+    });
+    expect(createA.statusCode).toBe(200);
+    const firstSessionId = createA.json().agentDialogSessionId;
+    await appA.close();
+
+    const appB = await buildServer();
+    const restoreB = await appB.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_restore",
+        agentSessionId: "as_restore",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        },
+        requestedSessionId: firstSessionId,
+        restorePolicy: "restore_or_create"
+      }
+    });
+    expect(restoreB.statusCode).toBe(200);
+    expect(restoreB.json().agentDialogSessionId).toBe(firstSessionId);
+
+    await appB.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("resolves pending approval from fake provider", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-approval-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_approval",
+        agentSessionId: "as_approval",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot: join(sandboxDir, ".agent-state"),
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
+      }
+    });
+    const created = createResponse.json();
+
+    await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${created.agentDialogSessionId}/messages`,
+      payload: {
+        input: {
+          text: "/approve-demo"
+        }
+      }
+    });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const transcript = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/transcript?afterSeq=0&limit=100`
+    });
+    const approvalRequested = transcript.json().events.find((event: { type: string }) => event.type === "approval.requested");
+    expect(approvalRequested).toBeDefined();
+    expect(approvalRequested.payload.approvalId).toBeTruthy();
+
+    const resolveResponse = await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${created.agentDialogSessionId}/approvals/${approvalRequested.payload.approvalId}`,
+      payload: {
+        decision: "approved"
+      }
+    });
+    expect(resolveResponse.statusCode).toBe(200);
+    expect(resolveResponse.json()).toMatchObject({
+      accepted: true,
+      approvalId: approvalRequested.payload.approvalId,
+      decision: "approved"
     });
 
     await app.close();

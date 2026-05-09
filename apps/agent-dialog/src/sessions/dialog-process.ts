@@ -4,7 +4,7 @@ import type { ProviderAdapter, RuntimeDefaults, RuntimeOverrides } from "../prov
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
 import { ReplayBuffer } from "./replay-buffer";
-import { RuntimeStateStore } from "./runtime-state-store";
+import { RuntimeStateStore, type PendingApprovalRecord } from "./runtime-state-store";
 
 export interface QueueMessageInput {
   messageId?: string;
@@ -47,6 +47,7 @@ export class DialogProcess {
   private activeRunAbortController: AbortController | null = null;
   private activeRunId: string | null = null;
   private interruptRequestedRunId: string | null = null;
+  private pendingApprovals = new Map<string, PendingApprovalRecord>();
 
   constructor(
     readonly view: Omit<DialogProcessView, "processState" | "externalSessionId" | "defaults">,
@@ -58,6 +59,9 @@ export class DialogProcess {
     this.externalSessionId = initialExternalSessionId;
     this.stateStore = new RuntimeStateStore(this.view.stateRoot);
     this.stateStore.initialize(this.toSessionRecord());
+    for (const pending of this.stateStore.loadPendingApprovals()) {
+      this.pendingApprovals.set(pending.approvalId, pending);
+    }
   }
 
   snapshot(): DialogProcessView {
@@ -71,8 +75,55 @@ export class DialogProcess {
 
   appendEvent(event: Omit<AgentEventEnvelope, "seq">): AgentEventEnvelope {
     const envelope = this.replayBuffer.append(event);
+    this.syncPendingApprovals(envelope);
+    this.stateStore.appendTranscriptEvent(envelope);
     this.eventBus.broadcast(envelope);
     return envelope;
+  }
+
+  loadTranscript(input: { afterSeq?: number; limit?: number }) {
+    const transcript = this.stateStore.loadTranscript({
+      ...input,
+      sessionId: this.view.agentDialogSessionId
+    });
+    return {
+      sessionId: this.view.agentDialogSessionId,
+      ...transcript
+    };
+  }
+
+  resolveApproval(
+    approvalId: string,
+    input: { decision: "approved" | "denied"; comment?: string; client?: { browserClientId?: string } }
+  ) {
+    const pending = this.pendingApprovals.get(approvalId);
+    if (!pending) {
+      throw new Error("APPROVAL_NOT_FOUND");
+    }
+    this.pendingApprovals.delete(approvalId);
+    this.persistPendingApprovals();
+    const runId = pending.runId;
+    this.appendEvent(
+      createEvent({
+        sessionId: this.view.agentDialogSessionId,
+        runId,
+        type: "approval.resolved",
+        payload: {
+          approvalId,
+          decision: input.decision,
+          comment: input.comment,
+          browserClientId: input.client?.browserClientId
+        }
+      })
+    );
+    if (this.pendingApprovals.size === 0 && this.processState === "waiting_approval") {
+      this.setProcessState("idle");
+    }
+    return {
+      accepted: true,
+      approvalId,
+      decision: input.decision
+    };
   }
 
   async queueMessage(input: QueueMessageInput) {
@@ -167,7 +218,11 @@ export class DialogProcess {
         this.captureExternalSessionId(event);
         this.appendEvent(event);
       }
-      this.setProcessState("idle");
+      if (this.hasPendingApprovalForRun(input.runId)) {
+        this.setProcessState("waiting_approval");
+      } else {
+        this.setProcessState("idle");
+      }
     } catch (error) {
       if (this.interruptRequestedRunId === input.runId && isAbortError(error)) {
         this.appendEvent(
@@ -252,6 +307,45 @@ export class DialogProcess {
       defaults: this.defaults
     };
   }
+
+  private hasPendingApprovalForRun(runId: string): boolean {
+    for (const pending of this.pendingApprovals.values()) {
+      if (pending.runId === runId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private syncPendingApprovals(event: AgentEventEnvelope): void {
+    if (event.type === "approval.requested") {
+      const payload = toRecord(event.payload);
+      const approvalId = stringOrUndefined(payload?.approvalId) ?? `approval-${event.seq}`;
+      const pending: PendingApprovalRecord = {
+        approvalId,
+        runId: event.runId,
+        title: stringOrUndefined(payload?.title) ?? "需要确认",
+        body: stringOrUndefined(payload?.body),
+        createdAt: event.timestamp
+      };
+      this.pendingApprovals.set(approvalId, pending);
+      this.persistPendingApprovals();
+      this.setProcessState("waiting_approval", event.runId);
+      return;
+    }
+    if (event.type === "approval.resolved") {
+      const payload = toRecord(event.payload);
+      const approvalId = stringOrUndefined(payload?.approvalId);
+      if (approvalId) {
+        this.pendingApprovals.delete(approvalId);
+        this.persistPendingApprovals();
+      }
+    }
+  }
+
+  private persistPendingApprovals() {
+    this.stateStore.persistPendingApprovals(Array.from(this.pendingApprovals.values()));
+  }
 }
 
 function isAbortError(error: unknown): boolean {
@@ -271,4 +365,15 @@ function applyOverrides(defaults: RuntimeDefaults, overrides?: RuntimeOverrides)
     permissionMode: overrides.permissionMode ?? defaults.permissionMode,
     thinkingEnabled: overrides.thinkingEnabled ?? defaults.thinkingEnabled
   };
+}
+
+function toRecord(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  return value as Record<string, unknown>;
+}
+
+function stringOrUndefined(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
 }

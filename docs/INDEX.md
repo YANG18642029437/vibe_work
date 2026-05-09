@@ -44,3 +44,5 @@
 - Control-plane 文档：`docs/modules/control-plane/README.md`
 - Agent-dialog 文档：`docs/modules/agent-dialog/README.md`
 - Web 文档：`docs/modules/web/README.md`
+- 最新改造设计（control-plane + web 对齐 yepanywhere）：`docs/superpowers/specs/2026-05-08-control-plane-web-yepanywhere-alignment-design.md`
+- 最新执行计划（control-plane + web 对齐 yepanywhere）：`docs/superpowers/plans/2026-05-09-control-plane-web-yepanywhere-alignment-execution-plan.md`

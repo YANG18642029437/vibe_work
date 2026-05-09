@@ -2,19 +2,19 @@ package com.vibework.controlplane.agentdialog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vibework.controlplane.session.client.AgentDialogClient;
-import com.vibework.controlplane.session.client.AgentDialogSessionResult;
-import com.vibework.controlplane.session.client.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.session.domain.dto.AgentDialogSessionResult;
+import com.vibework.controlplane.session.domain.dto.CreateAgentDialogSessionRequest;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
 @Component
-public class HttpAgentDialogClient implements AgentDialogClient {
+public class HttpAgentDialogClient {
   private final HttpClient httpClient = HttpClient.newBuilder()
       .connectTimeout(Duration.ofSeconds(3))
       .build();
@@ -24,7 +24,6 @@ public class HttpAgentDialogClient implements AgentDialogClient {
     this.objectMapper = objectMapper;
   }
 
-  @Override
   public AgentDialogSessionResult createSession(CreateAgentDialogSessionRequest input) {
     Exception lastError = null;
     for (int attempt = 1; attempt <= 30; attempt++) {
@@ -48,19 +47,24 @@ public class HttpAgentDialogClient implements AgentDialogClient {
   }
 
   private AgentDialogSessionResult tryCreateSession(CreateAgentDialogSessionRequest input) throws Exception {
-    Map<String, Object> body = Map.of(
-        "projectId", input.projectId(),
-        "agentSessionId", input.agentSessionId(),
-        "provider", input.provider().wireValue(),
-        "runnerMode", input.runnerMode(),
-        "workspacePath", input.workspacePath(),
-        "stateRoot", input.stateRoot(),
-        "defaults", Map.of(
-            "model", input.defaults().model(),
-            "permissionMode", input.defaults().permissionMode(),
-            "thinkingEnabled", input.defaults().thinkingEnabled()
-        )
-    );
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("projectId", input.projectId());
+    body.put("agentSessionId", input.agentSessionId());
+    body.put("provider", input.provider().wireValue());
+    body.put("runnerMode", input.runnerMode());
+    body.put("workspacePath", input.workspacePath());
+    body.put("stateRoot", input.stateRoot());
+    body.put("defaults", Map.of(
+        "model", input.defaults().model(),
+        "permissionMode", input.defaults().permissionMode(),
+        "thinkingEnabled", input.defaults().thinkingEnabled()
+    ));
+    if (input.requestedSessionId() != null && !input.requestedSessionId().isBlank()) {
+      body.put("requestedSessionId", input.requestedSessionId());
+    }
+    if (input.restorePolicy() != null && !input.restorePolicy().isBlank()) {
+      body.put("restorePolicy", input.restorePolicy());
+    }
     HttpRequest request = HttpRequest.newBuilder()
         .uri(URI.create(input.agentDialogBaseUrl() + "/v1/sessions"))
         .timeout(Duration.ofSeconds(5))

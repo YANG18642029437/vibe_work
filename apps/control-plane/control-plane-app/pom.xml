@@ -12,6 +12,16 @@
   <dependencies>
     <dependency>
       <groupId>com.vibework</groupId>
+      <artifactId>control-plane-common</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.vibework</groupId>
       <artifactId>control-plane-agent-session</artifactId>
       <version>${project.version}</version>
     </dependency>

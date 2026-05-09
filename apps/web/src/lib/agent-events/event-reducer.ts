@@ -74,6 +74,7 @@ export interface SessionRuntimeState {
   waitingForAssistant: boolean
   takeoverMessage?: string
   errorMessage?: string
+  recentEventKeys: string[]
 }
 
 export const initialSessionRuntimeState: SessionRuntimeState = {
@@ -89,12 +90,22 @@ export const initialSessionRuntimeState: SessionRuntimeState = {
   replayGap: false,
   composerDisabled: false,
   waitingForAssistant: false,
+  recentEventKeys: [],
 }
 
 export function reduceAgentEvent(
   state: SessionRuntimeState,
   event: AgentEventEnvelope,
 ): SessionRuntimeState {
+  const hasSeq = Number.isFinite(event.seq)
+  if (hasSeq && state.lastSeq !== undefined && event.seq <= state.lastSeq) {
+    return state
+  }
+  const fallbackKey = hasSeq ? undefined : buildFallbackEventKey(event)
+  if (fallbackKey && state.recentEventKeys.includes(fallbackKey)) {
+    return state
+  }
+
   const shouldMarkConnected =
     state.connectionState !== "closed" && event.type !== "replay_gap" && event.type !== "browser.takeover"
 
@@ -103,7 +114,9 @@ export function reduceAgentEvent(
     lastSeq: event.seq,
     lastSeenAt: event.timestamp,
     connectionState: shouldMarkConnected ? "connected" : state.connectionState,
+    replayGap: event.type === "replay_gap" ? true : false,
     errorMessage: shouldMarkConnected ? undefined : state.errorMessage,
+    recentEventKeys: rememberEventKey(state.recentEventKeys, fallbackKey),
   }
 
   switch (event.type) {
@@ -463,4 +476,21 @@ function toProcessState(value: unknown): ProcessState | undefined {
     return value
   }
   return undefined
+}
+
+function buildFallbackEventKey(event: AgentEventEnvelope): string | undefined {
+  const payload = toRecord(event.payload)
+  const messageId = payload?.messageId
+  if (typeof messageId === "string" && messageId.length > 0) {
+    return `${event.type}:${event.runId ?? ""}:${messageId}`
+  }
+  return `${event.type}:${event.runId ?? ""}:${event.timestamp}`
+}
+
+function rememberEventKey(existing: string[], key?: string): string[] {
+  if (!key) {
+    return existing
+  }
+  const deduped = [...existing.filter((item) => item !== key), key]
+  return deduped.length > 200 ? deduped.slice(deduped.length - 200) : deduped
 }

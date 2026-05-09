@@ -31,6 +31,20 @@ export class FakeProvider implements ProviderAdapter {
       }
     });
 
+    if (input.text.includes("/approve-demo")) {
+      yield createEvent({
+        sessionId: input.sessionId,
+        runId: input.runId,
+        type: "approval.requested",
+        payload: {
+          approvalId: `appr_${input.runId}`,
+          title: "需要确认",
+          body: "是否允许继续执行 /approve-demo 流程"
+        }
+      });
+      return;
+    }
+
     await abortableDelay(20, input.abortSignal);
     if (input.abortSignal?.aborted) {
       return;

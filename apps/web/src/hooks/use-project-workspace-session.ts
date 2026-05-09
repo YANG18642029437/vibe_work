@@ -1,11 +1,11 @@
 import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { createProjectSession, getProject, listProjectFiles } from "@/lib/api/control-plane-client"
+import { createProjectSession, getProject, getProjectPreview } from "@/lib/api/control-plane-client"
+import { listWorkspaceFiles } from "@/lib/api/agent-dialog-client"
 import { getBrowserClientId } from "@/lib/browser-client-id"
 
 export function useProjectWorkspaceSession(projectId: string) {
   const browserClientId = useMemo(() => getBrowserClientId(), [])
-  const localWorkspaceRoot = import.meta.env.VITE_AGENT_WORKSPACE_ROOT as string | undefined
 
   const projectQuery = useQuery({
     queryKey: ["project", projectId],
@@ -18,21 +18,32 @@ export function useProjectWorkspaceSession(projectId: string) {
     queryFn: () =>
       createProjectSession(projectId, {
         browserClientId,
-        workspacePath: localWorkspaceRoot ? `${localWorkspaceRoot.replace(/\/$/, "")}/${projectId}` : undefined,
       }),
     enabled: projectId.length > 0,
     retry: false,
   })
 
   const filesQuery = useQuery({
-    queryKey: ["project-files", projectId],
-    queryFn: () => listProjectFiles(projectId),
+    queryKey: ["project-files", projectId, sessionQuery.data?.session.agentDialogSessionId],
+    queryFn: () =>
+      listWorkspaceFiles({
+        agentDialogBaseUrl: sessionQuery.data!.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionQuery.data!.session.agentDialogSessionId,
+      }),
     enabled: sessionQuery.isSuccess,
+  })
+
+  const previewQuery = useQuery({
+    queryKey: ["project-preview", projectId],
+    queryFn: () => getProjectPreview(projectId),
+    enabled: sessionQuery.isSuccess,
+    retry: false,
   })
 
   return {
     projectQuery,
     sessionQuery,
     filesQuery,
+    previewQuery,
   }
 }

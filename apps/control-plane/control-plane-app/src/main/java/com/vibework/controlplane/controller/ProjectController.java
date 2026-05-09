@@ -1,12 +1,14 @@
 package com.vibework.controlplane.controller;
 
-import com.vibework.controlplane.common.Provider;
-import com.vibework.controlplane.session.application.AgentSessionService;
-import com.vibework.controlplane.session.application.command.CreateProjectCommand;
-import com.vibework.controlplane.session.application.command.CreateProjectSessionCommand;
-import com.vibework.controlplane.session.application.dto.ProjectCardView;
-import com.vibework.controlplane.session.application.dto.ProjectListView;
-import com.vibework.controlplane.session.application.dto.ProjectSessionView;
+import com.vibework.controlplane.biz.ProjectBizService;
+import com.vibework.controlplane.domain.enums.Provider;
+import com.vibework.controlplane.common.response.ResultData;
+import com.vibework.controlplane.domain.dto.CreateProjectRequest;
+import com.vibework.controlplane.domain.dto.CreateProjectSessionRequest;
+import com.vibework.controlplane.session.domain.vo.ProjectCardView;
+import com.vibework.controlplane.session.domain.vo.ProjectListView;
+import com.vibework.controlplane.session.domain.vo.ProjectPreviewView;
+import com.vibework.controlplane.session.domain.vo.ProjectSessionView;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,53 +18,62 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 class ProjectController {
-  private final AgentSessionService agentSessionService;
+  private final ProjectBizService projectBizService;
 
-  ProjectController(AgentSessionService agentSessionService) {
-    this.agentSessionService = agentSessionService;
+  ProjectController(ProjectBizService projectBizService) {
+    this.projectBizService = projectBizService;
   }
 
   @PostMapping("/projects")
-  ProjectCardView createProject(@RequestBody CreateProjectRequest request) {
-    return agentSessionService.createProject(
-        new CreateProjectCommand(request.name(), request.description(), Provider.fromWireValue(request.provider()))
+  ResultData<ProjectCardView> createProject(@RequestBody CreateProjectRequest request) {
+    ProjectCardView result = projectBizService.createProject(
+        request.name(),
+        request.description(),
+        Provider.fromWireValue(request.provider())
     );
+    return ResultData.success(result);
   }
 
   @GetMapping("/projects")
-  ProjectListView listProjects() {
-    return agentSessionService.listProjects();
+  ResultData<ProjectListView> listProjects() {
+    return ResultData.success(projectBizService.listProjects());
   }
 
   @GetMapping("/projects/{projectId}")
-  ProjectCardView getProject(@PathVariable String projectId) {
-    return agentSessionService.getProject(projectId);
+  ResultData<ProjectCardView> getProject(@PathVariable String projectId) {
+    return ResultData.success(projectBizService.getProject(projectId));
   }
 
   @PostMapping("/projects/{projectId}/session")
-  ProjectSessionView createSession(@PathVariable String projectId, @RequestBody CreateProjectSessionRequest request) {
-    return agentSessionService.createOrGetProjectSession(
+  ResultData<ProjectSessionView> createSession(
+      @PathVariable String projectId,
+      @RequestBody CreateProjectSessionRequest request
+  ) {
+    ProjectSessionView result = projectBizService.createOrGetSession(
         projectId,
-        new CreateProjectSessionCommand(request.browserClientId(), request.workspacePath())
+        request.browserClientId(),
+        request.workspacePath()
     );
+    return ResultData.success(result);
   }
 
   @GetMapping("/projects/{projectId}/session")
-  ProjectSessionView getSession(@PathVariable String projectId) {
-    return agentSessionService.getProjectSession(projectId);
+  ResultData<ProjectSessionView> getSession(@PathVariable String projectId) {
+    return ResultData.success(projectBizService.getSession(projectId));
+  }
+
+  @GetMapping("/projects/{projectId}/preview")
+  ResultData<ProjectPreviewView> getPreview(@PathVariable String projectId, @RequestParam(required = false) Integer port) {
+    return ResultData.success(projectBizService.getPreview(projectId, port));
   }
 
   @GetMapping("/projects/{projectId}/files")
-  Object listFiles(@PathVariable String projectId) {
-    return agentSessionService.listFiles(projectId);
+  ResultData<Object> listFiles(@PathVariable String projectId) {
+    return ResultData.success(projectBizService.listFiles(projectId));
   }
 
   @GetMapping("/projects/{projectId}/files/read")
-  Object readFile(@PathVariable String projectId, @RequestParam String path) {
-    return agentSessionService.readFile(projectId, path);
+  ResultData<Object> readFile(@PathVariable String projectId, @RequestParam String path) {
+    return ResultData.success(projectBizService.readFile(projectId, path));
   }
-
-  record CreateProjectRequest(String name, String description, String provider) {}
-
-  record CreateProjectSessionRequest(String browserClientId, String workspacePath) {}
 }

@@ -4,10 +4,12 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.vibework.controlplane.session.client.AgentDialogClient;
-import com.vibework.controlplane.session.client.AgentDialogSessionResult;
+import com.vibework.controlplane.common.response.ResultData;
+import com.vibework.controlplane.session.interfaces.AgentDialogClient;
+import com.vibework.controlplane.session.domain.dto.AgentDialogSessionResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -22,7 +24,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-    "vibe-work.agent-dialog.base-url=http://127.0.0.1:8787"
+    "vibe-work.agent-dialog.base-url=http://127.0.0.1:8787",
+    "vibe-work.preview.port=4173"
 })
 class ProjectControllerTest {
 
@@ -35,9 +38,12 @@ class ProjectControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"name\":\"Todo App\",\"description\":\"demo\",\"provider\":\"codex\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.projectId", startsWith("project_")))
-        .andExpect(jsonPath("$.runnerMode").value("codex_app_server"))
-        .andExpect(jsonPath("$.sandboxStatus").value("not_started"))
+        .andExpect(header().exists("X-Request-Id"))
+        .andExpect(jsonPath("$.code").value(ResultData.SUCCESS))
+        .andExpect(jsonPath("$.message").value("success"))
+        .andExpect(jsonPath("$.data.projectId", startsWith("project_")))
+        .andExpect(jsonPath("$.data.runnerMode").value("codex_app_server"))
+        .andExpect(jsonPath("$.data.sandboxStatus").value("not_started"))
         .andReturn()
         .getResponse()
         .getContentAsString();
@@ -46,26 +52,57 @@ class ProjectControllerTest {
 
     mockMvc.perform(get("/projects"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items[0].projectId").value(projectId))
-        .andExpect(jsonPath("$.items[0].sandboxStatus").value("not_started"));
+        .andExpect(jsonPath("$.code").value(ResultData.SUCCESS))
+        .andExpect(jsonPath("$.data.items[0].projectId").value(projectId))
+        .andExpect(jsonPath("$.data.items[0].sandboxStatus").value("not_started"));
+
+    mockMvc.perform(get("/projects/" + projectId + "/preview"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value(ResultData.SUCCESS))
+        .andExpect(jsonPath("$.data.projectId").value(projectId))
+        .andExpect(jsonPath("$.data.status").value("not_configured"))
+        .andExpect(jsonPath("$.data.port").value(4173))
+        .andExpect(jsonPath("$.data.url").doesNotExist());
 
     mockMvc.perform(post("/projects/" + projectId + "/session")
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"browserClientId\":\"browser_demo\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.session.agentDialogSessionId").value("adlg_test"))
-        .andExpect(jsonPath("$.sandbox.sandboxStatus").value("ready"))
-        .andExpect(jsonPath("$.sandbox.agentDialogPublicBaseUrl").value("http://127.0.0.1:8787"))
-        .andExpect(jsonPath("$.runtimeDefaults.model").value("default"))
-        .andExpect(jsonPath("$.runtimeDefaults.permissionMode").value("acceptEdits"))
-        .andExpect(jsonPath("$.runtimeDefaults.thinkingEnabled").value(true))
-        .andExpect(jsonPath("$.capabilities.supportsInterrupt").value(true))
-        .andExpect(jsonPath("$.capabilities.supportsApproval").value(true))
-        .andExpect(jsonPath("$.capabilities.supportsReasoning").value(true))
-        .andExpect(jsonPath("$.capabilities.supportsAttachments").value(true))
-        .andExpect(jsonPath("$.capabilities.supportsSlashTools").value(true))
-        .andExpect(jsonPath("$.runtimeAccess.authMode").value("none"))
-        .andExpect(jsonPath("$.browserLease.browserClientId").value("browser_demo"));
+        .andExpect(jsonPath("$.code").value(ResultData.SUCCESS))
+        .andExpect(jsonPath("$.data.session.agentDialogSessionId").value("adlg_test"))
+        .andExpect(jsonPath("$.data.sandbox.sandboxStatus").value("ready"))
+        .andExpect(jsonPath("$.data.sandbox.agentDialogPublicBaseUrl").value("http://127.0.0.1:8787"))
+        .andExpect(jsonPath("$.data.runtimeDefaults.model").value("gpt-5.5"))
+        .andExpect(jsonPath("$.data.runtimeDefaults.permissionMode").value("acceptEdits"))
+        .andExpect(jsonPath("$.data.runtimeDefaults.thinkingEnabled").value(true))
+        .andExpect(jsonPath("$.data.capabilities.supportsInterrupt").value(true))
+        .andExpect(jsonPath("$.data.capabilities.supportsApproval").value(true))
+        .andExpect(jsonPath("$.data.capabilities.supportsReasoning").value(true))
+        .andExpect(jsonPath("$.data.capabilities.supportsAttachments").value(true))
+        .andExpect(jsonPath("$.data.capabilities.supportsSlashTools").value(true))
+        .andExpect(jsonPath("$.data.runtimeAccess.authMode").value("none"))
+        .andExpect(jsonPath("$.data.browserLease.browserClientId").value("browser_demo"));
+
+    mockMvc.perform(get("/projects/" + projectId + "/preview"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value(ResultData.SUCCESS))
+        .andExpect(jsonPath("$.data.projectId").value(projectId))
+        .andExpect(jsonPath("$.data.status").value("ready"))
+        .andExpect(jsonPath("$.data.port").value(4173))
+        .andExpect(jsonPath("$.data.url").value("http://127.0.0.1:4173"))
+        .andExpect(jsonPath("$.data.source").value("configured"));
+  }
+
+  @Test
+  void returnsUnifiedFailurePayloadWhenProjectNotFound() throws Exception {
+    mockMvc.perform(get("/projects/project_not_found"))
+        .andExpect(status().isNotFound())
+        .andExpect(header().exists("X-Request-Id"))
+        .andExpect(jsonPath("$.code").value(ResultData.FAIL))
+        .andExpect(jsonPath("$.message").value("PROJECT_NOT_FOUND:project_not_found"))
+        .andExpect(jsonPath("$.data").isEmpty())
+        .andExpect(jsonPath("$.expandData.errorCode").value("PROJECT_NOT_FOUND"))
+        .andExpect(jsonPath("$.expandData.requestId").isNotEmpty());
   }
 
   @TestConfiguration

@@ -1,6 +1,10 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CodexAppServerProvider,
+  ensureCodexAuth,
   type CodexAppServerRunner
 } from "../../src/providers/codex-app-server-provider";
 
@@ -71,6 +75,7 @@ describe("CodexAppServerProvider", () => {
       sessionId: "adlg_1",
       externalSessionId: "thread_1",
       text: "继续",
+      model: "gpt-5.5",
       workspacePath: "/workspace/projects/project_1"
     })) {
       // drain
@@ -80,6 +85,7 @@ describe("CodexAppServerProvider", () => {
     expect(calls[0]).toMatchObject({
       prompt: "继续",
       cwd: "/workspace/projects/project_1",
+      model: "gpt-5.5",
       resumeSessionId: "thread_1"
     });
   });
@@ -115,5 +121,59 @@ describe("CodexAppServerProvider", () => {
     };
 
     await expect(consume()).rejects.toThrow("permission denied");
+  });
+
+  it("bootstraps codex auth when api key exists and auth file missing", async () => {
+    const codexHome = await mkdtemp(join(tmpdir(), "vibe-work-codex-auth-"));
+    const calls: Array<{ command: string; apiKey: string; codexHome?: string }> = [];
+    try {
+      await ensureCodexAuth({
+        command: "codex",
+        env: {
+          OPENAI_API_KEY: "test-key",
+          CODEX_HOME: codexHome
+        },
+        loginExecutor: async (command, env, apiKey) => {
+          calls.push({
+            command,
+            apiKey,
+            codexHome: env.CODEX_HOME
+          });
+        }
+      });
+    } finally {
+      await rm(codexHome, { recursive: true, force: true });
+    }
+
+    expect(calls).toEqual([
+      {
+        command: "codex",
+        apiKey: "test-key",
+        codexHome
+      }
+    ]);
+  });
+
+  it("skips codex auth bootstrap when auth file already exists", async () => {
+    const codexHome = await mkdtemp(join(tmpdir(), "vibe-work-codex-auth-"));
+    const authPath = join(codexHome, "auth.json");
+    await writeFile(authPath, "{}\n", "utf8");
+    let called = false;
+    try {
+      await ensureCodexAuth({
+        command: "codex",
+        env: {
+          OPENAI_API_KEY: "test-key",
+          CODEX_HOME: codexHome
+        },
+        loginExecutor: async () => {
+          called = true;
+        }
+      });
+    } finally {
+      await rm(codexHome, { recursive: true, force: true });
+    }
+
+    expect(called).toBe(false);
   });
 });

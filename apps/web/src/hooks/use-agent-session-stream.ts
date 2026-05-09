@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from "react"
-import { createAgentEventSource, parseAgentEvent } from "@/lib/api/agent-dialog-client"
+import { createAgentEventSource, loadAgentTranscript, parseAgentEvent } from "@/lib/api/agent-dialog-client"
 import {
   initialSessionRuntimeState,
   reduceAgentEvent,
@@ -38,35 +38,99 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
     if (!sessionView?.session.agentDialogSessionId || !sessionView.browserLease.browserClientId) {
       return
     }
+    const expectedSessionId = sessionView.session.agentDialogSessionId
 
     dispatch({ type: "reset" })
-    const source = createAgentEventSource({
-      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
-      agentDialogSessionId: sessionView.session.agentDialogSessionId,
-      browserClientId: sessionView.browserLease.browserClientId,
-    })
+    let disposed = false
+    let source: EventSource | undefined
+    let latestSeq = 0
 
     const handleEvent = (message: MessageEvent<string> | Event) => {
       if (!("data" in message) || typeof message.data !== "string") {
         return
       }
       const event = parseAgentEvent(message)
+      if (event.sessionId && event.sessionId !== expectedSessionId) {
+        return
+      }
+      latestSeq = Math.max(latestSeq, event.seq ?? 0)
       dispatch({ type: "event", event })
       if (event.type === "browser.takeover") {
-        source.close()
+        source?.close()
+      }
+      if (event.type === "replay_gap") {
+        void syncTranscript(latestSeq)
       }
     }
 
-    source.onmessage = handleEvent
-    for (const eventType of AGENT_EVENT_TYPES) {
-      source.addEventListener(eventType, handleEvent)
+    const syncTranscript = async (afterSeq?: number) => {
+      let cursor = afterSeq
+      while (!disposed) {
+        const chunk = await loadAgentTranscript({
+          agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+          agentDialogSessionId: sessionView.session.agentDialogSessionId,
+          accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+          afterSeq: cursor,
+        })
+        for (const event of chunk.events) {
+          if (event.sessionId && event.sessionId !== expectedSessionId) {
+            continue
+          }
+          latestSeq = Math.max(latestSeq, event.seq ?? 0)
+          dispatch({ type: "event", event })
+        }
+        if (!chunk.hasMore || chunk.events.length === 0) {
+          break
+        }
+        cursor = chunk.events[chunk.events.length - 1]?.seq
+      }
     }
 
-    source.onerror = () => {
-      dispatch({ type: "stream_error", message: "SSE 连接中断，正在等待浏览器自动重连" })
+    const start = async () => {
+      try {
+        await syncTranscript()
+      } catch {
+        // transcript preload failure should not block realtime SSE
+      }
+      if (disposed) {
+        return
+      }
+      source = createAgentEventSource({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        browserClientId: sessionView.browserLease.browserClientId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      })
+      source.onmessage = handleEvent
+      for (const eventType of AGENT_EVENT_TYPES) {
+        source.addEventListener(eventType, handleEvent)
+      }
+
+      source.onerror = (event) => {
+        // SSE payload event name can also be "error" and may trigger this callback in some runtimes.
+        // For payload events, keep reducer handling and do not treat them as transport disconnect.
+        if ("data" in event && typeof event.data === "string" && event.data.length > 0) {
+          return
+        }
+        if (disposed || !source) {
+          return
+        }
+        // Only mark reconnecting when transport is actually reconnecting.
+        // `readyState === OPEN` can happen when payload event name is "error".
+        if (source.readyState !== EventSource.CONNECTING) {
+          return
+        }
+        dispatch({ type: "stream_error", message: "SSE 连接中断，正在等待浏览器自动重连" })
+      }
     }
+
+    void start()
 
     return () => {
+      disposed = true
+      if (!source) {
+        return
+      }
       for (const eventType of AGENT_EVENT_TYPES) {
         source.removeEventListener(eventType, handleEvent)
       }

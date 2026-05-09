@@ -27,6 +27,8 @@ React Web 工作台
 - LinkWork：Workstation / Instance / Task，K8s 容器隔离，一岗位一镜像。
 - Gas Town：任务账本、工作流、长期 crew 与临时 worker 的协作思路。
 
+代码实现阶段若遇到 yepanywhere 已有成熟实现的同类能力，优先参照并复用 yepanywhere 的模块拆分、事件语义、状态命名和实现结构；需要裁剪时只裁剪与本项目 Java control-plane、OpenSandbox sandbox 和容器内 `agent-dialog` 边界不匹配的部分。
+
 ## 当前内容
 
 - `AGENTS.md`：项目执行规则和维护边界。
@@ -35,9 +37,11 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-06-agent-dialog-implementation-design.md`：参考 yepanywhere `study_example`、docs 和源码的 `apps/agent-dialog` 具体实现设计。
 - `docs/superpowers/specs/2026-05-06-web-react-shadcn-implementation-design.md`：React + shadcn/ui 的 `apps/web` 具体实现设计。
 - `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md`：一次性硬切到 yepanywhere 语义的联动设计（agent-dialog + web + control-plane）。
+- `docs/superpowers/specs/2026-05-08-post-yepanywhere-runtime-closure-design.md`：yepanywhere 硬切后的工作台闭环设计（agent-dialog 文件、预览、恢复、approval、runtime token）。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
 - `docs/superpowers/plans/2026-05-08-yepanywhere-hard-cut-execution-plan.md`：yepanywhere 语义硬切执行计划（A-F 关卡验收）。
+- `docs/superpowers/plans/2026-05-08-post-yepanywhere-runtime-closure-execution-plan.md`：post-yepanywhere 工作台闭环执行计划，验收点嵌入各关卡，不单独拆验收清单文档。
 - `docs/superpowers/plans/2026-05-08-ai-project-docs-initialization-plan.md`：AI 友好项目文档初始化实施计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -144,7 +148,7 @@ http://127.0.0.1:5173
 2. 填写项目名称和描述，选择 `Codex` 或 `Claude`。
 3. 创建成功后，项目卡片应显示 `未启动`。
 4. 点击“打开”进入项目工作台，Web 会调用 `POST /projects/{projectId}/session`。
-5. 工作台左栏连接 `agent-dialog` SSE，中栏展示 workspace 占位，右栏展示预览待办占位。
+5. 工作台左栏连接 `agent-dialog` SSE，中栏展示 workspace 文件树，右栏展示 preview 状态和可打开 URL。
 6. 在左栏输入消息，fake provider 会回传流式 assistant 消息。
 
 Web 验证命令：
@@ -182,6 +186,35 @@ bash ./examples/smoke-session-runtime.sh
 4. browser B 打开同项目后触发 `browser.takeover`。
 5. browser B 接管后继续发送消息可用。
 
+## 工作台闭环 smoke（files/preview/approval/transcript/restore）
+
+在 `agent-dialog` + `control-plane` 可访问时执行：
+
+```bash
+bash ./examples/smoke-workbench-runtime.sh
+```
+
+可选参数：
+
+```bash
+CONTROL_PLANE_BASE_URL=http://127.0.0.1:8080 \
+PROVIDER=codex \
+WORKSPACE_FIXTURE=/tmp/vibe-work-smoke-workspace \
+REQUIRE_PREVIEW_READY=false \
+REQUIRE_RUNTIME_TOKEN=false \
+bash ./examples/smoke-workbench-runtime.sh
+```
+
+该脚本会按顺序校验：
+
+1. 创建项目与 session。
+2. 通过 `agent-dialog` 读取 workspace 文件树与文件内容。
+3. 拉取 `control-plane` preview descriptor。
+4. 建立 SSE，发送 `/approve-demo`，并在事件存在时调用 approval resolve。
+5. 拉取 transcript，并再次通过 `POST /projects/{projectId}/session` 验证 session restore（同一 `agentDialogSessionId`）。
+
+说明：当前 `codex/claude` provider 路径下未强制产出 `/approve-demo` 的 `approval.requested`，脚本默认会给出 WARN 并继续；若需要把 approval 作为强校验，可加 `REQUIRE_APPROVAL=true`。
+
 ## OpenSandbox 真实验收
 
 本地 Docker runtime 的完整 agent-dialog smoke 使用 OpenSandbox official JVM SDK 创建 sandbox，并让 `agent-dialog` 在 OpenSandbox 已开放的 `8080` 端口启动。默认基础镜像仍是：
@@ -205,6 +238,7 @@ OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
@@ -217,6 +251,7 @@ OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
 bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
 ```
@@ -225,4 +260,4 @@ bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialo
 
 ## 当前状态
 
-项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收、Task 5 OpenSandbox official JVM SDK lifecycle + agent-dialog 派生镜像 smoke、Task 6 Codex/Claude provider 本地最小真实链路，以及 2026-05-08 yepanywhere 语义硬切 A-E + F 关卡收口（smoke 脚本、验收清单、排查清单）。下一步进入 preview/runtime 能力和工作目录持久化能力。
+项目已完成 Task 0 本地环境脚本、Task 1 `agent-dialog` fake provider runtime、Task 2 `control-plane` fake sandbox API 闭环、Task 3 `apps/web` 项目管理首页和三栏工作台、Task 4 单项目单浏览器接管验收、Task 5 OpenSandbox official JVM SDK lifecycle + agent-dialog 派生镜像 smoke、Task 6 Codex/Claude provider 本地最小真实链路，以及 2026-05-08 yepanywhere 语义硬切 A-E + F 关卡收口（smoke 脚本、验收清单、排查清单）。下一步按 post-yepanywhere runtime closure 计划推进：稳定性清零 -> agent-dialog 文件系统 -> transcript/session 恢复 -> approval -> preview/runtime -> runtime token（后置）。

@@ -11,10 +11,47 @@ export interface SendAgentMessageResult {
   }
 }
 
+export interface WorkspaceFileEntry {
+  path: string
+  name: string
+  type: "file" | "directory" | string
+  sizeBytes: number
+  modifiedAt?: string | null
+  depth: number
+}
+
+export interface WorkspaceFileList {
+  sessionId: string
+  workspacePath: string
+  entries: WorkspaceFileEntry[]
+  refreshedAt: string
+}
+
+export interface WorkspaceFileRead {
+  path: string
+  content: string
+  encoding: string
+  truncated: boolean
+  sizeBytes: number
+}
+
+export interface AgentTranscript {
+  sessionId: string
+  events: AgentEventEnvelope[]
+  latestSeq: number
+  hasMore: boolean
+}
+
 export interface InterruptAgentRunResult {
   interrupted: boolean
   runId?: string
   reason?: string
+}
+
+export interface ResolveApprovalResult {
+  accepted: boolean
+  approvalId: string
+  decision: "approved" | "denied"
 }
 
 export interface SendAgentMessageInput {
@@ -36,13 +73,16 @@ export interface SendAgentMessageInput {
 export async function sendAgentMessage(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
+  accessToken?: string
   message: SendAgentMessageInput
 }): Promise<SendAgentMessageResult> {
   const response = await fetch(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/messages`,
     {
       method: "POST",
+      ...authInit(input.accessToken),
       headers: {
+        ...authInit(input.accessToken).headers,
         "content-type": "application/json",
       },
       body: JSON.stringify(input.message),
@@ -60,11 +100,13 @@ export async function sendAgentMessage(input: {
 export async function interruptAgentRun(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
+  accessToken?: string
 }): Promise<InterruptAgentRunResult> {
   const response = await fetch(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/interrupt`,
     {
       method: "POST",
+      ...authInit(input.accessToken),
     },
   )
 
@@ -76,16 +118,108 @@ export async function interruptAgentRun(input: {
   return response.json() as Promise<InterruptAgentRunResult>
 }
 
+export async function resolveApproval(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  approvalId: string
+  decision: "approved" | "denied"
+  comment?: string
+  browserClientId?: string
+  accessToken?: string
+}): Promise<ResolveApprovalResult> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/approvals/${input.approvalId}`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        decision: input.decision,
+        comment: input.comment,
+        client: input.browserClientId ? { browserClientId: input.browserClientId } : undefined,
+      }),
+    },
+  )
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `审批操作失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<ResolveApprovalResult>
+}
+
 export function createAgentEventSource(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
   browserClientId: string
+  accessToken?: string
 }) {
   const url = new URL(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/events/stream`,
   )
   url.searchParams.set("browserClientId", input.browserClientId)
+  if (input.accessToken) {
+    url.searchParams.set("accessToken", input.accessToken)
+  }
   return new EventSource(url)
+}
+
+export async function listWorkspaceFiles(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+}): Promise<WorkspaceFileList> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files`,
+    authInit(input.accessToken),
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `文件列表读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceFileList>
+}
+
+export async function readWorkspaceFile(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  path: string
+  accessToken?: string
+}): Promise<WorkspaceFileRead> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files/read`,
+  )
+  url.searchParams.set("path", input.path)
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `文件读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceFileRead>
+}
+
+export async function loadAgentTranscript(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  afterSeq?: number
+  accessToken?: string
+}): Promise<AgentTranscript> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/transcript`,
+  )
+  if (input.afterSeq !== undefined) {
+    url.searchParams.set("afterSeq", String(input.afterSeq))
+  }
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `transcript 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<AgentTranscript>
 }
 
 export function parseAgentEvent(raw: MessageEvent<string>): AgentEventEnvelope {
@@ -94,4 +228,15 @@ export function parseAgentEvent(raw: MessageEvent<string>): AgentEventEnvelope {
 
 function trimTrailingSlash(value: string) {
   return value.replace(/\/$/, "")
+}
+
+function authInit(accessToken?: string): Pick<RequestInit, "headers"> {
+  if (!accessToken) {
+    return {}
+  }
+  return {
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+    },
+  }
 }
