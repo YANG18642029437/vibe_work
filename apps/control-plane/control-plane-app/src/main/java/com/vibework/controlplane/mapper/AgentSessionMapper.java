@@ -1,9 +1,9 @@
 package com.vibework.controlplane.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.vibework.controlplane.mapper.model.ProjectPO;
+import com.vibework.controlplane.domain.entity.AgentSession;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
-public interface ProjectMapper extends BaseMapper<ProjectPO> {
+public interface AgentSessionMapper extends BaseMapper<AgentSession> {
 }

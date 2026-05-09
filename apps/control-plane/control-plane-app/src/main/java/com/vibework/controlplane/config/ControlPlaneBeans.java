@@ -2,14 +2,14 @@ package com.vibework.controlplane.config;
 
 import com.vibework.controlplane.opensandbox.OpenSandboxGateway;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
-import com.vibework.controlplane.sandbox.FakeSandboxGateway;
-import com.vibework.controlplane.sandbox.SandboxGateway;
+import com.vibework.controlplane.sandbox.impl.FakeSandboxGateway;
+import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
 import com.vibework.controlplane.service.ProjectService;
 import com.vibework.controlplane.service.impl.ProjectServiceImpl;
-import com.vibework.controlplane.interfaces.AgentDialogClient;
+import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import java.time.Clock;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;

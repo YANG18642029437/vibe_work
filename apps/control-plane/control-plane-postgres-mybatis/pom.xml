@@ -11,19 +11,9 @@
   <artifactId>control-plane-postgres-mybatis</artifactId>
   <dependencies>
     <dependency>
-      <groupId>com.vibework</groupId>
-      <artifactId>control-plane-common</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
       <groupId>com.baomidou</groupId>
       <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
-      <version>3.5.7</version>
-    </dependency>
-    <dependency>
-      <groupId>org.projectlombok</groupId>
-      <artifactId>lombok</artifactId>
-      <scope>provided</scope>
+      <version>${mybatis-plus.version}</version>
     </dependency>
   </dependencies>
 </project>

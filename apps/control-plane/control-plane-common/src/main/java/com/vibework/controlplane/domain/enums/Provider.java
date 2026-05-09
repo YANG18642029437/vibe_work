@@ -1,5 +1,6 @@
 package com.vibework.controlplane.domain.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Locale;
 
@@ -7,6 +8,7 @@ public enum Provider {
   CODEX("codex", "codex_app_server"),
   CLAUDE("claude", "claude_sdk");
 
+  @EnumValue
   private final String wireValue;
   private final String defaultRunnerMode;
 

@@ -18,5 +18,6 @@ public record CreateAgentDialogSessionRequest(
       String model,
       String permissionMode,
       boolean thinkingEnabled
-  ) {}
+  ) {
+  }
 }

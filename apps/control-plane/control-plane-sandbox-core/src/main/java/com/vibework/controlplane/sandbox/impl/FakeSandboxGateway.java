@@ -1,7 +1,12 @@
-package com.vibework.controlplane.sandbox;
+package com.vibework.controlplane.sandbox.impl;
 
+import com.vibework.controlplane.sandbox.config.SandboxCoreDefaults;
+import com.vibework.controlplane.sandbox.domain.CreateSandboxRequest;
+import com.vibework.controlplane.sandbox.domain.PreviewDescriptor;
+import com.vibework.controlplane.sandbox.domain.PreviewRequest;
+import com.vibework.controlplane.sandbox.domain.SandboxInstance;
+import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
 import java.time.Clock;
-import java.time.Duration;
 
 public class FakeSandboxGateway implements SandboxGateway {
   private final String agentDialogBaseUrl;
@@ -21,7 +26,7 @@ public class FakeSandboxGateway implements SandboxGateway {
         "ready",
         agentDialogBaseUrl,
         request.workspacePath(),
-        clock.instant().plus(Duration.ofHours(1))
+        clock.instant().plus(SandboxCoreDefaults.DEFAULT_SANDBOX_TTL)
     );
   }
 

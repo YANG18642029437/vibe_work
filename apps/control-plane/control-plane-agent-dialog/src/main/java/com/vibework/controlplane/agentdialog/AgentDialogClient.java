@@ -1,4 +1,4 @@
-package com.vibework.controlplane.interfaces;
+package com.vibework.controlplane.agentdialog;
 
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;

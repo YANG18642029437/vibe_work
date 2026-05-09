@@ -1,4 +1,4 @@
-package com.vibework.controlplane.sandbox;
+package com.vibework.controlplane.sandbox.domain;
 
 import com.vibework.controlplane.domain.enums.Provider;
 

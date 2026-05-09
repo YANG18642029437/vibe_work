@@ -8,29 +8,25 @@ import com.vibework.controlplane.domain.bo.CreateProjectCommand;
 import com.vibework.controlplane.domain.bo.CreateProjectSessionCommand;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
-import com.vibework.controlplane.domain.entity.AgentSessionRecord;
-import com.vibework.controlplane.domain.entity.ProjectRecord;
-import com.vibework.controlplane.domain.entity.SandboxBindingRecord;
-import com.vibework.controlplane.domain.enums.Provider;
+import com.vibework.controlplane.domain.entity.AgentSession;
+import com.vibework.controlplane.domain.entity.Project;
+import com.vibework.controlplane.domain.entity.SandboxBinding;
 import com.vibework.controlplane.domain.vo.FileListView;
 import com.vibework.controlplane.domain.vo.FileReadView;
 import com.vibework.controlplane.domain.vo.ProjectCardView;
 import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
-import com.vibework.controlplane.sandbox.CreateSandboxRequest;
-import com.vibework.controlplane.sandbox.PreviewDescriptor;
-import com.vibework.controlplane.sandbox.PreviewRequest;
-import com.vibework.controlplane.sandbox.SandboxGateway;
-import com.vibework.controlplane.sandbox.SandboxInstance;
-import com.vibework.controlplane.service.ProjectService;
-import com.vibework.controlplane.interfaces.AgentDialogClient;
+import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
-import com.vibework.controlplane.mapper.model.AgentSessionPO;
-import com.vibework.controlplane.mapper.model.ProjectPO;
-import com.vibework.controlplane.mapper.model.SandboxBindingPO;
+import com.vibework.controlplane.sandbox.domain.CreateSandboxRequest;
+import com.vibework.controlplane.sandbox.domain.PreviewDescriptor;
+import com.vibework.controlplane.sandbox.domain.PreviewRequest;
+import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
+import com.vibework.controlplane.sandbox.domain.SandboxInstance;
+import com.vibework.controlplane.service.ProjectService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -152,7 +148,7 @@ public class ProjectServiceImpl implements ProjectService {
     Instant now = clock.instant();
     String projectId = Ids.newId("project");
     String workspaceKey = Ids.newId("ws");
-    ProjectRecord project = new ProjectRecord(
+    Project project = new Project(
         projectId,
         command.name(),
         command.description(),
@@ -170,9 +166,8 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   public ProjectListView listProjects() {
     List<ProjectCardView> items = projectMapper
-        .selectList(new LambdaQueryWrapper<ProjectPO>().orderByDesc(ProjectPO::getUpdatedAt))
+        .selectList(new LambdaQueryWrapper<Project>().orderByDesc(Project::getUpdatedAt))
         .stream()
-        .map(this::toProjectRecord)
         .map(this::toProjectCard)
         .toList();
     return new ProjectListView(items);
@@ -185,16 +180,16 @@ public class ProjectServiceImpl implements ProjectService {
 
   @Override
   public synchronized ProjectSessionView createOrGetSession(String projectId, CreateProjectSessionCommand command) {
-    ProjectRecord project = requireProject(projectId);
+    Project project = requireProject(projectId);
     Instant now = clock.instant();
-    AgentSessionRecord existingSession = findAgentSessionByProjectId(projectId).orElse(null);
+    AgentSession existingSession = findAgentSessionByProjectId(projectId).orElse(null);
     boolean replacedPrevious = existingSession != null
         && existingSession.activeBrowserClientId() != null
         && !existingSession.activeBrowserClientId().equals(command.browserClientId());
 
-    AgentSessionRecord session = existingSession;
+    AgentSession session = existingSession;
     if (session == null) {
-      session = new AgentSessionRecord(
+      session = new AgentSession(
           Ids.newId("as"),
           projectId,
           project.provider(),
@@ -214,7 +209,7 @@ public class ProjectServiceImpl implements ProjectService {
     }
     upsertAgentSession(session);
 
-    SandboxBindingRecord binding = findSandboxBindingByProjectId(projectId).orElse(null);
+    SandboxBinding binding = findSandboxBindingByProjectId(projectId).orElse(null);
     boolean sandboxRecreated = false;
     if (binding == null || !"ready".equals(binding.sandboxStatus())) {
       String workspacePath = resolveWorkspacePath(project, command.workspacePath());
@@ -225,7 +220,7 @@ public class ProjectServiceImpl implements ProjectService {
           project.runnerMode(),
           workspacePath
       ));
-      binding = new SandboxBindingRecord(
+      binding = new SandboxBinding(
           Ids.newId("sbb"),
           projectId,
           session.agentSessionId(),
@@ -278,10 +273,10 @@ public class ProjectServiceImpl implements ProjectService {
 
   @Override
   public ProjectSessionView getSession(String projectId) {
-    ProjectRecord project = requireProject(projectId);
-    AgentSessionRecord session = findAgentSessionByProjectId(projectId)
+    Project project = requireProject(projectId);
+    AgentSession session = findAgentSessionByProjectId(projectId)
         .orElseThrow(() -> new ProjectNotFoundException(projectId + ":SESSION_NOT_STARTED"));
-    SandboxBindingRecord binding = findSandboxBindingByProjectId(projectId)
+    SandboxBinding binding = findSandboxBindingByProjectId(projectId)
         .orElseThrow(() -> new ProjectNotFoundException(projectId + ":SANDBOX_NOT_STARTED"));
     return toProjectSessionView(project, session, binding, session.activeBrowserClientId(), false);
   }
@@ -290,7 +285,7 @@ public class ProjectServiceImpl implements ProjectService {
   public ProjectPreviewView getPreview(String projectId, Integer requestedPort) {
     requireProject(projectId);
     int previewPort = requestedPort == null ? defaultPreviewPort : normalizePreviewPort(requestedPort);
-    SandboxBindingRecord binding = findSandboxBindingByProjectId(projectId).orElse(null);
+    SandboxBinding binding = findSandboxBindingByProjectId(projectId).orElse(null);
     if (binding == null) {
       return new ProjectPreviewView(
           projectId,
@@ -329,7 +324,7 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   public Object listFiles(String projectId) {
     requireProject(projectId);
-    return new FileListView(projectId, findSandboxBindingByProjectId(projectId).map(SandboxBindingRecord::workspacePath).orElse(null));
+    return new FileListView(projectId, findSandboxBindingByProjectId(projectId).map(SandboxBinding::workspacePath).orElse(null));
   }
 
   @Override
@@ -338,19 +333,18 @@ public class ProjectServiceImpl implements ProjectService {
     return new FileReadView(path, "");
   }
 
-  private ProjectRecord requireProject(String projectId) {
+  private Project requireProject(String projectId) {
     return Optional.ofNullable(projectMapper.selectById(projectId))
-        .map(this::toProjectRecord)
         .orElseThrow(() -> new ProjectNotFoundException(projectId));
   }
 
-  private ProjectCardView toProjectCard(ProjectRecord project) {
-    Optional<SandboxBindingRecord> binding = findSandboxBindingByProjectId(project.projectId());
+  private ProjectCardView toProjectCard(Project project) {
+    Optional<SandboxBinding> binding = findSandboxBindingByProjectId(project.projectId());
     String sandboxStatus = binding
-        .map(SandboxBindingRecord::sandboxStatus)
+        .map(SandboxBinding::sandboxStatus)
         .orElse("not_started");
     String lastError = binding
-        .map(SandboxBindingRecord::lastError)
+        .map(SandboxBinding::lastError)
         .orElse(null);
     return new ProjectCardView(
         project.projectId(),
@@ -366,9 +360,9 @@ public class ProjectServiceImpl implements ProjectService {
   }
 
   private ProjectSessionView toProjectSessionView(
-      ProjectRecord project,
-      AgentSessionRecord session,
-      SandboxBindingRecord binding,
+      Project project,
+      AgentSession session,
+      SandboxBinding binding,
       String browserClientId,
       boolean replacedPrevious
   ) {
@@ -397,138 +391,39 @@ public class ProjectServiceImpl implements ProjectService {
     );
   }
 
-  private Optional<AgentSessionRecord> findAgentSessionByProjectId(String projectId) {
-    AgentSessionPO sessionPO = agentSessionMapper.selectOne(
-        new LambdaQueryWrapper<AgentSessionPO>().eq(AgentSessionPO::getProjectId, projectId)
+  private Optional<AgentSession> findAgentSessionByProjectId(String projectId) {
+    AgentSession session = agentSessionMapper.selectOne(
+        new LambdaQueryWrapper<AgentSession>().eq(AgentSession::getProjectId, projectId)
     );
-    return Optional.ofNullable(sessionPO).map(this::toAgentSessionRecord);
+    return Optional.ofNullable(session);
   }
 
-  private Optional<SandboxBindingRecord> findSandboxBindingByProjectId(String projectId) {
-    SandboxBindingPO bindingPO = sandboxBindingMapper.selectOne(
-        new LambdaQueryWrapper<SandboxBindingPO>().eq(SandboxBindingPO::getProjectId, projectId)
+  private Optional<SandboxBinding> findSandboxBindingByProjectId(String projectId) {
+    SandboxBinding binding = sandboxBindingMapper.selectOne(
+        new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId)
     );
-    return Optional.ofNullable(bindingPO).map(this::toSandboxBindingRecord);
+    return Optional.ofNullable(binding);
   }
 
-  private void upsertProject(ProjectRecord project) {
-    ProjectPO persistence = toProjectPO(project);
-    if (projectMapper.updateById(persistence) == 0) {
-      projectMapper.insert(persistence);
+  private void upsertProject(Project project) {
+    if (projectMapper.updateById(project) == 0) {
+      projectMapper.insert(project);
     }
   }
 
-  private void upsertAgentSession(AgentSessionRecord session) {
-    AgentSessionPO persistence = toAgentSessionPO(session);
-    if (agentSessionMapper.updateById(persistence) == 0) {
-      agentSessionMapper.insert(persistence);
+  private void upsertAgentSession(AgentSession session) {
+    if (agentSessionMapper.updateById(session) == 0) {
+      agentSessionMapper.insert(session);
     }
   }
 
-  private void upsertSandboxBinding(SandboxBindingRecord binding) {
-    SandboxBindingPO persistence = toSandboxBindingPO(binding);
-    if (sandboxBindingMapper.updateById(persistence) == 0) {
-      sandboxBindingMapper.insert(persistence);
+  private void upsertSandboxBinding(SandboxBinding binding) {
+    if (sandboxBindingMapper.updateById(binding) == 0) {
+      sandboxBindingMapper.insert(binding);
     }
   }
 
-  private ProjectRecord toProjectRecord(ProjectPO project) {
-    return new ProjectRecord(
-        project.getProjectId(),
-        project.getName(),
-        project.getDescription(),
-        Provider.fromWireValue(project.getProvider()),
-        project.getRunnerMode(),
-        project.getWorkspaceKey(),
-        project.getStatus(),
-        project.getCreatedAt(),
-        project.getUpdatedAt()
-    );
-  }
-
-  private ProjectPO toProjectPO(ProjectRecord project) {
-    return new ProjectPO(
-        project.projectId(),
-        project.name(),
-        project.description(),
-        project.provider().wireValue(),
-        project.runnerMode(),
-        project.workspaceKey(),
-        project.status(),
-        project.createdAt(),
-        project.updatedAt()
-    );
-  }
-
-  private AgentSessionRecord toAgentSessionRecord(AgentSessionPO session) {
-    return new AgentSessionRecord(
-        session.getAgentSessionId(),
-        session.getProjectId(),
-        Provider.fromWireValue(session.getProvider()),
-        session.getRunnerMode(),
-        session.getAgentDialogSessionId(),
-        session.getExternalSessionId(),
-        session.getSessionStatus(),
-        session.getLastError(),
-        session.getLastActiveAt(),
-        session.getActiveBrowserClientId(),
-        session.getBrowserConnectedAt(),
-        session.getCreatedAt(),
-        session.getUpdatedAt()
-    );
-  }
-
-  private AgentSessionPO toAgentSessionPO(AgentSessionRecord session) {
-    return new AgentSessionPO(
-        session.agentSessionId(),
-        session.projectId(),
-        session.provider().wireValue(),
-        session.runnerMode(),
-        session.agentDialogSessionId(),
-        session.externalSessionId(),
-        session.sessionStatus(),
-        session.lastError(),
-        session.lastActiveAt(),
-        session.activeBrowserClientId(),
-        session.browserConnectedAt(),
-        session.createdAt(),
-        session.updatedAt()
-    );
-  }
-
-  private SandboxBindingRecord toSandboxBindingRecord(SandboxBindingPO binding) {
-    return new SandboxBindingRecord(
-        binding.getBindingId(),
-        binding.getProjectId(),
-        binding.getAgentSessionId(),
-        binding.getOpensandboxId(),
-        binding.getAgentDialogBaseUrl(),
-        binding.getWorkspacePath(),
-        binding.getSandboxStatus(),
-        binding.getExpiresAt(),
-        binding.getLastError(),
-        binding.getCreatedAt(),
-        binding.getUpdatedAt()
-    );
-  }
-
-  private SandboxBindingPO toSandboxBindingPO(SandboxBindingRecord binding) {
-    return new SandboxBindingPO(
-        binding.bindingId(),
-        binding.projectId(),
-        binding.agentSessionId(),
-        binding.opensandboxId(),
-        binding.agentDialogBaseUrl(),
-        binding.workspacePath(),
-        binding.sandboxStatus(),
-        binding.expiresAt(),
-        binding.lastError(),
-        binding.createdAt(),
-        binding.updatedAt()
-    );
-  }
-
-  private String resolveWorkspacePath(ProjectRecord project, String requestedWorkspacePath) {
+  private String resolveWorkspacePath(Project project, String requestedWorkspacePath) {
     if (requestedWorkspacePath != null && !requestedWorkspacePath.isBlank()) {
       return requestedWorkspacePath;
     }
@@ -557,7 +452,7 @@ public class ProjectServiceImpl implements ProjectService {
     return normalized.isBlank() ? AgentSessionDefaults.DEFAULT_STATE_ROOT : normalized;
   }
 
-  private String resolveStateRoot(ProjectRecord project, String workspacePath) {
+  private String resolveStateRoot(Project project, String workspacePath) {
     if (workspacePath != null && !workspacePath.isBlank()) {
       return workspacePath + "/.agent-state";
     }
@@ -568,7 +463,7 @@ public class ProjectServiceImpl implements ProjectService {
     return Math.max(port, 0);
   }
 
-  private String resolveWorkspaceKey(ProjectRecord project) {
+  private String resolveWorkspaceKey(Project project) {
     String key = project.workspaceKey();
     if (key == null || key.isBlank()) {
       return "ws_" + fallbackKeyFromProjectId(project.projectId());
