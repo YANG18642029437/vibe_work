@@ -9,6 +9,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * control-plane 持久化的 sandbox 绑定记录。
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

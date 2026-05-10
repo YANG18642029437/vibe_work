@@ -4,7 +4,7 @@
 
 **Goal:** 让真实 OpenSandbox sandbox 创建时挂载项目级持久 workspace，Docker runtime 使用 named volume，Kubernetes runtime 使用 PVC。
 
-**Architecture:** `ProjectServiceImpl` 继续只传 `workspacePath`。`control-plane-opensandbox` 在 adapter 层根据 `projectId` 和配置生成 OpenSandbox SDK `Volume/PVC`，并在 `Sandbox.builder()` 上挂载。配置在 `vibe-work.sandbox.docker-opensandbox` 与 `vibe-work.sandbox.kubernetes-opensandbox` 下保持同形。
+**Architecture:** `ProjectServiceImpl` 继续只传 `workspacePath`。`control-plane-opensandbox` 在 adapter 层根据 `projectId` 和配置生成 OpenSandbox SDK `Volume/PVC`，并在 `Sandbox.builder()` 上挂载。当前推荐配置入口是 `vibe-work.sandbox.opensandbox`。
 
 **Tech Stack:** Java 21、Spring Boot configuration properties、OpenSandbox JVM SDK 1.0.10、JUnit 5、Maven。
 
@@ -31,13 +31,13 @@
 Add tests to `SandboxRuntimePropertiesTest` that bind:
 
 ```text
-vibe-work.sandbox.docker-opensandbox.workspace-persistence-enabled=true
-vibe-work.sandbox.docker-opensandbox.workspace-volume-claim-prefix=vibe-work-test
-vibe-work.sandbox.docker-opensandbox.workspace-volume-storage=10Gi
-vibe-work.sandbox.docker-opensandbox.workspace-volume-access-modes=ReadWriteOnce,ReadWriteMany
+vibe-work.sandbox.opensandbox.workspace-persistence-enabled=true
+vibe-work.sandbox.opensandbox.workspace-volume-claim-prefix=vibe-work-test
+vibe-work.sandbox.opensandbox.workspace-volume-storage=10Gi
+vibe-work.sandbox.opensandbox.workspace-volume-access-modes=ReadWriteOnce,ReadWriteMany
 ```
 
-Expected: `resolvedOpenSandboxConfig(DOCKER_OPEN_SANDBOX)` exposes those values.
+Expected: `resolvedOpenSandboxConfig()` exposes those values.
 
 - [ ] **Step 2: Run red test**
 

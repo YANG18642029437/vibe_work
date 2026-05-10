@@ -1,13 +1,16 @@
 # Sandbox 三模式统一抽象设计（fakeSandbox / dockerOpenSandbox / kubernetesOpenSandbox）
 
 日期：2026-05-10
-状态：设计中（待你评审后按计划落地）
+状态：已废弃，仅作历史背景；当前以 `docs/superpowers/specs/2026-05-10-control-plane-opensandbox-single-mode-design.md` 为准。
 关联文档：
 - `docs/superpowers/specs/2026-05-06-control-plane-implementation-design.md`
 - `docs/superpowers/specs/2026-05-06-java-opensandbox-agent-dialog-requirements-design.md`
 - `docs/superpowers/specs/2026-05-08-post-yepanywhere-runtime-closure-design.md`
+- `docs/superpowers/specs/2026-05-10-control-plane-opensandbox-single-mode-design.md`
 
 ---
+
+> 废弃说明：control-plane 不再区分 `dockerOpenSandbox` / `kubernetesOpenSandbox` 两套真实模式。当前真实运行时统一为 `openSandbox`；Docker/Kubernetes 只属于 OpenSandbox server 的 backend runtime 部署差异。旧模式字符串仅作为兼容别名解析到 `openSandbox`。
 
 ## 1. 背景与问题
 

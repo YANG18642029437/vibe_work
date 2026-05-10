@@ -28,8 +28,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
     "vibe-work.fake-sandbox=true",
-    "vibe-work.agent-dialog.base-url=http://127.0.0.1:8787",
-    "vibe-work.preview.port=4173",
+    "vibe-work.sandbox.fake.agent-dialog-base-url=http://127.0.0.1:8787",
+    "vibe-work.sandbox.fake.preview-port=4173",
     "spring.datasource.url=jdbc:h2:mem:control-plane-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=true",
     "spring.datasource.username=sa",
     "spring.datasource.password=",

@@ -29,7 +29,7 @@ resolve_sandbox_mode() {
   if [[ "${VIBE_WORK_FAKE_SANDBOX:-true}" == "true" ]]; then
     printf '%s' "fakeSandbox"
   else
-    printf '%s' "dockerOpenSandbox"
+    printf '%s' "openSandbox"
   fi
 }
 

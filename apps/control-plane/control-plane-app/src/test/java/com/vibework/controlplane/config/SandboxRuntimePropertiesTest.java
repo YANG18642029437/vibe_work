@@ -40,20 +40,37 @@ class SandboxRuntimePropertiesTest {
         .run(context -> {
           SandboxRuntimeProperties properties = context.getBean(SandboxRuntimeProperties.class);
           assertEquals(Boolean.FALSE, properties.getFakeSandbox());
-          assertEquals(SandboxMode.DOCKER_OPEN_SANDBOX, properties.resolvedMode());
+          assertEquals(SandboxMode.OPEN_SANDBOX, properties.resolvedMode());
         });
   }
 
   @Test
-  void modeOverridesLegacyFlagWhenBothProvided() {
+  void openSandboxModeOverridesLegacyFlagWhenBothProvided() {
     contextRunner
         .withPropertyValues(
             "vibe-work.fake-sandbox=true",
-            "vibe-work.sandbox.mode=kubernetesOpenSandbox"
+            "vibe-work.sandbox.mode=openSandbox"
         )
         .run(context -> {
           SandboxRuntimeProperties properties = context.getBean(SandboxRuntimeProperties.class);
-          assertEquals(SandboxMode.KUBERNETES_OPEN_SANDBOX, properties.resolvedMode());
+          assertEquals(SandboxMode.OPEN_SANDBOX, properties.resolvedMode());
+        });
+  }
+
+  @Test
+  void mapsLegacyDockerAndKubernetesModesToOpenSandbox() {
+    contextRunner
+        .withPropertyValues("vibe-work.sandbox.mode=dockerOpenSandbox")
+        .run(context -> {
+          SandboxRuntimeProperties properties = context.getBean(SandboxRuntimeProperties.class);
+          assertEquals(SandboxMode.OPEN_SANDBOX, properties.resolvedMode());
+        });
+
+    contextRunner
+        .withPropertyValues("vibe-work.sandbox.mode=kubernetesOpenSandbox")
+        .run(context -> {
+          SandboxRuntimeProperties properties = context.getBean(SandboxRuntimeProperties.class);
+          assertEquals(SandboxMode.OPEN_SANDBOX, properties.resolvedMode());
         });
   }
 
@@ -85,19 +102,19 @@ class SandboxRuntimePropertiesTest {
   void bindsOpenSandboxWorkspacePersistenceFields() {
     contextRunner
         .withPropertyValues(
-            "vibe-work.sandbox.docker-opensandbox.workspace-persistence-enabled=true",
-            "vibe-work.sandbox.docker-opensandbox.workspace-volume-name=project-workspace",
-            "vibe-work.sandbox.docker-opensandbox.workspace-volume-claim-prefix=vibe-work-test",
-            "vibe-work.sandbox.docker-opensandbox.workspace-volume-create-if-not-exists=true",
-            "vibe-work.sandbox.docker-opensandbox.workspace-volume-delete-on-sandbox-termination=false",
-            "vibe-work.sandbox.docker-opensandbox.workspace-volume-storage-class=fast-ssd",
-            "vibe-work.sandbox.docker-opensandbox.workspace-volume-storage=10Gi",
-            "vibe-work.sandbox.docker-opensandbox.workspace-volume-access-modes=ReadWriteOnce,ReadWriteMany"
+            "vibe-work.sandbox.opensandbox.workspace-persistence-enabled=true",
+            "vibe-work.sandbox.opensandbox.workspace-volume-name=project-workspace",
+            "vibe-work.sandbox.opensandbox.workspace-volume-claim-prefix=vibe-work-test",
+            "vibe-work.sandbox.opensandbox.workspace-volume-create-if-not-exists=true",
+            "vibe-work.sandbox.opensandbox.workspace-volume-delete-on-sandbox-termination=false",
+            "vibe-work.sandbox.opensandbox.workspace-volume-storage-class=fast-ssd",
+            "vibe-work.sandbox.opensandbox.workspace-volume-storage=10Gi",
+            "vibe-work.sandbox.opensandbox.workspace-volume-access-modes=ReadWriteOnce,ReadWriteMany"
         )
         .run(context -> {
           SandboxRuntimeProperties properties = context.getBean(SandboxRuntimeProperties.class);
           SandboxRuntimeProperties.OpenSandboxConfig config =
-              properties.resolvedOpenSandboxConfig(SandboxMode.DOCKER_OPEN_SANDBOX);
+              properties.resolvedOpenSandboxConfig();
           assertEquals(Boolean.TRUE, config.getWorkspacePersistenceEnabled());
           assertEquals("project-workspace", config.getWorkspaceVolumeName());
           assertEquals("vibe-work-test", config.getWorkspaceVolumeClaimPrefix());

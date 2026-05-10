@@ -19,7 +19,7 @@ resolve_sandbox_mode() {
   if [[ "${VIBE_WORK_FAKE_SANDBOX:-true}" == "true" ]]; then
     printf '%s' "fakeSandbox"
   else
-    printf '%s' "dockerOpenSandbox"
+    printf '%s' "openSandbox"
   fi
 }
 
@@ -27,12 +27,12 @@ SANDBOX_MODE="$(resolve_sandbox_mode)"
 echo "sandboxMode=${SANDBOX_MODE}"
 
 if [[ "${SANDBOX_MODE}" == "fakeSandbox" ]]; then
-  echo "ERROR: 当前 sandboxMode=fakeSandbox，请切到 dockerOpenSandbox 或 kubernetesOpenSandbox。"
+  echo "ERROR: 当前 sandboxMode=fakeSandbox，请切到 openSandbox。"
   exit 1
 fi
 
-if [[ "${SANDBOX_MODE}" != "dockerOpenSandbox" ]] && [[ "${SANDBOX_MODE}" != "kubernetesOpenSandbox" ]]; then
-  echo "ERROR: 不支持的 sandboxMode=${SANDBOX_MODE}，期望 dockerOpenSandbox 或 kubernetesOpenSandbox。"
+if [[ "${SANDBOX_MODE}" != "openSandbox" ]] && [[ "${SANDBOX_MODE}" != "dockerOpenSandbox" ]] && [[ "${SANDBOX_MODE}" != "kubernetesOpenSandbox" ]]; then
+  echo "ERROR: 不支持的 sandboxMode=${SANDBOX_MODE}，期望 openSandbox。"
   exit 1
 fi
 

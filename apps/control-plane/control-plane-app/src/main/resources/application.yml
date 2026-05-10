@@ -10,7 +10,7 @@ vibe-work:
       preview-port: ${VIBE_WORK_FAKE_PREVIEW_PORT:}
       seed-workspace: ${VIBE_WORK_FAKE_SEED_WORKSPACE:true}
       seed-file-name: ${VIBE_WORK_FAKE_SEED_FILE_NAME:README.md}
-    docker-opensandbox:
+    opensandbox:
       base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8081}
       api-key: ${OPEN_SANDBOX_API_KEY:}
       use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:false}
@@ -31,46 +31,6 @@ vibe-work:
       workspace-volume-storage-class: ${OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE_CLASS:}
       workspace-volume-storage: ${OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE:5Gi}
       workspace-volume-access-modes: ${OPEN_SANDBOX_WORKSPACE_VOLUME_ACCESS_MODES:ReadWriteOnce}
-    kubernetes-opensandbox:
-      base-url: ${K8S_OPEN_SANDBOX_BASE_URL:}
-      api-key: ${K8S_OPEN_SANDBOX_API_KEY:}
-      use-server-proxy: ${K8S_OPEN_SANDBOX_USE_SERVER_PROXY:true}
-      sandbox-image: ${K8S_AGENT_DIALOG_IMAGE:sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2}
-      startup-command: ${K8S_OPEN_SANDBOX_STARTUP_COMMAND:}
-      codex-sandbox-mode: ${K8S_OPEN_SANDBOX_CODEX_SANDBOX_MODE:danger-full-access}
-      agent-dialog-port: ${K8S_AGENT_DIALOG_PORT:8787}
-      sandbox-timeout-seconds: ${K8S_OPEN_SANDBOX_SANDBOX_TIMEOUT_SECONDS:3600}
-      resource-cpu: ${K8S_OPEN_SANDBOX_RESOURCE_CPU:1000m}
-      resource-memory: ${K8S_OPEN_SANDBOX_RESOURCE_MEMORY:1Gi}
-      openai-api-key: ${OPENAI_API_KEY:}
-      openai-base-url: ${OPENAI_BASE_URL:}
-      workspace-persistence-enabled: ${K8S_OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED:true}
-      workspace-volume-name: ${K8S_OPEN_SANDBOX_WORKSPACE_VOLUME_NAME:project-workspace}
-      workspace-volume-claim-prefix: ${K8S_OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX:vibe-work}
-      workspace-volume-create-if-not-exists: ${K8S_OPEN_SANDBOX_WORKSPACE_VOLUME_CREATE_IF_NOT_EXISTS:true}
-      workspace-volume-delete-on-sandbox-termination: ${K8S_OPEN_SANDBOX_WORKSPACE_VOLUME_DELETE_ON_SANDBOX_TERMINATION:false}
-      workspace-volume-storage-class: ${K8S_OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE_CLASS:}
-      workspace-volume-storage: ${K8S_OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE:5Gi}
-      workspace-volume-access-modes: ${K8S_OPEN_SANDBOX_WORKSPACE_VOLUME_ACCESS_MODES:ReadWriteOnce}
-  # legacy keys (one-version compatibility)
-  opensandbox:
-    base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8081}
-    api-key: ${OPEN_SANDBOX_API_KEY:}
-    use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:false}
-    sandbox-image: ${AGENT_DIALOG_IMAGE:sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2}
-    startup-command: ${OPEN_SANDBOX_STARTUP_COMMAND:}
-    codex-sandbox-mode: ${OPEN_SANDBOX_CODEX_SANDBOX_MODE:danger-full-access}
-    agent-dialog-port: ${AGENT_DIALOG_PORT:8787}
-    sandbox-timeout-seconds: ${OPEN_SANDBOX_SANDBOX_TIMEOUT_SECONDS:3600}
-    resource-cpu: ${OPEN_SANDBOX_RESOURCE_CPU:1000m}
-    resource-memory: ${OPEN_SANDBOX_RESOURCE_MEMORY:1Gi}
-    openai-api-key: ${OPENAI_API_KEY:}
-    openai-base-url: ${OPENAI_BASE_URL:}
-  agent-dialog:
-    base-url: ${AGENT_DIALOG_BASE_URL:http://127.0.0.1:8787}
-    skip-session-create: ${VIBE_WORK_SKIP_AGENT_DIALOG_SESSION:false}
-  preview:
-    port: ${VIBE_WORK_PREVIEW_PORT:0}
 
 spring:
   datasource:

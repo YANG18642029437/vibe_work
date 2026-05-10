@@ -10,6 +10,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * 项目基础信息，对应用户在工作台创建的一个可运行项目。
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

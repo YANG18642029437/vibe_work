@@ -56,10 +56,10 @@ VIBE_WORK_SANDBOX_MODE=fakeSandbox \
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
-### dockerOpenSandbox（真实 OpenSandbox + Docker runtime）
+### openSandbox（真实 OpenSandbox）
 
 ```bash
-VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
+VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
@@ -69,18 +69,7 @@ AGENT_DIALOG_PORT=8080 \
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
-### kubernetesOpenSandbox（真实 OpenSandbox + Kubernetes runtime）
-
-```bash
-VIBE_WORK_SANDBOX_MODE=kubernetesOpenSandbox \
-K8S_OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
-K8S_OPEN_SANDBOX_USE_SERVER_PROXY=true \
-K8S_AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
-K8S_OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
-K8S_OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
-K8S_AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
-```
+Docker/Kubernetes 是 OpenSandbox server 的 runtime 后端配置，control-plane 只连接一个 OpenSandbox server，不再区分 `dockerOpenSandbox` / `kubernetesOpenSandbox` 两套模式。旧模式字符串仍作为过渡别名映射到 `openSandbox`。
 
 ## Hard Rules
 

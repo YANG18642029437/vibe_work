@@ -10,6 +10,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * 项目与容器内 agent-dialog 会话的绑定状态。
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

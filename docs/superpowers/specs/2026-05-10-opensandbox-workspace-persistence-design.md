@@ -2,7 +2,7 @@
 
 ## 背景
 
-`vibe_work` 的真实运行态已经区分 `dockerOpenSandbox` 和 `kubernetesOpenSandbox`，但业务层不应关心底层是 Docker 还是 Kubernetes。workspace 持久化也应遵循同一原则：项目、session、agent-dialog 和 Web 只认容器内路径，底层存储差异由 OpenSandbox adapter 和运行配置处理。
+`vibe_work` 的真实运行态在 control-plane 中已收敛为 `openSandbox`。Docker 和 Kubernetes 是 OpenSandbox server 的后端 runtime 配置，不应在 Java control-plane 中形成两套 gateway 或两套业务模式。workspace 持久化也应遵循同一原则：项目、session、agent-dialog 和 Web 只认容器内路径，底层存储差异由 OpenSandbox adapter 和运行配置处理。
 
 OpenSandbox 1.0.10 SDK 已支持 `Volume` 和 `PVC` 模型。`pvc.claimName` 是 runtime-neutral 抽象：Docker runtime 映射为 Docker named volume，Kubernetes runtime 映射为 Kubernetes PVC。
 

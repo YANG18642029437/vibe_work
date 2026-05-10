@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class AbstractOpenSandboxGatewayTest {
   @Test
   void createsWorkspacePvcVolumeWhenPersistenceEnabled() {
-    DockerOpenSandboxGateway gateway = new DockerOpenSandboxGateway(properties(true), Clock.systemUTC());
+    OpenSandboxGateway gateway = new OpenSandboxGateway(properties(true), Clock.systemUTC());
 
     List<Volume> volumes = gateway.workspaceVolumesFor(new CreateSandboxRequest(
         "project_ABC_123",
@@ -38,7 +38,7 @@ class AbstractOpenSandboxGatewayTest {
 
   @Test
   void skipsWorkspaceVolumeWhenPersistenceDisabled() {
-    DockerOpenSandboxGateway gateway = new DockerOpenSandboxGateway(properties(false), Clock.systemUTC());
+    OpenSandboxGateway gateway = new OpenSandboxGateway(properties(false), Clock.systemUTC());
 
     List<Volume> volumes = gateway.workspaceVolumesFor(new CreateSandboxRequest(
         "project_ABC_123",

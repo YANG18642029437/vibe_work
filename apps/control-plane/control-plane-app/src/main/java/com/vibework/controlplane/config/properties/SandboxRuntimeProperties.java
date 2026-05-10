@@ -1,55 +1,21 @@
 package com.vibework.controlplane.config.properties;
 
 import com.vibework.controlplane.sandbox.domain.enums.SandboxMode;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Sandbox 运行时配置，仅保留 `vibe-work.sandbox.*` 主配置体系。
+ */
+@Getter
+@Setter
 @ConfigurationProperties(prefix = "vibe-work")
 public class SandboxRuntimeProperties {
+  /** 旧版 fake 开关；新配置存在时以 sandbox.mode 为准。 */
   private Boolean fakeSandbox;
+  /** 当前 sandbox 配置入口。 */
   private Sandbox sandbox = new Sandbox();
-  private LegacyOpenSandbox opensandbox = new LegacyOpenSandbox();
-  private AgentDialog agentDialog = new AgentDialog();
-  private Preview preview = new Preview();
-
-  public Boolean getFakeSandbox() {
-    return fakeSandbox;
-  }
-
-  public void setFakeSandbox(Boolean fakeSandbox) {
-    this.fakeSandbox = fakeSandbox;
-  }
-
-  public Sandbox getSandbox() {
-    return sandbox;
-  }
-
-  public void setSandbox(Sandbox sandbox) {
-    this.sandbox = sandbox;
-  }
-
-  public LegacyOpenSandbox getOpensandbox() {
-    return opensandbox;
-  }
-
-  public void setOpensandbox(LegacyOpenSandbox opensandbox) {
-    this.opensandbox = opensandbox;
-  }
-
-  public AgentDialog getAgentDialog() {
-    return agentDialog;
-  }
-
-  public void setAgentDialog(AgentDialog agentDialog) {
-    this.agentDialog = agentDialog;
-  }
-
-  public Preview getPreview() {
-    return preview;
-  }
-
-  public void setPreview(Preview preview) {
-    this.preview = preview;
-  }
 
   public SandboxMode resolvedMode() {
     String configuredMode = sandbox == null ? null : sandbox.getMode();
@@ -57,7 +23,7 @@ public class SandboxRuntimeProperties {
       return SandboxMode.fromWireValue(configuredMode);
     }
     if (fakeSandbox != null) {
-      return fakeSandbox ? SandboxMode.FAKE_SANDBOX : SandboxMode.DOCKER_OPEN_SANDBOX;
+      return fakeSandbox ? SandboxMode.FAKE_SANDBOX : SandboxMode.OPEN_SANDBOX;
     }
     return SandboxMode.FAKE_SANDBOX;
   }
@@ -67,19 +33,11 @@ public class SandboxRuntimeProperties {
     if (value != null && !value.isBlank()) {
       return value;
     }
-    value = agentDialog == null ? null : agentDialog.getBaseUrl();
-    if (value != null && !value.isBlank()) {
-      return value;
-    }
     return "http://127.0.0.1:8787";
   }
 
   public int resolvedFakePreviewPort() {
     Integer value = sandbox != null && sandbox.getFake() != null ? sandbox.getFake().getPreviewPort() : null;
-    if (value != null) {
-      return value;
-    }
-    value = preview == null ? null : preview.getPort();
     return value == null ? 0 : value;
   }
 
@@ -96,374 +54,89 @@ public class SandboxRuntimeProperties {
     return value;
   }
 
-  public OpenSandboxConfig resolvedOpenSandboxConfig(SandboxMode mode) {
-    OpenSandboxConfig modeConfig;
-    if (mode == SandboxMode.KUBERNETES_OPEN_SANDBOX) {
-      modeConfig = sandbox == null ? null : sandbox.getKubernetesOpensandbox();
-    } else {
-      modeConfig = sandbox == null ? null : sandbox.getDockerOpensandbox();
+  public OpenSandboxConfig resolvedOpenSandboxConfig() {
+    if (sandbox == null || sandbox.getOpensandbox() == null) {
+      return new OpenSandboxConfig();
     }
-    OpenSandboxConfig merged = new OpenSandboxConfig();
-    merged.mergeFrom(opensandbox);
-    merged.mergeFrom(modeConfig);
-    return merged;
+    return sandbox.getOpensandbox();
   }
 
+  /**
+   * `vibe-work.sandbox.*` 主配置段。
+   */
+  @Getter
+  @Setter
   public static class Sandbox {
+    /** 运行模式：fakeSandbox 或 openSandbox；旧模式字符串会兼容映射。 */
     private String mode;
+    /** fake runtime 专用配置。 */
     private Fake fake = new Fake();
-    private OpenSandboxConfig dockerOpensandbox = new OpenSandboxConfig();
-    private OpenSandboxConfig kubernetesOpensandbox = new OpenSandboxConfig();
-
-    public String getMode() {
-      return mode;
-    }
-
-    public void setMode(String mode) {
-      this.mode = mode;
-    }
-
-    public Fake getFake() {
-      return fake;
-    }
-
-    public void setFake(Fake fake) {
-      this.fake = fake;
-    }
-
-    public OpenSandboxConfig getDockerOpensandbox() {
-      return dockerOpensandbox;
-    }
-
-    public void setDockerOpensandbox(OpenSandboxConfig dockerOpensandbox) {
-      this.dockerOpensandbox = dockerOpensandbox;
-    }
-
-    public OpenSandboxConfig getKubernetesOpensandbox() {
-      return kubernetesOpensandbox;
-    }
-
-    public void setKubernetesOpensandbox(OpenSandboxConfig kubernetesOpensandbox) {
-      this.kubernetesOpensandbox = kubernetesOpensandbox;
-    }
+    /** 真实 OpenSandbox runtime 配置。 */
+    private OpenSandboxConfig opensandbox = new OpenSandboxConfig();
   }
 
+  /**
+   * fake sandbox 本地调试配置。
+   */
+  @Getter
+  @Setter
   public static class Fake {
+    /** 本地 agent-dialog 服务地址。 */
     private String agentDialogBaseUrl;
+    /** fake preview 端口；未配置时表示暂无 preview。 */
     private Integer previewPort;
+    /** 是否为 fake workspace 写入基础种子文件。 */
     private Boolean seedWorkspace;
+    /** fake workspace 的默认种子文件名。 */
     private String seedFileName;
-
-    public String getAgentDialogBaseUrl() {
-      return agentDialogBaseUrl;
-    }
-
-    public void setAgentDialogBaseUrl(String agentDialogBaseUrl) {
-      this.agentDialogBaseUrl = agentDialogBaseUrl;
-    }
-
-    public Integer getPreviewPort() {
-      return previewPort;
-    }
-
-    public void setPreviewPort(Integer previewPort) {
-      this.previewPort = previewPort;
-    }
-
-    public Boolean getSeedWorkspace() {
-      return seedWorkspace;
-    }
-
-    public void setSeedWorkspace(Boolean seedWorkspace) {
-      this.seedWorkspace = seedWorkspace;
-    }
-
-    public String getSeedFileName() {
-      return seedFileName;
-    }
-
-    public void setSeedFileName(String seedFileName) {
-      this.seedFileName = seedFileName;
-    }
   }
 
+  /**
+   * OpenSandbox 连接、镜像、资源和 workspace 持久化配置。
+   */
+  @Getter
+  @Setter
   public static class OpenSandboxConfig {
+    /** OpenSandbox server 地址。 */
     private String baseUrl;
+    /** OpenSandbox server API key，禁止写入仓库。 */
     private String apiKey;
+    /** 是否通过 OpenSandbox server proxy 暴露 agent-dialog。 */
     private Boolean useServerProxy;
+    /** sandbox 容器镜像。 */
     private String sandboxImage;
+    /** sandbox 启动后执行的 agent-dialog 入口命令。 */
     private String startupCommand;
+    /** 传给 Codex 的 sandbox 权限模式。 */
     private String codexSandboxMode;
+    /** agent-dialog 在 sandbox 内监听的端口。 */
     private Integer agentDialogPort;
+    /** OpenSandbox 创建 sandbox 的超时时间。 */
     private Long sandboxTimeoutSeconds;
+    /** sandbox CPU 资源请求。 */
     private String resourceCpu;
+    /** sandbox 内存资源请求。 */
     private String resourceMemory;
+    /** 注入 sandbox 的 OpenAI API key，禁止写入仓库。 */
     private String openaiApiKey;
+    /** 注入 sandbox 的 OpenAI base URL。 */
     private String openaiBaseUrl;
+    /** 是否启用 OpenSandbox workspace volume 持久化。 */
     private Boolean workspacePersistenceEnabled;
+    /** 固定 workspace volume 名称；为空时按项目生成。 */
     private String workspaceVolumeName;
+    /** 项目级 workspace volume claim 前缀。 */
     private String workspaceVolumeClaimPrefix;
+    /** volume 不存在时是否由 OpenSandbox 创建。 */
     private Boolean workspaceVolumeCreateIfNotExists;
+    /** sandbox 结束时是否删除 workspace volume。 */
     private Boolean workspaceVolumeDeleteOnSandboxTermination;
+    /** Kubernetes PVC storageClass；Docker runtime 可忽略。 */
     private String workspaceVolumeStorageClass;
+    /** workspace volume 存储容量。 */
     private String workspaceVolumeStorage;
+    /** workspace volume 访问模式。 */
     private String workspaceVolumeAccessModes;
 
-    public String getBaseUrl() {
-      return baseUrl;
-    }
-
-    public void setBaseUrl(String baseUrl) {
-      this.baseUrl = baseUrl;
-    }
-
-    public String getApiKey() {
-      return apiKey;
-    }
-
-    public void setApiKey(String apiKey) {
-      this.apiKey = apiKey;
-    }
-
-    public Boolean getUseServerProxy() {
-      return useServerProxy;
-    }
-
-    public void setUseServerProxy(Boolean useServerProxy) {
-      this.useServerProxy = useServerProxy;
-    }
-
-    public String getSandboxImage() {
-      return sandboxImage;
-    }
-
-    public void setSandboxImage(String sandboxImage) {
-      this.sandboxImage = sandboxImage;
-    }
-
-    public String getStartupCommand() {
-      return startupCommand;
-    }
-
-    public void setStartupCommand(String startupCommand) {
-      this.startupCommand = startupCommand;
-    }
-
-    public String getCodexSandboxMode() {
-      return codexSandboxMode;
-    }
-
-    public void setCodexSandboxMode(String codexSandboxMode) {
-      this.codexSandboxMode = codexSandboxMode;
-    }
-
-    public Integer getAgentDialogPort() {
-      return agentDialogPort;
-    }
-
-    public void setAgentDialogPort(Integer agentDialogPort) {
-      this.agentDialogPort = agentDialogPort;
-    }
-
-    public Long getSandboxTimeoutSeconds() {
-      return sandboxTimeoutSeconds;
-    }
-
-    public void setSandboxTimeoutSeconds(Long sandboxTimeoutSeconds) {
-      this.sandboxTimeoutSeconds = sandboxTimeoutSeconds;
-    }
-
-    public String getResourceCpu() {
-      return resourceCpu;
-    }
-
-    public void setResourceCpu(String resourceCpu) {
-      this.resourceCpu = resourceCpu;
-    }
-
-    public String getResourceMemory() {
-      return resourceMemory;
-    }
-
-    public void setResourceMemory(String resourceMemory) {
-      this.resourceMemory = resourceMemory;
-    }
-
-    public String getOpenaiApiKey() {
-      return openaiApiKey;
-    }
-
-    public void setOpenaiApiKey(String openaiApiKey) {
-      this.openaiApiKey = openaiApiKey;
-    }
-
-    public String getOpenaiBaseUrl() {
-      return openaiBaseUrl;
-    }
-
-    public void setOpenaiBaseUrl(String openaiBaseUrl) {
-      this.openaiBaseUrl = openaiBaseUrl;
-    }
-
-    public Boolean getWorkspacePersistenceEnabled() {
-      return workspacePersistenceEnabled;
-    }
-
-    public void setWorkspacePersistenceEnabled(Boolean workspacePersistenceEnabled) {
-      this.workspacePersistenceEnabled = workspacePersistenceEnabled;
-    }
-
-    public String getWorkspaceVolumeName() {
-      return workspaceVolumeName;
-    }
-
-    public void setWorkspaceVolumeName(String workspaceVolumeName) {
-      this.workspaceVolumeName = workspaceVolumeName;
-    }
-
-    public String getWorkspaceVolumeClaimPrefix() {
-      return workspaceVolumeClaimPrefix;
-    }
-
-    public void setWorkspaceVolumeClaimPrefix(String workspaceVolumeClaimPrefix) {
-      this.workspaceVolumeClaimPrefix = workspaceVolumeClaimPrefix;
-    }
-
-    public Boolean getWorkspaceVolumeCreateIfNotExists() {
-      return workspaceVolumeCreateIfNotExists;
-    }
-
-    public void setWorkspaceVolumeCreateIfNotExists(Boolean workspaceVolumeCreateIfNotExists) {
-      this.workspaceVolumeCreateIfNotExists = workspaceVolumeCreateIfNotExists;
-    }
-
-    public Boolean getWorkspaceVolumeDeleteOnSandboxTermination() {
-      return workspaceVolumeDeleteOnSandboxTermination;
-    }
-
-    public void setWorkspaceVolumeDeleteOnSandboxTermination(Boolean workspaceVolumeDeleteOnSandboxTermination) {
-      this.workspaceVolumeDeleteOnSandboxTermination = workspaceVolumeDeleteOnSandboxTermination;
-    }
-
-    public String getWorkspaceVolumeStorageClass() {
-      return workspaceVolumeStorageClass;
-    }
-
-    public void setWorkspaceVolumeStorageClass(String workspaceVolumeStorageClass) {
-      this.workspaceVolumeStorageClass = workspaceVolumeStorageClass;
-    }
-
-    public String getWorkspaceVolumeStorage() {
-      return workspaceVolumeStorage;
-    }
-
-    public void setWorkspaceVolumeStorage(String workspaceVolumeStorage) {
-      this.workspaceVolumeStorage = workspaceVolumeStorage;
-    }
-
-    public String getWorkspaceVolumeAccessModes() {
-      return workspaceVolumeAccessModes;
-    }
-
-    public void setWorkspaceVolumeAccessModes(String workspaceVolumeAccessModes) {
-      this.workspaceVolumeAccessModes = workspaceVolumeAccessModes;
-    }
-
-    void mergeFrom(OpenSandboxConfig source) {
-      if (source == null) {
-        return;
-      }
-      if (isBlank(baseUrl) && !isBlank(source.baseUrl)) {
-        baseUrl = source.baseUrl;
-      }
-      if (isBlank(apiKey) && !isBlank(source.apiKey)) {
-        apiKey = source.apiKey;
-      }
-      if (useServerProxy == null && source.useServerProxy != null) {
-        useServerProxy = source.useServerProxy;
-      }
-      if (isBlank(sandboxImage) && !isBlank(source.sandboxImage)) {
-        sandboxImage = source.sandboxImage;
-      }
-      if (isBlank(startupCommand) && !isBlank(source.startupCommand)) {
-        startupCommand = source.startupCommand;
-      }
-      if (isBlank(codexSandboxMode) && !isBlank(source.codexSandboxMode)) {
-        codexSandboxMode = source.codexSandboxMode;
-      }
-      if (agentDialogPort == null && source.agentDialogPort != null) {
-        agentDialogPort = source.agentDialogPort;
-      }
-      if (sandboxTimeoutSeconds == null && source.sandboxTimeoutSeconds != null) {
-        sandboxTimeoutSeconds = source.sandboxTimeoutSeconds;
-      }
-      if (isBlank(resourceCpu) && !isBlank(source.resourceCpu)) {
-        resourceCpu = source.resourceCpu;
-      }
-      if (isBlank(resourceMemory) && !isBlank(source.resourceMemory)) {
-        resourceMemory = source.resourceMemory;
-      }
-      if (isBlank(openaiApiKey) && !isBlank(source.openaiApiKey)) {
-        openaiApiKey = source.openaiApiKey;
-      }
-      if (isBlank(openaiBaseUrl) && !isBlank(source.openaiBaseUrl)) {
-        openaiBaseUrl = source.openaiBaseUrl;
-      }
-      if (workspacePersistenceEnabled == null && source.workspacePersistenceEnabled != null) {
-        workspacePersistenceEnabled = source.workspacePersistenceEnabled;
-      }
-      if (isBlank(workspaceVolumeName) && !isBlank(source.workspaceVolumeName)) {
-        workspaceVolumeName = source.workspaceVolumeName;
-      }
-      if (isBlank(workspaceVolumeClaimPrefix) && !isBlank(source.workspaceVolumeClaimPrefix)) {
-        workspaceVolumeClaimPrefix = source.workspaceVolumeClaimPrefix;
-      }
-      if (workspaceVolumeCreateIfNotExists == null && source.workspaceVolumeCreateIfNotExists != null) {
-        workspaceVolumeCreateIfNotExists = source.workspaceVolumeCreateIfNotExists;
-      }
-      if (workspaceVolumeDeleteOnSandboxTermination == null && source.workspaceVolumeDeleteOnSandboxTermination != null) {
-        workspaceVolumeDeleteOnSandboxTermination = source.workspaceVolumeDeleteOnSandboxTermination;
-      }
-      if (isBlank(workspaceVolumeStorageClass) && !isBlank(source.workspaceVolumeStorageClass)) {
-        workspaceVolumeStorageClass = source.workspaceVolumeStorageClass;
-      }
-      if (isBlank(workspaceVolumeStorage) && !isBlank(source.workspaceVolumeStorage)) {
-        workspaceVolumeStorage = source.workspaceVolumeStorage;
-      }
-      if (isBlank(workspaceVolumeAccessModes) && !isBlank(source.workspaceVolumeAccessModes)) {
-        workspaceVolumeAccessModes = source.workspaceVolumeAccessModes;
-      }
-    }
-
-    private boolean isBlank(String value) {
-      return value == null || value.isBlank();
-    }
-  }
-
-  public static class LegacyOpenSandbox extends OpenSandboxConfig {
-  }
-
-  public static class AgentDialog {
-    private String baseUrl;
-
-    public String getBaseUrl() {
-      return baseUrl;
-    }
-
-    public void setBaseUrl(String baseUrl) {
-      this.baseUrl = baseUrl;
-    }
-  }
-
-  public static class Preview {
-    private Integer port;
-
-    public Integer getPort() {
-      return port;
-    }
-
-    public void setPort(Integer port) {
-      this.port = port;
-    }
   }
 }

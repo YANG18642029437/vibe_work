@@ -4,6 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 import lombok.Data;
 
+/**
+ * HTTP API 统一响应包裹对象。
+ */
 @Data
 public class ResultData<T> {
   public static Integer SUCCESS = 0;

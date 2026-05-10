@@ -42,13 +42,13 @@ if [[ -n "${JAVA_HOME:-}" ]]; then
   export PATH="${JAVA_HOME}/bin:${PATH}"
 fi
 
-# 新开关优先：统一三模式；旧 VIBE_WORK_FAKE_SANDBOX 仅用于兼容过渡。
+# 新开关优先：fakeSandbox / openSandbox；旧 VIBE_WORK_FAKE_SANDBOX 仅用于兼容过渡。
 if [[ -z "${VIBE_WORK_SANDBOX_MODE:-}" ]]; then
   if [[ -n "${VIBE_WORK_FAKE_SANDBOX:-}" ]]; then
     if [[ "${VIBE_WORK_FAKE_SANDBOX}" == "true" ]]; then
       export VIBE_WORK_SANDBOX_MODE="fakeSandbox"
     else
-      export VIBE_WORK_SANDBOX_MODE="dockerOpenSandbox"
+      export VIBE_WORK_SANDBOX_MODE="openSandbox"
     fi
   else
     export VIBE_WORK_SANDBOX_MODE="fakeSandbox"

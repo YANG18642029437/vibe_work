@@ -1,11 +1,8 @@
 package com.vibework.controlplane.config;
 
 import com.vibework.controlplane.config.properties.SandboxRuntimeProperties;
-import com.vibework.controlplane.opensandbox.DockerOpenSandboxGateway;
-import com.vibework.controlplane.opensandbox.KubernetesOpenSandboxGateway;
+import com.vibework.controlplane.opensandbox.OpenSandboxGateway;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
-import com.vibework.controlplane.opensandbox.config.DockerOpenSandboxProperties;
-import com.vibework.controlplane.opensandbox.config.KubernetesOpenSandboxProperties;
 import com.vibework.controlplane.sandbox.impl.FakeSandboxGateway;
 import com.vibework.controlplane.sandbox.impl.DefaultWorkspaceProvisioner;
 import com.vibework.controlplane.sandbox.domain.enums.SandboxMode;
@@ -45,7 +42,7 @@ public class ControlPlaneBeans {
           runtimeProperties.resolvedFakePreviewPort()
       );
     }
-    SandboxRuntimeProperties.OpenSandboxConfig resolved = runtimeProperties.resolvedOpenSandboxConfig(mode);
+    SandboxRuntimeProperties.OpenSandboxConfig resolved = runtimeProperties.resolvedOpenSandboxConfig();
     OpenSandboxProperties properties = new OpenSandboxProperties(
         resolved.getBaseUrl(),
         resolved.getApiKey(),
@@ -70,16 +67,7 @@ public class ControlPlaneBeans {
         defaultString(resolved.getWorkspaceVolumeStorage(), "5Gi"),
         defaultString(resolved.getWorkspaceVolumeAccessModes(), "ReadWriteOnce")
     );
-    if (mode == SandboxMode.KUBERNETES_OPEN_SANDBOX) {
-      return new KubernetesOpenSandboxGateway(
-          new KubernetesOpenSandboxProperties(properties).toOpenSandboxProperties(),
-          clock
-      );
-    }
-    return new DockerOpenSandboxGateway(
-        new DockerOpenSandboxProperties(properties).toOpenSandboxProperties(),
-        clock
-    );
+    return new OpenSandboxGateway(properties, clock);
   }
 
   @Bean
@@ -103,7 +91,6 @@ public class ControlPlaneBeans {
       Clock clock,
       SandboxRuntimeProperties runtimeProperties,
       WorkspaceProvisioner workspaceProvisioner,
-      @org.springframework.beans.factory.annotation.Value("${vibe-work.agent-dialog.skip-session-create:false}") boolean skipAgentDialogSession,
       @org.springframework.beans.factory.annotation.Value("${vibe-work.session.local-workspace-root:/tmp/vibe-work-web-projects}") String localWorkspaceRoot,
       @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-workspace-root:/workspace/projects}") String sandboxWorkspaceRoot,
       @org.springframework.beans.factory.annotation.Value("${vibe-work.session.local-state-root:/tmp/vibe-work-web-projects/.agent-state}") String localStateRoot,
@@ -123,7 +110,6 @@ public class ControlPlaneBeans {
         sandboxGateway,
         agentDialogClient,
         clock,
-        skipAgentDialogSession,
         workspaceRoot,
         stateRoot,
         defaultPreviewPort,

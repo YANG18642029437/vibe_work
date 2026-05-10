@@ -39,7 +39,8 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md`：一次性硬切到 yepanywhere 语义的联动设计（agent-dialog + web + control-plane）。
 - `docs/superpowers/specs/2026-05-08-post-yepanywhere-runtime-closure-design.md`：yepanywhere 硬切后的工作台闭环设计（agent-dialog 文件、预览、恢复、approval、runtime token）。
 - `docs/superpowers/specs/2026-05-09-agent-dialog-web-yepanywhere-message-block-backfill-design.md`：按 yepanywhere 补齐消息块数据链路的改造设计（thinking/tool/status/queue 全链路）。
-- `docs/superpowers/specs/2026-05-10-sandbox-runtime-three-mode-unification-design.md`：sandbox 三模式（fakeSandbox / dockerOpenSandbox / kubernetesOpenSandbox）统一抽象设计，含共性接口、能力矩阵、配置与分阶段实施计划。
+- `docs/superpowers/specs/2026-05-10-control-plane-opensandbox-single-mode-design.md`：control-plane OpenSandbox 单模式设计，将真实运行态收敛为 `openSandbox`。
+- `docs/superpowers/specs/2026-05-10-opensandbox-workspace-persistence-design.md`：OpenSandbox workspace 持久化设计，基于 OpenSandbox `pvc` volume 抽象。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -47,6 +48,8 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-08-post-yepanywhere-runtime-closure-execution-plan.md`：post-yepanywhere 工作台闭环执行计划，验收点嵌入各关卡，不单独拆验收清单文档。
 - `docs/superpowers/plans/2026-05-08-ai-project-docs-initialization-plan.md`：AI 友好项目文档初始化实施计划。
 - `docs/superpowers/plans/2026-05-10-sandbox-runtime-three-mode-unification-execution-plan.md`：sandbox 三模式统一抽象执行计划（mode 配置、共性契约、三模式网关、fake workspace 模拟、smoke 验收）。
+- `docs/superpowers/plans/2026-05-10-control-plane-opensandbox-single-mode-plan.md`：control-plane OpenSandbox 单模式实施计划。
+- `docs/superpowers/plans/2026-05-10-opensandbox-workspace-persistence-plan.md`：OpenSandbox workspace 持久化实施计划。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -243,7 +246,7 @@ docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
 启动 OpenSandbox server 后，启动 control-plane：
 
 ```bash
-VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
+VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
@@ -260,7 +263,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 另开终端执行完整 smoke：
 
 ```bash
-VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
+VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
@@ -274,7 +277,7 @@ bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialo
 
 说明：
 
-1. 新模式开关优先使用 `VIBE_WORK_SANDBOX_MODE`（`fakeSandbox` / `dockerOpenSandbox` / `kubernetesOpenSandbox`）。
+1. 新模式开关优先使用 `VIBE_WORK_SANDBOX_MODE`（`fakeSandbox` / `openSandbox`）。旧值 `dockerOpenSandbox` / `kubernetesOpenSandbox` 暂作为兼容别名映射到 `openSandbox`。
 2. `VIBE_WORK_FAKE_SANDBOX` 仅保留一版兼容；若新旧同时配置，以 `VIBE_WORK_SANDBOX_MODE` 为准。
 
 ## 当前状态

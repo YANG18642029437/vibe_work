@@ -142,7 +142,7 @@ bash ./examples/smoke-workbench-runtime.sh
 docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
   -t vibe-work/agent-dialog-code-interpreter:local .
 
-VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
+VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \

@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans`（或 `superpowers:subagent-driven-development`）按任务逐项执行。所有步骤使用 checkbox（`- [ ]`）维护状态。
 
+> 废弃说明：本计划仅作历史背景。control-plane 当前不再落地 `dockerOpenSandbox` / `kubernetesOpenSandbox` 两套真实模式，真实运行时统一为 `openSandbox`；后续实施以 `docs/superpowers/plans/2026-05-10-control-plane-opensandbox-single-mode-plan.md` 为准。
+
 **Goal:** 把当前二选一 sandbox 开关重构为三模式运行时（`fakeSandbox` / `dockerOpenSandbox` / `kubernetesOpenSandbox`），并抽离统一共性契约，确保每种模式都具备完整项目运行能力（创建/恢复 session、workspace、preview、SSE 链路）。
 
 **Architecture:** 保持现有模块边界不变。`control-plane` 继续负责项目/session/sandbox 生命周期，`agent-dialog` 继续负责运行期交互；三模式差异只体现在 sandbox gateway 与配置装配层，不分叉业务流程。

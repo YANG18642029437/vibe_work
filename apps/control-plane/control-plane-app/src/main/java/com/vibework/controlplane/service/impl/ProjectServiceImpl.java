@@ -45,7 +45,6 @@ public class ProjectServiceImpl implements ProjectService {
   private final SandboxGateway sandboxGateway;
   private final AgentDialogClient agentDialogClient;
   private final Clock clock;
-  private final boolean skipAgentDialogSession;
   private final String defaultWorkspaceRoot;
   private final String defaultStateRoot;
   private final int defaultPreviewPort;
@@ -67,7 +66,6 @@ public class ProjectServiceImpl implements ProjectService {
         sandboxGateway,
         agentDialogClient,
         clock,
-        false,
         AgentSessionDefaults.DEFAULT_WORKSPACE_ROOT,
         AgentSessionDefaults.DEFAULT_STATE_ROOT,
         AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
@@ -83,32 +81,6 @@ public class ProjectServiceImpl implements ProjectService {
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
       Clock clock,
-      boolean skipAgentDialogSession
-  ) {
-    this(
-        projectMapper,
-        agentSessionMapper,
-        sandboxBindingMapper,
-        sandboxGateway,
-        agentDialogClient,
-        clock,
-        skipAgentDialogSession,
-        AgentSessionDefaults.DEFAULT_WORKSPACE_ROOT,
-        AgentSessionDefaults.DEFAULT_STATE_ROOT,
-        AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
-        WorkspaceProvisioner.NOOP,
-        false
-    );
-  }
-
-  public ProjectServiceImpl(
-      ProjectMapper projectMapper,
-      AgentSessionMapper agentSessionMapper,
-      SandboxBindingMapper sandboxBindingMapper,
-      SandboxGateway sandboxGateway,
-      AgentDialogClient agentDialogClient,
-      Clock clock,
-      boolean skipAgentDialogSession,
       String defaultWorkspaceRoot,
       String defaultStateRoot
   ) {
@@ -119,7 +91,6 @@ public class ProjectServiceImpl implements ProjectService {
         sandboxGateway,
         agentDialogClient,
         clock,
-        skipAgentDialogSession,
         defaultWorkspaceRoot,
         defaultStateRoot,
         AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
@@ -135,7 +106,6 @@ public class ProjectServiceImpl implements ProjectService {
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
       Clock clock,
-      boolean skipAgentDialogSession,
       String defaultWorkspaceRoot,
       String defaultStateRoot,
       int defaultPreviewPort,
@@ -148,7 +118,6 @@ public class ProjectServiceImpl implements ProjectService {
     this.sandboxGateway = sandboxGateway;
     this.agentDialogClient = agentDialogClient;
     this.clock = clock;
-    this.skipAgentDialogSession = skipAgentDialogSession;
     this.defaultWorkspaceRoot = normalizeWorkspaceRoot(defaultWorkspaceRoot);
     this.defaultStateRoot = normalizeStateRoot(defaultStateRoot);
     this.defaultPreviewPort = normalizePreviewPort(defaultPreviewPort);
@@ -291,36 +260,29 @@ public class ProjectServiceImpl implements ProjectService {
       sandboxRecreated = true;
     }
 
-    if (skipAgentDialogSession) {
-      if (session.getAgentDialogSessionId() == null) {
-        session = session.ready("adlg_skipped_" + session.getAgentSessionId(), null, now);
-      }
-      upsertAgentSession(session);
-    } else {
-      String requestedSessionId = sandboxRecreated ? null : session.getAgentDialogSessionId();
-      String restorePolicy = requestedSessionId == null ? "create" : "restore_or_create";
-      String stateRoot = resolveStateRoot(project, binding.getWorkspacePath());
-      AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
-          new CreateAgentDialogSessionRequest(
-              binding.getAgentDialogBaseUrl(),
-              project.getProjectId(),
-              session.getAgentSessionId(),
-              project.getProvider(),
-              project.getRunnerMode(),
-              binding.getWorkspacePath(),
-              stateRoot,
-              new CreateAgentDialogSessionRequest.RuntimeDefaults(
-                  DEFAULT_RUNTIME_DEFAULTS.model(),
-                  DEFAULT_RUNTIME_DEFAULTS.permissionMode(),
-                  DEFAULT_RUNTIME_DEFAULTS.thinkingEnabled()
-              ),
-              requestedSessionId,
-              restorePolicy
-          )
-      );
-      session = session.ready(agentDialogSession.agentDialogSessionId(), agentDialogSession.externalSessionId(), now);
-      upsertAgentSession(session);
-    }
+    String requestedSessionId = sandboxRecreated ? null : session.getAgentDialogSessionId();
+    String restorePolicy = requestedSessionId == null ? "create" : "restore_or_create";
+    String stateRoot = resolveStateRoot(project, binding.getWorkspacePath());
+    AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
+        new CreateAgentDialogSessionRequest(
+            binding.getAgentDialogBaseUrl(),
+            project.getProjectId(),
+            session.getAgentSessionId(),
+            project.getProvider(),
+            project.getRunnerMode(),
+            binding.getWorkspacePath(),
+            stateRoot,
+            new CreateAgentDialogSessionRequest.RuntimeDefaults(
+                DEFAULT_RUNTIME_DEFAULTS.model(),
+                DEFAULT_RUNTIME_DEFAULTS.permissionMode(),
+                DEFAULT_RUNTIME_DEFAULTS.thinkingEnabled()
+            ),
+            requestedSessionId,
+            restorePolicy
+        )
+    );
+    session = session.ready(agentDialogSession.agentDialogSessionId(), agentDialogSession.externalSessionId(), now);
+    upsertAgentSession(session);
 
     return toProjectSessionView(project, session, binding, command.browserClientId(), replacedPrevious);
   }
