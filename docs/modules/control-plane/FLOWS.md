@@ -49,8 +49,10 @@
 5. 如果没有 ready sandbox binding，调用 `SandboxGateway.create` 创建 sandbox。
 6. fake mode 由 `FakeSandboxGateway` 返回本地 `agentDialogBaseUrl`。
 7. OpenSandbox mode 由 `OpenSandboxGateway` 使用 official JVM SDK 创建 sandbox 并解析 `agent-dialog` endpoint。
-8. 如果未跳过 agent-dialog session，`AgentDialogClient.createSession` 向容器内服务发送创建或恢复请求。
-9. 返回 `ProjectSessionView`，包含 `agentDialogPublicBaseUrl`、workspace、runtime defaults、capabilities、runtime access 和 browser lease。
+8. 当 workspace persistence 开启时，`AbstractOpenSandboxGateway` 为 sandbox 挂载一个 OpenSandbox `pvc` volume：Docker runtime 对应 named volume，Kubernetes runtime 对应 PVC，挂载点是 `workspacePath`。
+9. `.agent-state` 由 `ProjectServiceImpl.resolveStateRoot` 放在 `<workspacePath>/.agent-state`，随 workspace 持久卷一起保留。
+10. 如果未跳过 agent-dialog session，`AgentDialogClient.createSession` 向容器内服务发送创建或恢复请求。
+11. 返回 `ProjectSessionView`，包含 `agentDialogPublicBaseUrl`、workspace、runtime defaults、capabilities、runtime access 和 browser lease。
 
 ### Key Files
 
@@ -67,6 +69,7 @@
 
 - 修改 session 响应字段时，同步 `ProjectSessionView`、Web `control-plane-client.ts` 和相关测试。
 - 修改 OpenSandbox 创建参数时，只改 `OpenSandboxGateway` / `OpenSandboxProperties`，不要在 controller 或 service 层手写 OpenSandbox HTTP。
+- 修改 workspace 持久化策略时，优先调整 `vibe-work.sandbox.*.workspace-*` 配置和 `AbstractOpenSandboxGateway.workspaceVolumesFor`，不要让 `ProjectServiceImpl` 分叉 Docker/K8s 业务流程。
 
 ## Preview descriptor
 

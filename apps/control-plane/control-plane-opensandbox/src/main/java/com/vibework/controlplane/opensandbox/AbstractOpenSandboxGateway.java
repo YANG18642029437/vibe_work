@@ -4,6 +4,8 @@ import com.alibaba.opensandbox.sandbox.Sandbox;
 import com.alibaba.opensandbox.sandbox.domain.exceptions.SandboxException;
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.SandboxEndpoint;
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.SandboxInfo;
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.PVC;
+import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.Volume;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
 import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
 import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
@@ -12,14 +14,21 @@ import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
 import com.vibework.controlplane.sandbox.domain.vo.SandboxEndpointView;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
 import java.net.URI;
+import java.util.List;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
+  private static final int DNS_LABEL_MAX_LENGTH = 63;
+  private static final Pattern INVALID_DNS_LABEL_CHAR = Pattern.compile("[^a-z0-9-]");
+  private static final Pattern REPEATED_DASH = Pattern.compile("-+");
   private final OpenSandboxProperties properties;
   private final Clock clock;
 
@@ -32,7 +41,7 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
   public SandboxInstance create(CreateSandboxRequest request) {
     Sandbox sandbox = null;
     try {
-      sandbox = Sandbox.builder()
+      Sandbox.Builder builder = Sandbox.builder()
           .connectionConfig(properties.toConnectionConfig())
           .image(properties.sandboxImage())
           .entrypoint(entrypoint())
@@ -40,8 +49,12 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
           .timeout(Duration.ofSeconds(properties.sandboxTimeoutSeconds()))
           .resource(properties.resourceLimits())
           .metadata(metadataFor(request))
-          .skipHealthCheck(true)
-          .build();
+          .skipHealthCheck(true);
+      List<Volume> volumes = workspaceVolumesFor(request);
+      if (!volumes.isEmpty()) {
+        builder.volumes(volumes);
+      }
+      sandbox = builder.build();
 
       SandboxInfo info = sandbox.getInfo();
       SandboxEndpoint endpoint = sandbox.getEndpoint(properties.agentDialogPort());
@@ -175,6 +188,81 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
         "provider", request.provider().name().toLowerCase(Locale.ROOT),
         "runnerMode", request.runnerMode()
     );
+  }
+
+  List<Volume> workspaceVolumesFor(CreateSandboxRequest request) {
+    if (!properties.workspacePersistenceEnabled()) {
+      return Collections.emptyList();
+    }
+    if (request.workspacePath() == null || request.workspacePath().isBlank()) {
+      return Collections.emptyList();
+    }
+    PVC pvc = PVC.builder()
+        .claimName(claimNameFor(request.projectId()))
+        .createIfNotExists(properties.workspaceVolumeCreateIfNotExists())
+        .deleteOnSandboxTermination(properties.workspaceVolumeDeleteOnSandboxTermination())
+        .storageClass(blankToNull(properties.workspaceVolumeStorageClass()))
+        .storage(blankToNull(properties.workspaceVolumeStorage()))
+        .accessModes(accessModes())
+        .build();
+    Volume volume = Volume.builder()
+        .name(dnsLabel(properties.workspaceVolumeName(), "project-workspace"))
+        .pvc(pvc)
+        .mountPath(request.workspacePath())
+        .readOnly(false)
+        .build();
+    return List.of(volume);
+  }
+
+  private String claimNameFor(String projectId) {
+    String prefix = dnsLabel(properties.workspaceVolumeClaimPrefix(), "vibe-work");
+    String suffix = dnsLabel(projectId, "workspace");
+    String claimName = prefix + "-" + suffix;
+    if (claimName.length() <= DNS_LABEL_MAX_LENGTH) {
+      return trimEdgeDashes(claimName);
+    }
+    return trimEdgeDashes(claimName.substring(0, DNS_LABEL_MAX_LENGTH));
+  }
+
+  private String dnsLabel(String value, String fallback) {
+    String source = value == null || value.isBlank() ? fallback : value;
+    String normalized = INVALID_DNS_LABEL_CHAR.matcher(source.toLowerCase(Locale.ROOT)).replaceAll("-");
+    normalized = REPEATED_DASH.matcher(normalized).replaceAll("-");
+    normalized = trimEdgeDashes(normalized);
+    if (normalized.isBlank()) {
+      return fallback;
+    }
+    if (normalized.length() > DNS_LABEL_MAX_LENGTH) {
+      normalized = trimEdgeDashes(normalized.substring(0, DNS_LABEL_MAX_LENGTH));
+    }
+    return normalized.isBlank() ? fallback : normalized;
+  }
+
+  private String trimEdgeDashes(String value) {
+    String normalized = value;
+    while (normalized.startsWith("-")) {
+      normalized = normalized.substring(1);
+    }
+    while (normalized.endsWith("-")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    return normalized;
+  }
+
+  private List<String> accessModes() {
+    String value = properties.workspaceVolumeAccessModes();
+    if (value == null || value.isBlank()) {
+      return List.of("ReadWriteOnce");
+    }
+    List<String> modes = Arrays.stream(value.split(","))
+        .map(String::trim)
+        .filter(mode -> !mode.isBlank())
+        .toList();
+    return modes.isEmpty() ? List.of("ReadWriteOnce") : modes;
+  }
+
+  private String blankToNull(String value) {
+    return value == null || value.isBlank() ? null : value;
   }
 
   private String[] entrypoint() {

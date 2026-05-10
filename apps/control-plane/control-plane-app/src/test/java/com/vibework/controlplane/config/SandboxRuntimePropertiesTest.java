@@ -81,6 +81,34 @@ class SandboxRuntimePropertiesTest {
         });
   }
 
+  @Test
+  void bindsOpenSandboxWorkspacePersistenceFields() {
+    contextRunner
+        .withPropertyValues(
+            "vibe-work.sandbox.docker-opensandbox.workspace-persistence-enabled=true",
+            "vibe-work.sandbox.docker-opensandbox.workspace-volume-name=project-workspace",
+            "vibe-work.sandbox.docker-opensandbox.workspace-volume-claim-prefix=vibe-work-test",
+            "vibe-work.sandbox.docker-opensandbox.workspace-volume-create-if-not-exists=true",
+            "vibe-work.sandbox.docker-opensandbox.workspace-volume-delete-on-sandbox-termination=false",
+            "vibe-work.sandbox.docker-opensandbox.workspace-volume-storage-class=fast-ssd",
+            "vibe-work.sandbox.docker-opensandbox.workspace-volume-storage=10Gi",
+            "vibe-work.sandbox.docker-opensandbox.workspace-volume-access-modes=ReadWriteOnce,ReadWriteMany"
+        )
+        .run(context -> {
+          SandboxRuntimeProperties properties = context.getBean(SandboxRuntimeProperties.class);
+          SandboxRuntimeProperties.OpenSandboxConfig config =
+              properties.resolvedOpenSandboxConfig(SandboxMode.DOCKER_OPEN_SANDBOX);
+          assertEquals(Boolean.TRUE, config.getWorkspacePersistenceEnabled());
+          assertEquals("project-workspace", config.getWorkspaceVolumeName());
+          assertEquals("vibe-work-test", config.getWorkspaceVolumeClaimPrefix());
+          assertEquals(Boolean.TRUE, config.getWorkspaceVolumeCreateIfNotExists());
+          assertEquals(Boolean.FALSE, config.getWorkspaceVolumeDeleteOnSandboxTermination());
+          assertEquals("fast-ssd", config.getWorkspaceVolumeStorageClass());
+          assertEquals("10Gi", config.getWorkspaceVolumeStorage());
+          assertEquals("ReadWriteOnce,ReadWriteMany", config.getWorkspaceVolumeAccessModes());
+        });
+  }
+
   @Configuration(proxyBeanMethods = false)
   @EnableConfigurationProperties(SandboxRuntimeProperties.class)
   static class TestConfig {

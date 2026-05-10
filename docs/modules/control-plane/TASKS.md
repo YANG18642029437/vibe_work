@@ -7,6 +7,7 @@
 | 2026-05-07 | fake sandbox API | 建立项目、session、fake sandbox API 闭环 | `apps/control-plane/` | `docs/summaries/2026-05-07-task-2-control-plane-fake-sandbox-summary.md` |
 | 2026-05-08 | yepanywhere hard cut | 对齐 yepanywhere session、runtime defaults、browser takeover 语义 | `apps/control-plane/`, `apps/agent-dialog/`, `apps/web/` | `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md` |
 | 2026-05-10 | sandbox runtime three mode | 统一 fakeSandbox / dockerOpenSandbox / kubernetesOpenSandbox 抽象 | `apps/control-plane/` | `docs/superpowers/specs/2026-05-10-sandbox-runtime-three-mode-unification-design.md` |
+| 2026-05-10 | opensandbox workspace persistence | 真实 OpenSandbox sandbox 创建时挂载项目级 `pvc` workspace volume，Docker 映射 named volume，K8s 映射 PVC | `control-plane-opensandbox`, `control-plane-app` | `mvn -f apps/control-plane/pom.xml -pl control-plane-app -am test -Dtest=SandboxRuntimePropertiesTest -Dsurefire.failIfNoSpecifiedTests=false`; `mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -am test -Dtest=AbstractOpenSandboxGatewayTest -Dsurefire.failIfNoSpecifiedTests=false` |
 
 ## 维护规则
 

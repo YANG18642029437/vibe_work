@@ -200,6 +200,14 @@ public class SandboxRuntimeProperties {
     private String resourceMemory;
     private String openaiApiKey;
     private String openaiBaseUrl;
+    private Boolean workspacePersistenceEnabled;
+    private String workspaceVolumeName;
+    private String workspaceVolumeClaimPrefix;
+    private Boolean workspaceVolumeCreateIfNotExists;
+    private Boolean workspaceVolumeDeleteOnSandboxTermination;
+    private String workspaceVolumeStorageClass;
+    private String workspaceVolumeStorage;
+    private String workspaceVolumeAccessModes;
 
     public String getBaseUrl() {
       return baseUrl;
@@ -297,6 +305,70 @@ public class SandboxRuntimeProperties {
       this.openaiBaseUrl = openaiBaseUrl;
     }
 
+    public Boolean getWorkspacePersistenceEnabled() {
+      return workspacePersistenceEnabled;
+    }
+
+    public void setWorkspacePersistenceEnabled(Boolean workspacePersistenceEnabled) {
+      this.workspacePersistenceEnabled = workspacePersistenceEnabled;
+    }
+
+    public String getWorkspaceVolumeName() {
+      return workspaceVolumeName;
+    }
+
+    public void setWorkspaceVolumeName(String workspaceVolumeName) {
+      this.workspaceVolumeName = workspaceVolumeName;
+    }
+
+    public String getWorkspaceVolumeClaimPrefix() {
+      return workspaceVolumeClaimPrefix;
+    }
+
+    public void setWorkspaceVolumeClaimPrefix(String workspaceVolumeClaimPrefix) {
+      this.workspaceVolumeClaimPrefix = workspaceVolumeClaimPrefix;
+    }
+
+    public Boolean getWorkspaceVolumeCreateIfNotExists() {
+      return workspaceVolumeCreateIfNotExists;
+    }
+
+    public void setWorkspaceVolumeCreateIfNotExists(Boolean workspaceVolumeCreateIfNotExists) {
+      this.workspaceVolumeCreateIfNotExists = workspaceVolumeCreateIfNotExists;
+    }
+
+    public Boolean getWorkspaceVolumeDeleteOnSandboxTermination() {
+      return workspaceVolumeDeleteOnSandboxTermination;
+    }
+
+    public void setWorkspaceVolumeDeleteOnSandboxTermination(Boolean workspaceVolumeDeleteOnSandboxTermination) {
+      this.workspaceVolumeDeleteOnSandboxTermination = workspaceVolumeDeleteOnSandboxTermination;
+    }
+
+    public String getWorkspaceVolumeStorageClass() {
+      return workspaceVolumeStorageClass;
+    }
+
+    public void setWorkspaceVolumeStorageClass(String workspaceVolumeStorageClass) {
+      this.workspaceVolumeStorageClass = workspaceVolumeStorageClass;
+    }
+
+    public String getWorkspaceVolumeStorage() {
+      return workspaceVolumeStorage;
+    }
+
+    public void setWorkspaceVolumeStorage(String workspaceVolumeStorage) {
+      this.workspaceVolumeStorage = workspaceVolumeStorage;
+    }
+
+    public String getWorkspaceVolumeAccessModes() {
+      return workspaceVolumeAccessModes;
+    }
+
+    public void setWorkspaceVolumeAccessModes(String workspaceVolumeAccessModes) {
+      this.workspaceVolumeAccessModes = workspaceVolumeAccessModes;
+    }
+
     void mergeFrom(OpenSandboxConfig source) {
       if (source == null) {
         return;
@@ -336,6 +408,30 @@ public class SandboxRuntimeProperties {
       }
       if (isBlank(openaiBaseUrl) && !isBlank(source.openaiBaseUrl)) {
         openaiBaseUrl = source.openaiBaseUrl;
+      }
+      if (workspacePersistenceEnabled == null && source.workspacePersistenceEnabled != null) {
+        workspacePersistenceEnabled = source.workspacePersistenceEnabled;
+      }
+      if (isBlank(workspaceVolumeName) && !isBlank(source.workspaceVolumeName)) {
+        workspaceVolumeName = source.workspaceVolumeName;
+      }
+      if (isBlank(workspaceVolumeClaimPrefix) && !isBlank(source.workspaceVolumeClaimPrefix)) {
+        workspaceVolumeClaimPrefix = source.workspaceVolumeClaimPrefix;
+      }
+      if (workspaceVolumeCreateIfNotExists == null && source.workspaceVolumeCreateIfNotExists != null) {
+        workspaceVolumeCreateIfNotExists = source.workspaceVolumeCreateIfNotExists;
+      }
+      if (workspaceVolumeDeleteOnSandboxTermination == null && source.workspaceVolumeDeleteOnSandboxTermination != null) {
+        workspaceVolumeDeleteOnSandboxTermination = source.workspaceVolumeDeleteOnSandboxTermination;
+      }
+      if (isBlank(workspaceVolumeStorageClass) && !isBlank(source.workspaceVolumeStorageClass)) {
+        workspaceVolumeStorageClass = source.workspaceVolumeStorageClass;
+      }
+      if (isBlank(workspaceVolumeStorage) && !isBlank(source.workspaceVolumeStorage)) {
+        workspaceVolumeStorage = source.workspaceVolumeStorage;
+      }
+      if (isBlank(workspaceVolumeAccessModes) && !isBlank(source.workspaceVolumeAccessModes)) {
+        workspaceVolumeAccessModes = source.workspaceVolumeAccessModes;
       }
     }
 

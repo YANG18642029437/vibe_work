@@ -47,6 +47,7 @@ apps/control-plane/
 - Java 控制面持有 `Project`、`AgentSession`、`SandboxBinding`、preview view 等控制面数据。
 - sandbox 内 `agent-dialog` 持有 provider runtime 状态、transcript、approval、workspace 文件读取。
 - workspace 内容属于 sandbox workspace，不由 control-plane 文件接口作为真实来源。
+- 真实 OpenSandbox 模式下，workspace 持久卷由 `control-plane-opensandbox` 在 adapter 层挂载；Docker runtime 映射为 Docker named volume，Kubernetes runtime 映射为 PVC。
 
 ## Constraints
 
@@ -54,5 +55,6 @@ apps/control-plane/
 - `ProjectServiceImpl` 对同一个 project 维持单个 agent session，新的 browser client 会形成接管语义。
 - `stateRoot` 当前按 workspace path 解析为 `<workspacePath>/.agent-state`。
 - workspace 默认根来自 `AgentSessionDefaults.DEFAULT_WORKSPACE_ROOT`，项目级目录由 `workspaceKey` 解析。
+- `AbstractOpenSandboxGateway.workspaceVolumesFor` 只使用 OpenSandbox official JVM SDK 的 `Volume/PVC` 模型，不手写 OpenSandbox HTTP，也不直接调用 Docker/K8s API。
 - preview 只查询 endpoint descriptor，不负责自动启动用户应用。
 - 本地 fake mode 可以跳过真实 OpenSandbox，但不能改变公开 API 的语义。

@@ -16,7 +16,15 @@ public record OpenSandboxProperties(
     long sandboxTimeoutSeconds,
     Map<String, String> resourceLimits,
     String openaiApiKey,
-    String openaiBaseUrl
+    String openaiBaseUrl,
+    boolean workspacePersistenceEnabled,
+    String workspaceVolumeName,
+    String workspaceVolumeClaimPrefix,
+    boolean workspaceVolumeCreateIfNotExists,
+    boolean workspaceVolumeDeleteOnSandboxTermination,
+    String workspaceVolumeStorageClass,
+    String workspaceVolumeStorage,
+    String workspaceVolumeAccessModes
 ) {
   public ConnectionConfig toConnectionConfig() {
     URI uri = URI.create(baseUrl);

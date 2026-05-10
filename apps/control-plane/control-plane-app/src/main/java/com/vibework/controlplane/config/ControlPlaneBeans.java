@@ -60,7 +60,15 @@ public class ControlPlaneBeans {
             "memory", resolved.getResourceMemory() == null ? "1Gi" : resolved.getResourceMemory()
         ),
         resolved.getOpenaiApiKey(),
-        resolved.getOpenaiBaseUrl()
+        resolved.getOpenaiBaseUrl(),
+        resolved.getWorkspacePersistenceEnabled() == null || resolved.getWorkspacePersistenceEnabled(),
+        defaultString(resolved.getWorkspaceVolumeName(), "project-workspace"),
+        defaultString(resolved.getWorkspaceVolumeClaimPrefix(), "vibe-work"),
+        resolved.getWorkspaceVolumeCreateIfNotExists() == null || resolved.getWorkspaceVolumeCreateIfNotExists(),
+        Boolean.TRUE.equals(resolved.getWorkspaceVolumeDeleteOnSandboxTermination()),
+        blankToNull(resolved.getWorkspaceVolumeStorageClass()),
+        defaultString(resolved.getWorkspaceVolumeStorage(), "5Gi"),
+        defaultString(resolved.getWorkspaceVolumeAccessModes(), "ReadWriteOnce")
     );
     if (mode == SandboxMode.KUBERNETES_OPEN_SANDBOX) {
       return new KubernetesOpenSandboxGateway(
@@ -122,5 +130,13 @@ public class ControlPlaneBeans {
         workspaceProvisioner,
         fakeSandbox
     );
+  }
+
+  private static String defaultString(String value, String fallback) {
+    return value == null || value.isBlank() ? fallback : value;
+  }
+
+  private static String blankToNull(String value) {
+    return value == null || value.isBlank() ? null : value;
   }
 }
