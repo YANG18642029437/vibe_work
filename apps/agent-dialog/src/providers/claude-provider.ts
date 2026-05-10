@@ -1,8 +1,31 @@
-import { query, type PermissionMode, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { mkdir } from "node:fs/promises";
+import { query, type CanUseTool, type PermissionMode, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { access, copyFile, mkdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
-import type { ProviderAdapter, ProviderUserMessage } from "./provider-adapter";
+import { buildProviderContextUsage, resolveModelContextWindow } from "./context-usage";
+import type {
+  ProviderAdapter,
+  ProviderApprovalDecision,
+  ProviderApprovalRequest,
+  ProviderUserMessage
+} from "./provider-adapter";
+
+const CLAUDE_TOOL_NAME_ALIASES: Record<string, string> = {
+  bash: "Bash",
+  edit: "Edit",
+  websearch: "WebSearch",
+  web_search: "WebSearch",
+  webfetch: "WebFetch",
+  web_fetch: "WebFetch",
+  viewimage: "ViewImage",
+  view_image: "ViewImage",
+  writestdin: "WriteStdin",
+  write_stdin: "WriteStdin",
+  updateplan: "UpdatePlan",
+  update_plan: "UpdatePlan",
+};
 
 export type ClaudeQueryFactory = (input: {
   prompt: string;
@@ -10,6 +33,7 @@ export type ClaudeQueryFactory = (input: {
   abortController: AbortController;
   permissionMode: PermissionMode;
   resumeSessionId?: string | null;
+  requestApproval?: (input: ProviderApprovalRequest) => Promise<ProviderApprovalDecision>;
 }) => AsyncIterable<SDKMessage>;
 
 export class ClaudeProvider implements ProviderAdapter {
@@ -43,7 +67,7 @@ export class ClaudeProvider implements ProviderAdapter {
     let streamedText = "";
     let externalSessionId = input.externalSessionId ?? null;
     const reasoningSnapshots = new Map<string, string>();
-    const startedToolCallIds = new Set<string>();
+    const startedToolCalls = new Map<string, { name: string; input?: unknown }>();
     const toolOutputSnapshots = new Map<string, string>();
     const abortController = new AbortController();
     let interrupted = false;
@@ -57,6 +81,7 @@ export class ClaudeProvider implements ProviderAdapter {
       await mkdir(dirs.codex, { recursive: true });
       await mkdir(dirs.claude, { recursive: true });
       await mkdir(dirs.yep, { recursive: true });
+      await ensureClaudeConfigInitialized(input.stateRoot);
     }
 
     if (input.abortSignal) {
@@ -73,6 +98,16 @@ export class ClaudeProvider implements ProviderAdapter {
       for await (const message of messages) {
         externalSessionId = externalSessionId ?? sessionIdFromMessage(message);
 
+        const status = extractClaudeStatusPayload(message, input.model);
+        if (status) {
+          yield createEvent({
+            sessionId: input.sessionId,
+            runId: input.runId,
+            type: "status",
+            payload: status
+          });
+        }
+
         for (const reasoning of extractClaudeReasoningEvents(message, reasoningSnapshots)) {
           yield createEvent({
             sessionId: input.sessionId,
@@ -83,10 +118,14 @@ export class ClaudeProvider implements ProviderAdapter {
         }
 
         for (const toolStart of extractClaudeToolStartedEvents(message)) {
-          if (startedToolCallIds.has(toolStart.toolCallId)) {
+          const previous = startedToolCalls.get(toolStart.toolCallId);
+          if (sameToolCallStart(previous, toolStart)) {
             continue;
           }
-          startedToolCallIds.add(toolStart.toolCallId);
+          startedToolCalls.set(toolStart.toolCallId, {
+            name: toolStart.name,
+            ...(toolStart.input !== undefined ? { input: toolStart.input } : {}),
+          });
           yield createEvent({
             sessionId: input.sessionId,
             runId: input.runId,
@@ -95,7 +134,7 @@ export class ClaudeProvider implements ProviderAdapter {
           });
         }
 
-        for (const toolOutput of extractClaudeToolOutputEvents(message, toolOutputSnapshots)) {
+        for (const toolOutput of extractClaudeToolOutputEvents(message, toolOutputSnapshots, startedToolCalls)) {
           yield createEvent({
             sessionId: input.sessionId,
             runId: input.runId,
@@ -172,13 +211,18 @@ export class ClaudeProvider implements ProviderAdapter {
   }
 
   private createQuery(input: ProviderUserMessage, abortController: AbortController): AsyncIterable<SDKMessage> {
+    const permissionMode = resolveClaudePermissionModeForRun(
+      input.permissionMode,
+      process.env.CLAUDE_PERMISSION_MODE
+    );
     if (this.options.queryFactory) {
       return this.options.queryFactory({
         prompt: input.text,
         cwd: input.workspacePath,
         abortController,
-        permissionMode: resolveClaudePermissionMode(process.env.CLAUDE_PERMISSION_MODE),
-        resumeSessionId: input.externalSessionId ?? null
+        permissionMode,
+        resumeSessionId: input.externalSessionId ?? null,
+        requestApproval: input.requestApproval
       });
     }
 
@@ -189,7 +233,10 @@ export class ClaudeProvider implements ProviderAdapter {
         resume: input.externalSessionId ?? undefined,
         abortController,
         includePartialMessages: true,
-        permissionMode: resolveClaudePermissionMode(process.env.CLAUDE_PERMISSION_MODE),
+        permissionMode,
+        canUseTool: input.requestApproval
+          ? createClaudeCanUseToolCallback(input.requestApproval)
+          : undefined,
         env: {
           ...process.env,
           ...(input.stateRoot ? toProviderEnv(input.stateRoot) : {}),
@@ -209,6 +256,27 @@ function toProviderEnv(stateRoot: string) {
   };
 }
 
+export async function ensureClaudeConfigInitialized(
+  stateRoot: string,
+  sourceConfigDir = process.env.VIBE_WORK_CLAUDE_SOURCE_CONFIG_DIR || join(homedir(), ".claude")
+): Promise<void> {
+  const dirs = providerStateDirs(stateRoot);
+  await mkdir(dirs.claude, { recursive: true });
+
+  const targetSettings = join(dirs.claude, "settings.json");
+  if (await fileExists(targetSettings)) {
+    return;
+  }
+
+  const sourceSettings = join(sourceConfigDir, "settings.json");
+  if (resolve(sourceSettings) === resolve(targetSettings) || !(await fileExists(sourceSettings))) {
+    return;
+  }
+
+  // Local fakeSandbox isolates CLAUDE_CONFIG_DIR per project; copy host settings so Claude keeps its auth/proxy env.
+  await copyFile(sourceSettings, targetSettings);
+}
+
 function resolveClaudePermissionMode(value: string | undefined): PermissionMode {
   if (
     value === "default" ||
@@ -221,6 +289,30 @@ function resolveClaudePermissionMode(value: string | undefined): PermissionMode 
     return value;
   }
   return "dontAsk";
+}
+
+function resolveClaudePermissionModeForRun(
+  permissionMode: ProviderUserMessage["permissionMode"],
+  envValue: string | undefined
+): PermissionMode {
+  if (
+    permissionMode === "default" ||
+    permissionMode === "acceptEdits" ||
+    permissionMode === "bypassPermissions" ||
+    permissionMode === "plan"
+  ) {
+    return permissionMode;
+  }
+  return resolveClaudePermissionMode(envValue);
+}
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function extractClaudeDelta(message: SDKMessage): string | null {
@@ -318,11 +410,8 @@ function extractClaudeToolStartedEvents(
         const toolCallId = stringFromUnknown(block.id);
         const name = stringFromUnknown(block.name);
         if (toolCallId && name) {
-          events.push({
-            toolCallId,
-            name,
-            ...(block.input !== undefined ? { input: block.input } : {})
-          });
+          const normalized = normalizeClaudeToolStart(toolCallId, name, block.input);
+          events.push(normalized);
         }
       }
     }
@@ -338,11 +427,8 @@ function extractClaudeToolStartedEvents(
       const toolCallId = stringFromUnknown(block.id);
       const name = stringFromUnknown(block.name);
       if (toolCallId && name) {
-        events.push({
-          toolCallId,
-          name,
-          ...(block.input !== undefined ? { input: block.input } : {})
-        });
+        const normalized = normalizeClaudeToolStart(toolCallId, name, block.input);
+        events.push(normalized);
       }
     }
   }
@@ -352,12 +438,13 @@ function extractClaudeToolStartedEvents(
 
 function extractClaudeToolOutputEvents(
   message: SDKMessage,
-  snapshots: Map<string, string>
+  snapshots: Map<string, string>,
+  startedToolCalls: Map<string, { name: string; input?: unknown }>
 ): Array<{ toolCallId: string; name: string; output: string }> {
   const events: Array<{ toolCallId: string; name: string; output: string }> = [];
   const record = message as Record<string, unknown>;
 
-  const appendOutput = (toolCallId: string, output: string, name = "tool") => {
+  const appendOutput = (toolCallId: string, output: string, name?: string) => {
     const previous = snapshots.get(toolCallId) ?? "";
     if (output.length === 0 || output === previous) {
       return;
@@ -368,10 +455,10 @@ function extractClaudeToolOutputEvents(
       if (appended.length === 0) {
         return;
       }
-      events.push({ toolCallId, name, output: appended });
+      events.push({ toolCallId, name: name ?? "tool", output: appended });
       return;
     }
-    events.push({ toolCallId, name, output });
+    events.push({ toolCallId, name: name ?? "tool", output });
   };
 
   const appendFromContentArray = (content: unknown) => {
@@ -384,11 +471,12 @@ function extractClaudeToolOutputEvents(
       if (!toolCallId) {
         continue;
       }
-      const output = textFromUnknown(block.content ?? block.text);
+      const output = renderClaudeToolOutput(block.content ?? block.text);
       if (!output) {
         continue;
       }
-      appendOutput(toolCallId, output, stringFromUnknown(block.name) ?? "tool");
+      const started = startedToolCalls.get(toolCallId);
+      appendOutput(toolCallId, output, started?.name ?? canonicalizeClaudeToolName(stringFromUnknown(block.name) ?? "tool"));
     }
   };
 
@@ -404,6 +492,43 @@ function extractClaudeToolOutputEvents(
   }
 
   return events;
+}
+
+function extractClaudeStatusPayload(
+  message: SDKMessage,
+  requestedModel?: string
+): { model?: string; context?: ReturnType<typeof buildProviderContextUsage> } | null {
+  const record = message as Record<string, unknown>;
+  if (record.type !== "assistant") {
+    return null;
+  }
+  const messageRecord = asRecord(record.message);
+  const model =
+    stringFromUnknown(messageRecord?.model) ??
+    stringFromUnknown(record.model) ??
+    requestedModel;
+
+  const usage = asRecord(messageRecord?.usage);
+  const context = usage ? extractClaudeContextUsage(usage, model) : undefined;
+  if (!model && !context) {
+    return null;
+  }
+  return {
+    ...(model ? { model } : {}),
+    ...(context ? { context } : {})
+  };
+}
+
+function extractClaudeContextUsage(
+  usage: Record<string, unknown>,
+  model?: string
+): ReturnType<typeof buildProviderContextUsage> | undefined {
+  const inputTokens = numberFromUnknown(usage.input_tokens) ?? 0;
+  const cacheReadTokens = numberFromUnknown(usage.cache_read_input_tokens) ?? 0;
+  const cacheCreationTokens = numberFromUnknown(usage.cache_creation_input_tokens) ?? 0;
+  const usedTokens = inputTokens + cacheReadTokens + cacheCreationTokens;
+  const totalTokens = resolveModelContextWindow(model, "claude");
+  return buildProviderContextUsage(usedTokens, totalTokens);
 }
 
 function sessionIdFromMessage(message: SDKMessage): string | null {
@@ -444,6 +569,119 @@ function textFromUnknown(value: unknown): string | null {
 
 function stringFromUnknown(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function normalizeClaudeToolStart(
+  toolCallId: string,
+  rawName: string,
+  input: unknown
+): { toolCallId: string; name: string; input?: unknown } {
+  const name = canonicalizeClaudeToolName(rawName);
+  return {
+    toolCallId,
+    name,
+    ...(input !== undefined ? { input } : {}),
+  };
+}
+
+function canonicalizeClaudeToolName(name: string): string {
+  return CLAUDE_TOOL_NAME_ALIASES[name] ?? CLAUDE_TOOL_NAME_ALIASES[name.toLowerCase()] ?? name;
+}
+
+function renderClaudeToolOutput(value: unknown): string | null {
+  const text = textFromUnknown(value);
+  if (text && text.length > 0) {
+    return text;
+  }
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function createClaudeCanUseToolCallback(
+  requestApproval: (input: ProviderApprovalRequest) => Promise<ProviderApprovalDecision>
+): CanUseTool {
+  return async (toolName, toolInput, options) => {
+    const title = options.title ?? `请求使用工具 ${toolName}`;
+    const body = [options.description, options.decisionReason]
+      .filter((value): value is string => typeof value === "string" && value.length > 0)
+      .join("\n");
+    const decision = await requestApproval({
+      title,
+      body: body.length > 0 ? body : undefined,
+      kind: inferApprovalKind(toolName),
+      metadata: {
+        toolName,
+        toolUseId: options.toolUseID,
+        blockedPath: options.blockedPath,
+        decisionReason: options.decisionReason,
+        displayName: options.displayName,
+        input: toolInput,
+        suggestions: options.suggestions
+      }
+    });
+
+    if (decision === "approved") {
+      return {
+        behavior: "allow",
+        toolUseID: options.toolUseID,
+        decisionClassification: "user_temporary"
+      };
+    }
+
+    return {
+      behavior: "deny",
+      message: "Permission denied by user.",
+      interrupt: false,
+      toolUseID: options.toolUseID,
+      decisionClassification: "user_reject"
+    };
+  };
+}
+
+function inferApprovalKind(toolName: string): ProviderApprovalRequest["kind"] {
+  const normalized = toolName.toLowerCase();
+  if (normalized.includes("edit") || normalized.includes("write") || normalized.includes("patch")) {
+    return "file_change";
+  }
+  if (
+    normalized.includes("bash") ||
+    normalized.includes("command") ||
+    normalized.includes("exec") ||
+    normalized.includes("terminal")
+  ) {
+    return "command_execution";
+  }
+  return "other";
+}
+
+function sameToolCallStart(
+  previous: { name: string; input?: unknown } | undefined,
+  next: { name: string; input?: unknown }
+): boolean {
+  if (!previous) {
+    return false;
+  }
+  return previous.name === next.name && stableValue(previous.input) === stableValue(next.input);
+}
+
+function stableValue(value: unknown): string {
+  if (value === undefined) {
+    return "undefined";
+  }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function numberFromUnknown(value: unknown): number | undefined {

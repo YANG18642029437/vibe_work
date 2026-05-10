@@ -262,6 +262,10 @@
     @apply rounded-md border border-border/50 bg-card/40;
   }
 
+  .approval-card.timeline-item {
+    @apply rounded-lg border border-amber-500/35 bg-card/70;
+  }
+
   .tool-row.status-pending.timeline-item::before {
     @apply bg-amber-400;
     animation: thinking-pulse 1.4s ease-in-out infinite;

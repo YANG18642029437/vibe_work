@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEvent } from "../../src/events/agent-event";
@@ -146,15 +146,532 @@ describe("DialogProcess", () => {
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });
+
+  it("continues event seq after persisted transcript when process is restored", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-seq-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "claude",
+      runnerMode: "claude_sdk",
+      async *run(input) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "assistant.message",
+          payload: {
+            text: "OK"
+          }
+        });
+      }
+    };
+
+    const firstProcess = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_restore",
+        projectId: "project_restore",
+        agentSessionId: "as_restore",
+        provider: "claude",
+        runnerMode: "claude_sdk",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+    writeFileSync(
+      join(stateRoot, "transcript-events.jsonl"),
+      `${JSON.stringify({
+        sessionId: "adlg_restore",
+        type: "turn.completed",
+        payload: { status: "completed" },
+        timestamp: new Date().toISOString(),
+        seq: 107
+      })}\n`,
+      "utf8"
+    );
+
+    const restoredProcess = new DialogProcess(
+      firstProcess.view,
+      provider,
+      {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    await restoredProcess.queueMessage({
+      messageId: "msg_after_restore",
+      input: {
+        text: "继续"
+      }
+    });
+    await waitFor(() => readTranscriptFile(join(stateRoot, "transcript-events.jsonl")).length > 1);
+
+    const events = readTranscriptFile(join(stateRoot, "transcript-events.jsonl"));
+    expect(Math.max(...events.map((event) => event.seq))).toBeGreaterThan(107);
+    expect(events.find((event) => event.type === "assistant.message" && event.seq === 108)).toBeTruthy();
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("emits mode-change and persists modeVersion when permission mode updates", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-mode-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "fake",
+      runnerMode: "fake",
+      async *run() {
+        return;
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_mode",
+        projectId: "project_mode",
+        agentSessionId: "as_mode",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    const result = process.setPermissionMode("plan");
+    expect(result).toEqual({
+      permissionMode: "plan",
+      modeVersion: 2
+    });
+
+    const events = process.replayBuffer.replayAfter();
+    expect(events.some((event) => event.type === "mode-change")).toBe(true);
+    expect(events.find((event) => event.type === "mode-change")?.payload).toMatchObject({
+      permissionMode: "plan",
+      modeVersion: 2,
+      processState: "idle"
+    });
+    expect(readJsonFile(join(stateRoot, "session.json")).modeVersion).toBe(2);
+
+    const restoredProcess = new DialogProcess(
+      process.view,
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "plan",
+        thinkingEnabled: true
+      },
+      null,
+      readJsonFile(join(stateRoot, "session.json")).modeVersion
+    );
+
+    expect(restoredProcess.snapshot().modeVersion).toBe(2);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("switches to acceptEdits when approval decision is approve_accept_edits", () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-approval-mode-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "fake",
+      runnerMode: "fake",
+      async *run() {
+        return;
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_approval_mode",
+        projectId: "project_approval_mode",
+        agentSessionId: "as_approval_mode",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "default",
+        thinkingEnabled: true
+      }
+    );
+
+    process.appendEvent(
+      createEvent({
+        sessionId: "adlg_approval_mode",
+        runId: "run_approval_mode",
+        type: "approval.requested",
+        payload: {
+          approvalId: "approval_1",
+          title: "需要批准"
+        }
+      })
+    );
+
+    const resolved = process.resolveApproval("approval_1", {
+      decision: "approve_accept_edits"
+    });
+    expect(resolved).toMatchObject({
+      accepted: true,
+      approvalId: "approval_1",
+      decision: "approve_accept_edits",
+      permissionMode: "acceptEdits",
+      modeVersion: 2
+    });
+
+    const events = process.replayBuffer.replayAfter();
+    expect(events.filter((event) => event.type === "approval.resolved")).toHaveLength(1);
+    expect(events.filter((event) => event.type === "mode-change")).toHaveLength(1);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("requests approval in default mode and resumes run after approval", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-provider-approval-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const decisions: string[] = [];
+    const provider: ProviderAdapter = {
+      name: "codex",
+      runnerMode: "codex_app_server",
+      async *run(input) {
+        const decision =
+          (await input.requestApproval?.({
+            title: "请求修改文件",
+            body: "是否允许应用补丁",
+            kind: "file_change"
+          })) ?? "approved";
+        decisions.push(decision);
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "assistant.message",
+          payload: {
+            text: `approval:${decision}`
+          }
+        });
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "turn.completed",
+          payload: {
+            status: "completed"
+          }
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_provider_approval",
+        projectId: "project_provider_approval",
+        agentSessionId: "as_provider_approval",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "default",
+        thinkingEnabled: true
+      }
+    );
+
+    await process.queueMessage({
+      messageId: "msg_provider_approval",
+      input: {
+        text: "执行改动"
+      }
+    });
+
+    await waitFor(() => process.snapshot().processState === "waiting_approval");
+    const requested = process.replayBuffer.replayAfter().find((event) => event.type === "approval.requested");
+    expect(requested?.payload).toMatchObject({
+      title: "请求修改文件"
+    });
+    const approvalId = (requested?.payload as { approvalId?: string } | undefined)?.approvalId;
+    expect(approvalId).toBeTruthy();
+
+    process.resolveApproval(approvalId as string, {
+      decision: "approved"
+    });
+    await waitFor(() => process.snapshot().processState === "idle");
+
+    expect(decisions).toEqual(["approved"]);
+    const assistantMessage = process
+      .replayBuffer
+      .replayAfter()
+      .find((event) => event.type === "assistant.message");
+    expect(assistantMessage?.payload).toMatchObject({
+      text: "approval:approved"
+    });
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("auto-approves file_change in acceptEdits mode", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-provider-auto-approval-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const decisions: string[] = [];
+    const provider: ProviderAdapter = {
+      name: "codex",
+      runnerMode: "codex_app_server",
+      async *run(input) {
+        const decision =
+          (await input.requestApproval?.({
+            title: "请求修改文件",
+            body: "是否允许应用补丁",
+            kind: "file_change"
+          })) ?? "approved";
+        decisions.push(decision);
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "turn.completed",
+          payload: {
+            status: "completed"
+          }
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_provider_auto_approval",
+        projectId: "project_provider_auto_approval",
+        agentSessionId: "as_provider_auto_approval",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    await process.queueMessage({
+      messageId: "msg_provider_auto_approval",
+      input: {
+        text: "执行改动"
+      }
+    });
+    await waitFor(() => decisions.length === 1);
+
+    expect(decisions).toEqual(["approved"]);
+    const requested = process.replayBuffer.replayAfter().find((event) => event.type === "approval.requested");
+    expect(requested).toBeUndefined();
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("auto-approves .claude/plans file_change in plan mode", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-plan-auto-approval-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const decisions: string[] = [];
+    const provider: ProviderAdapter = {
+      name: "codex",
+      runnerMode: "codex_app_server",
+      async *run(input) {
+        const decision =
+          (await input.requestApproval?.({
+            title: "写入计划文件",
+            kind: "file_change",
+            metadata: {
+              path: ".claude/plans/next-step.md"
+            }
+          })) ?? "approved";
+        decisions.push(decision);
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "turn.completed",
+          payload: {
+            status: "completed"
+          }
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_plan_auto_approval",
+        projectId: "project_plan_auto_approval",
+        agentSessionId: "as_plan_auto_approval",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "plan",
+        thinkingEnabled: true
+      }
+    );
+
+    await process.queueMessage({
+      messageId: "msg_plan_auto_approval",
+      input: {
+        text: "写计划"
+      }
+    });
+    await waitFor(() => decisions.length === 1);
+
+    expect(decisions).toEqual(["approved"]);
+    const requested = process.replayBuffer.replayAfter().find((event) => event.type === "approval.requested");
+    expect(requested).toBeUndefined();
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("keeps non-plan file_change approval in plan mode", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-plan-requires-approval-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const decisions: string[] = [];
+    const provider: ProviderAdapter = {
+      name: "codex",
+      runnerMode: "codex_app_server",
+      async *run(input) {
+        const decision =
+          (await input.requestApproval?.({
+            title: "写入业务文件",
+            kind: "file_change",
+            metadata: {
+              path: "src/app.ts"
+            }
+          })) ?? "approved";
+        decisions.push(decision);
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "turn.completed",
+          payload: {
+            status: "completed"
+          }
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_plan_requires_approval",
+        projectId: "project_plan_requires_approval",
+        agentSessionId: "as_plan_requires_approval",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "plan",
+        thinkingEnabled: true
+      }
+    );
+
+    await process.queueMessage({
+      messageId: "msg_plan_requires_approval",
+      input: {
+        text: "写代码"
+      }
+    });
+    await waitFor(() => process.snapshot().processState === "waiting_approval");
+    const requested = process.replayBuffer.replayAfter().find((event) => event.type === "approval.requested");
+    const approvalId = (requested?.payload as { approvalId?: string } | undefined)?.approvalId;
+    expect(approvalId).toBeTruthy();
+
+    process.resolveApproval(approvalId as string, {
+      decision: "approved"
+    });
+    await waitFor(() => decisions.length === 1);
+
+    expect(decisions).toEqual(["approved"]);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("persists model updates and emits status with latest model", () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-model-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "fake",
+      runnerMode: "fake",
+      async *run() {
+        return;
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_model",
+        projectId: "project_model",
+        agentSessionId: "as_model",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath,
+        stateRoot
+      },
+      provider,
+      {
+        model: "gpt-5.5",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    const result = process.setModel("gpt-5.4");
+    expect(result).toEqual({
+      model: "gpt-5.4"
+    });
+    expect(process.snapshot().defaults.model).toBe("gpt-5.4");
+    expect(readJsonFile(join(stateRoot, "runtime-defaults.json")).model).toBe("gpt-5.4");
+
+    const statusEvents = process.replayBuffer.replayAfter().filter((event) => event.type === "status");
+    expect(statusEvents).toHaveLength(1);
+    expect(statusEvents[0]?.payload).toMatchObject({
+      model: "gpt-5.4",
+      processState: "idle"
+    });
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
 });
 
 function readJsonFile(path: string): any {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function readTranscriptFile(path: string): Array<{ type: string }> {
+function readTranscriptFile(path: string): Array<{ type: string; seq: number }> {
   return readFileSync(path, "utf8")
     .split("\n")
     .filter((line) => line.trim().length > 0)
-    .map((line) => JSON.parse(line) as { type: string });
+    .map((line) => JSON.parse(line) as { type: string; seq: number });
 }

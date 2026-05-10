@@ -28,6 +28,7 @@ interface AgentEventEnvelope {
 | Type | 用途 |
 |---|---|
 | `connected` | SSE 建连成功，payload 可携带 session snapshot |
+| `mode-change` | permission mode 更新事件，携带最新 `permissionMode + modeVersion` |
 | `session.state` | session 状态快照 |
 | `turn.started` | provider turn 开始 |
 | `message.user` | 用户消息 |
@@ -46,6 +47,22 @@ interface AgentEventEnvelope {
 | `heartbeat` | SSE 心跳，不进入 transcript |
 | `replay_gap` | replay 缺口提示 |
 | `browser.takeover` | 新浏览器接管旧浏览器连接 |
+
+## 关键 payload 约束
+
+- `connected.snapshot` 至少应包含：
+  - `processState`
+  - `defaults.model`
+  - `defaults.permissionMode`
+  - `modeVersion`
+- `mode-change.payload` 至少应包含：
+  - `permissionMode`
+  - `modeVersion`
+  - `processState`
+- `approval.resolved.payload.decision` 当前允许值：
+  - `approved`
+  - `denied`
+  - `approve_accept_edits`（通过后切换到 `acceptEdits`）
 
 ## 修改规则
 

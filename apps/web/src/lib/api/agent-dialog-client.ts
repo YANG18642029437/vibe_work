@@ -51,12 +51,18 @@ export interface InterruptAgentRunResult {
 export interface ResolveApprovalResult {
   accepted: boolean
   approvalId: string
-  decision: "approved" | "denied"
+  decision: "approved" | "denied" | "approve_accept_edits"
+  permissionMode?: "default" | "acceptEdits" | "plan" | "bypassPermissions"
+  modeVersion?: number
 }
 
 export interface SetPermissionModeResult {
   permissionMode: "default" | "acceptEdits" | "plan" | "bypassPermissions"
   modeVersion: number
+}
+
+export interface SetModelResult {
+  model: string
 }
 
 export interface SendAgentMessageInput {
@@ -128,7 +134,7 @@ export async function resolveApproval(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
   approvalId: string
-  decision: "approved" | "denied"
+  decision: "approved" | "denied" | "approve_accept_edits"
   comment?: string
   browserClientId?: string
   accessToken?: string
@@ -185,6 +191,35 @@ export async function setAgentPermissionMode(input: {
   }
 
   return response.json() as Promise<SetPermissionModeResult>
+}
+
+export async function setAgentModel(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  model: string
+  accessToken?: string
+}): Promise<SetModelResult> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/model`,
+    {
+      method: "PUT",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: input.model,
+      }),
+    },
+  )
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `模型切换失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<SetModelResult>
 }
 
 export function createAgentEventSource(input: {

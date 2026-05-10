@@ -49,6 +49,8 @@ describe("session routes", () => {
     expect(createResponse.statusCode).toBe(200);
     const created = createResponse.json();
     expect(created.agentDialogSessionId).toMatch(/^adlg_/);
+    expect(created.permissionMode).toBe("acceptEdits");
+    expect(created.modeVersion).toBe(1);
 
     const messageResponse = await app.inject({
       method: "POST",
@@ -89,7 +91,20 @@ describe("session routes", () => {
     });
     expect(modeResponse.statusCode).toBe(200);
     expect(modeResponse.json()).toMatchObject({
-      permissionMode: "default"
+      permissionMode: "default",
+      modeVersion: 2
+    });
+
+    const modelResponse = await app.inject({
+      method: "PUT",
+      url: `/v1/sessions/${created.agentDialogSessionId}/model`,
+      payload: {
+        model: "gpt-5.4"
+      }
+    });
+    expect(modelResponse.statusCode).toBe(200);
+    expect(modelResponse.json()).toMatchObject({
+      model: "gpt-5.4"
     });
 
     const filesResponse = await app.inject({
@@ -151,6 +166,20 @@ describe("session routes", () => {
     });
     expect(transcriptResponse.json().events).toEqual(
       expect.arrayContaining([
+        expect.objectContaining({ type: "mode-change" }),
+        expect.objectContaining({
+          type: "mode-change",
+          payload: expect.objectContaining({
+            permissionMode: "default",
+            modeVersion: 2
+          })
+        }),
+        expect.objectContaining({
+          type: "status",
+          payload: expect.objectContaining({
+            model: "gpt-5.4"
+          })
+        }),
         expect.objectContaining({ type: "message.user" }),
         expect.objectContaining({ type: "turn.completed" })
       ])
@@ -189,13 +218,39 @@ describe("session routes", () => {
         stateRoot,
         defaults: {
           model: "gpt-5.5",
-          permissionMode: "acceptEdits",
+          permissionMode: "default",
           thinkingEnabled: true
         }
       }
     });
     expect(createA.statusCode).toBe(200);
     const firstSessionId = createA.json().agentDialogSessionId;
+
+    const modeUpdate = await appA.inject({
+      method: "PUT",
+      url: `/v1/sessions/${firstSessionId}/mode`,
+      payload: {
+        permissionMode: "plan"
+      }
+    });
+    expect(modeUpdate.statusCode).toBe(200);
+    expect(modeUpdate.json()).toMatchObject({
+      permissionMode: "plan",
+      modeVersion: 2
+    });
+
+    const modelUpdate = await appA.inject({
+      method: "PUT",
+      url: `/v1/sessions/${firstSessionId}/model`,
+      payload: {
+        model: "gpt-5.4"
+      }
+    });
+    expect(modelUpdate.statusCode).toBe(200);
+    expect(modelUpdate.json()).toMatchObject({
+      model: "gpt-5.4"
+    });
+
     await appA.close();
 
     const appB = await buildServer();
@@ -220,6 +275,13 @@ describe("session routes", () => {
     });
     expect(restoreB.statusCode).toBe(200);
     expect(restoreB.json().agentDialogSessionId).toBe(firstSessionId);
+    expect(restoreB.json()).toMatchObject({
+      defaults: expect.objectContaining({
+        model: "gpt-5.4"
+      }),
+      permissionMode: "plan",
+      modeVersion: 2
+    });
 
     await appB.close();
     rmSync(sandboxDir, { recursive: true, force: true });
@@ -243,7 +305,7 @@ describe("session routes", () => {
         stateRoot: join(sandboxDir, ".agent-state"),
         defaults: {
           model: "gpt-5.5",
-          permissionMode: "acceptEdits",
+          permissionMode: "default",
           thinkingEnabled: true
         }
       }
@@ -273,14 +335,27 @@ describe("session routes", () => {
       method: "POST",
       url: `/v1/sessions/${created.agentDialogSessionId}/approvals/${approvalRequested.payload.approvalId}`,
       payload: {
-        decision: "approved"
+        decision: "approve_accept_edits"
       }
     });
     expect(resolveResponse.statusCode).toBe(200);
     expect(resolveResponse.json()).toMatchObject({
       accepted: true,
       approvalId: approvalRequested.payload.approvalId,
-      decision: "approved"
+      decision: "approve_accept_edits",
+      permissionMode: "acceptEdits",
+      modeVersion: 2
+    });
+
+    const transcriptAfterResolve = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/transcript?afterSeq=0&limit=200`
+    });
+    const modeChange = transcriptAfterResolve.json().events.find((event: { type: string }) => event.type === "mode-change");
+    expect(modeChange).toBeDefined();
+    expect(modeChange.payload).toMatchObject({
+      permissionMode: "acceptEdits",
+      modeVersion: 2
     });
 
     await app.close();

@@ -41,6 +41,8 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-09-agent-dialog-web-yepanywhere-message-block-backfill-design.md`：按 yepanywhere 补齐消息块数据链路的改造设计（thinking/tool/status/queue 全链路）。
 - `docs/superpowers/specs/2026-05-10-control-plane-opensandbox-single-mode-design.md`：control-plane OpenSandbox 单模式设计，将真实运行态收敛为 `openSandbox`。
 - `docs/superpowers/specs/2026-05-10-opensandbox-workspace-persistence-design.md`：OpenSandbox workspace 持久化设计，基于 OpenSandbox `pvc` volume 抽象。
+- `docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`：Agent Runtime 轻量能力对齐设计，按 yepanywhere 风格统一 provider、session、process 三层运行时事实展示。
+- `docs/superpowers/specs/2026-05-10-yepanywhere-permission-mode-alignment-design.md`：yepanywhere 权限模式对齐设计，统一 4 种 mode、process 状态、SSE 同步与审批联动。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -50,12 +52,15 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-10-sandbox-runtime-three-mode-unification-execution-plan.md`：sandbox 三模式统一抽象执行计划（mode 配置、共性契约、三模式网关、fake workspace 模拟、smoke 验收）。
 - `docs/superpowers/plans/2026-05-10-control-plane-opensandbox-single-mode-plan.md`：control-plane OpenSandbox 单模式实施计划。
 - `docs/superpowers/plans/2026-05-10-opensandbox-workspace-persistence-plan.md`：OpenSandbox workspace 持久化实施计划。
+- `docs/superpowers/plans/2026-05-10-agent-runtime-capability-awareness-plan.md`：Agent Runtime 轻量能力对齐实施计划，按 provider、session、process 三层事实和 provider 文案收敛分阶段推进。
+- `docs/superpowers/plans/2026-05-10-yepanywhere-permission-mode-alignment-plan.md`：yepanywhere 权限模式对齐实施计划，覆盖 mode 状态、接口、SSE、审批联动和三端回归。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
 - `docs/protocols/`：跨模块协议文档，首版覆盖 `AgentEvent` 和 session runtime。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
+- `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 - `docs/.ai/doc-index.yaml`：机器可读文档索引，供 AI 快速定位文档分类和入口。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。
@@ -172,6 +177,8 @@ pnpm --dir apps/web typecheck
 pnpm --dir apps/web lint
 pnpm --dir apps/web build
 ```
+
+权限模式专项验收见：`docs/runbooks/permission-mode-smoke.md`。
 
 ## 项目会话链路 smoke（创建->发送->重连->接管）
 

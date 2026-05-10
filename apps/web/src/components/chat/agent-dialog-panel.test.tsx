@@ -4,15 +4,18 @@ import { initialSessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import { AgentDialogPanel } from "./agent-dialog-panel"
 
-const { setAgentPermissionModeMock } = vi.hoisted(() => ({
+const { resolveApprovalMock, setAgentPermissionModeMock, setAgentModelMock } = vi.hoisted(() => ({
+  resolveApprovalMock: vi.fn(),
   setAgentPermissionModeMock: vi.fn(),
+  setAgentModelMock: vi.fn(),
 }))
 
 vi.mock("@/lib/api/agent-dialog-client", () => ({
   sendAgentMessage: vi.fn(),
-  resolveApproval: vi.fn(),
+  resolveApproval: resolveApprovalMock,
   interruptAgentRun: vi.fn(),
   setAgentPermissionMode: setAgentPermissionModeMock,
+  setAgentModel: setAgentModelMock,
 }))
 
 describe("AgentDialogPanel", () => {
@@ -136,6 +139,79 @@ describe("AgentDialogPanel", () => {
       expect(setAgentPermissionModeMock).toHaveBeenCalledWith(
         expect.objectContaining({
           permissionMode: "plan",
+          agentDialogSessionId: "adlg_1",
+        }),
+      )
+    })
+  })
+
+  it("calls model API when switching model from slash menu", async () => {
+    setAgentModelMock.mockResolvedValueOnce({
+      model: "gpt-5.4",
+    })
+
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "idle",
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByLabelText("工具与 slash 命令"))
+    fireEvent.click(screen.getByLabelText("模型选择"))
+    fireEvent.click(screen.getByRole("option", { name: "gpt-5.4" }))
+
+    await waitFor(() => {
+      expect(setAgentModelMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentDialogSessionId: "adlg_1",
+          model: "gpt-5.4",
+        }),
+      )
+    })
+  })
+
+  it("resolves approval with approve_accept_edits when shortcut button is clicked", async () => {
+    resolveApprovalMock.mockResolvedValueOnce({
+      accepted: true,
+      approvalId: "appr_1",
+      decision: "approve_accept_edits",
+      permissionMode: "acceptEdits",
+      modeVersion: 3,
+    })
+
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "waiting_approval",
+          permissionMode: "default",
+          pendingApprovals: [
+            {
+              id: "appr_1",
+              title: "需要确认",
+              body: "是否继续执行",
+            },
+          ],
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "批准并改为自动编辑" }))
+
+    await waitFor(() => {
+      expect(resolveApprovalMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          approvalId: "appr_1",
+          decision: "approve_accept_edits",
           agentDialogSessionId: "adlg_1",
         }),
       )

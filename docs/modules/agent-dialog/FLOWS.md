@@ -74,6 +74,32 @@ Web 发送用户输入，agent-dialog 按当前 defaults 和单条 overrides 驱
 2. `SessionSupervisor.requireProcess` 找到目标 `DialogProcess`。
 3. `DialogProcess.setPermissionMode` 更新 runtime defaults。
 4. 返回当前 permission mode 和 mode version。
+5. process 发出 `mode-change` 事件，并同步一条 `status`（兼容旧消费者）。
+
+### Key Files
+
+- `apps/agent-dialog/src/routes/session-routes.ts`
+- `apps/agent-dialog/src/sessions/dialog-process.ts`
+- `apps/web/src/lib/api/agent-dialog-client.ts`
+- `apps/web/src/components/chat/agent-dialog-panel.tsx`
+
+## 切换默认模型
+
+### Goal
+
+让 Web 在 session 运行期间切换默认模型，并用于后续 provider turn。
+
+### Trigger
+
+`PUT /v1/sessions/:sessionId/model`
+
+### Steps
+
+1. route 校验 `model` 为非空字符串。
+2. `SessionSupervisor.requireProcess` 找到目标 `DialogProcess`。
+3. `DialogProcess.setModel` 更新 runtime defaults。
+4. 返回当前 `model`。
+5. process 发出 `status` 事件，便于 Web 立即同步 UI。
 
 ### Key Files
 
@@ -178,7 +204,8 @@ Web 发送用户输入，agent-dialog 按当前 defaults 和单条 overrides 驱
 3. process 状态切到 `waiting_approval`。
 4. Web 调用 approval resolve route，body 包含 `decision`、可选 `comment` 和 client 信息。
 5. `DialogProcess.resolveApproval` 删除 pending approval，发出 `approval.resolved`。
-6. 如果没有剩余 pending approval 且当前状态是 `waiting_approval`，状态切回 `idle`。
+6. 若决策为 `approve_accept_edits`，process 会先切 mode 为 `acceptEdits` 并发出 `mode-change`。
+7. 如果没有剩余 pending approval 且当前状态是 `waiting_approval`，状态切回 `idle`。
 
 ### Key Files
 

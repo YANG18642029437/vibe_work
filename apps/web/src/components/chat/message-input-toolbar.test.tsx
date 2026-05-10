@@ -1,0 +1,54 @@
+import { fireEvent, render, screen } from "@testing-library/react"
+import { beforeAll, describe, expect, it, vi } from "vitest"
+import { MessageInputToolbar } from "./message-input-toolbar"
+
+describe("MessageInputToolbar", () => {
+  beforeAll(() => {
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      value: vi.fn(),
+      writable: true,
+    })
+  })
+
+  it("shows mode selector, context usage and slash trigger", () => {
+    const onModeChange = vi.fn()
+
+    render(
+      <MessageInputToolbar
+        permissionMode="acceptEdits"
+        updatingPermissionMode={false}
+        onPermissionModeChange={onModeChange}
+        onCycleThinkingMode={vi.fn()}
+        thinkingLabel="Thinking: auto"
+        slashCommands={["/help"]}
+        showSlashMenu={false}
+        onToggleSlashMenu={vi.fn()}
+        onAttachmentClick={vi.fn()}
+        onVoiceClick={vi.fn()}
+        contextUsage={{
+          usedTokens: 1200,
+          totalTokens: 8000,
+          remainingTokens: 6800,
+          remainingPercent: 85,
+          source: "provider",
+        }}
+        showStopButton={false}
+        canQueue={false}
+        showSendButton={true}
+        interrupting={false}
+        sending={false}
+        sendDisabled={false}
+        hasMessageToSend={true}
+        onInterrupt={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole("combobox", { name: "权限模式快捷切换" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "工具与 slash 命令" })).toBeInTheDocument()
+    expect(screen.getByText("85%")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("combobox", { name: "权限模式快捷切换" }))
+    fireEvent.click(screen.getByRole("option", { name: "修改前先询问" }))
+    expect(onModeChange).toHaveBeenCalledWith("default")
+  })
+})

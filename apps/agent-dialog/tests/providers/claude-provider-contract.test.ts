@@ -120,6 +120,7 @@ describe("ClaudeProvider", () => {
       sessionId: "adlg_1",
       externalSessionId: "claude_session_0",
       text: "请修改项目",
+      permissionMode: "plan",
       workspacePath: "/tmp/vibe-work-agent-dialog-test/project_1"
     })) {
       // drain
@@ -129,10 +130,70 @@ describe("ClaudeProvider", () => {
       {
         prompt: "请修改项目",
         cwd: "/tmp/vibe-work-agent-dialog-test/project_1",
-        permissionMode: "dontAsk",
+        permissionMode: "plan",
         resumeSessionId: "claude_session_0"
       }
     ]);
+  });
+
+  it("passes approval callback through queryFactory input", async () => {
+    const approvals: Array<{ title: string; kind?: string }> = [];
+    const queryFactory: ClaudeQueryFactory = async function* (input) {
+      const decision = input.requestApproval
+        ? await input.requestApproval({
+            title: "请求修改 README",
+            kind: "file_change"
+          })
+        : "denied";
+
+      yield {
+        type: "assistant",
+        session_id: "claude_session_approval_1",
+        message: {
+          role: "assistant",
+          content: [
+            {
+              type: "text",
+              text: decision === "approved" ? "approval ok" : "approval denied"
+            }
+          ]
+        }
+      } as never;
+    };
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const events = [];
+    for await (const event of provider.run({
+      messageId: "msg_approval_1",
+      runId: "run_approval_1",
+      sessionId: "adlg_approval_1",
+      text: "请改 README",
+      workspacePath: "/tmp/project",
+      requestApproval: async (approval) => {
+        approvals.push({
+          title: approval.title,
+          kind: approval.kind
+        });
+        return "approved";
+      }
+    })) {
+      events.push(event);
+    }
+
+    expect(approvals).toEqual([
+      {
+        title: "请求修改 README",
+        kind: "file_change"
+      }
+    ]);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "assistant.message",
+        payload: expect.objectContaining({
+          text: "approval ok"
+        })
+      })
+    );
   });
 
   it("emits thinking and tool events from claude stream messages", async () => {
@@ -234,6 +295,183 @@ describe("ClaudeProvider", () => {
       payload: {
         toolCallId: "toolu_1",
         output: "README.md\napps\n"
+      }
+    });
+  });
+
+  it("backfills normalized claude tool input from assistant snapshots", async () => {
+    const queryFactory: ClaudeQueryFactory = () =>
+      messages([
+        {
+          type: "stream_event",
+          session_id: "claude_session_tool_2",
+          event: {
+            type: "content_block_start",
+            content_block: {
+              type: "tool_use",
+              id: "toolu_read_1",
+              name: "Bash"
+            }
+          }
+        },
+        {
+          type: "assistant",
+          session_id: "claude_session_tool_2",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "thinking",
+                id: "thinking_1",
+                thinking: "先读 README 再继续"
+              },
+              {
+                type: "tool_use",
+                id: "toolu_read_1",
+                name: "Bash",
+                input: {
+                  command: "sed -n '1,40p' README.md"
+                }
+              },
+              {
+                type: "text",
+                text: "我先把 README 看一下。"
+              }
+            ]
+          }
+        },
+        {
+          type: "user",
+          session_id: "claude_session_tool_2",
+          message: {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_read_1",
+                content: {
+                  lines: ["# vibe_work", "## 当前目标"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          type: "assistant",
+          session_id: "claude_session_tool_2",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "text",
+                text: "README 已查看完毕。"
+              }
+            ]
+          }
+        }
+      ]);
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const events = [];
+    for await (const event of provider.run({
+      messageId: "msg_3",
+      runId: "run_3",
+      sessionId: "adlg_3",
+      text: "请先读一下 README",
+      workspacePath: "/tmp/project"
+    })) {
+      events.push(event);
+    }
+
+    const toolStarts = events.filter((event) => event.type === "tool.started");
+    const toolOutputs = events.filter((event) => event.type === "tool.output");
+    const reasoning = events.filter((event) => event.type === "reasoning.delta");
+
+    expect(reasoning).toContainEqual(
+      expect.objectContaining({
+        type: "reasoning.delta",
+        payload: expect.objectContaining({
+          text: "先读 README 再继续",
+        }),
+      }),
+    );
+    expect(toolStarts).toHaveLength(2);
+    expect(toolStarts[0]).toMatchObject({
+      type: "tool.started",
+      payload: {
+        toolCallId: "toolu_read_1",
+        name: "Bash",
+      },
+    });
+    expect(toolStarts[1]).toMatchObject({
+      type: "tool.started",
+      payload: {
+        toolCallId: "toolu_read_1",
+        name: "Bash",
+        input: {
+          command: "sed -n '1,40p' README.md",
+        },
+      },
+    });
+    expect(toolOutputs).toHaveLength(1);
+    expect(toolOutputs[0]).toMatchObject({
+      type: "tool.output",
+      payload: {
+        toolCallId: "toolu_read_1",
+        name: "Bash",
+      },
+    });
+    expect((toolOutputs[0]?.payload as { output?: string }).output).toContain("\"lines\"");
+  });
+
+  it("emits provider-backed context usage status from claude assistant usage", async () => {
+    const queryFactory: ClaudeQueryFactory = () =>
+      messages([
+        {
+          type: "assistant",
+          session_id: "claude_session_usage_1",
+          message: {
+            role: "assistant",
+            model: "sonnet",
+            usage: {
+              input_tokens: 50000,
+              cache_read_input_tokens: 10000,
+              output_tokens: 1200
+            },
+            content: [
+              {
+                type: "text",
+                text: "OK"
+              }
+            ]
+          }
+        }
+      ]);
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const events = [];
+    for await (const event of provider.run({
+      messageId: "msg_4",
+      runId: "run_4",
+      sessionId: "adlg_4",
+      text: "只回复 OK",
+      workspacePath: "/tmp/project"
+    })) {
+      events.push(event);
+    }
+
+    const status = events.find((event) => event.type === "status");
+    expect(status).toMatchObject({
+      type: "status",
+      payload: {
+        model: "sonnet",
+        context: {
+          usedTokens: 60000,
+          totalTokens: 200000,
+          remainingTokens: 140000,
+          remainingPercent: 70,
+          source: "provider"
+        }
       }
     });
   });

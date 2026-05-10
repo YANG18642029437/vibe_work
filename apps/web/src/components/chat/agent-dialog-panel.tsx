@@ -2,29 +2,30 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import {
   Check,
   CircleStop,
-  Clock3,
   Loader2,
-  Mic,
-  Paperclip,
-  Send,
-  Slash,
   Terminal,
   TriangleAlert,
   X,
 } from "lucide-react"
 import { toast } from "sonner"
-import { interruptAgentRun, resolveApproval, sendAgentMessage, setAgentPermissionMode } from "@/lib/api/agent-dialog-client"
+import {
+  interruptAgentRun,
+  resolveApproval,
+  sendAgentMessage,
+  setAgentModel,
+  setAgentPermissionMode,
+} from "@/lib/api/agent-dialog-client"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { AgentMessageList } from "@/components/chat/message-list"
+import { MessageInputToolbar } from "@/components/chat/message-input-toolbar"
+import { normalizePermissionMode, permissionShortLabel, type PermissionModeValue } from "@/components/chat/mode-selector"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
 
 interface AgentDialogPanelProps {
   sessionView?: ProjectSessionView
@@ -32,7 +33,6 @@ interface AgentDialogPanelProps {
   connecting: boolean
 }
 
-type PermissionModeValue = "default" | "acceptEdits" | "plan" | "bypassPermissions"
 const RUMINATING_HINTS = [
   "Ruminating...",
   "整理上下文中...",
@@ -45,6 +45,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
   const [sending, setSending] = useState(false)
   const [interrupting, setInterrupting] = useState(false)
   const [updatingPermissionMode, setUpdatingPermissionMode] = useState(false)
+  const [updatingModel, setUpdatingModel] = useState(false)
   const [resolvingApprovalId, setResolvingApprovalId] = useState<string | null>(null)
   const [showSlashMenu, setShowSlashMenu] = useState(false)
   const [thinkingMode, setThinkingMode] = useState<"off" | "auto" | "on">("auto")
@@ -195,13 +196,16 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     }
   }
 
-  async function onResolveApproval(approvalId: string, decision: "approved" | "denied") {
+  async function onResolveApproval(
+    approvalId: string,
+    decision: "approved" | "denied" | "approve_accept_edits",
+  ) {
     if (!sessionView) {
       return
     }
     setResolvingApprovalId(approvalId)
     try {
-      await resolveApproval({
+      const resolved = await resolveApproval({
         agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
         agentDialogSessionId: sessionView.session.agentDialogSessionId,
         approvalId,
@@ -209,6 +213,13 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
         browserClientId: sessionView.browserLease.browserClientId,
         accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
       })
+      if (resolved.permissionMode) {
+        setPermissionModeOverride(normalizePermissionMode(resolved.permissionMode))
+      }
+      if (decision === "approve_accept_edits") {
+        toast.success("已批准，并切换为自动编辑")
+        return
+      }
       toast.success(decision === "approved" ? "已批准" : "已拒绝")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "审批操作失败")
@@ -287,6 +298,31 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     }
   }
 
+  async function onModelChange(value: string) {
+    if (!sessionView || value === modelValue) {
+      setSelectedModelOverride(value)
+      return
+    }
+    const previous = modelValue
+    setSelectedModelOverride(value)
+    setUpdatingModel(true)
+    try {
+      const updated = await setAgentModel({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        model: value,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      })
+      setSelectedModelOverride(updated.model)
+      toast.success(`已切换模型：${updated.model}`)
+    } catch (error) {
+      setSelectedModelOverride(previous)
+      toast.error(error instanceof Error ? error.message : "模型切换失败")
+    } finally {
+      setUpdatingModel(false)
+    }
+  }
+
   function onCycleThinkingMode() {
     setThinkingMode((current) => {
       if (current === "off") {
@@ -348,39 +384,47 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
           {runtimeState.renderItems.length > 0 ? <AgentMessageList items={runtimeState.renderItems} /> : null}
 
           {runtimeState.pendingApprovals.length > 0 ? (
-            <>
-              <Separator />
-              <div className="flex flex-col gap-2">
-                {runtimeState.pendingApprovals.map((approval) => (
-                  <Alert key={approval.id}>
-                    <CircleStop className="size-4" />
-                    <AlertTitle>{approval.title}</AlertTitle>
-                    {approval.body ? <AlertDescription>{approval.body}</AlertDescription> : null}
-                    <div className="mt-3 flex items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => void onResolveApproval(approval.id, "approved")}
-                        disabled={resolvingApprovalId === approval.id}
-                      >
-                        <Check data-icon="inline-start" />
-                        允许
-                      </Button>
+            <div className="assistant-turn">
+              {runtimeState.pendingApprovals.map((approval) => (
+                <Alert key={approval.id} className="approval-card timeline-item">
+                  <CircleStop className="size-4" />
+                  <AlertTitle>{approval.title}</AlertTitle>
+                  {approval.body ? <AlertDescription>{approval.body}</AlertDescription> : null}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void onResolveApproval(approval.id, "approved")}
+                      disabled={resolvingApprovalId === approval.id}
+                    >
+                      <Check data-icon="inline-start" />
+                      允许
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void onResolveApproval(approval.id, "denied")}
+                      disabled={resolvingApprovalId === approval.id}
+                    >
+                      <X data-icon="inline-start" />
+                      拒绝
+                    </Button>
+                    {permissionMode === "default" || permissionMode === "plan" ? (
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => void onResolveApproval(approval.id, "denied")}
+                        onClick={() => void onResolveApproval(approval.id, "approve_accept_edits")}
                         disabled={resolvingApprovalId === approval.id}
                       >
-                        <X data-icon="inline-start" />
-                        拒绝
+                        批准并改为自动编辑
                       </Button>
-                    </div>
-                  </Alert>
-                ))}
-              </div>
-            </>
+                    ) : null}
+                  </div>
+                </Alert>
+              ))}
+            </div>
           ) : null}
 
           {runtimeState.deferredMessages.length > 0 ? (
@@ -429,14 +473,14 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                 <div className="mt-2 grid grid-cols-1 gap-2">
                   <div className="space-y-1">
                     <div className="text-[11px] uppercase text-muted-foreground">模型</div>
-                    <Select value={modelValue} onValueChange={setSelectedModelOverride}>
+                    <Select value={modelValue} onValueChange={(value) => void onModelChange(value)} disabled={updatingModel}>
                       <SelectTrigger aria-label="模型选择" size="sm" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
                           {modelOptions.map((model) => (
-                            <SelectItem key={model} value={model}>
+                            <SelectItem key={model} value={model} disabled={updatingModel}>
                               {model}
                             </SelectItem>
                           ))}
@@ -485,131 +529,33 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
               </div>
             ) : null}
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <Select value={permissionMode} onValueChange={(value) => void onPermissionModeChange(value)}>
-                  <SelectTrigger aria-label="权限模式快捷切换" size="sm" className="max-w-44">
-                    <SelectValue>{permissionShortLabel(permissionMode)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="default">修改前先询问</SelectItem>
-                      <SelectItem value="acceptEdits">Edit automatically</SelectItem>
-                      <SelectItem value="plan">计划模式</SelectItem>
-                      <SelectItem value="bypassPermissions">绕过权限</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="附件上传"
-                  onClick={() => toast.message("附件上传将在下一步接入")}
-                >
-                  <Paperclip />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="思考模式"
-                  onClick={onCycleThinkingMode}
-                  title={thinkingLabel(thinkingMode)}
-                >
-                  <Clock3 />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="语音输入"
-                  onClick={() => toast.message("语音输入将在下一步接入")}
-                >
-                  <Mic />
-                </Button>
-                {slashCommands.length > 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label="工具与 slash 命令"
-                    onClick={() => {
-                      setShowSlashMenu((open) => !open)
-                    }}
-                  >
-                    <Slash />
-                  </Button>
-                ) : null}
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <ContextUsageInline contextUsage={contextUsage} />
-                {showStopButton ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="icon-lg"
-                    aria-label="中断运行"
-                    onClick={onInterrupt}
-                    disabled={interrupting}
-                  >
-                    {interrupting ? <Loader2 className="animate-spin" /> : <CircleStop />}
-                  </Button>
-                ) : canQueue ? (
-                  <Button type="submit" variant="outline" size="sm" disabled={sendDisabled} aria-label="加入队列">
-                    Queue
-                  </Button>
-                ) : showSendButton ? (
-                  <Button type="submit" size="icon-lg" disabled={sendDisabled || !hasMessageToSend} aria-label="发送消息">
-                    {sending || updatingPermissionMode ? <Loader2 className="animate-spin" /> : <Send />}
-                  </Button>
-                ) : (
-                  <Button type="submit" size="icon-lg" disabled={sendDisabled || !hasMessageToSend} aria-label="发送消息">
-                    <Send />
-                  </Button>
-                )}
-              </div>
-            </div>
+            <MessageInputToolbar
+              permissionMode={permissionMode}
+              updatingPermissionMode={updatingPermissionMode}
+              onPermissionModeChange={(value) => void onPermissionModeChange(value)}
+              onAttachmentClick={() => toast.message("附件上传将在下一步接入")}
+              onCycleThinkingMode={onCycleThinkingMode}
+              thinkingLabel={thinkingLabel(thinkingMode)}
+              onVoiceClick={() => toast.message("语音输入将在下一步接入")}
+              slashCommands={slashCommands}
+              showSlashMenu={showSlashMenu}
+              onToggleSlashMenu={() => {
+                setShowSlashMenu((open) => !open)
+              }}
+              contextUsage={contextUsage}
+              showStopButton={showStopButton}
+              canQueue={canQueue}
+              showSendButton={showSendButton}
+              interrupting={interrupting}
+              sending={sending}
+              sendDisabled={sendDisabled}
+              hasMessageToSend={hasMessageToSend}
+              onInterrupt={() => void onInterrupt()}
+            />
           </div>
         </div>
       </form>
     </section>
-  )
-}
-
-function ContextUsageInline({ contextUsage }: { contextUsage: SessionRuntimeState["contextUsage"] }) {
-  const remainingPercent = resolveRemainingPercent(contextUsage)
-  const usedPercent = clampPercent(100 - remainingPercent)
-  const radius = 7
-  const circumference = 2 * Math.PI * radius
-  const dash = (usedPercent / 100) * circumference
-  return (
-    <div
-      className="context-usage-inline"
-      title={contextUsage?.source === "estimated" ? "estimated context remaining" : "context remaining"}
-    >
-      <svg
-        className={cn(
-          "context-usage-ring",
-          usedPercent >= 90 ? "text-destructive" : usedPercent >= 75 ? "text-primary/70" : "text-muted-foreground",
-        )}
-        viewBox="0 0 20 20"
-        aria-hidden="true"
-      >
-        <circle cx="10" cy="10" r={radius} className="context-usage-ring-track" />
-        <circle
-          cx="10"
-          cy="10"
-          r={radius}
-          className="context-usage-ring-progress"
-          strokeDasharray={`${dash} ${Math.max(0, circumference - dash)}`}
-          transform="rotate(-90 10 10)"
-        />
-      </svg>
-      <span className="context-usage-text">{`${remainingPercent}%`}</span>
-    </div>
   )
 }
 
@@ -659,32 +605,6 @@ function getModelOptions(sessionView: ProjectSessionView | undefined, availableM
     return ["default", "sonnet", "opus"]
   }
   return ["default", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini"]
-}
-
-function normalizePermissionMode(
-  value: string | undefined | null,
-): "default" | "acceptEdits" | "plan" | "bypassPermissions" {
-  if (value === "default" || value === "acceptEdits" || value === "plan" || value === "bypassPermissions") {
-    return value
-  }
-  return "acceptEdits"
-}
-
-function permissionShortLabel(value: PermissionModeValue) {
-  const mapping: Record<PermissionModeValue, string> = {
-    default: "修改前先询问",
-    acceptEdits: "Edit automatically",
-    plan: "计划模式",
-    bypassPermissions: "绕过权限",
-  }
-  return mapping[value]
-}
-
-function resolveRemainingPercent(contextUsage: SessionRuntimeState["contextUsage"]) {
-  if (contextUsage && typeof contextUsage.remainingPercent === "number" && !Number.isNaN(contextUsage.remainingPercent)) {
-    return clampPercent(contextUsage.remainingPercent)
-  }
-  return 100
 }
 
 function clampPercent(value: number) {

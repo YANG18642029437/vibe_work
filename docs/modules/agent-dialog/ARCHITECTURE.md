@@ -39,6 +39,7 @@ src/
 |---|---|
 | `POST /v1/sessions` | control-plane 创建或恢复 agent-dialog session |
 | `GET /v1/sessions/:sessionId` | 查询 session snapshot |
+| `PUT /v1/sessions/:sessionId/model` | 切换当前 session 的默认模型 |
 | `PUT /v1/sessions/:sessionId/mode` | 切换当前 session 的 permission mode |
 | `POST /v1/sessions/:sessionId/messages` | Web 发送用户消息 |
 | `POST /v1/sessions/:sessionId/interrupt` | Web 中断当前运行中的 turn |
@@ -82,5 +83,6 @@ src/
 - `AgentEvent.seq` 由 `ReplayBuffer` 分配，外部 provider 不直接指定。
 - `heartbeat` 不写入 transcript。
 - pending approval 会驱动 `processState=waiting_approval`。
+- permission mode 切换会发独立 `mode-change` 事件，同时保留 `status.permissionMode` 兼容字段。
 - `externalSessionId` 从 provider 事件 payload 捕获并持久化，供后续恢复使用。
 - `AGENT_DIALOG_TOKEN` 只在 `POST /v1/sessions` 校验 control-plane 内部请求；浏览器 runtime API 当前仍依赖 control-plane 返回的 `authMode=none` 本地开发语义。

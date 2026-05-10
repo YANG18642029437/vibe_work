@@ -93,7 +93,8 @@ export class SessionSupervisor {
       },
       resolveProvider(stored.provider as ProviderName, stored.runnerMode as RunnerMode),
       stored.defaults,
-      stored.externalSessionId ?? null
+      stored.externalSessionId ?? null,
+      stored.modeVersion ?? 1
     );
     this.processes.set(stored.agentDialogSessionId, process);
     return process;

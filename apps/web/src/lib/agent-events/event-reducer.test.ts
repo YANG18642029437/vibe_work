@@ -122,6 +122,52 @@ describe("reduceAgentEvent", () => {
     expect(state.processState).toBe("idle")
   })
 
+  it("applies mode-change only when modeVersion moves forward", () => {
+    let state = reduceAgentEvent(
+      initialSessionRuntimeState,
+      event(1, "connected", {
+        payload: {
+          snapshot: {
+            processState: "idle",
+            defaults: {
+              model: "gpt-5.5",
+              permissionMode: "acceptEdits",
+            },
+            modeVersion: 2,
+          },
+        },
+      }),
+    )
+
+    state = reduceAgentEvent(
+      state,
+      event(2, "mode-change", {
+        payload: {
+          permissionMode: "plan",
+          modeVersion: 3,
+          processState: "running",
+        },
+      }),
+    )
+
+    expect(state.permissionMode).toBe("plan")
+    expect(state.processState).toBe("running")
+
+    state = reduceAgentEvent(
+      state,
+      event(3, "mode-change", {
+        payload: {
+          permissionMode: "default",
+          modeVersion: 2,
+          processState: "idle",
+        },
+      }),
+    )
+
+    expect(state.permissionMode).toBe("plan")
+    expect(state.processState).toBe("running")
+  })
+
   it("switches back to connected when reconnecting state receives live events", () => {
     const reconnectingState = {
       ...initialSessionRuntimeState,
@@ -214,6 +260,46 @@ describe("reduceAgentEvent", () => {
     expect(toolCallIndex).toBeGreaterThan(firstAssistantIndex)
     expect(toolResultIndex).toBeGreaterThan(toolCallIndex)
     expect(secondAssistantIndex).toBeGreaterThan(toolResultIndex)
+  })
+
+  it("upserts repeated tool.started events for the same tool call", () => {
+    let state = reduceAgentEvent(initialSessionRuntimeState, event(1, "connected"))
+
+    state = reduceAgentEvent(
+      state,
+      event(2, "tool.started", {
+        runId: "run_1",
+        payload: { toolCallId: "tool_same_1", name: "Bash" },
+      }),
+    )
+    state = reduceAgentEvent(
+      state,
+      event(3, "tool.started", {
+        runId: "run_1",
+        payload: {
+          toolCallId: "tool_same_1",
+          name: "Read",
+          input: { filePath: "README.md" },
+        },
+      }),
+    )
+
+    expect(state.tools).toHaveLength(1)
+    expect(state.tools[0]).toMatchObject({
+      id: "tool_same_1",
+      name: "Read",
+      status: "running",
+    })
+
+    const toolCalls = state.renderItems.filter(
+      (item) => item.type === "tool_call" && item.toolCallId === "tool_same_1",
+    )
+    expect(toolCalls).toHaveLength(1)
+    expect(toolCalls[0]).toMatchObject({
+      type: "tool_call",
+      name: "Read",
+      input: { filePath: "README.md" },
+    })
   })
 
   it("stores unknown event payloads as unknown render items for fallback rendering", () => {

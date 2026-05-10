@@ -13,6 +13,7 @@ interface SessionRecordInput {
   stateRoot: string;
   externalSessionId: string | null;
   defaults: RuntimeDefaults;
+  modeVersion: number;
 }
 
 export interface SessionRecord extends SessionRecordInput {

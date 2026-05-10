@@ -125,8 +125,33 @@
 1. `AgentDialogPanel` 先更新本地 override，保证 UI 立即反映选择。
 2. 如果 session 已存在，调用 `setAgentPermissionMode`。
 3. `agent-dialog-client.ts` 发送 `PUT /v1/sessions/{sessionId}/mode`。
-4. agent-dialog 返回当前 mode 后，组件同步本地 override 并展示 toast。
+4. agent-dialog 返回当前 mode 和 `modeVersion` 后，组件同步本地 override 并展示 toast。
 5. 如果请求失败，展示错误 toast；后续真实状态仍以 SSE/status event 和 reducer 为准。
+6. reducer 监听 `mode-change`，按 `modeVersion` 只接受更新版本，避免旧事件覆盖新值。
+
+### Key Files
+
+- `apps/web/src/components/chat/agent-dialog-panel.tsx`
+- `apps/web/src/components/chat/mode-selector.tsx`
+- `apps/web/src/lib/api/agent-dialog-client.ts`
+- `apps/web/src/lib/agent-events/event-reducer.ts`
+
+## 切换默认模型
+
+### Goal
+
+用户在对话区切换模型，并直接写入 agent-dialog runtime defaults。
+
+### Trigger
+
+用户在模型下拉选择新值。
+
+### Steps
+
+1. `AgentDialogPanel` 更新本地 model override，保证 UI 立即反馈。
+2. 调用 `setAgentModel`，请求 `PUT /v1/sessions/{sessionId}/model`。
+3. 请求成功后保留新模型；失败则 toast 报错并回退到上一个值。
+4. 后续真实值以 `status.model` 为准。
 
 ### Key Files
 
@@ -149,9 +174,10 @@
 
 1. `event-reducer.ts` 在收到 `approval.requested` 时追加 `pendingApprovals`，并将 process state 设为 `waiting_approval`。
 2. `AgentDialogPanel` 渲染待处理 approval。
-3. 用户点击批准或拒绝后调用 `resolveApproval`。
+3. 用户点击批准、拒绝，或“批准并改为自动编辑”后调用 `resolveApproval`。
 4. request body 包含 `decision`、可选 `comment` 和 browser client id。
 5. agent-dialog 返回 accepted 后，后续 `approval.resolved` event 由 reducer 移除 pending approval。
+6. 如果决策是 `approve_accept_edits`，后续 `mode-change` 会把 UI 同步到 `acceptEdits`。
 
 ### Key Files
 

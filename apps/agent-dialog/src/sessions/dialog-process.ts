@@ -1,6 +1,13 @@
 import { nanoid } from "nanoid";
 import { createEvent, type AgentEventEnvelope } from "../events/agent-event";
-import type { PermissionMode, ProviderAdapter, RuntimeDefaults, RuntimeOverrides } from "../providers/provider-adapter";
+import type {
+  PermissionMode,
+  ProviderAdapter,
+  ProviderApprovalDecision,
+  ProviderApprovalRequest,
+  RuntimeDefaults,
+  RuntimeOverrides
+} from "../providers/provider-adapter";
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
 import { ReplayBuffer } from "./replay-buffer";
@@ -38,7 +45,7 @@ export class DialogProcess {
     messageId: string;
     effective: RuntimeDefaults;
   }>();
-  readonly replayBuffer = new ReplayBuffer();
+  readonly replayBuffer: ReplayBuffer;
   readonly eventBus = new EventBus();
   private processState = "idle";
   private externalSessionId: string | null;
@@ -50,17 +57,24 @@ export class DialogProcess {
   private activeRunId: string | null = null;
   private interruptRequestedRunId: string | null = null;
   private pendingApprovals = new Map<string, PendingApprovalRecord>();
+  private pendingApprovalResolvers = new Map<string, (decision: ProviderApprovalDecision) => void>();
 
   constructor(
     readonly view: Omit<DialogProcessView, "processState" | "externalSessionId" | "defaults" | "modeVersion">,
     private readonly provider: ProviderAdapter,
     defaults: RuntimeDefaults,
-    initialExternalSessionId: string | null = null
+    initialExternalSessionId: string | null = null,
+    initialModeVersion = 1
   ) {
     this.defaults = defaults;
     this.externalSessionId = initialExternalSessionId;
+    this.modeVersion = initialModeVersion;
     this.stateStore = new RuntimeStateStore(this.view.stateRoot);
     this.stateStore.initialize(this.toSessionRecord());
+    const latestPersistedSeq = this.stateStore.loadTranscript({
+      sessionId: this.view.agentDialogSessionId
+    }).latestSeq;
+    this.replayBuffer = new ReplayBuffer(200, latestPersistedSeq + 1);
     for (const pending of this.stateStore.loadPendingApprovals()) {
       this.pendingApprovals.set(pending.approvalId, pending);
     }
@@ -97,7 +111,11 @@ export class DialogProcess {
 
   resolveApproval(
     approvalId: string,
-    input: { decision: "approved" | "denied"; comment?: string; client?: { browserClientId?: string } }
+    input: {
+      decision: "approved" | "denied" | "approve_accept_edits";
+      comment?: string;
+      client?: { browserClientId?: string };
+    }
   ) {
     const pending = this.pendingApprovals.get(approvalId);
     if (!pending) {
@@ -119,13 +137,23 @@ export class DialogProcess {
         }
       })
     );
+    const resolver = this.pendingApprovalResolvers.get(approvalId);
+    if (resolver) {
+      this.pendingApprovalResolvers.delete(approvalId);
+      resolver(input.decision === "denied" ? "denied" : "approved");
+    }
+    if (input.decision === "approve_accept_edits") {
+      this.setPermissionMode("acceptEdits");
+    }
     if (this.pendingApprovals.size === 0 && this.processState === "waiting_approval") {
       this.setProcessState("idle");
     }
     return {
       accepted: true,
       approvalId,
-      decision: input.decision
+      decision: input.decision,
+      permissionMode: this.defaults.permissionMode,
+      modeVersion: this.modeVersion
     };
   }
 
@@ -202,6 +230,17 @@ export class DialogProcess {
       this.appendEvent(
         createEvent({
           sessionId: this.view.agentDialogSessionId,
+          type: "mode-change",
+          payload: {
+            permissionMode: this.defaults.permissionMode,
+            modeVersion: this.modeVersion,
+            processState: this.processState
+          }
+        })
+      );
+      this.appendEvent(
+        createEvent({
+          sessionId: this.view.agentDialogSessionId,
           type: "status",
           payload: {
             permissionMode: this.defaults.permissionMode,
@@ -213,6 +252,31 @@ export class DialogProcess {
     return {
       permissionMode: this.defaults.permissionMode,
       modeVersion: this.modeVersion
+    };
+  }
+
+  setModel(model: string): { model: string } {
+    const nextModel = model.trim();
+    if (nextModel.length === 0) {
+      throw new Error("MODEL_REQUIRED");
+    }
+    if (this.defaults.model !== nextModel) {
+      this.defaults.model = nextModel;
+      this.stateStore.persistRuntimeDefaults(this.defaults);
+      this.stateStore.persistSession(this.toSessionRecord());
+      this.appendEvent(
+        createEvent({
+          sessionId: this.view.agentDialogSessionId,
+          type: "status",
+          payload: {
+            model: this.defaults.model,
+            processState: this.processState
+          }
+        })
+      );
+    }
+    return {
+      model: this.defaults.model
     };
   }
 
@@ -239,7 +303,13 @@ export class DialogProcess {
         thinkingEnabled: input.effective.thinkingEnabled,
         attachments: input.input.attachments ?? [],
         browserClientId: input.client?.browserClientId,
-        abortSignal: abortController.signal
+        abortSignal: abortController.signal,
+        requestApproval: async (approvalInput) =>
+          await this.requestProviderApproval({
+            runId: input.runId,
+            permissionMode: input.effective.permissionMode,
+            approval: approvalInput
+          })
       })) {
         this.captureExternalSessionId(event);
         this.appendEvent(event);
@@ -287,6 +357,34 @@ export class DialogProcess {
     }
   }
 
+  private async requestProviderApproval(input: {
+    runId: string;
+    permissionMode: PermissionMode;
+    approval: ProviderApprovalRequest;
+  }): Promise<ProviderApprovalDecision> {
+    if (shouldAutoApprove(input.permissionMode, input.approval)) {
+      return "approved";
+    }
+    const approvalId = `appr_${nanoid(10)}`;
+    this.appendEvent(
+      createEvent({
+        sessionId: this.view.agentDialogSessionId,
+        runId: input.runId,
+        type: "approval.requested",
+        payload: {
+          approvalId,
+          title: input.approval.title,
+          body: input.approval.body,
+          kind: input.approval.kind,
+          metadata: input.approval.metadata
+        }
+      })
+    );
+    return await new Promise<ProviderApprovalDecision>((resolve) => {
+      this.pendingApprovalResolvers.set(approvalId, resolve);
+    });
+  }
+
   recordBrowserLease(browserClientId: string, replacedPrevious: boolean): void {
     this.stateStore.persistBrowserLease({
       browserClientId,
@@ -330,7 +428,8 @@ export class DialogProcess {
       workspacePath: this.view.workspacePath,
       stateRoot: this.view.stateRoot,
       externalSessionId: this.externalSessionId,
-      defaults: this.defaults
+      defaults: this.defaults,
+      modeVersion: this.modeVersion
     };
   }
 
@@ -391,6 +490,63 @@ function applyOverrides(defaults: RuntimeDefaults, overrides?: RuntimeOverrides)
     permissionMode: overrides.permissionMode ?? defaults.permissionMode,
     thinkingEnabled: overrides.thinkingEnabled ?? defaults.thinkingEnabled
   };
+}
+
+function shouldAutoApprove(
+  permissionMode: PermissionMode,
+  approval: ProviderApprovalRequest
+): boolean {
+  if (permissionMode === "bypassPermissions") {
+    return true;
+  }
+  if (permissionMode === "acceptEdits") {
+    return approval.kind === "file_change";
+  }
+  if (permissionMode === "plan") {
+    if (approval.kind !== "file_change") {
+      return false;
+    }
+    const changedPaths = extractChangedPaths(approval.metadata);
+    return changedPaths.length > 0 && changedPaths.every((path) => isPlanPath(path));
+  }
+  return false;
+}
+
+function extractChangedPaths(metadata: Record<string, unknown> | undefined): string[] {
+  if (!metadata) {
+    return [];
+  }
+  const candidates = new Set<string>();
+  const directPath = stringOrUndefined(metadata.path);
+  if (directPath) {
+    candidates.add(directPath);
+  }
+
+  for (const current of arrayOfUnknown(metadata.paths)) {
+    const value = stringOrUndefined(current);
+    if (value) {
+      candidates.add(value);
+    }
+  }
+
+  for (const change of arrayOfUnknown(metadata.changes)) {
+    const record = toRecord(change);
+    const path = stringOrUndefined(record?.path);
+    if (path) {
+      candidates.add(path);
+    }
+  }
+
+  return Array.from(candidates);
+}
+
+function isPlanPath(path: string): boolean {
+  const normalized = path.replaceAll("\\", "/").replace(/^\.?\//, "");
+  return normalized === ".claude/plans" || normalized.startsWith(".claude/plans/");
+}
+
+function arrayOfUnknown(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
 }
 
 function toRecord(value: unknown): Record<string, unknown> | undefined {

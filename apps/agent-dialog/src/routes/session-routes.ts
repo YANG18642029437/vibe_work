@@ -44,6 +44,10 @@ const modeSchema = z.object({
   permissionMode: z.enum(["default", "acceptEdits", "plan", "bypassPermissions"])
 });
 
+const modelSchema = z.object({
+  model: z.string().min(1)
+});
+
 export interface SessionRouteOptions {
   supervisor: SessionSupervisor;
   token?: string;
@@ -54,7 +58,7 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     try {
       assertInternalToken(request, options.token);
       const input = createSessionSchema.parse(request.body);
-      return options.supervisor.ensureSession(input);
+      return toSessionResponse(options.supervisor.ensureSession(input));
     } catch (error) {
       const message = error instanceof Error ? error.message : "session create failed";
       const statusCode = message === "UNAUTHORIZED" ? 401 : 400;
@@ -65,7 +69,7 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
   app.get("/v1/sessions/:sessionId", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
     try {
-      return options.supervisor.getSession(params.sessionId);
+      return toSessionResponse(options.supervisor.getSession(params.sessionId));
     } catch (error) {
       const message = error instanceof Error ? error.message : "session not found";
       return reply.code(404).send({ error: { code: message, message } });
@@ -79,6 +83,17 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
       return options.supervisor.requireProcess(params.sessionId).setPermissionMode(body.permissionMode);
     } catch (error) {
       const message = error instanceof Error ? error.message : "set mode failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.put("/v1/sessions/:sessionId/model", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      const body = modelSchema.parse(request.body);
+      return options.supervisor.requireProcess(params.sessionId).setModel(body.model);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "set model failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
     }
   });
@@ -156,7 +171,7 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
   app.post("/v1/sessions/:sessionId/approvals/:approvalId", async (request, reply) => {
     const params = z.object({ sessionId: z.string(), approvalId: z.string() }).parse(request.params);
     const body = z.object({
-      decision: z.enum(["approved", "denied"]),
+      decision: z.enum(["approved", "denied", "approve_accept_edits"]),
       comment: z.string().optional(),
       client: z.object({ browserClientId: z.string().optional() }).optional()
     }).parse(request.body);
@@ -230,4 +245,17 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
       }
     }
   });
+}
+
+function toSessionResponse(
+  snapshot: {
+    defaults: { permissionMode: string };
+    modeVersion: number;
+  }
+) {
+  return {
+    ...snapshot,
+    permissionMode: snapshot.defaults.permissionMode,
+    modeVersion: snapshot.modeVersion
+  };
 }

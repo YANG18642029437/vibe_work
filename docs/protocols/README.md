@@ -8,8 +8,8 @@
 
 | 协议 | 文档 | 影响模块 |
 |---|---|---|
-| AgentEvent | `agent-event.md` | `agent-dialog`, `web` |
-| Session runtime | `session-runtime.md` | `control-plane`, `agent-dialog`, `web` |
+| AgentEvent | `agent-event.md` | `agent-dialog`, `web`（含 `mode-change`、approval 决策联动） |
+| Session runtime | `session-runtime.md` | `control-plane`, `agent-dialog`, `web`（含 `/mode`、`/model` 直连契约） |
 
 ## 维护规则
 

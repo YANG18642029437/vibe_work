@@ -5,15 +5,24 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
-import type { ProviderAdapter, ProviderUserMessage } from "./provider-adapter";
+import { buildProviderContextUsage, resolveModelContextWindow } from "./context-usage";
+import type {
+  PermissionMode,
+  ProviderAdapter,
+  ProviderApprovalDecision,
+  ProviderApprovalRequest,
+  ProviderUserMessage
+} from "./provider-adapter";
 
 export interface CodexAppServerRunInput {
   prompt: string;
   cwd: string;
   model?: string;
+  permissionMode?: PermissionMode;
   resumeSessionId?: string | null;
   stateRoot?: string;
   abortSignal?: AbortSignal;
+  requestApproval?: (input: ProviderApprovalRequest) => Promise<ProviderApprovalDecision>;
 }
 
 export interface CodexAppServerRunner {
@@ -117,7 +126,8 @@ class CodexAppServerClient {
   constructor(
     private readonly command: string,
     private readonly cwd: string,
-    private readonly env: NodeJS.ProcessEnv
+    private readonly env: NodeJS.ProcessEnv,
+    private readonly requestApproval?: (input: ProviderApprovalRequest) => Promise<ProviderApprovalDecision>
   ) {}
 
   async connect(): Promise<void> {
@@ -294,11 +304,23 @@ class CodexAppServerClient {
     };
 
     if (request.method === "item/commandExecution/requestApproval") {
-      respond({ result: { decision: "accept" } });
+      const command = stringFromUnknown(asRecord(request.params)?.command);
+      this.respondItemApproval(respond, {
+        title: "请求执行命令",
+        body: command ? `命令：${command}` : "agent 请求执行命令",
+        kind: "command_execution",
+        metadata: toMetadataRecord(request.params)
+      });
       return;
     }
     if (request.method === "item/fileChange/requestApproval") {
-      respond({ result: { decision: "accept" } });
+      const filePath = stringFromUnknown(asRecord(request.params)?.path);
+      this.respondItemApproval(respond, {
+        title: "请求修改文件",
+        body: filePath ? `文件：${filePath}` : "agent 请求修改文件",
+        kind: "file_change",
+        metadata: toMetadataRecord(request.params)
+      });
       return;
     }
     if (request.method === "item/tool/requestUserInput") {
@@ -315,16 +337,60 @@ class CodexAppServerClient {
     }
 
     if (request.method === "execCommandApproval") {
-      respond({ result: { decision: "approved" } });
+      this.respondLegacyApproval(respond, {
+        title: "请求执行命令",
+        body: "agent 请求执行命令",
+        kind: "command_execution",
+        metadata: toMetadataRecord(request.params)
+      });
       return;
     }
 
     if (request.method === "applyPatchApproval") {
-      respond({ result: { decision: "approved" } });
+      this.respondLegacyApproval(respond, {
+        title: "请求应用补丁",
+        body: "agent 请求修改文件补丁",
+        kind: "file_change",
+        metadata: toMetadataRecord(request.params)
+      });
       return;
     }
 
     respond({ result: {} });
+  }
+
+  private respondItemApproval(
+    respond: (payload: Record<string, unknown>) => void,
+    approval: ProviderApprovalRequest
+  ): void {
+    if (!this.requestApproval) {
+      respond({ result: { decision: "accept" } });
+      return;
+    }
+    void this.requestApproval(approval)
+      .then((decision) => {
+        respond({ result: { decision: decision === "approved" ? "accept" : "reject" } });
+      })
+      .catch(() => {
+        respond({ result: { decision: "reject" } });
+      });
+  }
+
+  private respondLegacyApproval(
+    respond: (payload: Record<string, unknown>) => void,
+    approval: ProviderApprovalRequest
+  ): void {
+    if (!this.requestApproval) {
+      respond({ result: { decision: "approved" } });
+      return;
+    }
+    void this.requestApproval(approval)
+      .then((decision) => {
+        respond({ result: { decision } });
+      })
+      .catch(() => {
+        respond({ result: { decision: "denied" } });
+      });
   }
 
   private handleProcessClose(error: Error): void {
@@ -367,7 +433,7 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
   async *run(input: CodexAppServerRunInput): AsyncIterable<Record<string, unknown>> {
     await mkdir(input.cwd, { recursive: true });
     const env = await this.buildCodexEnv(input.stateRoot);
-    const client = new CodexAppServerClient(this.command, input.cwd, env);
+    const client = new CodexAppServerClient(this.command, input.cwd, env, input.requestApproval);
     const abortController = new AbortController();
     let interrupted = false;
     const onAbort = () => {
@@ -395,18 +461,19 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
       });
       client.notify("initialized");
 
+      const approvalPolicy = resolveApprovalPolicyForRun(input.permissionMode, this.approvalPolicy);
       const threadResult = input.resumeSessionId
         ? await client.request<Record<string, unknown>>("thread/resume", {
             threadId: input.resumeSessionId,
             cwd: input.cwd,
             model: input.model ?? null,
-            approvalPolicy: this.approvalPolicy,
+            approvalPolicy,
             sandbox: this.sandboxMode
           })
         : await client.request<Record<string, unknown>>("thread/start", {
             cwd: input.cwd,
             model: input.model ?? null,
-            approvalPolicy: this.approvalPolicy,
+            approvalPolicy,
             sandbox: this.sandboxMode,
             experimentalRawEvents: false
           });
@@ -546,8 +613,10 @@ export class CodexAppServerProvider implements ProviderAdapter {
       prompt: input.text,
       cwd: input.workspacePath,
       model: input.model,
+      permissionMode: input.permissionMode,
       resumeSessionId: input.externalSessionId ?? null,
       abortSignal: input.abortSignal,
+      requestApproval: input.requestApproval,
       ...(input.stateRoot ? { stateRoot: input.stateRoot } : {})
     })) {
       if (event.type === "error" && !extractWillRetry(event.params)) {
@@ -560,6 +629,16 @@ export class CodexAppServerProvider implements ProviderAdapter {
       }
 
       externalSessionId = externalSessionId ?? extractExternalSessionId(event);
+
+      const status = extractStatusPayload(event, input.model);
+      if (status) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "status",
+          payload: status
+        });
+      }
 
       const reasoning = extractReasoningDeltaEvent(event, reasoningSnapshots);
       if (reasoning) {
@@ -662,6 +741,19 @@ function resolveApprovalPolicy(value: string | undefined): "never" | "on-failure
     return value;
   }
   return "never";
+}
+
+function resolveApprovalPolicyForRun(
+  permissionMode: PermissionMode | undefined,
+  fallback: "never" | "on-failure"
+): "never" | "on-failure" {
+  if (permissionMode === "default" || permissionMode === "plan") {
+    return "on-failure";
+  }
+  if (permissionMode === "acceptEdits" || permissionMode === "bypassPermissions") {
+    return "never";
+  }
+  return fallback;
 }
 
 function resolveCodexSandboxMode(value: string | undefined): "read-only" | "workspace-write" | "danger-full-access" {
@@ -796,6 +888,41 @@ function extractAssistantMessage(event: Record<string, unknown>): string | null 
   }
 
   return textFromUnknown(item?.text ?? item?.content);
+}
+
+function extractStatusPayload(
+  event: Record<string, unknown>,
+  requestedModel?: string
+): { model?: string; context?: ReturnType<typeof buildProviderContextUsage> } | null {
+  const context = extractCodexContextUsage(event, requestedModel);
+  if (!context) {
+    return null;
+  }
+  return {
+    ...(requestedModel ? { model: requestedModel } : {}),
+    ...(context ? { context } : {})
+  };
+}
+
+function extractCodexContextUsage(
+  event: Record<string, unknown>,
+  requestedModel?: string
+): ReturnType<typeof buildProviderContextUsage> | undefined {
+  if (event.type !== "thread/tokenUsage/updated") {
+    return undefined;
+  }
+
+  const tokenUsage = asRecord(asRecord(event.params)?.tokenUsage);
+  const last = asRecord(tokenUsage?.last);
+  const usedTokens = numberFromUnknown(last?.inputTokens);
+  if (!usedTokens || usedTokens <= 0) {
+    return undefined;
+  }
+
+  const modelContextWindow =
+    numberFromUnknown(tokenUsage?.modelContextWindow) ??
+    resolveModelContextWindow(requestedModel, "codex");
+  return buildProviderContextUsage(usedTokens, modelContextWindow);
 }
 
 function extractReasoningDeltaEvent(
@@ -1166,6 +1293,11 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+}
+
+function toMetadataRecord(value: unknown): Record<string, unknown> | undefined {
+  const record = asRecord(value);
+  return record ?? undefined;
 }
 
 function asArray(value: unknown): unknown[] {

@@ -21,10 +21,11 @@
 - 创建、恢复和查询 `agent-dialog` session。
 - 管理单 session 的 `DialogProcess`、消息队列、provider turn 和中断。
 - 统一 Codex/Claude/fake provider 输出为 `AgentEvent`。
+- 提供 runtime 级 `model` 与 `permission mode` 切换，并通过 `mode-change` / `status` 同步给 Web。
 - 维护 SSE subscribe、replay、live stream 和 browser takeover。
 - 读取 sandbox workspace 文件树和文件内容。
 - 持久化 transcript、history inputs、process state 和 pending approvals。
-- 提供 approval 最小闭环 API。
+- 提供 approval 最小闭环 API（含 `approve_accept_edits` 联动切换）。
 
 ## Entry Points
 

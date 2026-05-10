@@ -2,9 +2,8 @@ import type { AgentEventEnvelope } from "../events/agent-event";
 
 export class ReplayBuffer {
   private events: AgentEventEnvelope[] = [];
-  private nextSeq = 1;
 
-  constructor(private readonly capacity = 200) {}
+  constructor(private readonly capacity = 200, private nextSeq = 1) {}
 
   append(event: Omit<AgentEventEnvelope, "seq">): AgentEventEnvelope {
     const envelope: AgentEventEnvelope = {

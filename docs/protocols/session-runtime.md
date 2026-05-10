@@ -37,8 +37,31 @@ Web ProjectWorkspacePage
 ## Web 访问边界
 
 - 项目列表、项目创建、session 创建/恢复、preview descriptor 走 `control-plane`。
-- 消息、SSE、workspace 文件、transcript、approval、中断、权限模式切换走 `agent-dialog`。
+- 消息、SSE、workspace 文件、transcript、approval、中断、权限模式切换、模型切换走 `agent-dialog`。
 - `control-plane` 不代理 Web 运行期消息和 SSE。
+
+## agent-dialog 运行期直连接口
+
+工作台进入后，Web 直接访问 sandbox 内 `agent-dialog`：
+
+- `POST /v1/sessions/:sessionId/messages`
+- `GET /v1/sessions/:sessionId/events/stream`
+- `POST /v1/sessions/:sessionId/interrupt`
+- `POST /v1/sessions/:sessionId/approvals/:approvalId`
+- `PUT /v1/sessions/:sessionId/mode`
+- `PUT /v1/sessions/:sessionId/model`
+- `GET /v1/sessions/:sessionId/transcript`
+- `GET /v1/sessions/:sessionId/workspace/files`
+- `GET /v1/sessions/:sessionId/workspace/files/read`
+
+## 权限模式语义（当前实现）
+
+| permissionMode | 语义 |
+|---|---|
+| `default` | 默认谨慎模式，写入/执行类操作通常需要审批 |
+| `acceptEdits` | 自动编辑模式，常见文件修改可直接通过 |
+| `plan` | 计划优先模式，优先调研与方案生成，业务写入默认仍需审批 |
+| `bypassPermissions` | 跳过大部分权限检查（仅保留必要交互） |
 
 ## 修改规则
 

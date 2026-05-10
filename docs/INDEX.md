@@ -63,5 +63,10 @@
 - Web 文档：`docs/modules/web/README.md`
 - 跨模块协议：`docs/protocols/README.md`
 - 运行验收：`docs/runbooks/README.md`
+- 权限模式专项验收：`docs/runbooks/permission-mode-smoke.md`
 - 最新改造设计（control-plane + web 对齐 yepanywhere）：`docs/superpowers/specs/2026-05-08-control-plane-web-yepanywhere-alignment-design.md`
+- 最新运行时能力设计（轻量 provider/session/process 对齐）：`docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`
+- 最新权限模式设计（yepanywhere 对齐版）：`docs/superpowers/specs/2026-05-10-yepanywhere-permission-mode-alignment-design.md`
 - 最新执行计划（control-plane + web 对齐 yepanywhere）：`docs/superpowers/plans/2026-05-09-control-plane-web-yepanywhere-alignment-execution-plan.md`
+- 最新运行时能力执行计划（轻量对齐版）：`docs/superpowers/plans/2026-05-10-agent-runtime-capability-awareness-plan.md`
+- 最新权限模式执行计划（yepanywhere 对齐版）：`docs/superpowers/plans/2026-05-10-yepanywhere-permission-mode-alignment-plan.md`

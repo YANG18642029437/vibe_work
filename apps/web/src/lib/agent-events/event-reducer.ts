@@ -70,6 +70,7 @@ export interface SessionRuntimeState {
   availableModels: string[]
   slashCommands: string[]
   permissionMode?: string
+  modeVersion?: number
   activeRunId?: string
   lastSeq?: number
   lastSeenAt?: string
@@ -135,6 +136,7 @@ export function reduceAgentEvent(
       const slashCommands = arrayOfStrings(snapshot?.slashCommands) ?? next.slashCommands
       const model = stringOrUndefined(defaults?.model) ?? next.model
       const permissionMode = stringOrUndefined(defaults?.permissionMode) ?? next.permissionMode
+      const modeVersion = numberOrUndefined(snapshot?.modeVersion) ?? next.modeVersion
       return {
         ...next,
         connectionState: "connected" as const,
@@ -142,11 +144,14 @@ export function reduceAgentEvent(
         model,
         slashCommands,
         permissionMode,
+        modeVersion,
         composerDisabled: false,
         takeoverMessage: undefined,
         errorMessage: undefined,
       }
     }
+    case "mode-change":
+      return mergeModeChange(next, event)
     case "turn.started":
       return {
         ...next,
@@ -613,15 +618,29 @@ function finalizeAssistantMessage(messages: ConversationMessage[], event: AgentE
 
 function appendToolStarted(tools: ToolActivity[], event: AgentEventEnvelope) {
   const payload = event.payload as ToolPayload
-  return [
-    ...tools,
-    {
-      id: payload.toolCallId ?? `tool-${event.seq}`,
-      runId: event.runId,
-      name: payload.name ?? "tool",
-      status: "running" as const,
-    },
-  ]
+  const id = payload.toolCallId ?? `tool-${event.seq}`
+  const existing = tools.some((tool) => tool.id === id)
+  if (!existing) {
+    return [
+      ...tools,
+      {
+        id,
+        runId: event.runId,
+        name: payload.name ?? "tool",
+        status: "running" as const,
+      },
+    ]
+  }
+
+  return tools.map((tool) =>
+    tool.id === id
+      ? {
+          ...tool,
+          name: payload.name ?? tool.name,
+          status: "running" as const,
+        }
+      : tool,
+  )
 }
 
 function appendToolOutput(tools: ToolActivity[], event: AgentEventEnvelope) {
@@ -710,11 +729,26 @@ function mergeStatus(state: SessionRuntimeState, event: AgentEventEnvelope): Ses
     slashCommands: payload.slashCommands ?? state.slashCommands,
     contextUsage: payload.context ?? state.contextUsage,
     permissionMode: payload.permissionMode ?? state.permissionMode,
+    modeVersion: numberOrUndefined(payload.modeVersion) ?? state.modeVersion,
     processState: nextProcessState,
     waitingForAssistant:
       nextProcessState === "idle" || nextProcessState === "failed" || nextProcessState === "terminated"
         ? false
         : state.waitingForAssistant,
+  }
+}
+
+function mergeModeChange(state: SessionRuntimeState, event: AgentEventEnvelope): SessionRuntimeState {
+  const payload = event.payload as StatusPayload
+  const incomingModeVersion = numberOrUndefined(payload.modeVersion)
+  if (incomingModeVersion !== undefined && state.modeVersion !== undefined && incomingModeVersion < state.modeVersion) {
+    return state
+  }
+  return {
+    ...state,
+    permissionMode: payload.permissionMode ?? state.permissionMode,
+    modeVersion: incomingModeVersion ?? state.modeVersion,
+    processState: toProcessState(payload.processState) ?? state.processState,
   }
 }
 
@@ -732,6 +766,10 @@ function toRecord(value: unknown): Record<string, unknown> | undefined {
 
 function stringOrUndefined(value: unknown) {
   return typeof value === "string" && value.length > 0 ? value : undefined
+}
+
+function numberOrUndefined(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 function toProcessState(value: unknown): ProcessState | undefined {

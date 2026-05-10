@@ -39,7 +39,7 @@ src/
 | `useProjectWorkspaceSession` | 加载项目、创建/恢复 session、文件列表、preview | 组合 control-plane 与 agent-dialog query |
 | `useAgentSessionStream` | transcript preload + SSE live stream | 处理 browser takeover 和 replay gap |
 | `control-plane-client.ts` | control-plane fetch wrapper 和 DTO | 管理 `/projects` API |
-| `agent-dialog-client.ts` | agent-dialog browser API client | 管理 messages、interrupt、approval、SSE、files、transcript |
+| `agent-dialog-client.ts` | agent-dialog browser API client | 管理 messages、interrupt、approval、SSE、files、transcript、model/mode |
 | `event-reducer.ts` | 将 `AgentEvent` 合并为 UI runtime state | 负责去重、连接态、process state、消息和 approval |
 
 ## Data Boundaries
@@ -70,6 +70,7 @@ src/
 - `browserClientId` 由 `getBrowserClientId()` 生成并参与 session/browser lease。
 - `VITE_AGENT_WORKSPACE_ROOT` 只用于本地 provider 调试时覆盖 workspace root。
 - API client 已支持 access token 注入，SSE 使用 query 参数，fetch 使用 authorization header；当前 control-plane 默认返回 `runtimeAccess.authMode=none`。
+- permission mode 真实状态以 `mode-change` / `status` 合并结果为准，UI 不直接信任本地临时值。
 - `browser.takeover` 会关闭当前 SSE，并禁用 composer。
 - transcript preload 失败不阻塞 SSE 实时连接。
 - shadcn/ui 组件保持通用，不写业务协议。

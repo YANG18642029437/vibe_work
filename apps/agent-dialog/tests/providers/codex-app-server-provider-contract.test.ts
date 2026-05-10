@@ -185,6 +185,7 @@ describe("CodexAppServerProvider", () => {
       externalSessionId: "thread_1",
       text: "继续",
       model: "gpt-5.5",
+      permissionMode: "plan",
       workspacePath: "/workspace/projects/project_1"
     })) {
       // drain
@@ -195,7 +196,56 @@ describe("CodexAppServerProvider", () => {
       prompt: "继续",
       cwd: "/workspace/projects/project_1",
       model: "gpt-5.5",
+      permissionMode: "plan",
       resumeSessionId: "thread_1"
+    });
+  });
+
+  it("forwards requestApproval callback to app-server runner", async () => {
+    const observedDecisions: string[] = [];
+    const runner: CodexAppServerRunner = {
+      run: (input) =>
+        ({
+          async *[Symbol.asyncIterator]() {
+            const decision =
+              (await input.requestApproval?.({
+                title: "请求修改文件",
+                kind: "file_change"
+              })) ?? "approved";
+            observedDecisions.push(decision);
+            yield {
+              type: "item/completed",
+              params: {
+                item: {
+                  type: "agent_message",
+                  text: `decision:${decision}`
+                }
+              }
+            };
+            yield { type: "turn/completed", params: { turn: { id: "turn_1" } } };
+          }
+        }) satisfies AsyncIterable<Record<string, unknown>>
+    };
+    const provider = new CodexAppServerProvider({ runner });
+
+    const normalized = [];
+    for await (const event of provider.run({
+      messageId: "msg_approval_1",
+      runId: "run_approval_1",
+      sessionId: "adlg_approval_1",
+      text: "请改文件",
+      workspacePath: "/tmp/project",
+      requestApproval: async () => "denied"
+    })) {
+      normalized.push(event);
+    }
+
+    expect(observedDecisions).toEqual(["denied"]);
+    expect(normalized.find((event) => event.type === "assistant.message")).toMatchObject({
+      type: "assistant.message",
+      payload: {
+        text: "decision:denied"
+      }
     });
   });
 
@@ -230,6 +280,78 @@ describe("CodexAppServerProvider", () => {
     };
 
     await expect(consume()).rejects.toThrow("permission denied");
+  });
+
+  it("emits provider-backed context usage status from codex token usage notifications", async () => {
+    const runner: CodexAppServerRunner = {
+      run: () =>
+        events([
+          { type: "thread.started", thread_id: "thread_3" },
+          { type: "turn.started", turn_id: "turn_3" },
+          {
+            type: "thread/tokenUsage/updated",
+            params: {
+              threadId: "thread_3",
+              turnId: "turn_3",
+              tokenUsage: {
+                total: {
+                  totalTokens: 71000,
+                  inputTokens: 68000,
+                  cachedInputTokens: 12000,
+                  outputTokens: 3000,
+                  reasoningOutputTokens: 0
+                },
+                last: {
+                  totalTokens: 67000,
+                  inputTokens: 64000,
+                  cachedInputTokens: 8000,
+                  outputTokens: 3000,
+                  reasoningOutputTokens: 0
+                },
+                modelContextWindow: 258000
+              }
+            }
+          },
+          {
+            type: "item/completed",
+            params: {
+              item: {
+                type: "agent_message",
+                text: "OK"
+              }
+            }
+          },
+          { type: "turn/completed", params: { turn: { id: "turn_3" } } }
+        ])
+    };
+    const provider = new CodexAppServerProvider({ runner });
+
+    const normalized = [];
+    for await (const event of provider.run({
+      messageId: "msg_4",
+      runId: "run_4",
+      sessionId: "adlg_4",
+      text: "只回复 OK",
+      model: "gpt-5.5",
+      workspacePath: "/tmp/project"
+    })) {
+      normalized.push(event);
+    }
+
+    const status = normalized.find((event) => event.type === "status");
+    expect(status).toMatchObject({
+      type: "status",
+      payload: {
+        model: "gpt-5.5",
+        context: {
+          usedTokens: 64000,
+          totalTokens: 258000,
+          remainingTokens: 194000,
+          remainingPercent: 75,
+          source: "provider"
+        }
+      }
+    });
   });
 
   it("bootstraps codex auth when api key exists and auth file missing", async () => {

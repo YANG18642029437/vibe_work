@@ -1,5 +1,6 @@
 export type AgentEventType =
   | "connected"
+  | "mode-change"
   | "session.state"
   | "turn.started"
   | "message.user"

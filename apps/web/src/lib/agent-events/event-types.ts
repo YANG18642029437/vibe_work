@@ -1,6 +1,7 @@
 export const AGENT_EVENT_TYPES = [
   "connected",
   "session.state",
+  "mode-change",
   "turn.started",
   "message.user",
   "assistant.delta",
@@ -90,6 +91,7 @@ export interface StatusPayload {
   availableModels?: string[]
   context?: ContextUsagePayload
   permissionMode?: string
+  modeVersion?: number
   slashCommands?: string[]
   processState?: "idle" | "running" | "waiting_approval" | "interrupting" | "failed" | "terminated"
 }
