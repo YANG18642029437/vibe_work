@@ -1,0 +1,76 @@
+# Smoke Tests
+
+## 作用
+
+本文件记录 `vibe_work` 端到端 smoke 验收入口。详细当前状态仍以脚本和 README 为准。
+
+## 前置服务
+
+fake runtime 常用前置：
+
+```bash
+AGENT_DIALOG_PORT=8787 pnpm --dir apps/agent-dialog dev
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+```
+
+Web 本地查看：
+
+```bash
+pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+```
+
+## Session runtime smoke
+
+脚本：`examples/smoke-session-runtime.sh`
+
+```bash
+bash ./examples/smoke-session-runtime.sh
+```
+
+验证内容：
+
+1. 创建项目与 session。
+2. browser A 建立 SSE 并发送消息。
+3. 使用 `Last-Event-ID` 验证 replay。
+4. browser B 触发 `browser.takeover`。
+5. 接管后继续发送消息。
+
+## Workbench runtime smoke
+
+脚本：`examples/smoke-workbench-runtime.sh`
+
+```bash
+bash ./examples/smoke-workbench-runtime.sh
+```
+
+验证内容：
+
+1. workspace 文件树和文件读取。
+2. preview descriptor。
+3. SSE、approval demo、transcript。
+4. session restore。
+
+## OpenSandbox smoke
+
+脚本：`examples/smoke-opensandbox.sh`
+
+```bash
+docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
+  -t vibe-work/agent-dialog-code-interpreter:local .
+
+VIBE_WORK_FAKE_SANDBOX=false \
+OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
+OPEN_SANDBOX_USE_SERVER_PROXY=false \
+AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
+AGENT_DIALOG_PORT=8080 \
+bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
+```
+
+## 常见失败点
+
+- `agent-dialog` 未启动或端口不匹配。
+- control-plane 没有通过 `scripts/with-env.sh` 加载 JDK 21 和环境变量。
+- OpenSandbox server 未启动或镜像未构建。
+- 真实 Codex/Claude provider 缺少必要 API key 环境变量。

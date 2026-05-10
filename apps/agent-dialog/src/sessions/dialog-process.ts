@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import { createEvent, type AgentEventEnvelope } from "../events/agent-event";
-import type { ProviderAdapter, RuntimeDefaults, RuntimeOverrides } from "../providers/provider-adapter";
+import type { PermissionMode, ProviderAdapter, RuntimeDefaults, RuntimeOverrides } from "../providers/provider-adapter";
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
 import { ReplayBuffer } from "./replay-buffer";
@@ -29,6 +29,7 @@ export interface DialogProcessView {
   processState: string;
   externalSessionId: string | null;
   defaults: RuntimeDefaults;
+  modeVersion: number;
 }
 
 export class DialogProcess {
@@ -42,6 +43,7 @@ export class DialogProcess {
   private processState = "idle";
   private externalSessionId: string | null;
   private readonly defaults: RuntimeDefaults;
+  private modeVersion = 1;
   private readonly stateStore: RuntimeStateStore;
   private providerChain: Promise<void> = Promise.resolve();
   private activeRunAbortController: AbortController | null = null;
@@ -50,7 +52,7 @@ export class DialogProcess {
   private pendingApprovals = new Map<string, PendingApprovalRecord>();
 
   constructor(
-    readonly view: Omit<DialogProcessView, "processState" | "externalSessionId" | "defaults">,
+    readonly view: Omit<DialogProcessView, "processState" | "externalSessionId" | "defaults" | "modeVersion">,
     private readonly provider: ProviderAdapter,
     defaults: RuntimeDefaults,
     initialExternalSessionId: string | null = null
@@ -69,7 +71,8 @@ export class DialogProcess {
       ...this.view,
       processState: this.processState,
       externalSessionId: this.externalSessionId,
-      defaults: this.defaults
+      defaults: this.defaults,
+      modeVersion: this.modeVersion
     };
   }
 
@@ -187,6 +190,29 @@ export class DialogProcess {
     return {
       interrupted: true,
       runId: this.activeRunId
+    };
+  }
+
+  setPermissionMode(permissionMode: PermissionMode): { permissionMode: PermissionMode; modeVersion: number } {
+    if (this.defaults.permissionMode !== permissionMode) {
+      this.defaults.permissionMode = permissionMode;
+      this.modeVersion += 1;
+      this.stateStore.persistRuntimeDefaults(this.defaults);
+      this.stateStore.persistSession(this.toSessionRecord());
+      this.appendEvent(
+        createEvent({
+          sessionId: this.view.agentDialogSessionId,
+          type: "status",
+          payload: {
+            permissionMode: this.defaults.permissionMode,
+            processState: this.processState
+          }
+        })
+      );
+    }
+    return {
+      permissionMode: this.defaults.permissionMode,
+      modeVersion: this.modeVersion
     };
   }
 

@@ -7,7 +7,8 @@ modules:
     entrypoints:
       - apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/ControlPlaneApplication.java
       - apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java
-      - apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/application/AgentSessionService.java
+      - apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/service/impl/ProjectServiceImpl.java
+      - apps/control-plane/control-plane-agent-dialog/src/main/java/com/vibework/controlplane/agentdialog/AgentDialogClient.java
     run:
       cwd: .
       command: bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run

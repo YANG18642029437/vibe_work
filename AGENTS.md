@@ -20,7 +20,8 @@
 - 修改代码前先查看本文档、`README.md` 和 `docs/superpowers/specs/` 下的设计文档。
 - 实现前必须先完成设计文档和实施计划，避免边写边扩散范围。
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
-- 当需要创建、整理或维护 AI 友好的项目/模块文档时，先读取并使用 `skills/ai-project-docs/SKILL.md`；该 skill 规定了 `docs/modules/<module-id>/` 模块文档包、`.ai/module-index.yaml` 机器索引和任务历史文档的写法。
+- 当文档与代码不一致时，以当前代码为准，并同步修正文档；历史 spec/plan 仅作为背景，不覆盖当前源码事实。
+- 当需要创建、整理或维护 AI 友好的项目/模块文档时，先读取并使用 `skills/ai-project-docs/SKILL.md`；该 skill 规定了 `docs/modules/<module-id>/` 模块文档包、`docs/.ai/module-index.yaml` 机器索引和任务历史文档的写法。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
 - 调用 OpenSandbox 必须使用官方 Java/Kotlin SDK；禁止在 control-plane 中为 OpenSandbox 生命周期、文件、命令、端口解析等能力手写 HTTP 调用或重新引入自研 K8s/Pod 适配。Web 运行期消息、控制命令和 SSE 直接访问 sandbox 暴露的 `agent-dialog` 浏览器 API；control-plane 只负责创建 session、下发受限浏览器凭证和管理 sandbox 生命周期。

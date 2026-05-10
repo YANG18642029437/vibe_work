@@ -58,6 +58,30 @@ Web 发送用户输入，agent-dialog 按当前 defaults 和单条 overrides 驱
 - `apps/agent-dialog/src/providers/claude-provider.ts`
 - `apps/agent-dialog/src/providers/fake-provider.ts`
 
+## 切换 permission mode
+
+### Goal
+
+让 Web 在 session 运行期间切换当前 permission mode，并通过后续 status/session state 反映到 UI。
+
+### Trigger
+
+`PUT /v1/sessions/:sessionId/mode`
+
+### Steps
+
+1. route 校验 `permissionMode` 只能是 `default`、`acceptEdits`、`plan`、`bypassPermissions`。
+2. `SessionSupervisor.requireProcess` 找到目标 `DialogProcess`。
+3. `DialogProcess.setPermissionMode` 更新 runtime defaults。
+4. 返回当前 permission mode 和 mode version。
+
+### Key Files
+
+- `apps/agent-dialog/src/routes/session-routes.ts`
+- `apps/agent-dialog/src/sessions/dialog-process.ts`
+- `apps/web/src/lib/api/agent-dialog-client.ts`
+- `apps/web/src/components/chat/agent-dialog-panel.tsx`
+
 ## SSE subscribe、replay 和 takeover
 
 ### Goal

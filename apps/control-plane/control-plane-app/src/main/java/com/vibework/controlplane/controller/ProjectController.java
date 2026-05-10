@@ -68,11 +68,13 @@ class ProjectController {
   }
 
   @GetMapping("/projects/{projectId}/files")
+  @Deprecated(forRemoval = false)
   ResultData<Object> listFiles(@PathVariable String projectId) {
     return ResultData.success(projectBizService.listFiles(projectId));
   }
 
   @GetMapping("/projects/{projectId}/files/read")
+  @Deprecated(forRemoval = false)
   ResultData<Object> readFile(@PathVariable String projectId, @RequestParam String path) {
     return ResultData.success(projectBizService.readFile(projectId, path));
   }

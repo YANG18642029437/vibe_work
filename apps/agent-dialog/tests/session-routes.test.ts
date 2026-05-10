@@ -80,6 +80,18 @@ describe("session routes", () => {
       }
     });
 
+    const modeResponse = await app.inject({
+      method: "PUT",
+      url: `/v1/sessions/${created.agentDialogSessionId}/mode`,
+      payload: {
+        permissionMode: "default"
+      }
+    });
+    expect(modeResponse.statusCode).toBe(200);
+    expect(modeResponse.json()).toMatchObject({
+      permissionMode: "default"
+    });
+
     const filesResponse = await app.inject({
       method: "GET",
       url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files`

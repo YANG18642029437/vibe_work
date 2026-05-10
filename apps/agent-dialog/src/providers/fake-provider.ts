@@ -53,6 +53,55 @@ export class FakeProvider implements ProviderAdapter {
     yield createEvent({
       sessionId: input.sessionId,
       runId: input.runId,
+      type: "reasoning.delta",
+      payload: {
+        blockId: `reasoning_${input.runId}`,
+        text: "正在分析你的需求并准备执行步骤..."
+      }
+    });
+
+    await abortableDelay(20, input.abortSignal);
+    if (input.abortSignal?.aborted) {
+      return;
+    }
+
+    yield createEvent({
+      sessionId: input.sessionId,
+      runId: input.runId,
+      type: "tool.started",
+      payload: {
+        toolCallId: `tool_${input.runId}`,
+        name: "Bash",
+        input: {
+          cmd: "ls -la"
+        }
+      }
+    });
+
+    await abortableDelay(20, input.abortSignal);
+    if (input.abortSignal?.aborted) {
+      return;
+    }
+
+    yield createEvent({
+      sessionId: input.sessionId,
+      runId: input.runId,
+      type: "tool.output",
+      payload: {
+        toolCallId: `tool_${input.runId}`,
+        name: "Bash",
+        output: "total 8\n-rw-r--r-- README.md\n"
+      }
+    });
+
+    await abortableDelay(20, input.abortSignal);
+    if (input.abortSignal?.aborted) {
+      return;
+    }
+
+    yield createEvent({
+      sessionId: input.sessionId,
+      runId: input.runId,
       type: "assistant.delta",
       payload: {
         text: "收到，我会按当前项目上下文处理："

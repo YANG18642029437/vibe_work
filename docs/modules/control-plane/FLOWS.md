@@ -14,18 +14,20 @@
 
 1. `ProjectController.createProject` 接收 `name`、`description`、`provider`。
 2. `Provider.fromWireValue` 将前端 provider 字符串转换为内部枚举。
-3. `AgentSessionService.createProject` 生成 `projectId`，写入 `ProjectRecord`。
-4. 返回 `ProjectCardView`，其中 `sandboxStatus` 在没有 binding 时为 `not_started`。
+3. `ProjectBizService.createProject` 包装为 `CreateProjectCommand`。
+4. `ProjectServiceImpl.createProject` 生成 `projectId` 和 `workspaceKey`，写入 `Project`。
+5. 返回 `ProjectCardView`，其中 `sandboxStatus` 在没有 binding 时为 `not_started`。
 
 ### Key Files
 
 - `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java`
-- `apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/application/AgentSessionService.java`
-- `apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/domain/ProjectRecord.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/biz/ProjectBizService.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/service/impl/ProjectServiceImpl.java`
+- `apps/control-plane/control-plane-common/src/main/java/com/vibework/controlplane/domain/entity/Project.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/domain/vo/ProjectCardView.java`
 
 ### Tests
 
-- `apps/control-plane/control-plane-agent-session/src/test/java/com/vibework/controlplane/session/AgentSessionServiceTest.java`
 - `apps/control-plane/control-plane-app/src/test/java/com/vibework/controlplane/controller/ProjectControllerTest.java`
 
 ## 打开工作台并确保 session
@@ -41,26 +43,30 @@
 ### Steps
 
 1. `ProjectController.createSession` 接收 `browserClientId` 和可选 `workspacePath`。
-2. `AgentSessionService.createOrGetProjectSession` 查询项目和现有 `AgentSessionRecord`。
-3. 如果浏览器 client 变化，设置 `replacedPrevious=true`，用于 Web 展示接管语义。
-4. 如果没有 ready sandbox binding，调用 `SandboxGateway.create` 创建 sandbox。
-5. fake mode 由 `FakeSandboxGateway` 返回本地 `agentDialogBaseUrl`。
-6. OpenSandbox mode 由 `OpenSandboxGateway` 使用 official JVM SDK 创建 sandbox 并解析 `agent-dialog` endpoint。
-7. 如果未跳过 agent-dialog session，`AgentDialogClient.createSession` 向容器内服务发送创建或恢复请求。
-8. 返回 `ProjectSessionView`，包含 `agentDialogPublicBaseUrl`、workspace、runtime defaults、capabilities、runtime access 和 browser lease。
+2. `ProjectBizService.createOrGetSession` 包装为 `CreateProjectSessionCommand`。
+3. `ProjectServiceImpl.createOrGetSession` 查询项目和现有 `AgentSession`。
+4. 如果浏览器 client 变化，设置 `replacedPrevious=true`，用于 Web 展示接管语义。
+5. 如果没有 ready sandbox binding，调用 `SandboxGateway.create` 创建 sandbox。
+6. fake mode 由 `FakeSandboxGateway` 返回本地 `agentDialogBaseUrl`。
+7. OpenSandbox mode 由 `OpenSandboxGateway` 使用 official JVM SDK 创建 sandbox 并解析 `agent-dialog` endpoint。
+8. 如果未跳过 agent-dialog session，`AgentDialogClient.createSession` 向容器内服务发送创建或恢复请求。
+9. 返回 `ProjectSessionView`，包含 `agentDialogPublicBaseUrl`、workspace、runtime defaults、capabilities、runtime access 和 browser lease。
 
 ### Key Files
 
-- `apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/application/AgentSessionService.java`
-- `apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/client/CreateAgentDialogSessionRequest.java`
-- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/agentdialog/HttpAgentDialogClient.java`
-- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/SandboxGateway.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/service/impl/ProjectServiceImpl.java`
+- `apps/control-plane/control-plane-common/src/main/java/com/vibework/controlplane/domain/entity/AgentSession.java`
+- `apps/control-plane/control-plane-common/src/main/java/com/vibework/controlplane/domain/entity/SandboxBinding.java`
+- `apps/control-plane/control-plane-common/src/main/java/com/vibework/controlplane/domain/dto/CreateAgentDialogSessionRequest.java`
+- `apps/control-plane/control-plane-agent-dialog/src/main/java/com/vibework/controlplane/agentdialog/AgentDialogClient.java`
+- `apps/control-plane/control-plane-agent-dialog/src/main/java/com/vibework/controlplane/agentdialog/impl/HttpAgentDialogClient.java`
+- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/interfaces/SandboxGateway.java`
 - `apps/control-plane/control-plane-opensandbox/src/main/java/com/vibework/controlplane/opensandbox/OpenSandboxGateway.java`
 
 ### Change Points
 
 - 修改 session 响应字段时，同步 `ProjectSessionView`、Web `control-plane-client.ts` 和相关测试。
-- 修改 OpenSandbox 创建参数时，只改 `OpenSandboxGateway` / `OpenSandboxProperties`，不要在 controller 或 application 层手写 OpenSandbox HTTP。
+- 修改 OpenSandbox 创建参数时，只改 `OpenSandboxGateway` / `OpenSandboxProperties`，不要在 controller 或 service 层手写 OpenSandbox HTTP。
 
 ## Preview descriptor
 
@@ -74,8 +80,8 @@
 
 ### Steps
 
-1. `ProjectController.getPreview` 将 project id 和可选 port 传给 `AgentSessionService.getProjectPreview`。
-2. service 检查项目和 sandbox binding。
+1. `ProjectController.getPreview` 将 project id 和可选 port 传给 `ProjectBizService.getPreview`。
+2. `ProjectServiceImpl.getPreview` 检查项目和 sandbox binding。
 3. 没有 sandbox 时返回 `not_configured` 和 `SANDBOX_NOT_STARTED`。
 4. sandbox 非 ready 时返回 `starting` 和 `SANDBOX_NOT_READY`。
 5. ready 时调用 `SandboxGateway.getPreview`。
@@ -84,11 +90,37 @@
 
 ### Key Files
 
-- `apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/application/dto/ProjectPreviewView.java`
-- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/PreviewRequest.java`
-- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/PreviewDescriptor.java`
-- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/FakeSandboxGateway.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/domain/vo/ProjectPreviewView.java`
+- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/domain/dto/PreviewRequest.java`
+- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/domain/vo/PreviewDescriptor.java`
+- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/impl/FakeSandboxGateway.java`
 - `apps/control-plane/control-plane-opensandbox/src/main/java/com/vibework/controlplane/opensandbox/OpenSandboxGateway.java`
+
+## 兼容文件 API
+
+### Goal
+
+保留 control-plane 上的旧文件 API 入口，避免旧调用直接 404；真实 workspace 文件能力仍由 agent-dialog 提供。
+
+### Trigger
+
+- `GET /projects/{projectId}/files`
+- `GET /projects/{projectId}/files/read?path=<path>`
+
+### Steps
+
+1. `ProjectController` 将请求转给 `ProjectBizService`。
+2. `ProjectServiceImpl` 只校验 project 是否存在。
+3. `listFiles` 返回 project id 和当前 sandbox binding 的 workspace path。
+4. `readFile` 返回空内容占位。
+5. Web 当前应使用 `agent-dialog-client.ts` 的 workspace API，不应依赖这组 deprecated API。
+
+### Key Files
+
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/service/impl/ProjectServiceImpl.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/domain/vo/FileListView.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/domain/vo/FileReadView.java`
 
 ## Smoke 验收
 
@@ -107,7 +139,7 @@ bash ./examples/smoke-workbench-runtime.sh
 docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
   -t vibe-work/agent-dialog-code-interpreter:local .
 
-VIBE_WORK_FAKE_SANDBOX=false \
+VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
@@ -120,4 +152,4 @@ bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialo
 ### Notes
 
 - smoke 脚本依赖 agent-dialog 和 control-plane 可访问。
-- runtime token 当前仍是后置项，默认开发模式 `runtimeAccess.authMode=none`。
+- `ProjectSessionView.runtimeAccess.authMode` 当前由 control-plane 返回 `none`。

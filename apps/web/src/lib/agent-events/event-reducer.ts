@@ -1,4 +1,5 @@
 import type {
+  AgentEventType,
   AgentEventEnvelope,
   ApprovalPayload,
   ContextUsagePayload,
@@ -7,6 +8,7 @@ import type {
   FileChangedPayload,
   MessagePayload,
   ReasoningPayload,
+  RenderItem,
   StatusPayload,
   ToolPayload,
 } from "./event-types"
@@ -56,6 +58,7 @@ export interface ChangedFile {
 export interface SessionRuntimeState {
   connectionState: ConnectionState
   processState: ProcessState
+  renderItems: RenderItem[]
   messages: ConversationMessage[]
   reasoningBlocks: ReasoningBlock[]
   tools: ToolActivity[]
@@ -65,6 +68,7 @@ export interface SessionRuntimeState {
   contextUsage?: ContextUsagePayload
   model?: string
   availableModels: string[]
+  slashCommands: string[]
   permissionMode?: string
   activeRunId?: string
   lastSeq?: number
@@ -80,6 +84,7 @@ export interface SessionRuntimeState {
 export const initialSessionRuntimeState: SessionRuntimeState = {
   connectionState: "connecting",
   processState: "idle",
+  renderItems: [],
   messages: [],
   reasoningBlocks: [],
   tools: [],
@@ -87,6 +92,7 @@ export const initialSessionRuntimeState: SessionRuntimeState = {
   deferredMessages: [],
   changedFiles: [],
   availableModels: [],
+  slashCommands: [],
   replayGap: false,
   composerDisabled: false,
   waitingForAssistant: false,
@@ -119,19 +125,23 @@ export function reduceAgentEvent(
     recentEventKeys: rememberEventKey(state.recentEventKeys, fallbackKey),
   }
 
-  switch (event.type) {
+  switch (event.type as AgentEventType) {
     case "connected":
     case "session.state": {
       const connectedPayload = toRecord(event.payload)
       const snapshot = toRecord(connectedPayload?.snapshot)
       const defaults = toRecord(snapshot?.defaults)
       const processStateFromSnapshot = toProcessState(snapshot?.processState)
+      const slashCommands = arrayOfStrings(snapshot?.slashCommands) ?? next.slashCommands
+      const model = stringOrUndefined(defaults?.model) ?? next.model
+      const permissionMode = stringOrUndefined(defaults?.permissionMode) ?? next.permissionMode
       return {
         ...next,
-        connectionState: "connected",
+        connectionState: "connected" as const,
         processState: processStateFromSnapshot ?? "idle",
-        model: stringOrUndefined(defaults?.model) ?? next.model,
-        permissionMode: stringOrUndefined(defaults?.permissionMode) ?? next.permissionMode,
+        model,
+        slashCommands,
+        permissionMode,
         composerDisabled: false,
         takeoverMessage: undefined,
         errorMessage: undefined,
@@ -148,17 +158,20 @@ export function reduceAgentEvent(
       return {
         ...next,
         reasoningBlocks: appendReasoningBlock(next.reasoningBlocks, event),
+        renderItems: appendReasoningRenderItem(next.renderItems, event),
         processState: "running",
       }
     case "message.user":
       return {
         ...next,
         messages: appendMessage(next.messages, event, "user"),
+        renderItems: appendUserRenderItem(next.renderItems, event),
       }
     case "assistant.delta":
       return {
         ...next,
         messages: appendAssistantDelta(next.messages, event),
+        renderItems: appendAssistantDeltaRenderItem(next.renderItems, event),
         processState: "running",
         waitingForAssistant: false,
       }
@@ -166,17 +179,20 @@ export function reduceAgentEvent(
       return {
         ...next,
         messages: finalizeAssistantMessage(next.messages, event),
+        renderItems: finalizeAssistantRenderItem(next.renderItems, event),
         waitingForAssistant: false,
       }
     case "tool.started":
       return {
         ...next,
         tools: appendToolStarted(next.tools, event),
+        renderItems: appendToolCallRenderItem(next.renderItems, event),
       }
     case "tool.output":
       return {
         ...next,
         tools: appendToolOutput(next.tools, event),
+        renderItems: appendToolResultRenderItem(next.renderItems, event),
       }
     case "file_changed":
       return {
@@ -202,13 +218,16 @@ export function reduceAgentEvent(
       }
     case "status":
       return mergeStatus(next, event)
-    case "error":
+    case "error": {
+      const message = errorMessage(event)
       return {
         ...next,
         processState: "failed",
-        errorMessage: errorMessage(event),
+        errorMessage: message,
         waitingForAssistant: false,
+        renderItems: appendSystemRenderItem(next.renderItems, event, message, "error"),
       }
+    }
     case "turn.completed": {
       const completed = mergeStatus(next, event)
       return {
@@ -217,6 +236,7 @@ export function reduceAgentEvent(
         processState: "idle",
         messages: completed.messages.map((message) => ({ ...message, streaming: false })),
         reasoningBlocks: completed.reasoningBlocks.map((block) => ({ ...block, streaming: false })),
+        renderItems: completed.renderItems.map((item) => (item.streaming ? { ...item, streaming: false } : item)),
         waitingForAssistant: false,
       }
     }
@@ -228,21 +248,21 @@ export function reduceAgentEvent(
         replayGap: true,
         connectionState: "reconnecting",
       }
-    case "browser.takeover":
-      {
-        const takeoverMessage = "该项目已在另一个浏览器中打开"
-        return {
-          ...next,
-          connectionState: "closed",
-          processState: "terminated",
-          composerDisabled: true,
-          waitingForAssistant: false,
-          takeoverMessage,
-          messages: appendSystemMessage(next.messages, event, takeoverMessage),
-        }
+    case "browser.takeover": {
+      const takeoverMessage = "该项目已在另一个浏览器中打开"
+      return {
+        ...next,
+        connectionState: "closed",
+        processState: "terminated",
+        composerDisabled: true,
+        waitingForAssistant: false,
+        takeoverMessage,
+        messages: appendSystemMessage(next.messages, event, takeoverMessage),
+        renderItems: appendSystemRenderItem(next.renderItems, event, takeoverMessage, "warning"),
       }
+    }
     default:
-      return next
+      return appendUnknownRenderItem(next, event)
   }
 }
 
@@ -260,6 +280,238 @@ function appendSystemMessage(messages: ConversationMessage[], event: AgentEventE
       streaming: false,
     },
   ]
+}
+
+function appendUserRenderItem(items: RenderItem[], event: AgentEventEnvelope): RenderItem[] {
+  const payload = event.payload as MessagePayload
+  const text = payload.text ?? payload.content ?? ""
+  if (!text) {
+    return items
+  }
+  return [
+    ...items,
+    {
+      id: payload.messageId ?? `render-user-${event.seq}`,
+      type: "text",
+      role: "user",
+      text,
+      runId: event.runId,
+      timestamp: event.timestamp,
+      streaming: false,
+    },
+  ]
+}
+
+function appendAssistantDeltaRenderItem(items: RenderItem[], event: AgentEventEnvelope): RenderItem[] {
+  const payload = event.payload as MessagePayload
+  const text = payload.text ?? payload.content ?? ""
+  if (!text) {
+    return items
+  }
+
+  const streamingIndex = findLastIndex(
+    items,
+    (item) => item.type === "text" && item.role === "assistant" && item.runId === event.runId && item.streaming === true,
+  )
+  const canAppendToLast = streamingIndex >= 0 && streamingIndex === items.length - 1
+  if (canAppendToLast) {
+    return items.map((item, index) =>
+      index === streamingIndex && item.type === "text" && item.role === "assistant"
+        ? {
+            ...item,
+            text: item.text + text,
+            streaming: true,
+          }
+        : item,
+    )
+  }
+
+  const normalizedItems =
+    streamingIndex >= 0
+      ? items.map((item, index) => (index === streamingIndex ? { ...item, streaming: false } : item))
+      : items
+  return [
+    ...normalizedItems,
+    {
+      id: payload.messageId ?? `render-assistant-${event.runId ?? "run"}-${event.seq}`,
+      type: "text",
+      role: "assistant",
+      text,
+      runId: event.runId,
+      timestamp: event.timestamp,
+      streaming: true,
+    },
+  ]
+}
+
+function finalizeAssistantRenderItem(items: RenderItem[], event: AgentEventEnvelope): RenderItem[] {
+  const payload = event.payload as MessagePayload
+  const text = payload.text ?? payload.content ?? ""
+  const existingIndex = findLastIndex(
+    items,
+    (item) => item.type === "text" && item.role === "assistant" && item.runId === event.runId && item.streaming === true,
+  )
+  if (existingIndex < 0) {
+    const appended = appendAssistantDeltaRenderItem(items, event)
+    const appendedIndex = findLastIndex(
+      appended,
+      (item) => item.type === "text" && item.role === "assistant" && item.runId === event.runId && item.streaming === true,
+    )
+    if (appendedIndex < 0) {
+      return appended
+    }
+    return appended.map((item, index) =>
+      index === appendedIndex && item.type === "text" && item.role === "assistant"
+        ? {
+            ...item,
+            id: payload.messageId ?? item.id,
+            text: text || item.text,
+            streaming: false,
+          }
+        : item,
+    )
+  }
+  return items.map((item, index) =>
+    index === existingIndex && item.type === "text" && item.role === "assistant"
+      ? {
+          ...item,
+          id: payload.messageId ?? item.id,
+          text: text || item.text,
+          streaming: false,
+        }
+      : item,
+  )
+}
+
+function appendReasoningRenderItem(items: RenderItem[], event: AgentEventEnvelope): RenderItem[] {
+  const payload = event.payload as ReasoningPayload
+  const text = payload.text ?? payload.content ?? ""
+  const id = payload.blockId ?? `render-thinking-${event.runId ?? event.seq}`
+  const existingIndex = items.findIndex((item) => item.type === "thinking" && item.id === id)
+  if (existingIndex < 0) {
+    return [
+      ...items,
+      {
+        id,
+        type: "thinking",
+        text,
+        runId: event.runId,
+        timestamp: event.timestamp,
+        streaming: true,
+      },
+    ]
+  }
+  return items.map((item, index) =>
+    index === existingIndex && item.type === "thinking"
+      ? {
+          ...item,
+          text: item.text + text,
+          streaming: true,
+        }
+      : item,
+  )
+}
+
+function appendToolCallRenderItem(items: RenderItem[], event: AgentEventEnvelope): RenderItem[] {
+  const payload = event.payload as ToolPayload
+  const toolCallId = payload.toolCallId ?? `tool-${event.seq}`
+  const existingIndex = items.findIndex((item) => item.type === "tool_call" && item.toolCallId === toolCallId)
+  if (existingIndex < 0) {
+    return [
+      ...items,
+      {
+        id: `tool-call-${toolCallId}`,
+        type: "tool_call",
+        toolCallId,
+        name: payload.name ?? "tool",
+        input: payload.input,
+        status: "running",
+        runId: event.runId,
+        timestamp: event.timestamp,
+      },
+    ]
+  }
+  return items.map((item, index) =>
+    index === existingIndex && item.type === "tool_call"
+      ? {
+          ...item,
+          name: payload.name ?? item.name,
+          input: payload.input ?? item.input,
+          status: "running",
+        }
+      : item,
+  )
+}
+
+function appendToolResultRenderItem(items: RenderItem[], event: AgentEventEnvelope): RenderItem[] {
+  const payload = event.payload as ToolPayload
+  const toolCallId = payload.toolCallId ?? `tool-${event.seq}`
+  const next = items.map((item) =>
+    item.type === "tool_call" && item.toolCallId === toolCallId
+      ? {
+          ...item,
+          status: "completed" as const,
+        }
+      : item,
+  )
+  return [
+    ...next,
+    {
+      id: `tool-result-${toolCallId}-${event.seq}`,
+      type: "tool_result",
+      toolCallId,
+      name: payload.name ?? "tool",
+      output: payload.output,
+      runId: event.runId,
+      timestamp: event.timestamp,
+      streaming: false,
+    },
+  ]
+}
+
+function appendSystemRenderItem(
+  items: RenderItem[],
+  event: AgentEventEnvelope,
+  text: string,
+  level: "info" | "warning" | "error",
+): RenderItem[] {
+  const id = `render-system-${event.type}-${event.seq}`
+  if (items.some((item) => item.id === id)) {
+    return items
+  }
+  return [
+    ...items,
+    {
+      id,
+      type: "system",
+      text,
+      level,
+      timestamp: event.timestamp,
+      runId: event.runId,
+      streaming: false,
+    },
+  ]
+}
+
+function appendUnknownRenderItem(state: SessionRuntimeState, event: AgentEventEnvelope): SessionRuntimeState {
+  const known = isKnownEventType(event.type)
+  if (known) {
+    return state
+  }
+  return {
+    ...state,
+    renderItems: [
+      ...state.renderItems,
+      {
+        id: `unknown-${event.seq}-${event.type}`,
+        type: "unknown",
+        eventType: event.type,
+        rawPayload: event.payload,
+        runId: event.runId,
+        timestamp: event.timestamp,
+      },
+    ],
+  }
 }
 
 function appendMessage(
@@ -285,26 +537,33 @@ function appendMessage(
 function appendAssistantDelta(messages: ConversationMessage[], event: AgentEventEnvelope) {
   const payload = event.payload as MessagePayload
   const text = payload.text ?? payload.content ?? ""
-  const existingIndex = messages.findIndex(
-    (message) => message.role === "assistant" && message.runId === event.runId && message.streaming,
-  )
-
-  if (existingIndex < 0) {
-    return [
-      ...messages,
-      {
-        id: payload.messageId ?? `assistant-${event.runId ?? event.seq}`,
-        role: "assistant" as const,
-        text,
-        runId: event.runId,
-        streaming: true,
-      },
-    ]
+  if (!text) {
+    return messages
   }
 
-  return messages.map((message, index) =>
-    index === existingIndex ? { ...message, text: message.text + text } : message,
+  const streamingIndex = findLastIndex(
+    messages,
+    (message) => message.role === "assistant" && message.runId === event.runId && message.streaming === true,
   )
+  const canAppendToLast = streamingIndex >= 0 && streamingIndex === messages.length - 1
+  if (canAppendToLast) {
+    return messages.map((message, index) => (index === streamingIndex ? { ...message, text: message.text + text } : message))
+  }
+
+  const normalizedMessages =
+    streamingIndex >= 0
+      ? messages.map((message, index) => (index === streamingIndex ? { ...message, streaming: false } : message))
+      : messages
+  return [
+    ...normalizedMessages,
+    {
+      id: payload.messageId ?? `assistant-${event.runId ?? "run"}-${event.seq}`,
+      role: "assistant" as const,
+      text,
+      runId: event.runId,
+      streaming: true,
+    },
+  ]
 }
 
 function appendReasoningBlock(blocks: ReasoningBlock[], event: AgentEventEnvelope) {
@@ -331,8 +590,9 @@ function appendReasoningBlock(blocks: ReasoningBlock[], event: AgentEventEnvelop
 function finalizeAssistantMessage(messages: ConversationMessage[], event: AgentEventEnvelope) {
   const payload = event.payload as MessagePayload
   const text = payload.text ?? payload.content ?? ""
-  const existingIndex = messages.findIndex(
-    (message) => message.role === "assistant" && message.runId === event.runId && message.streaming,
+  const existingIndex = findLastIndex(
+    messages,
+    (message) => message.role === "assistant" && message.runId === event.runId && message.streaming === true,
   )
 
   if (existingIndex < 0) {
@@ -392,6 +652,15 @@ function appendToolOutput(tools: ToolActivity[], event: AgentEventEnvelope) {
   )
 }
 
+function findLastIndex<T>(items: T[], predicate: (item: T) => boolean): number {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (predicate(items[i] as T)) {
+      return i
+    }
+  }
+  return -1
+}
+
 function appendChangedFile(changedFiles: ChangedFile[], event: AgentEventEnvelope) {
   const payload = event.payload as FileChangedPayload
   if (!payload.path) {
@@ -438,6 +707,7 @@ function mergeStatus(state: SessionRuntimeState, event: AgentEventEnvelope): Ses
     ...state,
     model: payload.model ?? state.model,
     availableModels: payload.availableModels ?? state.availableModels,
+    slashCommands: payload.slashCommands ?? state.slashCommands,
     contextUsage: payload.context ?? state.contextUsage,
     permissionMode: payload.permissionMode ?? state.permissionMode,
     processState: nextProcessState,
@@ -478,6 +748,13 @@ function toProcessState(value: unknown): ProcessState | undefined {
   return undefined
 }
 
+function arrayOfStrings(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  return value.filter((item): item is string => typeof item === "string")
+}
+
 function buildFallbackEventKey(event: AgentEventEnvelope): string | undefined {
   const payload = toRecord(event.payload)
   const messageId = payload?.messageId
@@ -493,4 +770,28 @@ function rememberEventKey(existing: string[], key?: string): string[] {
   }
   const deduped = [...existing.filter((item) => item !== key), key]
   return deduped.length > 200 ? deduped.slice(deduped.length - 200) : deduped
+}
+
+function isKnownEventType(type: string): type is AgentEventType {
+  return (
+    type === "connected" ||
+    type === "session.state" ||
+    type === "turn.started" ||
+    type === "message.user" ||
+    type === "assistant.delta" ||
+    type === "assistant.message" ||
+    type === "reasoning.delta" ||
+    type === "tool.started" ||
+    type === "tool.output" ||
+    type === "file_changed" ||
+    type === "approval.requested" ||
+    type === "approval.resolved" ||
+    type === "deferred_queue_changed" ||
+    type === "status" ||
+    type === "error" ||
+    type === "turn.completed" ||
+    type === "heartbeat" ||
+    type === "replay_gap" ||
+    type === "browser.takeover"
+  )
 }

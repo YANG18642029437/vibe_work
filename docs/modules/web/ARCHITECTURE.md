@@ -33,6 +33,7 @@ src/
 | `ProjectManagementPage` | 项目列表、搜索、状态筛选、新建项目弹窗 | 创建项目只保存元数据 |
 | `ProjectWorkspacePage` | 三栏工作台布局，对话、文件、preview | desktop 用 resizable panels，mobile 用 tabs |
 | `AgentDialogPanel` | 消息展示、composer、模型/权限覆盖、中断、approval 操作 | 通过 `agent-dialog-client` 发运行期请求 |
+| `AgentMessageList` | 将 reducer 产出的 render items 渲染成用户消息、assistant Markdown、thinking、tool row | 使用 `react-markdown`、`remark-gfm`、`rehype-highlight` |
 | `WorkspaceFilesPanel` | 展示 workspace 文件树和文件内容 | 使用 agent-dialog 文件 API |
 | `RuntimePreviewPanel` | 展示 preview 状态和 iframe/open URL | 使用 control-plane preview descriptor |
 | `useProjectWorkspaceSession` | 加载项目、创建/恢复 session、文件列表、preview | 组合 control-plane 与 agent-dialog query |
@@ -68,7 +69,8 @@ src/
 
 - `browserClientId` 由 `getBrowserClientId()` 生成并参与 session/browser lease。
 - `VITE_AGENT_WORKSPACE_ROOT` 只用于本地 provider 调试时覆盖 workspace root。
-- runtime access token 存在时由 API client 注入，SSE 使用 query 参数，fetch 使用 authorization header。
+- API client 已支持 access token 注入，SSE 使用 query 参数，fetch 使用 authorization header；当前 control-plane 默认返回 `runtimeAccess.authMode=none`。
 - `browser.takeover` 会关闭当前 SSE，并禁用 composer。
 - transcript preload 失败不阻塞 SSE 实时连接。
 - shadcn/ui 组件保持通用，不写业务协议。
+- 修改消息渲染时优先看 `message-list.tsx` 和 `event-reducer.ts`，不要把 Markdown、thinking、tool row 逻辑重新塞回 `AgentDialogPanel`。

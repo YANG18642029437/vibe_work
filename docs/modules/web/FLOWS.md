@@ -99,14 +99,41 @@
 3. request body 包含 `input.text`、空 attachments、model/permission/thinking overrides、browser client id。
 4. agent-dialog 返回 `accepted`、`runId`、`queuedPosition` 和 effective config。
 5. 后续 UI 状态由 SSE event reducer 更新。
-6. 中断时调用 `interruptAgentRun`。
-7. 如果 agent-dialog 返回 `interrupted=false`，展示当前没有可中断任务的 toast。
+6. `AgentMessageList` 根据 reducer 产出的 render items 渲染 Markdown、thinking、tool call 和 unknown event。
+7. 中断时调用 `interruptAgentRun`。
+8. 如果 agent-dialog 返回 `interrupted=false`，展示当前没有可中断任务的 toast。
+
+### Key Files
+
+- `apps/web/src/components/chat/agent-dialog-panel.tsx`
+- `apps/web/src/components/chat/message-list.tsx`
+- `apps/web/src/lib/api/agent-dialog-client.ts`
+- `apps/web/src/lib/agent-events/event-reducer.ts`
+
+## 切换 permission mode
+
+### Goal
+
+用户在对话区切换 permission mode，并让后续 provider turn 使用新的模式。
+
+### Trigger
+
+用户在 `AgentDialogPanel` 的 permission mode 下拉框选择新值。
+
+### Steps
+
+1. `AgentDialogPanel` 先更新本地 override，保证 UI 立即反映选择。
+2. 如果 session 已存在，调用 `setAgentPermissionMode`。
+3. `agent-dialog-client.ts` 发送 `PUT /v1/sessions/{sessionId}/mode`。
+4. agent-dialog 返回当前 mode 后，组件同步本地 override 并展示 toast。
+5. 如果请求失败，展示错误 toast；后续真实状态仍以 SSE/status event 和 reducer 为准。
 
 ### Key Files
 
 - `apps/web/src/components/chat/agent-dialog-panel.tsx`
 - `apps/web/src/lib/api/agent-dialog-client.ts`
-- `apps/web/src/lib/agent-events/event-reducer.ts`
+- `apps/agent-dialog/src/routes/session-routes.ts`
+- `apps/agent-dialog/src/sessions/dialog-process.ts`
 
 ## Approval 操作
 

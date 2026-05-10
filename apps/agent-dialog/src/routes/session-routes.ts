@@ -40,6 +40,10 @@ const messageSchema = z.object({
   }).optional()
 });
 
+const modeSchema = z.object({
+  permissionMode: z.enum(["default", "acceptEdits", "plan", "bypassPermissions"])
+});
+
 export interface SessionRouteOptions {
   supervisor: SessionSupervisor;
   token?: string;
@@ -65,6 +69,17 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     } catch (error) {
       const message = error instanceof Error ? error.message : "session not found";
       return reply.code(404).send({ error: { code: message, message } });
+    }
+  });
+
+  app.put("/v1/sessions/:sessionId/mode", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      const body = modeSchema.parse(request.body);
+      return options.supervisor.requireProcess(params.sessionId).setPermissionMode(body.permissionMode);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "set mode failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
     }
   });
 

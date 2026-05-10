@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "highlight.js/styles/github-dark.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -129,5 +130,259 @@
     }
   #root {
     @apply min-h-svh;
+  }
+}
+
+@layer components {
+  .agent-message-list {
+    @apply flex flex-col gap-3;
+  }
+
+  .message-user-prompt {
+    @apply ml-8 rounded-xl bg-primary/10 px-4 py-3 text-sm text-foreground;
+  }
+
+  .assistant-turn {
+    @apply relative space-y-2 pl-6;
+  }
+
+  .timeline-item {
+    @apply relative;
+  }
+
+  .timeline-item::before {
+    content: "";
+    @apply absolute -left-[12px] top-[10px] h-1.5 w-1.5 rounded-full bg-muted-foreground/80;
+  }
+
+  .timeline-item::after {
+    content: "";
+    @apply absolute -left-[9px] top-[16px] bottom-[-12px] w-px bg-border;
+  }
+
+  .assistant-turn > :last-child.timeline-item::after,
+  .assistant-turn > :last-child .timeline-item::after {
+    @apply hidden;
+  }
+
+  .text-block.timeline-item {
+    @apply rounded-lg border border-border/60 bg-background/70 px-4 py-3 text-sm leading-7;
+  }
+
+  .text-block.streaming > :last-child::after {
+    content: "▍";
+    @apply ml-1 animate-pulse text-primary;
+  }
+
+  .thinking-block.collapsible {
+    @apply rounded-lg border border-dashed border-border/60 bg-muted/30 px-3 py-2;
+  }
+
+  .thinking-streaming-collapsed .collapsible__summary {
+    animation: thinking-pulse 1.4s ease-in-out infinite;
+  }
+
+  .collapsible__summary {
+    @apply flex cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground;
+  }
+
+  .collapsible__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .collapsible__icon {
+    @apply text-[10px] transition-transform;
+  }
+
+  details[open] .collapsible__icon {
+    transform: rotate(90deg);
+  }
+
+  .collapsible__content {
+    @apply pt-2;
+  }
+
+  .collapsible__content .text-content {
+    @apply whitespace-pre-wrap text-sm text-muted-foreground;
+  }
+
+  .session-setup-block {
+    @apply mb-2;
+  }
+
+  .session-setup-block .collapsible__summary {
+    @apply inline-flex rounded-md border border-border/70 bg-muted/50 px-2 py-1;
+  }
+
+  .system-message {
+    @apply rounded-md border-l-2 border-l-muted-foreground/50 bg-muted/40 px-3 py-2 text-xs text-muted-foreground;
+  }
+
+  .system-message-warning {
+    @apply border-l-amber-500/60 text-amber-200;
+  }
+
+  .system-message-error {
+    @apply border-l-destructive text-destructive;
+  }
+
+  .agent-runtime-hint {
+    @apply inline-flex w-fit items-center gap-2 rounded-md px-2 py-1 text-sm text-muted-foreground;
+  }
+
+  .agent-runtime-hint__dot {
+    @apply h-2 w-2 rounded-full bg-amber-500;
+    animation: thinking-pulse 1.2s ease-in-out infinite;
+  }
+
+  .context-usage-inline {
+    @apply inline-flex items-center gap-1.5 text-sm text-muted-foreground;
+  }
+
+  .context-usage-ring {
+    @apply size-5 shrink-0;
+  }
+
+  .context-usage-ring-track {
+    @apply fill-none stroke-muted-foreground/30;
+    stroke-width: 2;
+  }
+
+  .context-usage-ring-progress {
+    @apply fill-none stroke-current;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+
+  .context-usage-text {
+    @apply text-sm tabular-nums;
+  }
+
+  .tool-row.timeline-item {
+    @apply rounded-md border border-border/50 bg-card/40;
+  }
+
+  .tool-row.status-pending.timeline-item::before {
+    @apply bg-amber-400;
+    animation: thinking-pulse 1.4s ease-in-out infinite;
+  }
+
+  .tool-row.status-complete.timeline-item::before {
+    @apply bg-emerald-400;
+  }
+
+  .tool-row-header {
+    @apply flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-xs;
+  }
+
+  .tool-row-header:not(.non-expandable) {
+    @apply cursor-pointer hover:bg-muted/40;
+  }
+
+  .tool-status-chip {
+    @apply rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground;
+  }
+
+  .tool-name {
+    @apply shrink-0 font-semibold text-foreground;
+  }
+
+  .tool-summary {
+    @apply min-w-0 flex-1 truncate text-muted-foreground;
+    max-width: min(56vw, 720px);
+  }
+
+  .tool-spinner {
+    @apply text-muted-foreground;
+  }
+
+  .expand-chevron {
+    @apply text-[10px] text-muted-foreground;
+  }
+
+  .tool-row-collapsed-preview {
+    @apply ml-6 mt-1 w-[calc(100%-1.5rem)] rounded-md border border-border/40 bg-muted/20 px-2 py-1 text-left;
+  }
+
+  .tool-row-collapsed-preview pre {
+    @apply overflow-hidden whitespace-pre-wrap text-[11px] text-muted-foreground;
+  }
+
+  .tool-row-content {
+    @apply ml-6 border-l border-border/60 px-3 py-2 text-xs;
+  }
+
+  .tool-json {
+    @apply overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 text-[11px];
+  }
+
+  .text-block p,
+  .tool-row-content p {
+    @apply mb-2 leading-7;
+  }
+
+  .text-block p:last-child,
+  .tool-row-content p:last-child {
+    @apply mb-0;
+  }
+
+  .text-block ul,
+  .text-block ol,
+  .tool-row-content ul,
+  .tool-row-content ol {
+    @apply my-2 pl-5;
+  }
+
+  .text-block li,
+  .tool-row-content li {
+    @apply my-1;
+  }
+
+  .text-block table,
+  .tool-row-content table {
+    @apply my-2 w-full border-collapse text-xs;
+  }
+
+  .text-block th,
+  .text-block td,
+  .tool-row-content th,
+  .tool-row-content td {
+    @apply border border-border/70 px-2 py-1 text-left;
+  }
+
+  .text-block blockquote,
+  .tool-row-content blockquote {
+    @apply my-2 border-l-2 border-border pl-3 text-muted-foreground;
+  }
+
+  .text-block a,
+  .tool-row-content a {
+    @apply text-primary underline-offset-2 hover:underline;
+  }
+
+  .agent-markdown-inline-code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+  }
+
+  .agent-markdown-pre {
+    @apply my-2 overflow-auto rounded-lg border border-border/70 bg-muted/30 p-3;
+  }
+
+  .agent-markdown-pre code {
+    @apply bg-transparent p-0 font-mono text-xs;
+  }
+
+  .hljs {
+    @apply rounded-md bg-transparent;
+  }
+}
+
+@keyframes thinking-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
   }
 }

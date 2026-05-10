@@ -27,14 +27,18 @@ Java 后台控制面，负责项目、session、sandbox 生命周期，并向 We
 
 - `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/ControlPlaneApplication.java`
 - `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java`
-- `apps/control-plane/control-plane-agent-session/src/main/java/com/vibework/controlplane/session/application/AgentSessionService.java`
-- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/SandboxGateway.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/biz/ProjectBizService.java`
+- `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/service/impl/ProjectServiceImpl.java`
+- `apps/control-plane/control-plane-agent-dialog/src/main/java/com/vibework/controlplane/agentdialog/AgentDialogClient.java`
+- `apps/control-plane/control-plane-sandbox-core/src/main/java/com/vibework/controlplane/sandbox/interfaces/SandboxGateway.java`
 - `apps/control-plane/control-plane-opensandbox/src/main/java/com/vibework/controlplane/opensandbox/OpenSandboxGateway.java`
 
 ## Read Next
 
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
+- 修改历史：`TASKS.md`
+- 跨模块协议：`../../protocols/session-runtime.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands
@@ -42,6 +46,41 @@ Java 后台控制面，负责项目、session、sandbox 生命周期，并向 We
 - Run app: `bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run`
 - Test: `bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml test`
 - Package: `bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml package`
+
+## Runtime Modes
+
+### fakeSandbox（本地联调默认）
+
+```bash
+VIBE_WORK_SANDBOX_MODE=fakeSandbox \
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+```
+
+### dockerOpenSandbox（真实 OpenSandbox + Docker runtime）
+
+```bash
+VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
+OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
+OPEN_SANDBOX_USE_SERVER_PROXY=false \
+AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
+AGENT_DIALOG_PORT=8080 \
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+```
+
+### kubernetesOpenSandbox（真实 OpenSandbox + Kubernetes runtime）
+
+```bash
+VIBE_WORK_SANDBOX_MODE=kubernetesOpenSandbox \
+K8S_OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
+K8S_OPEN_SANDBOX_USE_SERVER_PROXY=true \
+K8S_AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+K8S_OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
+K8S_OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
+K8S_AGENT_DIALOG_PORT=8080 \
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+```
 
 ## Hard Rules
 

@@ -1,15 +1,29 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { initialSessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import { AgentDialogPanel } from "./agent-dialog-panel"
 
+const { setAgentPermissionModeMock } = vi.hoisted(() => ({
+  setAgentPermissionModeMock: vi.fn(),
+}))
+
 vi.mock("@/lib/api/agent-dialog-client", () => ({
   sendAgentMessage: vi.fn(),
+  resolveApproval: vi.fn(),
+  interruptAgentRun: vi.fn(),
+  setAgentPermissionMode: setAgentPermissionModeMock,
 }))
 
 describe("AgentDialogPanel", () => {
-  it("shows runtime waiting, reasoning, and context usage", () => {
+  beforeAll(() => {
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      value: vi.fn(),
+      writable: true,
+    })
+  })
+
+  it("renders render-item pipeline blocks including fallback unknown item", () => {
     render(
       <AgentDialogPanel
         sessionView={sessionView}
@@ -19,7 +33,42 @@ describe("AgentDialogPanel", () => {
           connectionState: "connected",
           processState: "running",
           waitingForAssistant: true,
-          model: "gpt-5.5",
+          renderItems: [
+            {
+              id: "thinking-1",
+              type: "thinking",
+              text: "分析项目结构",
+              runId: "run_1",
+              timestamp: "2026-05-09T00:00:01.000Z",
+              streaming: true,
+            },
+            {
+              id: "tool-call-1",
+              type: "tool_call",
+              toolCallId: "tool_1",
+              name: "exec_command",
+              input: { cmd: "ls" },
+              status: "completed",
+              runId: "run_1",
+              timestamp: "2026-05-09T00:00:02.000Z",
+            },
+            {
+              id: "tool-result-1",
+              type: "tool_result",
+              toolCallId: "tool_1",
+              name: "exec_command",
+              output: "README.md",
+              runId: "run_1",
+              timestamp: "2026-05-09T00:00:03.000Z",
+            },
+            {
+              id: "unknown-1",
+              type: "unknown",
+              eventType: "vendor.custom",
+              rawPayload: { foo: "bar" },
+              timestamp: "2026-05-09T00:00:04.000Z",
+            },
+          ],
           contextUsage: {
             usedTokens: 1200,
             totalTokens: 8000,
@@ -27,27 +76,70 @@ describe("AgentDialogPanel", () => {
             remainingPercent: 85,
             source: "provider",
           },
-          reasoningBlocks: [
-            {
-              id: "reasoning-run_1",
-              runId: "run_1",
-              text: "分析项目结构",
-              streaming: true,
-            },
-          ],
+          slashCommands: ["/help"],
         }}
       />,
     )
 
-    expect(screen.getByText("正在思考")).toBeInTheDocument()
-    expect(screen.getByText("85% remaining")).toBeInTheDocument()
-    expect(screen.getByText("分析项目结构")).toBeInTheDocument()
-    expect(screen.getByLabelText("权限模式快捷切换")).toBeInTheDocument()
-    expect(screen.getByLabelText("工具与 slash 命令")).toBeInTheDocument()
+    expect(screen.queryByText("正在思考")).not.toBeInTheDocument()
+    expect(screen.getByText("Thinking...")).toBeInTheDocument()
+    expect(screen.getByText("Ruminating...")).toBeInTheDocument()
+    expect(screen.getByText("exec_command")).toBeInTheDocument()
+    expect(screen.getAllByText("README.md").length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText("未知事件：vendor.custom")).toBeInTheDocument()
+    expect(screen.getByText("85%")).toBeInTheDocument()
+  })
 
-    fireEvent.click(screen.getByLabelText("工具与 slash 命令"))
-    expect(screen.getByLabelText("模型选择")).toBeInTheDocument()
-    expect(screen.getAllByText("gpt-5.5").length).toBeGreaterThan(0)
+  it("shows queue button while running with input, and stop button when input is empty", () => {
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "running",
+        }}
+      />,
+    )
+
+    const composer = screen.getByPlaceholderText("加入一条排队消息...")
+    fireEvent.change(composer, { target: { value: "继续执行" } })
+    expect(screen.getByRole("button", { name: "加入队列" })).toBeInTheDocument()
+
+    fireEvent.change(composer, { target: { value: "" } })
+    expect(screen.getByRole("button", { name: "中断运行" })).toBeInTheDocument()
+  })
+
+  it("calls mode API when switching permission mode", async () => {
+    setAgentPermissionModeMock.mockResolvedValueOnce({
+      permissionMode: "plan",
+      modeVersion: 2,
+    })
+
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "idle",
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByLabelText("权限模式快捷切换"))
+    fireEvent.click(screen.getByRole("option", { name: "计划模式" }))
+
+    await waitFor(() => {
+      expect(setAgentPermissionModeMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permissionMode: "plan",
+          agentDialogSessionId: "adlg_1",
+        }),
+      )
+    })
   })
 })
 

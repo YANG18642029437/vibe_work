@@ -4,7 +4,7 @@
 
 **Goal:** 初始化 `vibe_work` 的 AI 友好项目文档体系，让后续 AI 可以从全局入口、模块清单、模块文档包和机器索引快速理解仓库。
 
-**Architecture:** 文档体系分为全局入口、模块清单、3 个核心模块文档包和 `.ai` 机器索引。`deploy/opensandbox` 与 `examples` 只作为支撑目录被引用，不创建独立 `docs/modules/*` 包。
+**Architecture:** 文档体系分为全局入口、模块清单、3 个核心模块文档包和 `docs/.ai` 机器索引。`deploy/opensandbox` 与 `examples` 只作为支撑目录被引用，不创建独立 `docs/modules/*` 包。
 
 **Tech Stack:** Markdown 文档、YAML 机器索引、现有 Java/TypeScript/React 项目结构。
 
@@ -21,7 +21,7 @@ Create:
 
 - `docs/INDEX.md`：AI 友好文档总入口，说明当前主线、阅读顺序、历史文档边界和支撑目录。
 - `docs/MODULES.md`：3 个核心模块的表格索引，以及 `deploy/opensandbox`、`examples`、`scripts` 支撑目录说明。
-- `.ai/module-index.yaml`：只登记 `control-plane`、`agent-dialog`、`web` 三个核心模块。
+- `docs/.ai/module-index.yaml`：只登记 `control-plane`、`agent-dialog`、`web` 三个核心模块。
 - `docs/modules/control-plane/README.md`：control-plane 首读入口。
 - `docs/modules/control-plane/ARCHITECTURE.md`：control-plane Maven 模块、边界和约束。
 - `docs/modules/control-plane/FLOWS.md`：control-plane 创建项目、创建/恢复 session、preview、smoke 流程。
@@ -34,7 +34,7 @@ Create:
 
 Modify:
 
-- `README.md`：在“当前内容”中登记 `docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/`、`.ai/module-index.yaml`。
+- `README.md`：在“当前内容”中登记 `docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/`、`docs/.ai/module-index.yaml`。
 
 Do not create:
 
@@ -47,7 +47,7 @@ Do not create:
 
 - Create: `docs/INDEX.md`
 - Create: `docs/MODULES.md`
-- Create: `.ai/module-index.yaml`
+- Create: `docs/.ai/module-index.yaml`
 
 - [x] **Step 1: Create directory skeleton**
 
@@ -106,7 +106,7 @@ Create `docs/INDEX.md` with these facts:
 ## 常用文档入口
 
 - 模块清单：`docs/MODULES.md`
-- 机器索引：`.ai/module-index.yaml`
+- 机器索引：`docs/.ai/module-index.yaml`
 - Control-plane 文档：`docs/modules/control-plane/README.md`
 - Agent-dialog 文档：`docs/modules/agent-dialog/README.md`
 - Web 文档：`docs/modules/web/README.md`
@@ -144,9 +144,9 @@ Create `docs/MODULES.md` with a module table containing only `control-plane`, `a
 | `scripts/` | 本地环境检查和命令包装 | 包含 `scripts/with-env.sh` 与 `scripts/dev/check-env.sh` |
 ```
 
-- [x] **Step 4: Create `.ai/module-index.yaml`**
+- [x] **Step 4: Create `docs/.ai/module-index.yaml`**
 
-Create `.ai/module-index.yaml` with this shape and only three modules:
+Create `docs/.ai/module-index.yaml` with this shape and only three modules:
 
 ```yaml
 modules:
@@ -236,8 +236,8 @@ Run:
 ```bash
 test -f docs/INDEX.md
 test -f docs/MODULES.md
-test -f .ai/module-index.yaml
-rg -n "docs/modules/deploy-opensandbox|docs/modules/examples-smoke" docs/INDEX.md docs/MODULES.md .ai/module-index.yaml
+test -f docs/.ai/module-index.yaml
+rg -n "docs/modules/deploy-opensandbox|docs/modules/examples-smoke" docs/INDEX.md docs/MODULES.md docs/.ai/module-index.yaml
 ```
 
 Expected: first three commands pass; the `rg` command exits with no matches.
@@ -500,7 +500,7 @@ Add these bullets to the `## 当前内容` list near the existing docs entries:
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
-- `.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
+- `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 ```
 
 - [x] **Step 2: Verify support directories are not module packages**
@@ -541,7 +541,7 @@ docs/modules/web/README.md
 Run:
 
 ```bash
-ruby -e 'require "yaml"; data = YAML.load_file(".ai/module-index.yaml"); ids = data.fetch("modules").map { |m| m.fetch("id") }; abort(ids.inspect) unless ids == ["control-plane", "agent-dialog", "web"]'
+ruby -e 'require "yaml"; data = YAML.load_file("docs/.ai/module-index.yaml"); ids = data.fetch("modules").map { |m| m.fetch("id") }; abort(ids.inspect) unless ids == ["control-plane", "agent-dialog", "web"]'
 ```
 
 Expected: command exits with code 0 and prints nothing.
@@ -551,8 +551,8 @@ Expected: command exits with code 0 and prints nothing.
 Run:
 
 ```bash
-rg -n "T[B]D|TO[D]O|真实凭证|API key:|Token:" docs/INDEX.md docs/MODULES.md docs/modules .ai/module-index.yaml README.md
-rg -n "docs/modules/deploy-opensandbox|docs/modules/examples-smoke" docs/INDEX.md docs/MODULES.md docs/modules .ai/module-index.yaml README.md
+rg -n "T[B]D|TO[D]O|真实凭证|API key:|Token:" docs/INDEX.md docs/MODULES.md docs/modules docs/.ai/module-index.yaml README.md
+rg -n "docs/modules/deploy-opensandbox|docs/modules/examples-smoke" docs/INDEX.md docs/MODULES.md docs/modules docs/.ai/module-index.yaml README.md
 ```
 
 Expected:
@@ -565,16 +565,16 @@ Expected:
 Run:
 
 ```bash
-git diff --check -- README.md docs/INDEX.md docs/MODULES.md docs/modules .ai/module-index.yaml
-git status --short -- README.md docs/INDEX.md docs/MODULES.md docs/modules .ai/module-index.yaml
-git add README.md docs/INDEX.md docs/MODULES.md docs/modules .ai/module-index.yaml
+git diff --check -- README.md docs/INDEX.md docs/MODULES.md docs/modules docs/.ai/module-index.yaml
+git status --short -- README.md docs/INDEX.md docs/MODULES.md docs/modules docs/.ai/module-index.yaml
+git add README.md docs/INDEX.md docs/MODULES.md docs/modules docs/.ai/module-index.yaml
 git commit -m "docs: initialize ai project docs"
 ```
 
 Expected:
 
 - `git diff --check` exits 0.
-- `git status --short` shows only the intended documentation and `.ai` files in this task scope.
+- `git status --short` shows only the intended documentation and `docs/.ai` files in this task scope.
 - Commit succeeds without staging unrelated user changes.
 
 ## Implementation Order

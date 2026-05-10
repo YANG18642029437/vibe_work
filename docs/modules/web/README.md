@@ -14,7 +14,8 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - Framework: React
 - Build Tool: Vite
 - UI: shadcn/ui, Tailwind CSS, lucide-react
-- Data Fetching: TanStack Query
+- Data Fetching: `@tanstack/react-query` in source
+- Markdown Rendering: react-markdown, remark-gfm, rehype-highlight, highlight.js
 - Test Runner: Vitest
 
 ## Responsibilities
@@ -39,6 +40,8 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
+- 修改历史：`TASKS.md`
+- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands
@@ -56,3 +59,4 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - UI 控件优先使用现有 shadcn/ui 组件和 lucide-react 图标。
 - `agent-dialog` API client 负责 token/header/query 细节，组件不要拼接底层 URL。
 - `AgentEvent` 合并、去重和状态派生放在 reducer，不散落到组件里。
+- 当前源码和测试直接 import `@tanstack/react-query`；如果调整依赖或安装环境，必须确认 `apps/web/package.json` 与 lockfile 声明一致。

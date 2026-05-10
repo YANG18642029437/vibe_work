@@ -1,6 +1,7 @@
 package com.vibework.controlplane.controller;
 
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.vibework.controlplane.common.response.ResultData;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -24,6 +27,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
+    "vibe-work.fake-sandbox=true",
     "vibe-work.agent-dialog.base-url=http://127.0.0.1:8787",
     "vibe-work.preview.port=4173",
     "spring.datasource.url=jdbc:h2:mem:control-plane-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=true",
@@ -70,7 +74,7 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data.port").value(4173))
         .andExpect(jsonPath("$.data.url").doesNotExist());
 
-    mockMvc.perform(post("/projects/" + projectId + "/session")
+    String sessionJson = mockMvc.perform(post("/projects/" + projectId + "/session")
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"browserClientId\":\"browser_demo\"}"))
         .andExpect(status().isOk())
@@ -87,7 +91,14 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data.capabilities.supportsAttachments").value(true))
         .andExpect(jsonPath("$.data.capabilities.supportsSlashTools").value(true))
         .andExpect(jsonPath("$.data.runtimeAccess.authMode").value("none"))
-        .andExpect(jsonPath("$.data.browserLease.browserClientId").value("browser_demo"));
+        .andExpect(jsonPath("$.data.browserLease.browserClientId").value("browser_demo"))
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+
+    String workspacePath = sessionJson.replaceAll(".*\"workspacePath\":\"([^\"]+)\".*", "$1");
+    assertTrue(Files.exists(Path.of(workspacePath)));
+    assertTrue(Files.exists(Path.of(workspacePath, "README.md")));
 
     mockMvc.perform(get("/projects/" + projectId + "/preview"))
         .andExpect(status().isOk())

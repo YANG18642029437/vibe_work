@@ -8,6 +8,7 @@ REQUIRE_PREVIEW_READY="${REQUIRE_PREVIEW_READY:-false}"
 REQUIRE_RUNTIME_TOKEN="${REQUIRE_RUNTIME_TOKEN:-false}"
 REQUIRE_APPROVAL="${REQUIRE_APPROVAL:-false}"
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-25}"
+REQUIRE_FAKE_MODE="${REQUIRE_FAKE_MODE:-false}"
 
 PROJECT_NAME="${PROJECT_NAME:-Workbench Runtime Smoke $(date +%s)}"
 BROWSER_CLIENT_ID="browser_smoke_$(date +%s)"
@@ -15,6 +16,18 @@ RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/vibe-work-workbench-smoke.XXXXXX")"
 STREAM_FILE="${RUN_DIR}/events.sse"
 STREAM_PID=""
 FIXTURE_REL_PATH="src/smoke-fixture.txt"
+
+resolve_sandbox_mode() {
+  if [[ -n "${VIBE_WORK_SANDBOX_MODE:-}" ]]; then
+    printf '%s' "${VIBE_WORK_SANDBOX_MODE}"
+    return 0
+  fi
+  if [[ "${VIBE_WORK_FAKE_SANDBOX:-true}" == "true" ]]; then
+    printf '%s' "fakeSandbox"
+  else
+    printf '%s' "dockerOpenSandbox"
+  fi
+}
 
 cleanup() {
   if [[ -n "${STREAM_PID}" ]] && kill -0 "${STREAM_PID}" 2>/dev/null; then
@@ -67,6 +80,13 @@ wait_for_pattern() {
 }
 
 echo "[0/10] 准备工作区 fixture: ${WORKSPACE_FIXTURE}"
+SANDBOX_MODE="$(resolve_sandbox_mode)"
+echo "sandboxMode=${SANDBOX_MODE}"
+if [[ "${REQUIRE_FAKE_MODE}" == "true" ]] && [[ "${SANDBOX_MODE}" != "fakeSandbox" ]]; then
+  echo "ERROR: REQUIRE_FAKE_MODE=true，但当前 sandboxMode=${SANDBOX_MODE}"
+  exit 1
+fi
+
 mkdir -p "${WORKSPACE_FIXTURE}/src"
 printf 'export const smokeFixture = "ok"\n' > "${WORKSPACE_FIXTURE}/${FIXTURE_REL_PATH}"
 
@@ -76,7 +96,7 @@ create_project_response="$(
     -H "content-type: application/json" \
     -d "{\"name\":\"${PROJECT_NAME}\",\"description\":\"workbench runtime smoke\",\"provider\":\"${PROVIDER}\"}"
 )"
-PROJECT_ID="$(printf '%s' "${create_project_response}" | json_get "projectId")"
+PROJECT_ID="$(printf '%s' "${create_project_response}" | json_get "data.projectId")"
 echo "projectId=${PROJECT_ID}"
 
 echo "[2/10] 创建/恢复 session"
@@ -85,10 +105,10 @@ create_session_response="$(
     -H "content-type: application/json" \
     -d "{\"browserClientId\":\"${BROWSER_CLIENT_ID}\",\"workspacePath\":\"${WORKSPACE_FIXTURE}\"}"
 )"
-AGENT_DIALOG_BASE_URL="$(printf '%s' "${create_session_response}" | json_get "sandbox.agentDialogPublicBaseUrl")"
-AGENT_DIALOG_SESSION_ID="$(printf '%s' "${create_session_response}" | json_get "session.agentDialogSessionId")"
-RUNTIME_AUTH_MODE="$(printf '%s' "${create_session_response}" | json_get "runtimeAccess.authMode")"
-RUNTIME_ACCESS_TOKEN="$(printf '%s' "${create_session_response}" | json_try_get "runtimeAccess.accessToken")"
+AGENT_DIALOG_BASE_URL="$(printf '%s' "${create_session_response}" | json_get "data.sandbox.agentDialogPublicBaseUrl")"
+AGENT_DIALOG_SESSION_ID="$(printf '%s' "${create_session_response}" | json_get "data.session.agentDialogSessionId")"
+RUNTIME_AUTH_MODE="$(printf '%s' "${create_session_response}" | json_get "data.runtimeAccess.authMode")"
+RUNTIME_ACCESS_TOKEN="$(printf '%s' "${create_session_response}" | json_try_get "data.runtimeAccess.accessToken")"
 echo "agentDialogBaseUrl=${AGENT_DIALOG_BASE_URL}"
 echo "agentDialogSessionId=${AGENT_DIALOG_SESSION_ID}"
 echo "runtimeAccess.authMode=${RUNTIME_AUTH_MODE}"
@@ -129,8 +149,8 @@ echo "[5/10] 获取 preview descriptor"
 preview_response="$(
   curl -fsS "${CONTROL_PLANE_BASE_URL}/projects/${PROJECT_ID}/preview"
 )"
-PREVIEW_STATUS="$(printf '%s' "${preview_response}" | json_get "status")"
-PREVIEW_URL="$(printf '%s' "${preview_response}" | json_try_get "url")"
+PREVIEW_STATUS="$(printf '%s' "${preview_response}" | json_get "data.status")"
+PREVIEW_URL="$(printf '%s' "${preview_response}" | json_try_get "data.url")"
 echo "preview.status=${PREVIEW_STATUS} preview.url=${PREVIEW_URL:-<none>}"
 if [[ "${REQUIRE_PREVIEW_READY}" == "true" ]] && [[ "${PREVIEW_STATUS}" != "ready" ]]; then
   echo "ERROR: 要求 preview ready，当前 status=${PREVIEW_STATUS}"
@@ -213,7 +233,7 @@ session_restore_response="$(
     -H "content-type: application/json" \
     -d "{\"browserClientId\":\"${BROWSER_CLIENT_ID}\",\"workspacePath\":\"${WORKSPACE_FIXTURE}\"}"
 )"
-RESTORED_AGENT_DIALOG_SESSION_ID="$(printf '%s' "${session_restore_response}" | json_get "session.agentDialogSessionId")"
+RESTORED_AGENT_DIALOG_SESSION_ID="$(printf '%s' "${session_restore_response}" | json_get "data.session.agentDialogSessionId")"
 if [[ "${RESTORED_AGENT_DIALOG_SESSION_ID}" != "${AGENT_DIALOG_SESSION_ID}" ]]; then
   echo "ERROR: restore 后 agentDialogSessionId 不一致: ${RESTORED_AGENT_DIALOG_SESSION_ID} != ${AGENT_DIALOG_SESSION_ID}"
   exit 1

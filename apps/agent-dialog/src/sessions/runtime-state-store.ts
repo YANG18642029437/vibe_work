@@ -100,6 +100,10 @@ export class RuntimeStateStore {
     this.writeJson("session.json", withTimestamp(input));
   }
 
+  persistRuntimeDefaults(defaults: RuntimeDefaults): void {
+    this.writeJson("runtime-defaults.json", withTimestamp(defaults));
+  }
+
   loadSession(): SessionRecord | null {
     const record = this.readJson<SessionRecord | null>(this.pathOf("session.json"), null);
     if (!record || typeof record !== "object") {

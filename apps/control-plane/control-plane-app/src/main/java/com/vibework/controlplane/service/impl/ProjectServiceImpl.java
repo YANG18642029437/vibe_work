@@ -26,6 +26,7 @@ import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
 import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
 import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
+import com.vibework.controlplane.sandbox.interfaces.WorkspaceProvisioner;
 import com.vibework.controlplane.service.ProjectService;
 import java.time.Clock;
 import java.time.Instant;
@@ -48,6 +49,8 @@ public class ProjectServiceImpl implements ProjectService {
   private final String defaultWorkspaceRoot;
   private final String defaultStateRoot;
   private final int defaultPreviewPort;
+  private final WorkspaceProvisioner workspaceProvisioner;
+  private final boolean provisionWorkspaceBeforeSession;
 
   public ProjectServiceImpl(
       ProjectMapper projectMapper,
@@ -67,7 +70,9 @@ public class ProjectServiceImpl implements ProjectService {
         false,
         AgentSessionDefaults.DEFAULT_WORKSPACE_ROOT,
         AgentSessionDefaults.DEFAULT_STATE_ROOT,
-        AgentSessionDefaults.DEFAULT_PREVIEW_PORT
+        AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
+        WorkspaceProvisioner.NOOP,
+        false
     );
   }
 
@@ -90,7 +95,9 @@ public class ProjectServiceImpl implements ProjectService {
         skipAgentDialogSession,
         AgentSessionDefaults.DEFAULT_WORKSPACE_ROOT,
         AgentSessionDefaults.DEFAULT_STATE_ROOT,
-        AgentSessionDefaults.DEFAULT_PREVIEW_PORT
+        AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
+        WorkspaceProvisioner.NOOP,
+        false
     );
   }
 
@@ -115,7 +122,9 @@ public class ProjectServiceImpl implements ProjectService {
         skipAgentDialogSession,
         defaultWorkspaceRoot,
         defaultStateRoot,
-        AgentSessionDefaults.DEFAULT_PREVIEW_PORT
+        AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
+        WorkspaceProvisioner.NOOP,
+        false
     );
   }
 
@@ -129,7 +138,9 @@ public class ProjectServiceImpl implements ProjectService {
       boolean skipAgentDialogSession,
       String defaultWorkspaceRoot,
       String defaultStateRoot,
-      int defaultPreviewPort
+      int defaultPreviewPort,
+      WorkspaceProvisioner workspaceProvisioner,
+      boolean provisionWorkspaceBeforeSession
   ) {
     this.projectMapper = projectMapper;
     this.agentSessionMapper = agentSessionMapper;
@@ -141,6 +152,8 @@ public class ProjectServiceImpl implements ProjectService {
     this.defaultWorkspaceRoot = normalizeWorkspaceRoot(defaultWorkspaceRoot);
     this.defaultStateRoot = normalizeStateRoot(defaultStateRoot);
     this.defaultPreviewPort = normalizePreviewPort(defaultPreviewPort);
+    this.workspaceProvisioner = workspaceProvisioner == null ? WorkspaceProvisioner.NOOP : workspaceProvisioner;
+    this.provisionWorkspaceBeforeSession = provisionWorkspaceBeforeSession;
   }
 
   @Override
@@ -210,9 +223,33 @@ public class ProjectServiceImpl implements ProjectService {
     upsertAgentSession(session);
 
     SandboxBinding binding = findSandboxBindingByProjectId(projectId).orElse(null);
+    if (binding != null && "ready".equals(binding.getSandboxStatus())) {
+      try {
+        SandboxInstance inspected = sandboxGateway.inspect(binding.getOpensandboxId());
+        String inspectedStatus = inspected.status() == null ? "creating" : inspected.status();
+        binding.setSandboxStatus(inspectedStatus);
+        if (inspected.agentDialogBaseUrl() != null && !inspected.agentDialogBaseUrl().isBlank()) {
+          binding.setAgentDialogBaseUrl(inspected.agentDialogBaseUrl());
+        }
+        if (inspected.expiresAt() != null) {
+          binding.setExpiresAt(inspected.expiresAt());
+        }
+        binding.setLastError("ready".equals(inspectedStatus) ? null : "SANDBOX_NOT_READY:" + inspectedStatus);
+        binding.setUpdatedAt(now);
+        upsertSandboxBinding(binding);
+      } catch (RuntimeException exception) {
+        binding.setSandboxStatus("creating");
+        binding.setLastError("SANDBOX_INSPECT_FAILED:" + exception.getMessage());
+        binding.setUpdatedAt(now);
+        upsertSandboxBinding(binding);
+      }
+    }
     boolean sandboxRecreated = false;
     if (binding == null || !"ready".equals(binding.getSandboxStatus())) {
       String workspacePath = resolveWorkspacePath(project, command.workspacePath());
+      if (provisionWorkspaceBeforeSession) {
+        workspaceProvisioner.ensureWorkspaceReady(workspacePath, resolveStateRoot(project, workspacePath));
+      }
       SandboxInstance sandbox = sandboxGateway.create(new CreateSandboxRequest(
           project.getProjectId(),
           session.getAgentSessionId(),
@@ -220,19 +257,36 @@ public class ProjectServiceImpl implements ProjectService {
           project.getRunnerMode(),
           workspacePath
       ));
-      binding = new SandboxBinding(
-          Ids.newId("sbb"),
-          projectId,
-          session.getAgentSessionId(),
-          sandbox.sandboxId(),
-          sandbox.agentDialogBaseUrl(),
-          sandbox.workspacePath(),
-          sandbox.status(),
-          sandbox.expiresAt(),
-          null,
-          now,
-          now
-      );
+      if (binding == null) {
+        binding = new SandboxBinding(
+            Ids.newId("sbb"),
+            projectId,
+            session.getAgentSessionId(),
+            sandbox.sandboxId(),
+            sandbox.agentDialogBaseUrl(),
+            sandbox.workspacePath(),
+            sandbox.status(),
+            sandbox.expiresAt(),
+            null,
+            now,
+            now
+        );
+      } else {
+        if (binding.getBindingId() == null || binding.getBindingId().isBlank()) {
+          binding.setBindingId(Ids.newId("sbb"));
+        }
+        binding.setAgentSessionId(session.getAgentSessionId());
+        binding.setOpensandboxId(sandbox.sandboxId());
+        binding.setAgentDialogBaseUrl(sandbox.agentDialogBaseUrl());
+        binding.setWorkspacePath(sandbox.workspacePath());
+        binding.setSandboxStatus(sandbox.status());
+        binding.setExpiresAt(sandbox.expiresAt());
+        binding.setLastError(null);
+        if (binding.getCreatedAt() == null) {
+          binding.setCreatedAt(now);
+        }
+        binding.setUpdatedAt(now);
+      }
       upsertSandboxBinding(binding);
       sandboxRecreated = true;
     }

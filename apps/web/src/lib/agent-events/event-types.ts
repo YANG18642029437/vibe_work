@@ -21,12 +21,13 @@ export const AGENT_EVENT_TYPES = [
 ] as const
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number]
+export type AgentEventName = AgentEventType | (string & {})
 
 export interface AgentEventEnvelope<TPayload = unknown> {
   seq: number
   sessionId: string
   runId?: string
-  type: AgentEventType
+  type: AgentEventName
   timestamp: string
   payload: TPayload
 }
@@ -89,5 +90,71 @@ export interface StatusPayload {
   availableModels?: string[]
   context?: ContextUsagePayload
   permissionMode?: string
+  slashCommands?: string[]
   processState?: "idle" | "running" | "waiting_approval" | "interrupting" | "failed" | "terminated"
 }
+
+export type RenderItemType = "text" | "thinking" | "tool_call" | "tool_result" | "system" | "session_setup" | "unknown"
+
+interface BaseRenderItem {
+  id: string
+  type: RenderItemType
+  runId?: string
+  timestamp: string
+  streaming?: boolean
+}
+
+export interface RenderItemText extends BaseRenderItem {
+  type: "text"
+  role: "user" | "assistant"
+  text: string
+}
+
+export interface RenderItemThinking extends BaseRenderItem {
+  type: "thinking"
+  text: string
+}
+
+export interface RenderItemToolCall extends BaseRenderItem {
+  type: "tool_call"
+  toolCallId: string
+  name: string
+  input?: unknown
+  status: "running" | "completed"
+}
+
+export interface RenderItemToolResult extends BaseRenderItem {
+  type: "tool_result"
+  toolCallId: string
+  name: string
+  output?: string
+}
+
+export interface RenderItemSystem extends BaseRenderItem {
+  type: "system"
+  text: string
+  level?: "info" | "warning" | "error"
+}
+
+export interface RenderItemSessionSetup extends BaseRenderItem {
+  type: "session_setup"
+  sessionId: string
+  model?: string
+  permissionMode?: string
+  processState?: string
+}
+
+export interface RenderItemUnknown extends BaseRenderItem {
+  type: "unknown"
+  eventType: string
+  rawPayload: unknown
+}
+
+export type RenderItem =
+  | RenderItemText
+  | RenderItemThinking
+  | RenderItemToolCall
+  | RenderItemToolResult
+  | RenderItemSystem
+  | RenderItemSessionSetup
+  | RenderItemUnknown

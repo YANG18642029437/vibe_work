@@ -54,8 +54,14 @@ export interface ResolveApprovalResult {
   decision: "approved" | "denied"
 }
 
+export interface SetPermissionModeResult {
+  permissionMode: "default" | "acceptEdits" | "plan" | "bypassPermissions"
+  modeVersion: number
+}
+
 export interface SendAgentMessageInput {
   messageId?: string
+  deferred?: boolean
   input: {
     text: string
     attachments?: unknown[]
@@ -150,6 +156,35 @@ export async function resolveApproval(input: {
   }
 
   return response.json() as Promise<ResolveApprovalResult>
+}
+
+export async function setAgentPermissionMode(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  permissionMode: "default" | "acceptEdits" | "plan" | "bypassPermissions"
+  accessToken?: string
+}): Promise<SetPermissionModeResult> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/mode`,
+    {
+      method: "PUT",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        permissionMode: input.permissionMode,
+      }),
+    },
+  )
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `权限模式切换失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<SetPermissionModeResult>
 }
 
 export function createAgentEventSource(input: {

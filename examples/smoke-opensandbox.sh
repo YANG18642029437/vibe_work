@@ -11,8 +11,28 @@ if [[ "${1:-}" == "--require-agent-dialog" ]]; then
   REQUIRE_AGENT_DIALOG=true
 fi
 
-if [[ "${VIBE_WORK_FAKE_SANDBOX:-true}" == "true" ]]; then
-  echo "ERROR: VIBE_WORK_FAKE_SANDBOX=true, 请先改为 false 再执行真实 OpenSandbox smoke。"
+resolve_sandbox_mode() {
+  if [[ -n "${VIBE_WORK_SANDBOX_MODE:-}" ]]; then
+    printf '%s' "${VIBE_WORK_SANDBOX_MODE}"
+    return 0
+  fi
+  if [[ "${VIBE_WORK_FAKE_SANDBOX:-true}" == "true" ]]; then
+    printf '%s' "fakeSandbox"
+  else
+    printf '%s' "dockerOpenSandbox"
+  fi
+}
+
+SANDBOX_MODE="$(resolve_sandbox_mode)"
+echo "sandboxMode=${SANDBOX_MODE}"
+
+if [[ "${SANDBOX_MODE}" == "fakeSandbox" ]]; then
+  echo "ERROR: 当前 sandboxMode=fakeSandbox，请切到 dockerOpenSandbox 或 kubernetesOpenSandbox。"
+  exit 1
+fi
+
+if [[ "${SANDBOX_MODE}" != "dockerOpenSandbox" ]] && [[ "${SANDBOX_MODE}" != "kubernetesOpenSandbox" ]]; then
+  echo "ERROR: 不支持的 sandboxMode=${SANDBOX_MODE}，期望 dockerOpenSandbox 或 kubernetesOpenSandbox。"
   exit 1
 fi
 
@@ -35,18 +55,25 @@ create_response="$(
     -H 'content-type: application/json' \
     -d "{\"name\":\"${PROJECT_NAME}\",\"description\":\"smoke\",\"provider\":\"${PROVIDER}\"}"
 )"
-project_id="$(printf '%s' "${create_response}" | json_get "projectId")"
+project_id="$(printf '%s' "${create_response}" | json_get "data.projectId")"
 echo "projectId=${project_id}"
 
 echo "[2/4] 创建/恢复 session 与 sandbox"
-session_response="$(
-  curl -fsS -X POST "${CONTROL_PLANE_BASE_URL}/projects/${project_id}/session" \
+session_response_with_status="$(
+  curl -sS -w '\nHTTP_STATUS:%{http_code}\n' -X POST "${CONTROL_PLANE_BASE_URL}/projects/${project_id}/session" \
     -H 'content-type: application/json' \
     -d "{\"browserClientId\":\"${BROWSER_CLIENT_ID}\"}"
 )"
-sandbox_id="$(printf '%s' "${session_response}" | json_get "sandbox.opensandboxId")"
-agent_dialog_base_url="$(printf '%s' "${session_response}" | json_get "sandbox.agentDialogPublicBaseUrl")"
-sandbox_status="$(printf '%s' "${session_response}" | json_get "sandbox.sandboxStatus")"
+session_status_code="$(printf '%s' "${session_response_with_status}" | awk -F: '/^HTTP_STATUS:/{print $2}' | tail -n 1)"
+session_response="$(printf '%s' "${session_response_with_status}" | sed '/^HTTP_STATUS:/d')"
+if [[ "${session_status_code}" != "200" ]]; then
+  echo "ERROR: create session failed (HTTP ${session_status_code})"
+  echo "${session_response}"
+  exit 1
+fi
+sandbox_id="$(printf '%s' "${session_response}" | json_get "data.sandbox.opensandboxId")"
+agent_dialog_base_url="$(printf '%s' "${session_response}" | json_get "data.sandbox.agentDialogPublicBaseUrl")"
+sandbox_status="$(printf '%s' "${session_response}" | json_get "data.sandbox.sandboxStatus")"
 
 if [[ "${sandbox_id}" == fake-sandbox-* ]]; then
   echo "ERROR: 仍返回 fake sandbox id: ${sandbox_id}"

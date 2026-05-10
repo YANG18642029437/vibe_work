@@ -8,6 +8,7 @@ MESSAGE_ONE="${MESSAGE_ONE:-请回复 OK。}"
 MESSAGE_TWO="${MESSAGE_TWO:-请再回复 DONE。}"
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-40}"
 REQUIRE_SUCCESSFUL_ASSISTANT="${REQUIRE_SUCCESSFUL_ASSISTANT:-false}"
+REQUIRE_FAKE_MODE="${REQUIRE_FAKE_MODE:-false}"
 
 BROWSER_A="browser_smoke_a_$(date +%s)"
 BROWSER_B="browser_smoke_b_$(date +%s)"
@@ -19,6 +20,18 @@ STREAM_B_FILE="${RUN_DIR}/stream_b.sse"
 STREAM_A_PID=""
 STREAM_RECONNECT_PID=""
 STREAM_B_PID=""
+
+resolve_sandbox_mode() {
+  if [[ -n "${VIBE_WORK_SANDBOX_MODE:-}" ]]; then
+    printf '%s' "${VIBE_WORK_SANDBOX_MODE}"
+    return 0
+  fi
+  if [[ "${VIBE_WORK_FAKE_SANDBOX:-true}" == "true" ]]; then
+    printf '%s' "fakeSandbox"
+  else
+    printf '%s' "dockerOpenSandbox"
+  fi
+}
 
 cleanup() {
   for pid in "${STREAM_A_PID}" "${STREAM_RECONNECT_PID}" "${STREAM_B_PID}"; do
@@ -115,12 +128,19 @@ process.stdout.write(JSON.stringify(payload));
 }
 
 echo "[1/8] 创建项目: ${PROJECT_NAME}"
+SANDBOX_MODE="$(resolve_sandbox_mode)"
+echo "sandboxMode=${SANDBOX_MODE}"
+if [[ "${REQUIRE_FAKE_MODE}" == "true" ]] && [[ "${SANDBOX_MODE}" != "fakeSandbox" ]]; then
+  echo "ERROR: REQUIRE_FAKE_MODE=true，但当前 sandboxMode=${SANDBOX_MODE}"
+  exit 1
+fi
+
 create_project_response="$(
   curl -fsS -X POST "${CONTROL_PLANE_BASE_URL}/projects" \
     -H "content-type: application/json" \
     -d "{\"name\":\"${PROJECT_NAME}\",\"description\":\"session runtime smoke\",\"provider\":\"${PROVIDER}\"}"
 )"
-PROJECT_ID="$(printf '%s' "${create_project_response}" | json_get "projectId")"
+PROJECT_ID="$(printf '%s' "${create_project_response}" | json_get "data.projectId")"
 echo "projectId=${PROJECT_ID}"
 
 echo "[2/8] 创建/恢复项目 session（browser A）"
@@ -129,9 +149,9 @@ create_session_response="$(
     -H "content-type: application/json" \
     -d "{\"browserClientId\":\"${BROWSER_A}\"}"
 )"
-AGENT_DIALOG_BASE_URL="$(printf '%s' "${create_session_response}" | json_get "sandbox.agentDialogPublicBaseUrl")"
-AGENT_DIALOG_SESSION_ID="$(printf '%s' "${create_session_response}" | json_get "session.agentDialogSessionId")"
-SANDBOX_STATUS="$(printf '%s' "${create_session_response}" | json_get "sandbox.sandboxStatus")"
+AGENT_DIALOG_BASE_URL="$(printf '%s' "${create_session_response}" | json_get "data.sandbox.agentDialogPublicBaseUrl")"
+AGENT_DIALOG_SESSION_ID="$(printf '%s' "${create_session_response}" | json_get "data.session.agentDialogSessionId")"
+SANDBOX_STATUS="$(printf '%s' "${create_session_response}" | json_get "data.sandbox.sandboxStatus")"
 
 if [[ "${SANDBOX_STATUS}" != "ready" ]]; then
   echo "ERROR: sandboxStatus=${SANDBOX_STATUS}，期望 ready"

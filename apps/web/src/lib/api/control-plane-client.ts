@@ -63,11 +63,6 @@ export interface ProjectSessionView {
   }
 }
 
-export interface FileListView {
-  projectId: string
-  workspacePath?: string | null
-}
-
 export interface ProjectPreviewView {
   projectId: string
   status: "not_configured" | "starting" | "ready" | "failed" | string
@@ -123,10 +118,6 @@ export async function createProjectSession(
 
 export async function getProjectSession(projectId: string): Promise<ProjectSessionView> {
   return request<ProjectSessionView>(`/projects/${projectId}/session`)
-}
-
-export async function listProjectFiles(projectId: string): Promise<FileListView> {
-  return request<FileListView>(`/projects/${projectId}/files`)
 }
 
 export async function getProjectPreview(projectId: string, port?: number): Promise<ProjectPreviewView> {

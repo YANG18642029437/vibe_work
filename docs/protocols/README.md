@@ -1,0 +1,18 @@
+# 协议文档
+
+## 作用
+
+`docs/protocols/` 记录跨模块协议。这里的内容不是某一个模块的内部实现，而是 `control-plane`、`agent-dialog`、`web` 共同遵守的契约。
+
+## 当前协议
+
+| 协议 | 文档 | 影响模块 |
+|---|---|---|
+| AgentEvent | `agent-event.md` | `agent-dialog`, `web` |
+| Session runtime | `session-runtime.md` | `control-plane`, `agent-dialog`, `web` |
+
+## 维护规则
+
+- 协议字段变化时，同步更新生产端、消费端、测试和本文档。
+- 当前事实以源码类型和测试为准，历史 spec/plan 只作为背景。
+- 不在协议文档中记录真实密钥、Token 或私有凭证值。

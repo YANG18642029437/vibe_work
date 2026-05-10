@@ -539,6 +539,7 @@ export class CodexAppServerProvider implements ProviderAdapter {
     let assistantText = "";
     let externalSessionId = input.externalSessionId ?? null;
     let interrupted = false;
+    const reasoningSnapshots = new Map<string, string>();
     const runner = this.options.runner ?? new SpawnCodexAppServerRunner();
 
     for await (const event of runner.run({
@@ -559,6 +560,46 @@ export class CodexAppServerProvider implements ProviderAdapter {
       }
 
       externalSessionId = externalSessionId ?? extractExternalSessionId(event);
+
+      const reasoning = extractReasoningDeltaEvent(event, reasoningSnapshots);
+      if (reasoning) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "reasoning.delta",
+          payload: reasoning
+        });
+      }
+
+      const toolStarted = extractToolStartedEvent(event);
+      if (toolStarted) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "tool.started",
+          payload: toolStarted
+        });
+      }
+
+      const toolOutput = extractToolOutputEvent(event);
+      if (toolOutput) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "tool.output",
+          payload: toolOutput
+        });
+      }
+
+      const fileChanges = extractFileChangedEvents(event);
+      for (const fileChange of fileChanges) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "file_changed",
+          payload: fileChange
+        });
+      }
 
       const deltaText = extractAssistantDelta(event);
       if (deltaText) {
@@ -755,6 +796,370 @@ function extractAssistantMessage(event: Record<string, unknown>): string | null 
   }
 
   return textFromUnknown(item?.text ?? item?.content);
+}
+
+function extractReasoningDeltaEvent(
+  event: Record<string, unknown>,
+  snapshots: Map<string, string>
+): { blockId: string; text: string } | null {
+  const deltaByNotification = extractReasoningDeltaFromNotification(event);
+  if (deltaByNotification) {
+    const previous = snapshots.get(deltaByNotification.blockId) ?? "";
+    snapshots.set(deltaByNotification.blockId, previous + deltaByNotification.text);
+    return deltaByNotification;
+  }
+
+  const snapshot = extractReasoningSnapshotFromItem(event);
+  if (!snapshot) {
+    return null;
+  }
+  const previous = snapshots.get(snapshot.blockId) ?? "";
+  if (snapshot.text.length === 0 || snapshot.text === previous) {
+    return null;
+  }
+
+  snapshots.set(snapshot.blockId, snapshot.text);
+  if (snapshot.text.startsWith(previous)) {
+    const appended = snapshot.text.slice(previous.length);
+    if (appended.length > 0) {
+      return {
+        blockId: snapshot.blockId,
+        text: appended
+      };
+    }
+    return null;
+  }
+
+  return {
+    blockId: snapshot.blockId,
+    text: snapshot.text
+  };
+}
+
+function extractReasoningDeltaFromNotification(
+  event: Record<string, unknown>
+): { blockId: string; text: string } | null {
+  if (event.type !== "item/reasoning/textDelta" && event.type !== "item/reasoning/summaryTextDelta") {
+    return null;
+  }
+
+  const params = asRecord(event.params);
+  const text = textFromUnknown(params?.delta ?? params?.text);
+  const blockId =
+    stringFromUnknown(params?.itemId) ??
+    stringFromUnknown(params?.reasoningId) ??
+    stringFromUnknown(params?.id) ??
+    "reasoning";
+
+  if (!text || text.length === 0) {
+    return null;
+  }
+  return {
+    blockId,
+    text
+  };
+}
+
+function extractReasoningSnapshotFromItem(event: Record<string, unknown>): { blockId: string; text: string } | null {
+  if (event.type !== "item/started" && event.type !== "item/completed") {
+    return null;
+  }
+  const item = asRecord(asRecord(event.params)?.item);
+  if (!item || normalizeThreadItemType(item.type) !== "reasoning") {
+    return null;
+  }
+
+  const blockId = stringFromUnknown(item.id);
+  const text = joinNonEmpty([
+    arrayToText(asArray(item.summary)),
+    arrayToText(asArray(item.content)),
+    textFromUnknown(item.text)
+  ]);
+  if (!blockId || !text) {
+    return null;
+  }
+  return {
+    blockId,
+    text
+  };
+}
+
+function extractToolStartedEvent(
+  event: Record<string, unknown>
+): { toolCallId: string; name: string; input?: unknown } | null {
+  if (event.type !== "item/started") {
+    return null;
+  }
+  const item = asRecord(asRecord(event.params)?.item);
+  if (!item) {
+    return null;
+  }
+
+  return toToolCallStartPayload(item);
+}
+
+function extractToolOutputEvent(
+  event: Record<string, unknown>
+): { toolCallId: string; name: string; output?: string } | null {
+  if (event.type !== "item/completed") {
+    return null;
+  }
+
+  const item = asRecord(asRecord(event.params)?.item);
+  if (!item) {
+    return null;
+  }
+
+  const start = toToolCallStartPayload(item);
+  if (!start) {
+    return null;
+  }
+
+  const status = normalizeItemStatus(item.status);
+  if (status === "in_progress" || status === "running") {
+    return null;
+  }
+
+  const output = buildToolOutput(item, start.name);
+  return {
+    toolCallId: start.toolCallId,
+    name: start.name,
+    ...(output ? { output } : {})
+  };
+}
+
+function extractFileChangedEvents(
+  event: Record<string, unknown>
+): Array<{ path: string; changeType: "created" | "updated" | "deleted" }> {
+  if (event.type !== "item/completed") {
+    return [];
+  }
+  const item = asRecord(asRecord(event.params)?.item);
+  if (!item || normalizeThreadItemType(item.type) !== "file_change") {
+    return [];
+  }
+
+  const changes = asArray(item.changes);
+  const normalized: Array<{ path: string; changeType: "created" | "updated" | "deleted" }> = [];
+  for (const change of changes) {
+    const record = asRecord(change);
+    const path = stringFromUnknown(record?.path);
+    if (!path) {
+      continue;
+    }
+    const kind = normalizeFileChangeKind(record?.kind);
+    normalized.push({
+      path,
+      changeType: kind === "add" ? "created" : kind === "delete" ? "deleted" : "updated"
+    });
+  }
+  return normalized;
+}
+
+function toToolCallStartPayload(item: Record<string, unknown>): { toolCallId: string; name: string; input?: unknown } | null {
+  const toolCallId = stringFromUnknown(item.id);
+  if (!toolCallId) {
+    return null;
+  }
+
+  const itemType = normalizeThreadItemType(item.type);
+  switch (itemType) {
+    case "command_execution":
+      return {
+        toolCallId,
+        name: "Bash",
+        input: compactRecord({
+          cmd: stringFromUnknown(item.command),
+          cwd: stringFromUnknown(item.cwd)
+        })
+      };
+    case "file_change":
+      return {
+        toolCallId,
+        name: "Edit",
+        input: compactRecord({
+          changes: asArray(item.changes)
+        })
+      };
+    case "mcp_tool_call": {
+      const server = stringFromUnknown(item.server);
+      const tool = stringFromUnknown(item.tool);
+      return {
+        toolCallId,
+        name: server && tool ? `${server}:${tool}` : tool ?? server ?? "mcp_tool",
+        input: item.arguments
+      };
+    }
+    case "web_search":
+      return {
+        toolCallId,
+        name: "WebSearch",
+        input: compactRecord({
+          query: stringFromUnknown(item.query)
+        })
+      };
+    case "image_view":
+      return {
+        toolCallId,
+        name: "ViewImage",
+        input: compactRecord({
+          path: stringFromUnknown(item.path)
+        })
+      };
+    case "collab_agent_tool_call":
+      return {
+        toolCallId,
+        name: stringFromUnknown(item.tool) ?? "collab_tool",
+        input: compactRecord({
+          prompt: stringFromUnknown(item.prompt),
+          receiverThreadIds: asArray(item.receiverThreadIds)
+        })
+      };
+    default:
+      return null;
+  }
+}
+
+function buildToolOutput(item: Record<string, unknown>, toolName: string): string | null {
+  const itemType = normalizeThreadItemType(item.type);
+  const status = normalizeItemStatus(item.status);
+  switch (itemType) {
+    case "command_execution": {
+      const command = stringFromUnknown(item.command);
+      const aggregatedOutput = stringFromUnknown(item.aggregatedOutput ?? item.aggregated_output);
+      const exitCode = numberFromUnknown(item.exitCode ?? item.exit_code);
+      const blocks = joinNonEmpty([
+        command ? `$ ${command}` : null,
+        aggregatedOutput,
+        exitCode !== undefined ? `(exit code ${exitCode})` : null,
+        status && status !== "completed" ? `status: ${status}` : null
+      ]);
+      return blocks || null;
+    }
+    case "file_change": {
+      const lines = asArray(item.changes)
+        .map((change) => {
+          const record = asRecord(change);
+          const path = stringFromUnknown(record?.path);
+          if (!path) {
+            return null;
+          }
+          const kind = normalizeFileChangeKind(record?.kind);
+          return `${kind}: ${path}`;
+        })
+        .filter((line): line is string => !!line);
+      const prefix =
+        status === "completed"
+          ? "File changes applied"
+          : status === "declined"
+            ? "File changes declined"
+            : "File changes result";
+      return joinNonEmpty([prefix, lines.join("\n")]) || null;
+    }
+    case "mcp_tool_call": {
+      const result = item.result;
+      if (result !== null && result !== undefined) {
+        if (typeof result === "string") {
+          return result;
+        }
+        try {
+          return JSON.stringify(result, null, 2);
+        } catch {
+          return String(result);
+        }
+      }
+      const errorMessage = stringFromUnknown(asRecord(item.error)?.message);
+      return errorMessage ?? (status ? `status: ${status}` : `${toolName} completed`);
+    }
+    case "web_search": {
+      const action = item.action;
+      if (action && typeof action === "object") {
+        try {
+          return JSON.stringify(action, null, 2);
+        } catch {
+          return "web search completed";
+        }
+      }
+      return status ? `status: ${status}` : "web search completed";
+    }
+    case "image_view":
+      return stringFromUnknown(item.path) ?? (status ? `status: ${status}` : "image viewed");
+    case "collab_agent_tool_call": {
+      const agentsStates = item.agentsStates;
+      if (agentsStates && typeof agentsStates === "object") {
+        try {
+          return JSON.stringify(agentsStates, null, 2);
+        } catch {
+          return status ? `status: ${status}` : "collab tool completed";
+        }
+      }
+      return status ? `status: ${status}` : "collab tool completed";
+    }
+    default:
+      return status ? `status: ${status}` : null;
+  }
+}
+
+function arrayToText(values: unknown[]): string | null {
+  const text = values.map((value) => textFromUnknown(value)).filter((value): value is string => !!value).join("\n");
+  return text.length > 0 ? text : null;
+}
+
+function normalizeThreadItemType(value: unknown): string | null {
+  const raw = stringFromUnknown(value);
+  if (!raw) {
+    return null;
+  }
+  return raw
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/-/g, "_")
+    .toLowerCase();
+}
+
+function normalizeItemStatus(value: unknown): string | null {
+  return normalizeThreadItemType(value);
+}
+
+function normalizeFileChangeKind(value: unknown): "add" | "delete" | "update" {
+  if (value === "add" || value === "delete" || value === "update") {
+    return value;
+  }
+  const type = stringFromUnknown(asRecord(value)?.type);
+  if (type === "add" || type === "delete" || type === "update") {
+    return type;
+  }
+  return "update";
+}
+
+function compactRecord(value: Record<string, unknown>): Record<string, unknown> | undefined {
+  const entries = Object.entries(value).filter(([, current]) => {
+    if (current === undefined || current === null) {
+      return false;
+    }
+    if (typeof current === "string") {
+      return current.length > 0;
+    }
+    if (Array.isArray(current)) {
+      return current.length > 0;
+    }
+    return true;
+  });
+  if (entries.length === 0) {
+    return undefined;
+  }
+  return Object.fromEntries(entries);
+}
+
+function stringFromUnknown(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function numberFromUnknown(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function joinNonEmpty(values: Array<string | null | undefined>): string {
+  return values.filter((value): value is string => !!value && value.trim().length > 0).join("\n");
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

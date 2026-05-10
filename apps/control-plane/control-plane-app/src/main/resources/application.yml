@@ -2,7 +2,41 @@ server:
   port: ${CONTROL_PLANE_PORT:8080}
 
 vibe-work:
-  fake-sandbox: ${VIBE_WORK_FAKE_SANDBOX:true}
+  fake-sandbox: ${VIBE_WORK_FAKE_SANDBOX:}
+  sandbox:
+    mode: ${VIBE_WORK_SANDBOX_MODE:}
+    fake:
+      agent-dialog-base-url: ${VIBE_WORK_FAKE_AGENT_DIALOG_BASE_URL:}
+      preview-port: ${VIBE_WORK_FAKE_PREVIEW_PORT:}
+      seed-workspace: ${VIBE_WORK_FAKE_SEED_WORKSPACE:true}
+      seed-file-name: ${VIBE_WORK_FAKE_SEED_FILE_NAME:README.md}
+    docker-opensandbox:
+      base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8081}
+      api-key: ${OPEN_SANDBOX_API_KEY:}
+      use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:false}
+      sandbox-image: ${AGENT_DIALOG_IMAGE:sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2}
+      startup-command: ${OPEN_SANDBOX_STARTUP_COMMAND:}
+      codex-sandbox-mode: ${OPEN_SANDBOX_CODEX_SANDBOX_MODE:danger-full-access}
+      agent-dialog-port: ${AGENT_DIALOG_PORT:8787}
+      sandbox-timeout-seconds: ${OPEN_SANDBOX_SANDBOX_TIMEOUT_SECONDS:3600}
+      resource-cpu: ${OPEN_SANDBOX_RESOURCE_CPU:1000m}
+      resource-memory: ${OPEN_SANDBOX_RESOURCE_MEMORY:1Gi}
+      openai-api-key: ${OPENAI_API_KEY:}
+      openai-base-url: ${OPENAI_BASE_URL:}
+    kubernetes-opensandbox:
+      base-url: ${K8S_OPEN_SANDBOX_BASE_URL:}
+      api-key: ${K8S_OPEN_SANDBOX_API_KEY:}
+      use-server-proxy: ${K8S_OPEN_SANDBOX_USE_SERVER_PROXY:true}
+      sandbox-image: ${K8S_AGENT_DIALOG_IMAGE:sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2}
+      startup-command: ${K8S_OPEN_SANDBOX_STARTUP_COMMAND:}
+      codex-sandbox-mode: ${K8S_OPEN_SANDBOX_CODEX_SANDBOX_MODE:danger-full-access}
+      agent-dialog-port: ${K8S_AGENT_DIALOG_PORT:8787}
+      sandbox-timeout-seconds: ${K8S_OPEN_SANDBOX_SANDBOX_TIMEOUT_SECONDS:3600}
+      resource-cpu: ${K8S_OPEN_SANDBOX_RESOURCE_CPU:1000m}
+      resource-memory: ${K8S_OPEN_SANDBOX_RESOURCE_MEMORY:1Gi}
+      openai-api-key: ${OPENAI_API_KEY:}
+      openai-base-url: ${OPENAI_BASE_URL:}
+  # legacy keys (one-version compatibility)
   opensandbox:
     base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8081}
     api-key: ${OPEN_SANDBOX_API_KEY:}
@@ -29,5 +63,7 @@ spring:
     password: ${CONTROL_PLANE_DB_PASSWORD:postgres}
   flyway:
     enabled: ${CONTROL_PLANE_FLYWAY_ENABLED:true}
+    validate-on-migrate: ${CONTROL_PLANE_FLYWAY_VALIDATE_ON_MIGRATE:true}
+    ignore-migration-patterns: ${CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS:*:missing}
   main:
     banner-mode: off

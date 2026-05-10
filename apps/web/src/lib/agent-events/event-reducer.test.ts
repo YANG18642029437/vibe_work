@@ -134,6 +134,107 @@ describe("reduceAgentEvent", () => {
     expect(state.connectionState).toBe("connected")
     expect(state.errorMessage).toBeUndefined()
   })
+
+  it("builds render items for thinking, tool call, and tool result", () => {
+    let state = reduceAgentEvent(
+      initialSessionRuntimeState,
+      event(1, "connected", {
+        payload: {
+          snapshot: {
+            processState: "idle",
+            defaults: {
+              model: "gpt-5.5",
+              permissionMode: "acceptEdits",
+            },
+          },
+        },
+      }),
+    )
+
+    state = reduceAgentEvent(state, event(2, "turn.started", { runId: "run_1" }))
+    state = reduceAgentEvent(state, event(3, "reasoning.delta", { runId: "run_1", payload: { text: "分析中" } }))
+    state = reduceAgentEvent(
+      state,
+      event(4, "tool.started", {
+        runId: "run_1",
+        payload: { toolCallId: "tool_1", name: "exec_command", input: { cmd: "ls" } },
+      }),
+    )
+    state = reduceAgentEvent(
+      state,
+      event(5, "tool.output", {
+        runId: "run_1",
+        payload: { toolCallId: "tool_1", name: "exec_command", output: "README.md" },
+      }),
+    )
+
+    const thinking = state.renderItems.find((item) => item.type === "thinking")
+    expect(thinking).toMatchObject({ type: "thinking", text: "分析中" })
+
+    const toolCallIndex = state.renderItems.findIndex((item) => item.type === "tool_call" && item.toolCallId === "tool_1")
+    const toolResultIndex = state.renderItems.findIndex(
+      (item) => item.type === "tool_result" && item.toolCallId === "tool_1",
+    )
+    expect(toolCallIndex).toBeGreaterThanOrEqual(0)
+    expect(toolResultIndex).toBeGreaterThan(toolCallIndex)
+  })
+
+  it("keeps tool blocks in chronological order between assistant text chunks", () => {
+    let state = reduceAgentEvent(initialSessionRuntimeState, event(1, "connected"))
+    state = reduceAgentEvent(state, event(2, "turn.started", { runId: "run_1" }))
+    state = reduceAgentEvent(state, event(3, "assistant.delta", { runId: "run_1", payload: { text: "先看下资料。" } }))
+    state = reduceAgentEvent(
+      state,
+      event(4, "tool.started", {
+        runId: "run_1",
+        payload: { toolCallId: "tool_ws_1", name: "WebSearch", input: { query: "rust beginner" } },
+      }),
+    )
+    state = reduceAgentEvent(
+      state,
+      event(5, "tool.output", {
+        runId: "run_1",
+        payload: { toolCallId: "tool_ws_1", name: "WebSearch", output: "found links" },
+      }),
+    )
+    state = reduceAgentEvent(state, event(6, "assistant.delta", { runId: "run_1", payload: { text: "给你结论。" } }))
+
+    const firstAssistantIndex = state.renderItems.findIndex(
+      (item) => item.type === "text" && item.role === "assistant" && item.text.includes("先看下资料。"),
+    )
+    const toolCallIndex = state.renderItems.findIndex((item) => item.type === "tool_call" && item.toolCallId === "tool_ws_1")
+    const toolResultIndex = state.renderItems.findIndex(
+      (item) => item.type === "tool_result" && item.toolCallId === "tool_ws_1",
+    )
+    const secondAssistantIndex = state.renderItems.findIndex(
+      (item) => item.type === "text" && item.role === "assistant" && item.text.includes("给你结论。"),
+    )
+
+    expect(firstAssistantIndex).toBeGreaterThanOrEqual(0)
+    expect(toolCallIndex).toBeGreaterThan(firstAssistantIndex)
+    expect(toolResultIndex).toBeGreaterThan(toolCallIndex)
+    expect(secondAssistantIndex).toBeGreaterThan(toolResultIndex)
+  })
+
+  it("stores unknown event payloads as unknown render items for fallback rendering", () => {
+    const state = reduceAgentEvent(
+      initialSessionRuntimeState,
+      event(1, "vendor.custom.event" as AgentEventEnvelope["type"], {
+        payload: {
+          foo: "bar",
+        },
+      }),
+    )
+
+    expect(state.renderItems).toHaveLength(1)
+    expect(state.renderItems[0]).toMatchObject({
+      type: "unknown",
+      eventType: "vendor.custom.event",
+      rawPayload: {
+        foo: "bar",
+      },
+    })
+  })
 })
 
 function event(

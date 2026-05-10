@@ -1,0 +1,15 @@
+# Task History
+
+## 当前任务索引
+
+| Date | Task | Summary | Related Files | Validation |
+|---|---|---|---|---|
+| 2026-05-07 | fake provider runtime | 建立 agent-dialog fake provider、session、SSE 最小闭环 | `apps/agent-dialog/` | `docs/summaries/2026-05-07-task-1-agent-dialog-fake-provider-summary.md` |
+| 2026-05-08 | yepanywhere hard cut | 对齐事件命名、process state、browser takeover、runtime defaults | `apps/agent-dialog/` | `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md` |
+| 2026-05-09 | message block backfill | 补齐 thinking、tool、status、queue 等消息块数据链路 | `apps/agent-dialog/`, `apps/web/` | `docs/superpowers/specs/2026-05-09-agent-dialog-web-yepanywhere-message-block-backfill-design.md` |
+
+## 维护规则
+
+- 改 provider adapter、AgentEvent、session restore、transcript、approval、workspace 文件 API 时，在此登记任务。
+- 影响 Web reducer 的事件变化必须同步 `docs/protocols/agent-event.md`。
+- 当前事实以 `apps/agent-dialog/src/` 和 tests 为准。

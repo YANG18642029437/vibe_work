@@ -39,6 +39,8 @@
 
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
+- 修改历史：`TASKS.md`
+- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands
@@ -51,7 +53,7 @@
 ## Hard Rules
 
 - `agent-dialog` 是 Web 运行期消息、SSE、workspace 文件、transcript、approval 的浏览器 API 所在模块。
-- session 状态必须落在 `stateRoot`，默认由 control-plane 下发为 `/workspace/.agent-state/<projectId>`。
+- session 状态必须落在 `stateRoot`，当前 control-plane 默认按 workspace 解析为 `<workspacePath>/.agent-state`。
 - workspace 文件访问必须经过 `workspace-path` 的路径约束，不能允许逃逸 workspace root。
 - provider adapter 只能输出统一 `AgentEvent`，不要让 Web 直接依赖 provider 私有事件。
-- runtime access token 是后置项时，本地开发可以 `authMode=none`，但不要在代码或文档中记录敏感凭证。
+- `AGENT_DIALOG_TOKEN` 只保护 control-plane 创建/恢复 session 的内部请求；浏览器 runtime token 仍是后置项，当前本地开发由 control-plane 返回 `authMode=none`。

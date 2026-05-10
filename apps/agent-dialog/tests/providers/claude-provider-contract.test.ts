@@ -134,4 +134,107 @@ describe("ClaudeProvider", () => {
       }
     ]);
   });
+
+  it("emits thinking and tool events from claude stream messages", async () => {
+    const queryFactory: ClaudeQueryFactory = () =>
+      messages([
+        {
+          type: "stream_event",
+          session_id: "claude_session_tool_1",
+          event: {
+            type: "content_block_delta",
+            index: 0,
+            delta: {
+              type: "thinking_delta",
+              thinking: "先看一下目录结构"
+            }
+          }
+        },
+        {
+          type: "stream_event",
+          session_id: "claude_session_tool_1",
+          event: {
+            type: "content_block_start",
+            content_block: {
+              type: "tool_use",
+              id: "toolu_1",
+              name: "Bash",
+              input: {
+                command: "ls -la"
+              }
+            }
+          }
+        },
+        {
+          type: "user",
+          session_id: "claude_session_tool_1",
+          message: {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_1",
+                content: "README.md\napps\n"
+              }
+            ]
+          }
+        },
+        {
+          type: "assistant",
+          session_id: "claude_session_tool_1",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "text",
+                text: "目录扫描完成。"
+              }
+            ]
+          }
+        }
+      ]);
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const events = [];
+    for await (const event of provider.run({
+      messageId: "msg_2",
+      runId: "run_2",
+      sessionId: "adlg_2",
+      text: "请帮我看看项目",
+      workspacePath: "/tmp/project"
+    })) {
+      events.push(event);
+    }
+
+    expect(events.map((event) => event.type)).toEqual([
+      "turn.started",
+      "message.user",
+      "reasoning.delta",
+      "tool.started",
+      "tool.output",
+      "assistant.delta",
+      "assistant.message",
+      "turn.completed"
+    ]);
+    expect(events[2]).toMatchObject({
+      type: "reasoning.delta",
+      payload: {
+        text: "先看一下目录结构"
+      }
+    });
+    expect(events[3]).toMatchObject({
+      type: "tool.started",
+      payload: {
+        toolCallId: "toolu_1",
+        name: "Bash"
+      }
+    });
+    expect(events[4]).toMatchObject({
+      type: "tool.output",
+      payload: {
+        toolCallId: "toolu_1",
+        output: "README.md\napps\n"
+      }
+    });
+  });
 });

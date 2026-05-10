@@ -1,0 +1,17 @@
+# Runbooks
+
+## 作用
+
+`docs/runbooks/` 记录本地运行、smoke 验收和排查步骤。README 保留简短入口，具体命令逐步沉淀到 runbook。
+
+## 当前 Runbook
+
+| 文档 | 用途 |
+|---|---|
+| `smoke-tests.md` | fake runtime、workbench runtime、OpenSandbox runtime 的 smoke 验收入口 |
+
+## 维护规则
+
+- 每个 runbook 必须说明前置服务、命令、预期结果和常见失败点。
+- 命令变化时，同步 README 中的短入口和对应 runbook。
+- 高风险命令必须明确环境变量和副作用。

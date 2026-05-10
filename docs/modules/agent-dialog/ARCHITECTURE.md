@@ -39,6 +39,7 @@ src/
 |---|---|
 | `POST /v1/sessions` | control-plane 创建或恢复 agent-dialog session |
 | `GET /v1/sessions/:sessionId` | 查询 session snapshot |
+| `PUT /v1/sessions/:sessionId/mode` | 切换当前 session 的 permission mode |
 | `POST /v1/sessions/:sessionId/messages` | Web 发送用户消息 |
 | `POST /v1/sessions/:sessionId/interrupt` | Web 中断当前运行中的 turn |
 | `GET /v1/sessions/:sessionId/events/stream` | SSE subscribe、replay、live event |
@@ -52,7 +53,7 @@ src/
 `RuntimeStateStore` 在 `stateRoot` 下维护：
 
 ```text
-.agent-state/<projectId>/
+<stateRoot>/
 ├── session.json
 ├── runtime-defaults.json
 ├── browser-lease.json
@@ -82,3 +83,4 @@ src/
 - `heartbeat` 不写入 transcript。
 - pending approval 会驱动 `processState=waiting_approval`。
 - `externalSessionId` 从 provider 事件 payload 捕获并持久化，供后续恢复使用。
+- `AGENT_DIALOG_TOKEN` 只在 `POST /v1/sessions` 校验 control-plane 内部请求；浏览器 runtime API 当前仍依赖 control-plane 返回的 `authMode=none` 本地开发语义。

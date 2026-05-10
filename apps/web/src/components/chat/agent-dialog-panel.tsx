@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import {
-  Brain,
   Check,
   CircleStop,
   Clock3,
-  History,
   Loader2,
   Mic,
   Paperclip,
@@ -15,12 +13,13 @@ import {
   X,
 } from "lucide-react"
 import { toast } from "sonner"
-import { interruptAgentRun, resolveApproval, sendAgentMessage } from "@/lib/api/agent-dialog-client"
+import { interruptAgentRun, resolveApproval, sendAgentMessage, setAgentPermissionMode } from "@/lib/api/agent-dialog-client"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { AgentMessageList } from "@/components/chat/message-list"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
@@ -34,65 +33,55 @@ interface AgentDialogPanelProps {
 }
 
 type PermissionModeValue = "default" | "acceptEdits" | "plan" | "bypassPermissions"
+const RUMINATING_HINTS = [
+  "Ruminating...",
+  "整理上下文中...",
+  "检索和归纳信息中...",
+  "构建可执行答案中...",
+]
 
 export function AgentDialogPanel({ sessionView, runtimeState, connecting }: AgentDialogPanelProps) {
   const [text, setText] = useState("")
   const [sending, setSending] = useState(false)
   const [interrupting, setInterrupting] = useState(false)
+  const [updatingPermissionMode, setUpdatingPermissionMode] = useState(false)
   const [resolvingApprovalId, setResolvingApprovalId] = useState<string | null>(null)
   const [showSlashMenu, setShowSlashMenu] = useState(false)
-  const [showHistoryMenu, setShowHistoryMenu] = useState(false)
+  const [thinkingMode, setThinkingMode] = useState<"off" | "auto" | "on">("auto")
   const [permissionModeOverride, setPermissionModeOverride] = useState<PermissionModeValue | undefined>(undefined)
   const [selectedModelOverride, setSelectedModelOverride] = useState<string | undefined>(undefined)
-  const contextUsage = runtimeState.contextUsage
+  const [runtimeHintIndex, setRuntimeHintIndex] = useState(0)
+  const contextUsage = runtimeState.contextUsage ?? estimateContextUsage(runtimeState)
   const permissionMode =
     permissionModeOverride ?? normalizePermissionMode(runtimeState.permissionMode ?? sessionView?.runtimeDefaults.permissionMode)
   const modelValue = selectedModelOverride ?? runtimeState.model ?? sessionView?.runtimeDefaults.model ?? modelFallback(sessionView)
   const modelOptions = getModelOptions(sessionView, runtimeState.availableModels)
   const toolbarRef = useRef<HTMLDivElement>(null)
-
-  const historyInputs = useMemo(() => {
-    const seen = new Set<string>()
-    const latest: string[] = []
-    for (let index = runtimeState.messages.length - 1; index >= 0; index -= 1) {
-      const message = runtimeState.messages[index]
-      if (!message || message.role !== "user") {
-        continue
-      }
-      const value = message.text.trim()
-      if (!value || seen.has(value)) {
-        continue
-      }
-      seen.add(value)
-      latest.push(value)
-      if (latest.length >= 8) {
-        break
-      }
-    }
-    return latest
-  }, [runtimeState.messages])
+  const scrollHostRef = useRef<HTMLDivElement>(null)
+  const shouldStickToBottomRef = useRef(true)
 
   const slashCommands = useMemo(() => {
-    if (!sessionView?.capabilities.supportsSlashTools) {
-      return [] as string[]
+    if (runtimeState.slashCommands.length > 0) {
+      return runtimeState.slashCommands
     }
-    return ["/model", "/permission", "/context", "/help"]
-  }, [sessionView?.capabilities.supportsSlashTools])
+    if (sessionView?.capabilities.supportsSlashTools) {
+      return ["/model", "/permission", "/context", "/help"]
+    }
+    return [] as string[]
+  }, [runtimeState.slashCommands, sessionView?.capabilities.supportsSlashTools])
 
   useEffect(() => {
-    if (!showSlashMenu && !showHistoryMenu) {
+    if (!showSlashMenu) {
       return
     }
     const onPointerDown = (event: MouseEvent) => {
       if (!toolbarRef.current?.contains(event.target as Node)) {
         setShowSlashMenu(false)
-        setShowHistoryMenu(false)
       }
     }
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setShowSlashMenu(false)
-        setShowHistoryMenu(false)
       }
     }
     window.addEventListener("mousedown", onPointerDown)
@@ -101,7 +90,50 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
       window.removeEventListener("mousedown", onPointerDown)
       window.removeEventListener("keydown", onEscape)
     }
-  }, [showSlashMenu, showHistoryMenu])
+  }, [showSlashMenu])
+
+  useEffect(() => {
+    if (runtimeState.processState !== "running") {
+      return
+    }
+    const timer = window.setInterval(() => {
+      setRuntimeHintIndex((current) => (current + 1) % RUMINATING_HINTS.length)
+    }, 2200)
+    return () => window.clearInterval(timer)
+  }, [runtimeState.processState])
+
+  useEffect(() => {
+    const viewport = getScrollViewport(scrollHostRef.current)
+    if (!viewport) {
+      return
+    }
+
+    const onScroll = () => {
+      shouldStickToBottomRef.current = isNearBottom(viewport)
+    }
+    onScroll()
+    viewport.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      viewport.removeEventListener("scroll", onScroll)
+    }
+  }, [])
+
+  useEffect(() => {
+    const viewport = getScrollViewport(scrollHostRef.current)
+    if (!viewport) {
+      return
+    }
+    if (!shouldStickToBottomRef.current) {
+      return
+    }
+    viewport.scrollTop = viewport.scrollHeight
+  }, [
+    runtimeState.renderItems.length,
+    runtimeState.deferredMessages.length,
+    runtimeState.pendingApprovals.length,
+    runtimeState.processState,
+    connecting,
+  ])
 
   const composerUnavailable =
     connecting || !sessionView || runtimeState.composerDisabled || runtimeState.connectionState !== "connected"
@@ -116,7 +148,9 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     runtimeState.connectionState === "connected"
   const sendDisabled = composerUnavailable || sending
   const hasMessageToSend = text.trim().length > 0
+  const canQueue = isRunning && hasMessageToSend && !sendDisabled
   const showStopButton = canInterrupt && !hasMessageToSend
+  const showSendButton = !showStopButton && !canQueue
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -125,13 +159,16 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
       return
     }
 
+    const queued = isRunning
+    const thinkingEnabled = thinkingMode !== "off"
     setSending(true)
     try {
-      await sendAgentMessage({
+      const result = await sendAgentMessage({
         agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
         agentDialogSessionId: sessionView.session.agentDialogSessionId,
         accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
         message: {
+          deferred: queued,
           input: {
             text: message,
             attachments: [],
@@ -139,7 +176,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
           overrides: {
             model: modelValue,
             permissionMode,
-            thinkingEnabled: sessionView.runtimeDefaults.thinkingEnabled,
+            thinkingEnabled,
           },
           client: {
             browserClientId: sessionView.browserLease.browserClientId,
@@ -147,8 +184,10 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
         },
       })
       setText("")
-      setShowHistoryMenu(false)
       setShowSlashMenu(false)
+      if (queued || (result.queuedPosition ?? 0) > 0) {
+        toast.message(`已加入队列（位置 ${result.queuedPosition ?? 1}）`)
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "消息发送失败")
     } finally {
@@ -204,22 +243,60 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     if (event.key !== "Enter" || event.nativeEvent.isComposing) {
       return
     }
-    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+    if (event.shiftKey || event.altKey) {
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && isRunning) {
+      event.preventDefault()
+      event.currentTarget.form?.requestSubmit()
+      return
+    }
+    if (event.ctrlKey || event.metaKey) {
       return
     }
     event.preventDefault()
     event.currentTarget.form?.requestSubmit()
   }
 
-  function onSelectHistoryMessage(value: string) {
-    setText(value)
-    setShowHistoryMenu(false)
-  }
-
   function onSelectSlashCommand(command: string) {
     const trimmed = text.trimEnd()
     setText(trimmed ? `${trimmed} ${command} ` : `${command} `)
     setShowSlashMenu(false)
+  }
+
+  async function onPermissionModeChange(value: string) {
+    const nextMode = normalizePermissionMode(value)
+    setPermissionModeOverride(nextMode)
+    if (!sessionView) {
+      return
+    }
+    setUpdatingPermissionMode(true)
+    try {
+      const updated = await setAgentPermissionMode({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        permissionMode: nextMode,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      })
+      setPermissionModeOverride(normalizePermissionMode(updated.permissionMode))
+      toast.success(`已切换为 ${permissionShortLabel(normalizePermissionMode(updated.permissionMode))}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "权限模式切换失败")
+    } finally {
+      setUpdatingPermissionMode(false)
+    }
+  }
+
+  function onCycleThinkingMode() {
+    setThinkingMode((current) => {
+      if (current === "off") {
+        return "auto"
+      }
+      if (current === "auto") {
+        return "on"
+      }
+      return "off"
+    })
   }
 
   return (
@@ -252,8 +329,9 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
         </Alert>
       ) : null}
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="flex flex-col gap-3 p-4">
+      <div ref={scrollHostRef} className="min-h-0 flex-1">
+        <ScrollArea className="min-h-0 h-full">
+          <div className="flex flex-col gap-3 p-4">
           {connecting ? (
             <div className="flex items-center gap-2 rounded-lg border bg-muted p-3 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
@@ -261,59 +339,13 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
             </div>
           ) : null}
 
-          {runtimeState.waitingForAssistant ? (
-            <div className="flex items-start gap-3 rounded-lg border bg-muted/60 p-3 text-sm">
-              <Brain className="mt-0.5 size-4 animate-pulse text-muted-foreground" />
-              <div>
-                <div className="font-medium">正在思考</div>
-                <div className="mt-1 text-muted-foreground">Agent 已接收任务，正在分析上下文和工作区。</div>
-              </div>
-            </div>
-          ) : null}
-
-          {runtimeState.reasoningBlocks.map((block) => (
-            <details key={block.id} className="rounded-lg border bg-background p-3 text-sm" open={block.streaming}>
-              <summary className="cursor-pointer text-muted-foreground italic">
-                • {block.streaming ? "Ruminating..." : "思考过程"}
-              </summary>
-              <p className="mt-2 whitespace-pre-wrap leading-6 text-muted-foreground">{block.text}</p>
-            </details>
-          ))}
-
-          {runtimeState.messages.length === 0 && !connecting ? (
+          {runtimeState.renderItems.length === 0 && !connecting ? (
             <div className="rounded-lg border border-dashed bg-muted p-4 text-sm text-muted-foreground">
               连接成功后，在下方输入需求。消息会直接发送到 sandbox 内的 agent-dialog。
             </div>
           ) : null}
 
-          {runtimeState.messages.map((message) => (
-            <div
-              key={message.id}
-              className={
-                message.role === "user"
-                  ? "ml-8 rounded-lg bg-primary p-3 text-primary-foreground"
-                  : "mr-8 rounded-lg border bg-background p-3"
-              }
-            >
-              <div className="mb-1 text-xs opacity-70">{message.role === "user" ? "你" : "Agent"}</div>
-              <p className="whitespace-pre-wrap text-sm leading-6">{message.text}</p>
-            </div>
-          ))}
-
-          {runtimeState.tools.length > 0 ? (
-            <>
-              <Separator />
-              <div className="flex flex-col gap-2">
-                {runtimeState.tools.map((tool) => (
-                  <div key={tool.id} className="rounded-lg border bg-muted p-3 text-xs">
-                    <div className="font-medium">{tool.name}</div>
-                    <div className="mt-1 text-muted-foreground">{tool.status}</div>
-                    {tool.output ? <pre className="mt-2 whitespace-pre-wrap">{tool.output}</pre> : null}
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : null}
+          {runtimeState.renderItems.length > 0 ? <AgentMessageList items={runtimeState.renderItems} /> : null}
 
           {runtimeState.pendingApprovals.length > 0 ? (
             <>
@@ -356,8 +388,22 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
               已排队 {runtimeState.deferredMessages.length} 条后续消息
             </div>
           ) : null}
-        </div>
-      </ScrollArea>
+
+          {runtimeState.connectionState === "connected" && runtimeState.processState !== "idle" ? (
+            <div className="agent-runtime-hint" aria-live="polite">
+              <span className="agent-runtime-hint__dot" />
+              {runtimeState.processState === "running"
+                ? RUMINATING_HINTS[runtimeHintIndex]
+                : runtimeState.processState === "waiting_approval"
+                  ? "Waiting for approval..."
+                  : runtimeState.processState === "interrupting"
+                    ? "Interrupting..."
+                    : "Task running..."}
+            </div>
+          ) : null}
+          </div>
+        </ScrollArea>
+      </div>
 
       <form onSubmit={onSubmit} className="border-t p-3">
         <div className="flex flex-col gap-2">
@@ -377,28 +423,6 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
           />
 
           <div ref={toolbarRef} className="relative">
-            {showHistoryMenu ? (
-              <div className="absolute bottom-full left-0 z-30 mb-2 w-72 rounded-lg border bg-popover p-2 shadow-lg">
-                <div className="mb-2 px-2 text-xs font-medium text-muted-foreground">历史消息</div>
-                {historyInputs.length === 0 ? (
-                  <div className="px-2 py-1.5 text-xs text-muted-foreground">暂无历史消息</div>
-                ) : (
-                  <div className="flex max-h-48 flex-col overflow-auto">
-                    {historyInputs.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        className="rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted"
-                        onClick={() => onSelectHistoryMessage(item)}
-                      >
-                        <span className="line-clamp-2">{item}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : null}
-
             {showSlashMenu ? (
               <div className="absolute bottom-full left-0 z-30 mb-2 w-80 rounded-lg border bg-popover p-3 shadow-lg">
                 <div className="text-xs font-medium text-muted-foreground">工具与运行配置</div>
@@ -423,10 +447,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
 
                   <div className="space-y-1">
                     <div className="text-[11px] uppercase text-muted-foreground">权限模式</div>
-                    <Select
-                      value={permissionMode}
-                      onValueChange={(value) => setPermissionModeOverride(normalizePermissionMode(value))}
-                    >
+                    <Select value={permissionMode} onValueChange={(value) => void onPermissionModeChange(value)}>
                       <SelectTrigger aria-label="权限模式" size="sm" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -466,7 +487,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
 
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <Select value={permissionMode} onValueChange={(value) => setPermissionModeOverride(normalizePermissionMode(value))}>
+                <Select value={permissionMode} onValueChange={(value) => void onPermissionModeChange(value)}>
                   <SelectTrigger aria-label="权限模式快捷切换" size="sm" className="max-w-44">
                     <SelectValue>{permissionShortLabel(permissionMode)}</SelectValue>
                   </SelectTrigger>
@@ -480,37 +501,47 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                   </SelectContent>
                 </Select>
 
-                <Button type="button" variant="outline" size="icon-sm" disabled aria-label="附件上传（待实现）">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="附件上传"
+                  onClick={() => toast.message("附件上传将在下一步接入")}
+                >
                   <Paperclip />
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-sm"
-                  aria-label="历史消息"
-                  disabled={historyInputs.length === 0}
-                  onClick={() => {
-                    setShowHistoryMenu((open) => !open)
-                    setShowSlashMenu(false)
-                  }}
+                  aria-label="思考模式"
+                  onClick={onCycleThinkingMode}
+                  title={thinkingLabel(thinkingMode)}
                 >
-                  <History />
-                </Button>
-                <Button type="button" variant="outline" size="icon-sm" disabled aria-label="语音输入（待实现）">
-                  <Mic />
+                  <Clock3 />
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-sm"
-                  aria-label="工具与 slash 命令"
-                  onClick={() => {
-                    setShowSlashMenu((open) => !open)
-                    setShowHistoryMenu(false)
-                  }}
+                  aria-label="语音输入"
+                  onClick={() => toast.message("语音输入将在下一步接入")}
                 >
-                  <Slash />
+                  <Mic />
                 </Button>
+                {slashCommands.length > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label="工具与 slash 命令"
+                    onClick={() => {
+                      setShowSlashMenu((open) => !open)
+                    }}
+                  >
+                    <Slash />
+                  </Button>
+                ) : null}
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
@@ -526,9 +557,17 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                   >
                     {interrupting ? <Loader2 className="animate-spin" /> : <CircleStop />}
                   </Button>
+                ) : canQueue ? (
+                  <Button type="submit" variant="outline" size="sm" disabled={sendDisabled} aria-label="加入队列">
+                    Queue
+                  </Button>
+                ) : showSendButton ? (
+                  <Button type="submit" size="icon-lg" disabled={sendDisabled || !hasMessageToSend} aria-label="发送消息">
+                    {sending || updatingPermissionMode ? <Loader2 className="animate-spin" /> : <Send />}
+                  </Button>
                 ) : (
                   <Button type="submit" size="icon-lg" disabled={sendDisabled || !hasMessageToSend} aria-label="发送消息">
-                    {sending ? <Loader2 className="animate-spin" /> : <Send />}
+                    <Send />
                   </Button>
                 )}
               </div>
@@ -541,28 +580,35 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
 }
 
 function ContextUsageInline({ contextUsage }: { contextUsage: SessionRuntimeState["contextUsage"] }) {
-  if (!contextUsage) {
-    return (
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Clock3 />
-        unknown
-      </div>
-    )
-  }
-
-  const usedPercent = clampPercent(100 - (contextUsage.remainingPercent ?? 100))
+  const remainingPercent = resolveRemainingPercent(contextUsage)
+  const usedPercent = clampPercent(100 - remainingPercent)
+  const radius = 7
+  const circumference = 2 * Math.PI * radius
+  const dash = (usedPercent / 100) * circumference
   return (
-    <div className="flex items-center gap-1.5 text-xs text-muted-foreground" title={formatRemaining(contextUsage.remainingPercent)}>
-      <span className="relative inline-flex size-4 items-center justify-center rounded-full border border-muted-foreground/30">
-        <span
-          className={cn(
-            "absolute inset-0 rounded-full border-2 border-transparent border-t-current",
-            usedPercent >= 90 ? "text-destructive" : usedPercent >= 75 ? "text-primary/70" : "text-muted-foreground",
-          )}
-          style={{ transform: `rotate(${Math.round((usedPercent / 100) * 360)}deg)` }}
+    <div
+      className="context-usage-inline"
+      title={contextUsage?.source === "estimated" ? "estimated context remaining" : "context remaining"}
+    >
+      <svg
+        className={cn(
+          "context-usage-ring",
+          usedPercent >= 90 ? "text-destructive" : usedPercent >= 75 ? "text-primary/70" : "text-muted-foreground",
+        )}
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+      >
+        <circle cx="10" cy="10" r={radius} className="context-usage-ring-track" />
+        <circle
+          cx="10"
+          cy="10"
+          r={radius}
+          className="context-usage-ring-progress"
+          strokeDasharray={`${dash} ${Math.max(0, circumference - dash)}`}
+          transform="rotate(-90 10 10)"
         />
-      </span>
-      {formatRemaining(contextUsage.remainingPercent)}
+      </svg>
+      <span className="context-usage-text">{`${remainingPercent}%`}</span>
     </div>
   )
 }
@@ -587,6 +633,15 @@ function processText(state: SessionRuntimeState["processState"]) {
     terminated: "terminated",
   }
   return mapping[state]
+}
+
+function thinkingLabel(mode: "off" | "auto" | "on") {
+  const mapping: Record<"off" | "auto" | "on", string> = {
+    off: "Thinking: off",
+    auto: "Thinking: auto",
+    on: "Thinking: on",
+  }
+  return mapping[mode]
 }
 
 function modelFallback(sessionView?: ProjectSessionView) {
@@ -625,13 +680,84 @@ function permissionShortLabel(value: PermissionModeValue) {
   return mapping[value]
 }
 
-function formatRemaining(remainingPercent: number | undefined) {
-  if (remainingPercent === undefined || Number.isNaN(remainingPercent)) {
-    return "unknown"
+function resolveRemainingPercent(contextUsage: SessionRuntimeState["contextUsage"]) {
+  if (contextUsage && typeof contextUsage.remainingPercent === "number" && !Number.isNaN(contextUsage.remainingPercent)) {
+    return clampPercent(contextUsage.remainingPercent)
   }
-  return `${clampPercent(remainingPercent)}% remaining`
+  return 100
 }
 
 function clampPercent(value: number) {
   return Math.min(100, Math.max(0, Math.round(value)))
+}
+
+function getScrollViewport(host: HTMLDivElement | null): HTMLDivElement | null {
+  if (!host) {
+    return null
+  }
+  const viewport = host.querySelector("[data-slot='scroll-area-viewport']")
+  if (viewport instanceof HTMLDivElement) {
+    return viewport
+  }
+  return null
+}
+
+function isNearBottom(viewport: HTMLDivElement) {
+  const gap = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
+  return gap <= 64
+}
+
+function estimateContextUsage(runtimeState: SessionRuntimeState): SessionRuntimeState["contextUsage"] {
+  const content = runtimeState.renderItems
+    .map((item) => {
+      if (item.type === "text" || item.type === "thinking" || item.type === "system") {
+        return item.text
+      }
+      if (item.type === "tool_result") {
+        return item.output ?? ""
+      }
+      if (item.type === "tool_call") {
+        return `${item.name}\n${safeJson(item.input)}`
+      }
+      return ""
+    })
+    .join("\n")
+
+  const usedTokens = Math.max(0, Math.ceil(content.length / 2))
+  const totalTokens = inferContextWindow(runtimeState.model)
+  const remainingTokens = Math.max(0, totalTokens - usedTokens)
+  const remainingPercent = clampPercent((remainingTokens / totalTokens) * 100)
+
+  return {
+    usedTokens,
+    totalTokens,
+    remainingTokens,
+    remainingPercent,
+    source: "estimated",
+  }
+}
+
+function inferContextWindow(model: string | undefined) {
+  if (!model) {
+    return 128_000
+  }
+  const normalized = model.toLowerCase()
+  if (normalized.includes("claude")) {
+    return 200_000
+  }
+  if (normalized.includes("gpt")) {
+    return 128_000
+  }
+  return 128_000
+}
+
+function safeJson(value: unknown) {
+  if (value === undefined) {
+    return ""
+  }
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return ""
+  }
 }

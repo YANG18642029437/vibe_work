@@ -59,6 +59,115 @@ describe("CodexAppServerProvider", () => {
     });
   });
 
+  it("emits reasoning and tool events from codex thread items", async () => {
+    const runner: CodexAppServerRunner = {
+      run: () =>
+        events([
+          { type: "thread.started", thread_id: "thread_2" },
+          { type: "turn.started", turn_id: "turn_2" },
+          {
+            type: "item/started",
+            params: {
+              threadId: "thread_2",
+              turnId: "turn_2",
+              item: {
+                type: "reasoning",
+                id: "reason_1",
+                summary: ["先确认 SQL 方言"],
+                content: []
+              }
+            }
+          },
+          {
+            type: "item/started",
+            params: {
+              threadId: "thread_2",
+              turnId: "turn_2",
+              item: {
+                type: "commandExecution",
+                id: "cmd_1",
+                command: "psql -c \"\\dt\"",
+                cwd: "/workspace/projects/project_1",
+                status: "in_progress"
+              }
+            }
+          },
+          {
+            type: "item/completed",
+            params: {
+              threadId: "thread_2",
+              turnId: "turn_2",
+              item: {
+                type: "commandExecution",
+                id: "cmd_1",
+                command: "psql -c \"\\dt\"",
+                cwd: "/workspace/projects/project_1",
+                status: "completed",
+                aggregatedOutput: "List of relations",
+                exitCode: 0
+              }
+            }
+          },
+          {
+            type: "item/completed",
+            params: {
+              threadId: "thread_2",
+              turnId: "turn_2",
+              item: {
+                type: "agentMessage",
+                id: "msg_1",
+                text: "SQL 查询完成"
+              }
+            }
+          },
+          { type: "turn/completed", params: { turn: { id: "turn_2" } } }
+        ])
+    };
+    const provider = new CodexAppServerProvider({ runner });
+
+    const normalized = [];
+    for await (const event of provider.run({
+      messageId: "msg_2",
+      runId: "run_2",
+      sessionId: "adlg_2",
+      text: "查一下表",
+      workspacePath: "/tmp/project"
+    })) {
+      normalized.push(event);
+    }
+
+    expect(normalized.map((event) => event.type)).toEqual([
+      "turn.started",
+      "message.user",
+      "reasoning.delta",
+      "tool.started",
+      "tool.output",
+      "assistant.message",
+      "turn.completed"
+    ]);
+    expect(normalized[2]).toMatchObject({
+      type: "reasoning.delta",
+      payload: {
+        blockId: "reason_1",
+        text: "先确认 SQL 方言"
+      }
+    });
+    expect(normalized[3]).toMatchObject({
+      type: "tool.started",
+      payload: {
+        toolCallId: "cmd_1",
+        name: "Bash"
+      }
+    });
+    expect(normalized[4]).toMatchObject({
+      type: "tool.output",
+      payload: {
+        toolCallId: "cmd_1",
+        name: "Bash"
+      }
+    });
+  });
+
   it("passes provider external session id to app-server runner", async () => {
     const calls: Array<{ prompt: string; cwd: string; resumeSessionId?: string | null }> = [];
     const runner: CodexAppServerRunner = {

@@ -27,6 +27,33 @@ description: Use when 需要为单仓库多模块项目创建或维护 AI 友好
 5. 不确定的内容标记为 `Needs verification`，不要编造依赖、命令、API 或行为。
 6. 涉及密钥、Token、API key、真实凭证时只记录环境变量名和安全边界，不记录实际值。
 
+## 自进化目标
+
+`ai-project-docs` 不是一次性生成文档，而是项目的 AI 开发记忆层。每次重要开发完成后，都要把“当前事实、跨模块协议、运行验收、任务原因”压缩回文档，辅助下一次 AI 更快进入正确上下文。
+
+自进化循环：
+
+```text
+读取源码/构建文件/测试结果/任务文档
+  -> 判断影响范围
+  -> 更新模块事实、协议、runbook、任务历史、机器索引
+  -> 校验路径和命令
+  -> 下次 AI 先读压缩后的事实入口
+```
+
+注意：源码和验证结果永远是最终事实；文档是导航层和事实压缩层。
+
+## 事实校验硬规则
+
+文档只有在能帮助 AI 做正确下一步时才算改善项目。生成或更新文档后，必须做事实校验：
+
+1. 文档中列出的当前入口文件必须真实存在。
+2. 模块名、包名、构建模块名必须来自当前代码或构建文件。
+3. 当文档与代码不一致时，以当前代码为准，并同步修正文档；历史 spec/plan 只能作为背景。
+4. 如果代码刚完成重构，优先相信源码和构建文件，不把历史 spec/plan 当作当前事实。
+5. `docs/superpowers/specs/`、`docs/superpowers/plans/`、`docs/summaries/`、`docs/handover/` 可以保留历史路径；`docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/*` 和 `docs/.ai/*.yaml` 必须描述当前事实。
+6. 发现文档引用不存在路径时，立即修正或标记 `Needs verification`，不要留下会误导 AI 的路径。
+
 ## 读取顺序
 
 维护文档前，按顺序检查：
@@ -61,19 +88,38 @@ docs/
 │   │   ├── tasks/
 │   │   └── <type-specific-docs>.md
 │   └── ...
+├── protocols/
+│   ├── README.md
+│   └── <protocol>.md
+├── runbooks/
+│   ├── README.md
+│   └── <runbook>.md
 ├── summaries/
 ├── handover/
-└── superpowers/
-    ├── specs/
-    └── plans/
-
-.ai/
-├── module-index.yaml
-├── task-recipes.yaml
-└── doc-index.yaml
+├── superpowers/
+│   ├── specs/
+│   └── plans/
+└── .ai/
+    ├── module-index.yaml
+    ├── doc-index.yaml
+    ├── task-recipes.yaml
+    └── ...
 ```
 
-不要一次性强行创建所有文件。根据项目成熟度分批落地，先保证 `INDEX.md`、`MODULES.md`、关键模块 `README.md` 和 `.ai/module-index.yaml` 有用。
+不要一次性强行创建所有文件。根据项目成熟度分批落地，先保证 `INDEX.md`、`MODULES.md`、关键模块 `README.md` 和 `docs/.ai/module-index.yaml` 有用。
+
+## 文档分类
+
+| 类别 | 入口 | 作用 |
+|---|---|---|
+| 导航类 | `docs/INDEX.md`, `docs/MODULES.md`, `docs/.ai/*.yaml` | 帮 AI 找到当前事实入口 |
+| 模块事实类 | `docs/modules/<module-id>/` | 描述模块职责、入口、结构、边界、流程 |
+| 跨模块协议类 | `docs/protocols/` | 记录多个模块共同遵守的 API、事件、状态和运行期契约 |
+| 运行验收类 | `docs/runbooks/` | 记录本地运行、smoke 验收和排查路径 |
+| 任务历史类 | `docs/modules/<module-id>/TASKS.md`, `docs/summaries/`, `docs/handover/` | 解释为什么这样改 |
+| 研究参考类 | `docs/research/` | 外部产品和参考系统调研，不作为当前事实 |
+
+优先顺序：先维护导航和模块事实，再维护跨模块协议和 runbook，最后补充任务历史细节。
 
 ## 全局文档
 
@@ -106,7 +152,7 @@ docs/
 - 关键设计约束。
 - 明确非目标。
 
-### `.ai/module-index.yaml`
+### `docs/.ai/module-index.yaml`
 
 机器可读模块索引，用于 AI 快速定位路径、命令和依赖：
 
@@ -128,6 +174,20 @@ modules:
       command: pnpm build
     depends_on:
       - control-plane
+```
+
+### `docs/.ai/doc-index.yaml`
+
+机器可读文档索引，用于 AI 快速定位文档分类：
+
+```yaml
+categories:
+  - id: protocols
+    name: 跨模块协议类
+    purpose: 记录多个模块共同遵守的 API、事件、状态和运行期契约。
+    docs:
+      - docs/protocols/agent-event.md
+      - docs/protocols/session-runtime.md
 ```
 
 ## 模块文档包
@@ -332,6 +392,35 @@ Deploy、examples、scripts 模块可增加：
 - `SMOKE_TESTS.md`：端到端验收脚本。
 - `TROUBLESHOOTING.md`：高频问题排查。
 
+## 跨模块协议文档
+
+当一个能力同时影响 2 个以上模块时，优先放入 `docs/protocols/`：
+
+- `agent-event.md`：`agent-dialog` 生产、`web` 消费的事件 envelope、事件类型、payload 和 reducer 约束。
+- `session-runtime.md`：`control-plane` 创建/恢复 session、Web 获取 `ProjectSessionView`、Web 直连 `agent-dialog` 的运行期协议。
+- `workspace-files.md`：workspace 文件 API、路径安全、大小限制、Web 文件面板契约。
+- `approval.md`：approval request/resolve 事件和 API。
+- `preview.md`：preview descriptor、端口解析、Web 预览面板契约。
+
+协议文档必须列出：
+
+1. 当前事实来源文件。
+2. 生产端和消费端。
+3. 字段或事件含义。
+4. 修改规则。
+5. 相关测试。
+
+## 运行验收文档
+
+`docs/runbooks/` 用于沉淀可执行验收路径：
+
+- `smoke-tests.md`：fake runtime、workbench runtime、OpenSandbox runtime smoke。
+- `local-fake-runtime.md`：本地 fake runtime 启动。
+- `opensandbox-runtime.md`：OpenSandbox runtime 启动和常见失败点。
+- `troubleshooting.md`：高频问题排查。
+
+README 只保留短入口，长命令逐步迁入 runbook。
+
 ## 生成流程
 
 为项目生成文档时：
@@ -344,8 +433,12 @@ Deploy、examples、scripts 模块可增加：
 6. 生成或更新 `docs/MODULES.md`。
 7. 为每个模块生成 `docs/modules/<module-id>/README.md`。
 8. 对重要模块补充 `ARCHITECTURE.md` 和 `FLOWS.md`。
-9. 生成或更新 `.ai/module-index.yaml`。
-10. 把新增长期文档登记到 `README.md` 或上级索引中。
+9. 生成或更新 `docs/.ai/module-index.yaml`。
+10. 生成或更新 `docs/.ai/doc-index.yaml`。
+11. 识别跨模块协议，必要时生成或更新 `docs/protocols/*`。
+12. 识别运行验收路径，必要时生成或更新 `docs/runbooks/*`。
+13. 校验 `docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/*`、`docs/protocols/*`、`docs/runbooks/*`、`docs/.ai/*.yaml` 中的当前路径是否存在。
+14. 把新增长期文档登记到 `README.md` 或上级索引中。
 
 ## 维护流程
 
@@ -356,8 +449,11 @@ Deploy、examples、scripts 模块可增加：
 3. 如果改变架构，更新模块 `ARCHITECTURE.md`。
 4. 如果改变核心流程，更新模块 `FLOWS.md`。
 5. 如果改变 API、事件、配置、数据库，更新对应专属文档。
-6. 如果新增或删除模块，更新 `docs/MODULES.md` 和 `.ai/module-index.yaml`。
-7. 如果改变全局主线，更新 `README.md` 或 `docs/INDEX.md`。
+6. 如果改变跨模块协议，更新 `docs/protocols/*`。
+7. 如果改变运行或验收命令，更新 `docs/runbooks/*` 和 README 短入口。
+8. 如果新增或删除模块，更新 `docs/MODULES.md` 和 `docs/.ai/module-index.yaml`。
+9. 如果新增或删除长期文档分类，更新 `docs/.ai/doc-index.yaml`。
+10. 如果改变全局主线，更新 `README.md` 或 `docs/INDEX.md`。
 
 ## 质量检查
 
@@ -370,6 +466,10 @@ Deploy、examples、scripts 模块可增加：
 - 历史任务能解释“为什么这样写”。
 - 文档中没有大段过期源码。
 - 不确定内容已标记为 `Needs verification`。
+- 当前事实文档没有引用已经不存在的源码路径。
+- `docs/.ai/doc-index.yaml` 能指向当前文档分类入口。
+- 跨模块协议变化已同步生产端、消费端和测试说明。
+- runbook 命令能对应到当前脚本或 README 短入口。
 - 新增长期文档已登记到 `README.md` 或上级索引。
 
 ## 避免事项
@@ -404,8 +504,6 @@ docs/
 - `control-plane`：Java 后台控制面。
 - `agent-dialog`：容器内 runtime、provider、SSE、session 服务。
 - `web`：React 工作台。
-- `deploy-opensandbox`：OpenSandbox 镜像、启动脚本和部署配置。
-- `examples-smoke`：端到端 smoke 和验收脚本。
 
 对应文档目录：
 
@@ -413,6 +511,6 @@ docs/
 docs/modules/control-plane/
 docs/modules/agent-dialog/
 docs/modules/web/
-docs/modules/deploy-opensandbox/
-docs/modules/examples-smoke/
 ```
+
+`deploy/opensandbox` 和 `examples` 默认作为支撑目录引用，不建立独立模块包。OpenSandbox 和 smoke 相关内容进入 `docs/runbooks/` 或对应模块流程文档。

@@ -444,7 +444,7 @@ public class ResultData<T> {
 | 发送消息 | `POST /api/sessions/{sessionId}/messages` | `POST /v1/sessions/{sessionId}/messages` | agent-dialog | `message`（yep） -> `input.text`；`mode` -> `overrides.permissionMode`；`attachments` -> `input.attachments`；`tempId` -> `messageId` | `{queued,restarted,processId}`（yep） -> `{accepted,runId,queuedPosition,effective}` | 已实现（字段名差异，语义对齐） |
 | SSE 订阅 | WS `subscribe(channel=session)` | `GET /v1/sessions/{sessionId}/events/stream?browserClientId=...` | agent-dialog | `sessionId,lastEventId`（yep） -> 路径参数 + `Last-Event-ID` header | `event` envelope（yep） -> `id+event+data` SSE 事件 | 已实现（传输协议不同） |
 | 中断运行 | `POST /api/processes/{processId}/interrupt` | `POST /v1/sessions/{sessionId}/interrupt` | agent-dialog | `processId`（yep） -> `sessionId`（当前） | `{interrupted,...}` | 已实现 |
-| 模式切换 | `PUT /api/sessions/{sessionId}/mode` | （目标）`PUT /v1/sessions/{sessionId}/mode` | agent-dialog | `mode` -> `permissionMode` | `permissionMode/modeVersion` | 待补齐（文档已锁定归属） |
+| 模式切换 | `PUT /api/sessions/{sessionId}/mode` | `PUT /v1/sessions/{sessionId}/mode` | agent-dialog | `mode` -> `permissionMode` | `permissionMode/modeVersion` | 已实现 |
 | hold/resume | `PUT /api/sessions/{sessionId}/hold` | （目标）`PUT /v1/sessions/{sessionId}/hold` | agent-dialog | `hold:boolean` | `isHeld/state` | 待补齐 |
 | 审批输入 | `POST /api/sessions/{sessionId}/input` | `POST /v1/sessions/{sessionId}/approvals/{approvalId}` | agent-dialog | `response`（yep） -> `decision`（approved/denied） | `{accepted,...}` | 已实现（模型不同） |
 | 文件树 | （yep 文件能力） | `GET /v1/sessions/{sessionId}/workspace/files` | agent-dialog | `sessionId` | `entries/workspacePath/refreshedAt` | 已实现 |
@@ -500,8 +500,8 @@ public class ResultData<T> {
 
 接口：
 
-1. `PUT /api/sessions/{sessionId}/mode`
-   - 请求：`{"mode":"acceptEdits"}`
+1. `PUT /v1/sessions/{sessionId}/mode`
+   - 请求：`{"permissionMode":"acceptEdits"}`
    - 响应：`{"permissionMode":"acceptEdits","modeVersion":4}`
 2. `PUT /api/sessions/{sessionId}/hold`
    - 请求：`{"hold":true}`

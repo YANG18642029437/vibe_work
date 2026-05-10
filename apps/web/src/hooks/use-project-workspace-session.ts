@@ -29,6 +29,7 @@ export function useProjectWorkspaceSession(projectId: string) {
       listWorkspaceFiles({
         agentDialogBaseUrl: sessionQuery.data!.sandbox.agentDialogPublicBaseUrl,
         agentDialogSessionId: sessionQuery.data!.session.agentDialogSessionId,
+        accessToken: sessionQuery.data!.runtimeAccess.accessToken ?? undefined,
       }),
     enabled: sessionQuery.isSuccess,
   })

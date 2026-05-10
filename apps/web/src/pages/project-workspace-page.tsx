@@ -100,11 +100,11 @@ export function ProjectWorkspacePage() {
 
       <section className="hidden min-h-0 flex-1 lg:block">
         <ResizablePanelGroup orientation="horizontal">
-          <ResizablePanel defaultSize={28} minSize={22}>
+          <ResizablePanel defaultSize={34} minSize={26}>
             <AgentDialogPanel sessionView={sessionView} runtimeState={runtimeState} connecting={connecting} />
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={24} minSize={18}>
+          <ResizablePanel defaultSize={20} minSize={16}>
             <WorkspaceFilesPanel
               files={filesQuery.data}
               agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}

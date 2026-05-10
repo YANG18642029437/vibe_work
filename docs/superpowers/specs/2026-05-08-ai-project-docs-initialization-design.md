@@ -4,7 +4,7 @@
 
 `vibe_work` 已经进入多模块 MVP 阶段，当前仓库包含 Java `control-plane`、TypeScript `agent-dialog`、React `web`、OpenSandbox 部署脚本、smoke 示例脚本，以及多轮 spec、plan、summary、handover 文档。
 
-仓库内已存在项目级 skill：`skills/ai-project-docs/SKILL.md`。该 skill 规定了 AI 友好文档体系的推荐结构，包括 `docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/<module-id>/` 和 `.ai/module-index.yaml`。当前仓库还没有这些入口文档和机器索引，后续 AI 接手时仍需要反复扫描 README、设计文档和源码。
+仓库内已存在项目级 skill：`skills/ai-project-docs/SKILL.md`。该 skill 规定了 AI 友好文档体系的推荐结构，包括 `docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/<module-id>/` 和 `docs/.ai/module-index.yaml`。当前仓库还没有这些入口文档和机器索引，后续 AI 接手时仍需要反复扫描 README、设计文档和源码。
 
 本次初始化目标是建立一套小而完整的 AI 项目文档首版，让后续修改可以从清晰入口进入，而不是把 README 或历史 spec 当作唯一导航。
 
@@ -23,7 +23,7 @@
    - `docs/modules/agent-dialog/FLOWS.md`
    - `docs/modules/web/ARCHITECTURE.md`
    - `docs/modules/web/FLOWS.md`
-5. 生成 `.ai/module-index.yaml`，作为机器可读模块索引。
+5. 生成 `docs/.ai/module-index.yaml`，作为机器可读模块索引。
 6. 在仓库 `README.md` 登记新增长期文档入口。
 
 ## 3. 非目标
@@ -73,9 +73,8 @@ docs/
         ├── README.md
         ├── ARCHITECTURE.md
         └── FLOWS.md
-
-.ai/
-└── module-index.yaml
+└── .ai/
+    └── module-index.yaml
 ```
 
 ## 6. 全局文档设计
@@ -117,7 +116,7 @@ docs/
 
 支撑目录可在单独小节列出，但不进入 `docs/modules/*` 文档包。
 
-### 6.3 `.ai/module-index.yaml`
+### 6.3 `docs/.ai/module-index.yaml`
 
 机器索引只登记 3 个核心模块：
 
@@ -232,7 +231,7 @@ docs/
 - `docs/INDEX.md`：AI 友好项目文档总入口。
 - `docs/MODULES.md`：核心模块清单。
 - `docs/modules/`：核心模块文档包。
-- `.ai/module-index.yaml`：机器可读模块索引。
+- `docs/.ai/module-index.yaml`：机器可读模块索引。
 
 README 只登记入口，不堆叠模块细节。
 
@@ -250,7 +249,7 @@ README 只登记入口，不堆叠模块细节。
 1. `docs/INDEX.md` 存在，并能说明当前文档阅读顺序。
 2. `docs/MODULES.md` 存在，并覆盖 3 个核心模块。
 3. `docs/modules/control-plane/`、`docs/modules/agent-dialog/`、`docs/modules/web/` 都包含 `README.md`、`ARCHITECTURE.md`、`FLOWS.md`。
-4. `.ai/module-index.yaml` 存在，只登记 3 个核心模块。
+4. `docs/.ai/module-index.yaml` 存在，只登记 3 个核心模块。
 5. `README.md` 登记新增长期文档入口。
 6. 不创建 `docs/modules/deploy-opensandbox/` 和 `docs/modules/examples-smoke/`。
 7. 文档中不包含真实密钥、Token 或 API key。

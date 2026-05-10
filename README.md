@@ -38,15 +38,23 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-06-web-react-shadcn-implementation-design.md`：React + shadcn/ui 的 `apps/web` 具体实现设计。
 - `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md`：一次性硬切到 yepanywhere 语义的联动设计（agent-dialog + web + control-plane）。
 - `docs/superpowers/specs/2026-05-08-post-yepanywhere-runtime-closure-design.md`：yepanywhere 硬切后的工作台闭环设计（agent-dialog 文件、预览、恢复、approval、runtime token）。
+- `docs/superpowers/specs/2026-05-09-agent-dialog-web-yepanywhere-message-block-backfill-design.md`：按 yepanywhere 补齐消息块数据链路的改造设计（thinking/tool/status/queue 全链路）。
+- `docs/superpowers/specs/2026-05-10-sandbox-runtime-three-mode-unification-design.md`：sandbox 三模式（fakeSandbox / dockerOpenSandbox / kubernetesOpenSandbox）统一抽象设计，含共性接口、能力矩阵、配置与分阶段实施计划。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
+- `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
 - `docs/superpowers/plans/2026-05-08-yepanywhere-hard-cut-execution-plan.md`：yepanywhere 语义硬切执行计划（A-F 关卡验收）。
 - `docs/superpowers/plans/2026-05-08-post-yepanywhere-runtime-closure-execution-plan.md`：post-yepanywhere 工作台闭环执行计划，验收点嵌入各关卡，不单独拆验收清单文档。
 - `docs/superpowers/plans/2026-05-08-ai-project-docs-initialization-plan.md`：AI 友好项目文档初始化实施计划。
+- `docs/superpowers/plans/2026-05-10-sandbox-runtime-three-mode-unification-execution-plan.md`：sandbox 三模式统一抽象执行计划（mode 配置、共性契约、三模式网关、fake workspace 模拟、smoke 验收）。
+- `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
-- `.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
+- `docs/protocols/`：跨模块协议文档，首版覆盖 `AgentEvent` 和 session runtime。
+- `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
+- `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
+- `docs/.ai/doc-index.yaml`：机器可读文档索引，供 AI 快速定位文档分类和入口。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。
 - `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md`：yepanywhere 语义硬切 F 关卡（回归与文档收口）阶段总结。
 - `docs/handover/2026-05-08-yepanywhere-hard-cut-phase-f-handover.md`：yepanywhere 语义硬切 F 关卡交接说明、最终验收步骤与排查清单。
@@ -85,6 +93,8 @@ Java 控制面固定使用 JDK 21。本地默认优先使用：
 ```
 
 如果 `.env` 没有配置 `VIBE_WORK_JAVA_HOME`，`scripts/with-env.sh` 和 `scripts/dev/check-env.sh` 会在该路径存在时自动切换到 JDK 21，并覆盖当前 shell 里已有的 Java 17 `JAVA_HOME`。
+
+`control-plane` 数据库表结构由 Flyway 管理。默认开启 Flyway（`CONTROL_PLANE_FLYWAY_ENABLED=true`），历史库接管场景默认允许忽略缺失的旧 migration 记录（`CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS=*:missing`）。
 
 ## 本地 fake runtime 验收
 
@@ -233,7 +243,7 @@ docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
 启动 OpenSandbox server 后，启动 control-plane：
 
 ```bash
-VIBE_WORK_FAKE_SANDBOX=false \
+VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
@@ -246,7 +256,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 另开终端执行完整 smoke：
 
 ```bash
-VIBE_WORK_FAKE_SANDBOX=false \
+VIBE_WORK_SANDBOX_MODE=dockerOpenSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
@@ -257,6 +267,11 @@ bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialo
 ```
 
 预期返回真实 `opensandboxId`、direct `agentDialogPublicBaseUrl`，并通过 `agent-dialog /healthz`。
+
+说明：
+
+1. 新模式开关优先使用 `VIBE_WORK_SANDBOX_MODE`（`fakeSandbox` / `dockerOpenSandbox` / `kubernetesOpenSandbox`）。
+2. `VIBE_WORK_FAKE_SANDBOX` 仅保留一版兼容；若新旧同时配置，以 `VIBE_WORK_SANDBOX_MODE` 为准。
 
 ## 当前状态
 

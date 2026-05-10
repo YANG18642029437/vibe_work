@@ -140,20 +140,20 @@
 - Test: `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web/src/lib/agent-events/event-reducer.test.ts`
 - Test: `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web/src/components/chat/agent-dialog-panel.test.tsx`
 
-- [ ] **Step 1: 先写失败测试**
+- [x] **Step 1: 先写失败测试**
   - 增加 `thinking/tool_call/tool_result/system/session_setup` 渲染断言。
   - 增加 `tool_use + tool_result` 配对断言。
 
-- [ ] **Step 2: 构建 RenderItem 预处理层**
+- [x] **Step 2: 构建 RenderItem 预处理层**
   - 在 reducer 中引入“原始事件 -> RenderItem”转换，不直接渲染最终文本。
 
-- [ ] **Step 3: 更新 UI 渲染组件**
+- [x] **Step 3: 更新 UI 渲染组件**
   - 对每种 RenderItem 建立对应展示块，未知类型走 fallback JSON 折叠面板。
 
-- [ ] **Step 4: 回归 stream 兼容**
+- [x] **Step 4: 回归 stream 兼容**
   - 保持 SSE 断线重连/接管事件不回退到 `failed` 假阳性状态。
 
-- [ ] **Step 5: 运行验证**
+- [x] **Step 5: 运行验证**
   - Run:
     - `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web && pnpm test`
     - `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web && pnpm typecheck`
@@ -169,16 +169,17 @@
 - Modify: `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web/src/lib/agent-events/event-reducer.ts`
 - Test: `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web/src/components/chat/agent-dialog-panel.test.tsx`
 
-- [ ] **Step 1: 定义按钮状态机**
+- [x] **Step 1: 定义按钮状态机**
   - `send / stop / queue` 三态切换条件与 yepanywhere 一致。
 
-- [ ] **Step 2: 模式按钮（permission mode）**
+- [x] **Step 2: 模式按钮（permission mode）**
   - 接口调用统一走 `agent-dialog` 的 mode API（不经 control-plane）。
 
-- [ ] **Step 3: 附件、thinking、slash、上下文占用**
+- [x] **Step 3: 附件、thinking、slash、上下文占用**
   - 按钮行为与 UI 位置对齐；`/` 仅在有 commands 时显示。
+  - 备注：附件/语音已接入按钮交互占位，真实上传与语音识别链路后续补齐。
 
-- [ ] **Step 4: 键盘行为**
+- [x] **Step 4: 键盘行为**
   - `Enter` 发送，`Shift+Enter` 换行，运行中支持 queue 行为。
 
 - [ ] **Step 5: 人工验收**
@@ -217,22 +218,22 @@
 - Modify: `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java`
 - Modify: `/Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/docs/superpowers/specs/2026-05-08-control-plane-web-yepanywhere-alignment-design.md`
 
-- [ ] **Step 1: Web 彻底停止调用 control-plane 文件代理接口**
+- [x] **Step 1: Web 彻底停止调用 control-plane 文件代理接口**
   - 文件读写统一走 `agent-dialog /v1/sessions/{sessionId}/workspace/files*`。
 
-- [ ] **Step 2: 标记 control-plane 代理接口为 deprecated**
+- [x] **Step 2: 标记 control-plane 代理接口为 deprecated**
   - 先保留兼容，不立刻物理删除，避免联调中断。
 
-- [ ] **Step 3: 补齐接口映射表状态**
+- [x] **Step 3: 补齐接口映射表状态**
   - 将“已切流”项更新为完成，剩余待做项明确标注。
 
 ---
 
 ## 全量验证清单（每次阶段合并前执行）
 
-- [ ] `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/control-plane && mvn -q test`
-- [ ] `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/agent-dialog && pnpm test && pnpm typecheck`
-- [ ] `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web && pnpm test && pnpm typecheck && pnpm lint`
+- [x] `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/control-plane && mvn -q test`
+- [x] `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/agent-dialog && pnpm test && pnpm typecheck`
+- [x] `cd /Users/yangyongxiang/Desktop/code/my_workspace/vibe_work/apps/web && pnpm test && pnpm typecheck && pnpm lint`
 - [ ] 人工验收：
   1. 创建项目并选择 provider（创建后不可变）。
   2. 进入项目自动创建/恢复单 session。

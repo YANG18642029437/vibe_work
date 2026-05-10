@@ -1,9 +1,16 @@
 package com.vibework.controlplane.config;
 
-import com.vibework.controlplane.opensandbox.OpenSandboxGateway;
+import com.vibework.controlplane.config.properties.SandboxRuntimeProperties;
+import com.vibework.controlplane.opensandbox.DockerOpenSandboxGateway;
+import com.vibework.controlplane.opensandbox.KubernetesOpenSandboxGateway;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
+import com.vibework.controlplane.opensandbox.config.DockerOpenSandboxProperties;
+import com.vibework.controlplane.opensandbox.config.KubernetesOpenSandboxProperties;
 import com.vibework.controlplane.sandbox.impl.FakeSandboxGateway;
+import com.vibework.controlplane.sandbox.impl.DefaultWorkspaceProvisioner;
+import com.vibework.controlplane.sandbox.domain.enums.SandboxMode;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
+import com.vibework.controlplane.sandbox.interfaces.WorkspaceProvisioner;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
@@ -12,11 +19,12 @@ import com.vibework.controlplane.service.impl.ProjectServiceImpl;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import java.time.Clock;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 @Configuration
+@EnableConfigurationProperties(SandboxRuntimeProperties.class)
 public class ControlPlaneBeans {
 
   @Bean
@@ -26,40 +34,55 @@ public class ControlPlaneBeans {
 
   @Bean
   SandboxGateway sandboxGateway(
-      @Value("${vibe-work.fake-sandbox:true}") boolean fakeSandbox,
-      @Value("${vibe-work.agent-dialog.base-url:http://127.0.0.1:8787}") String agentDialogBaseUrl,
-      @Value("${vibe-work.opensandbox.base-url:http://127.0.0.1:8081}") String opensandboxBaseUrl,
-      @Value("${vibe-work.opensandbox.api-key:}") String opensandboxApiKey,
-      @Value("${vibe-work.opensandbox.use-server-proxy:true}") boolean opensandboxUseServerProxy,
-      @Value("${vibe-work.opensandbox.sandbox-image:vibe-work/agent-dialog:local}") String opensandboxImage,
-      @Value("${vibe-work.opensandbox.startup-command:}") String opensandboxStartupCommand,
-      @Value("${vibe-work.opensandbox.codex-sandbox-mode:danger-full-access}") String codexSandboxMode,
-      @Value("${vibe-work.opensandbox.agent-dialog-port:8787}") int agentDialogPort,
-      @Value("${vibe-work.opensandbox.sandbox-timeout-seconds:3600}") long sandboxTimeoutSeconds,
-      @Value("${vibe-work.opensandbox.resource-cpu:1000m}") String resourceCpu,
-      @Value("${vibe-work.opensandbox.resource-memory:1Gi}") String resourceMemory,
-      @Value("${vibe-work.opensandbox.openai-api-key:}") String openaiApiKey,
-      @Value("${vibe-work.opensandbox.openai-base-url:}") String openaiBaseUrl,
-      @Value("${vibe-work.preview.port:0}") int previewPort,
+      SandboxRuntimeProperties runtimeProperties,
       Clock clock
   ) {
-    if (fakeSandbox) {
-      return new FakeSandboxGateway(agentDialogBaseUrl, clock, previewPort);
+    SandboxMode mode = runtimeProperties.resolvedMode();
+    if (mode == SandboxMode.FAKE_SANDBOX) {
+      return new FakeSandboxGateway(
+          runtimeProperties.resolvedFakeAgentDialogBaseUrl(),
+          clock,
+          runtimeProperties.resolvedFakePreviewPort()
+      );
     }
+    SandboxRuntimeProperties.OpenSandboxConfig resolved = runtimeProperties.resolvedOpenSandboxConfig(mode);
     OpenSandboxProperties properties = new OpenSandboxProperties(
-        opensandboxBaseUrl,
-        opensandboxApiKey,
-        opensandboxUseServerProxy,
-        opensandboxImage,
-        opensandboxStartupCommand,
-        codexSandboxMode,
-        agentDialogPort,
-        sandboxTimeoutSeconds,
-        Map.of("cpu", resourceCpu, "memory", resourceMemory),
-        openaiApiKey,
-        openaiBaseUrl
+        resolved.getBaseUrl(),
+        resolved.getApiKey(),
+        Boolean.TRUE.equals(resolved.getUseServerProxy()),
+        resolved.getSandboxImage(),
+        resolved.getStartupCommand(),
+        resolved.getCodexSandboxMode(),
+        resolved.getAgentDialogPort() == null ? 8787 : resolved.getAgentDialogPort(),
+        resolved.getSandboxTimeoutSeconds() == null ? 3600 : resolved.getSandboxTimeoutSeconds(),
+        Map.of(
+            "cpu", resolved.getResourceCpu() == null ? "1000m" : resolved.getResourceCpu(),
+            "memory", resolved.getResourceMemory() == null ? "1Gi" : resolved.getResourceMemory()
+        ),
+        resolved.getOpenaiApiKey(),
+        resolved.getOpenaiBaseUrl()
     );
-    return new OpenSandboxGateway(properties, clock);
+    if (mode == SandboxMode.KUBERNETES_OPEN_SANDBOX) {
+      return new KubernetesOpenSandboxGateway(
+          new KubernetesOpenSandboxProperties(properties).toOpenSandboxProperties(),
+          clock
+      );
+    }
+    return new DockerOpenSandboxGateway(
+        new DockerOpenSandboxProperties(properties).toOpenSandboxProperties(),
+        clock
+    );
+  }
+
+  @Bean
+  WorkspaceProvisioner workspaceProvisioner(SandboxRuntimeProperties runtimeProperties) {
+    if (runtimeProperties.resolvedMode() != SandboxMode.FAKE_SANDBOX) {
+      return WorkspaceProvisioner.NOOP;
+    }
+    return new DefaultWorkspaceProvisioner(
+        runtimeProperties.resolvedFakeSeedWorkspace(),
+        runtimeProperties.resolvedFakeSeedFileName()
+    );
   }
 
   @Bean
@@ -70,14 +93,19 @@ public class ControlPlaneBeans {
       AgentSessionMapper agentSessionMapper,
       SandboxBindingMapper sandboxBindingMapper,
       Clock clock,
-      @Value("${vibe-work.fake-sandbox:true}") boolean fakeSandbox,
-      @Value("${vibe-work.agent-dialog.skip-session-create:false}") boolean skipAgentDialogSession,
-      @Value("${vibe-work.session.local-workspace-root:/tmp/vibe-work-web-projects}") String localWorkspaceRoot,
-      @Value("${vibe-work.session.sandbox-workspace-root:/workspace/projects}") String sandboxWorkspaceRoot,
-      @Value("${vibe-work.session.local-state-root:/tmp/vibe-work-web-projects/.agent-state}") String localStateRoot,
-      @Value("${vibe-work.session.sandbox-state-root:/workspace/.agent-state}") String sandboxStateRoot,
-      @Value("${vibe-work.preview.port:0}") int defaultPreviewPort
+      SandboxRuntimeProperties runtimeProperties,
+      WorkspaceProvisioner workspaceProvisioner,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.agent-dialog.skip-session-create:false}") boolean skipAgentDialogSession,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.local-workspace-root:/tmp/vibe-work-web-projects}") String localWorkspaceRoot,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-workspace-root:/workspace/projects}") String sandboxWorkspaceRoot,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.local-state-root:/tmp/vibe-work-web-projects/.agent-state}") String localStateRoot,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-state-root:/workspace/.agent-state}") String sandboxStateRoot
   ) {
+    SandboxMode mode = runtimeProperties.resolvedMode();
+    boolean fakeSandbox = mode == SandboxMode.FAKE_SANDBOX;
+    int defaultPreviewPort = fakeSandbox
+        ? runtimeProperties.resolvedFakePreviewPort()
+        : 0;
     String workspaceRoot = fakeSandbox ? localWorkspaceRoot : sandboxWorkspaceRoot;
     String stateRoot = fakeSandbox ? localStateRoot : sandboxStateRoot;
     return new ProjectServiceImpl(
@@ -90,7 +118,9 @@ public class ControlPlaneBeans {
         skipAgentDialogSession,
         workspaceRoot,
         stateRoot,
-        defaultPreviewPort
+        defaultPreviewPort,
+        workspaceProvisioner,
+        fakeSandbox
     );
   }
 }

@@ -5,6 +5,7 @@ export type AgentEventType =
   | "message.user"
   | "assistant.delta"
   | "assistant.message"
+  | "reasoning.delta"
   | "tool.started"
   | "tool.output"
   | "file_changed"
