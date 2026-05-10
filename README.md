@@ -249,9 +249,13 @@ OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
+OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED=true \
+OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX=vibe-work \
 AGENT_DIALOG_PORT=8080 \
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
+
+真实 OpenSandbox 模式默认开启 workspace 持久化。`OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX` 会和项目 ID 组合成 OpenSandbox `pvc.claimName`；Docker runtime 下对应 Docker named volume，Kubernetes runtime 下对应 PVC。`.agent-state` 位于 `<workspacePath>/.agent-state`，会随 workspace 一起保留。
 
 另开终端执行完整 smoke：
 
