@@ -51,6 +51,18 @@ const modelSchema = z.object({
   model: z.string().min(1)
 });
 
+const sessionMetadataListQuerySchema = z.object({
+  projectId: z.string().min(1).optional(),
+  includeArchived: z.preprocess((value) => value === true || value === "true", z.boolean()).default(false),
+  limit: z.coerce.number().int().min(1).max(100).default(20)
+});
+
+const sessionMetadataPatchSchema = z.object({
+  title: z.string().optional(),
+  starred: z.boolean().optional(),
+  archived: z.boolean().optional()
+});
+
 export interface SessionRouteOptions {
   supervisor: SessionSupervisor;
   token?: string;
@@ -70,6 +82,18 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     }
   });
 
+  app.get("/v1/sessions", async (request, reply) => {
+    try {
+      assertInternalToken(request, options.token);
+      const query = sessionMetadataListQuerySchema.parse(request.query);
+      return options.supervisor.listSessionMetadata(query);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "session metadata list failed";
+      const statusCode = message === "UNAUTHORIZED" ? 401 : 400;
+      return reply.code(statusCode).send({ error: { code: message, message } });
+    }
+  });
+
   app.get("/v1/sessions/:sessionId", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
     try {
@@ -77,6 +101,37 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     } catch (error) {
       const message = error instanceof Error ? error.message : "session not found";
       return reply.code(404).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/metadata", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      assertInternalToken(request, options.token);
+      return options.supervisor.getSessionMetadata(params.sessionId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "session metadata not found";
+      return reply.code(message === "UNAUTHORIZED" ? 401 : 404).send({ error: { code: message, message } });
+    }
+  });
+
+  app.patch("/v1/sessions/:sessionId/metadata", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      assertInternalToken(request, options.token);
+      const body = sessionMetadataPatchSchema.parse(request.body);
+      return options.supervisor.updateSessionMetadata(params.sessionId, body);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "session metadata update failed";
+      if (message === "UNAUTHORIZED") {
+        return reply.code(401).send({ error: { code: message, message } });
+      }
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      return reply.code(400).send({
+        error: { code: message === "INVALID_SESSION_METADATA" ? message : "INVALID_SESSION_METADATA", message }
+      });
     }
   });
 

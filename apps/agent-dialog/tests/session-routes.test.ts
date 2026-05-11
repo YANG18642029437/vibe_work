@@ -300,6 +300,111 @@ describe("session routes", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 
+  it("exposes session metadata list, read, and patch routes", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-metadata-routes-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_metadata",
+        agentSessionId: "as_metadata",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot: join(sandboxDir, ".agent-state"),
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "default",
+          thinkingEnabled: true
+        }
+      }
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const sessionId = createResponse.json().agentDialogSessionId;
+
+    const listResponse = await app.inject({
+      method: "GET",
+      url: "/v1/sessions?projectId=project_metadata"
+    });
+    expect(listResponse.statusCode).toBe(200);
+    expect(listResponse.json().sessions).toEqual([
+      expect.objectContaining({
+        agentDialogSessionId: sessionId,
+        agentSessionId: "as_metadata"
+      })
+    ]);
+
+    const metadataResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${sessionId}/metadata`
+    });
+    expect(metadataResponse.statusCode).toBe(200);
+    expect(metadataResponse.json()).toMatchObject({
+      agentDialogSessionId: sessionId,
+      titleSource: "fallback",
+      starred: false,
+      archived: false
+    });
+
+    const patchResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/sessions/${sessionId}/metadata`,
+      payload: {
+        title: "README 初始化",
+        starred: true,
+        archived: true
+      }
+    });
+    expect(patchResponse.statusCode).toBe(200);
+    expect(patchResponse.json()).toMatchObject({
+      agentDialogSessionId: sessionId,
+      title: "README 初始化",
+      titleSource: "manual",
+      starred: true,
+      archived: true
+    });
+
+    const emptyTitleResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/sessions/${sessionId}/metadata`,
+      payload: {
+        title: " "
+      }
+    });
+    expect(emptyTitleResponse.statusCode).toBe(400);
+    expect(emptyTitleResponse.json()).toMatchObject({
+      error: {
+        code: "INVALID_SESSION_METADATA"
+      }
+    });
+
+    const defaultListAfterArchive = await app.inject({
+      method: "GET",
+      url: "/v1/sessions?projectId=project_metadata"
+    });
+    expect(defaultListAfterArchive.statusCode).toBe(200);
+    expect(defaultListAfterArchive.json().sessions).toEqual([]);
+
+    const archivedListResponse = await app.inject({
+      method: "GET",
+      url: "/v1/sessions?projectId=project_metadata&includeArchived=true"
+    });
+    expect(archivedListResponse.statusCode).toBe(200);
+    expect(archivedListResponse.json().sessions).toEqual([
+      expect.objectContaining({
+        agentDialogSessionId: sessionId,
+        archived: true
+      })
+    ]);
+
+    await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("resolves pending approval from fake provider", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-approval-"));
     const workspaceDir = join(sandboxDir, "workspace");

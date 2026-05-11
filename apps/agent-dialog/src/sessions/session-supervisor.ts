@@ -75,6 +75,43 @@ export class SessionSupervisor {
     return this.requireProcess(sessionId).snapshot();
   }
 
+  listSessionMetadata(input: { projectId?: string; includeArchived?: boolean; limit?: number }) {
+    const byStateRoot = new Map<string, DialogProcess>();
+    for (const process of this.processes.values()) {
+      byStateRoot.set(process.view.stateRoot, process);
+    }
+    const limit = Math.max(1, Math.min(input.limit ?? 20, 100));
+    const sessions = Array.from(byStateRoot.values())
+      .flatMap((process) =>
+        new SessionMetadataStore(process.view.stateRoot).listSessions({
+          projectId: input.projectId,
+          includeArchived: input.includeArchived,
+          limit: 100
+        }).sessions
+      )
+      .sort(compareSessionMetadata)
+      .slice(0, limit);
+    return { sessions };
+  }
+
+  getSessionMetadata(sessionId: string) {
+    const process = this.requireProcess(sessionId);
+    const metadata = new SessionMetadataStore(process.view.stateRoot).getSession(sessionId);
+    if (!metadata) {
+      throw new Error("SESSION_NOT_FOUND");
+    }
+    return metadata;
+  }
+
+  updateSessionMetadata(sessionId: string, input: { title?: string; starred?: boolean; archived?: boolean }) {
+    const process = this.requireProcess(sessionId);
+    const metadata = new SessionMetadataStore(process.view.stateRoot).updateSession(sessionId, input);
+    if (!metadata) {
+      throw new Error("SESSION_NOT_FOUND");
+    }
+    return metadata;
+  }
+
   interruptSession(sessionId: string) {
     return this.requireProcess(sessionId).interruptActiveRun();
   }
@@ -165,4 +202,14 @@ function toMetadataRecord(view: ReturnType<DialogProcess["snapshot"]>): SessionM
       messageCount: 0
     }
   };
+}
+
+function compareSessionMetadata(a: SessionMetadataRecord, b: SessionMetadataRecord): number {
+  if (a.starred !== b.starred) {
+    return a.starred ? -1 : 1;
+  }
+  if (a.archived !== b.archived) {
+    return a.archived ? 1 : -1;
+  }
+  return Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt);
 }

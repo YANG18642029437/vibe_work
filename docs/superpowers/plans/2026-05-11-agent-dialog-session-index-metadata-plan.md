@@ -206,7 +206,7 @@ git commit -m "feat: update session metadata from runtime"
 - Modify: `apps/agent-dialog/src/routes/session-routes.ts`
 - Modify: `apps/agent-dialog/tests/session-routes.test.ts`
 
-- [ ] **Step 1: Write failing route tests**
+- [x] **Step 1: Write failing route tests**
 
 Add tests for:
 
@@ -215,7 +215,7 @@ Add tests for:
 3. `PATCH /v1/sessions/:sessionId/metadata` updates title/starred/archived.
 4. empty title returns `400 INVALID_SESSION_METADATA`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
@@ -223,11 +223,11 @@ pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
 
 Expected: FAIL because routes do not exist.
 
-- [ ] **Step 3: Implement routes with Zod validation**
+- [x] **Step 3: Implement routes with Zod validation**
 
 Add schemas for list query and patch body. Limit `limit` to `1..100`. Do not allow clients to pass `stateRoot`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
