@@ -1,6 +1,7 @@
 package com.vibework.controlplane.controller;
 
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,11 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vibework.controlplane.common.response.ResultData;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
+import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.domain.entity.SandboxBinding;
+import com.vibework.controlplane.mapper.SandboxBindingMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -41,6 +48,12 @@ class ProjectControllerTest {
 
   @Autowired
   private MockMvc mockMvc;
+
+  @Autowired
+  private SandboxBindingMapper sandboxBindingMapper;
+
+  @Autowired
+  private RecordingAgentDialogClient agentDialogClient;
 
   @Test
   void createsProjectAndStartsFakeSession() throws Exception {
@@ -122,12 +135,64 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.expandData.requestId").isNotEmpty());
   }
 
+  @Test
+  void restoresAgentDialogSessionWhenSandboxIsRecreated() throws Exception {
+    agentDialogClient.clear();
+    String projectJson = mockMvc.perform(post("/projects")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Restore Session\",\"description\":\"demo\",\"provider\":\"codex\"}"))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    String projectId = projectJson.replaceAll(".*\"projectId\":\"([^\"]+)\".*", "$1");
+
+    mockMvc.perform(post("/projects/" + projectId + "/session")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_restore\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.session.agentDialogSessionId").value("adlg_test"));
+
+    SandboxBinding binding = sandboxBindingMapper
+        .selectOne(new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId));
+    binding.setSandboxStatus("deleted");
+    sandboxBindingMapper.updateById(binding);
+
+    mockMvc.perform(post("/projects/" + projectId + "/session")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_restore\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.session.agentDialogSessionId").value("adlg_test"));
+
+    CreateAgentDialogSessionRequest recreatedRequest = agentDialogClient.requests().get(1);
+    assertEquals("adlg_test", recreatedRequest.requestedSessionId());
+    assertEquals("restore_or_create", recreatedRequest.restorePolicy());
+  }
+
   @TestConfiguration
   static class StubAgentDialogClientConfig {
     @Bean
     @Primary
-    AgentDialogClient stubAgentDialogClient() {
-      return input -> new AgentDialogSessionResult("adlg_test", null);
+    RecordingAgentDialogClient stubAgentDialogClient() {
+      return new RecordingAgentDialogClient();
+    }
+  }
+
+  static class RecordingAgentDialogClient implements AgentDialogClient {
+    private final List<CreateAgentDialogSessionRequest> requests = new ArrayList<>();
+
+    @Override
+    public AgentDialogSessionResult createSession(CreateAgentDialogSessionRequest input) {
+      requests.add(input);
+      return new AgentDialogSessionResult("adlg_test", null);
+    }
+
+    List<CreateAgentDialogSessionRequest> requests() {
+      return requests;
+    }
+
+    void clear() {
+      requests.clear();
     }
   }
 }

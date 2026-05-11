@@ -42,19 +42,19 @@ Modify:
 - Modify: `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/service/impl/ProjectServiceImpl.java`
 - Modify: `apps/control-plane/control-plane-app/src/test/java/com/vibework/controlplane/controller/ProjectControllerTest.java`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add a test case that creates a project session, marks its sandbox binding as not ready or expired, then calls create session again and asserts the downstream `CreateAgentDialogSessionRequest` still contains the previously saved `agentDialogSessionId` and `restorePolicy=restore_or_create`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 ```bash
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am -Dtest=ProjectControllerTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 Expected: FAIL because `ProjectServiceImpl` currently uses `sandboxRecreated ? null : session.getAgentDialogSessionId()`.
 
-- [ ] **Step 3: Implement the minimal fix**
+- [x] **Step 3: Implement the minimal fix**
 
 Change the requested session selection to:
 
@@ -65,10 +65,10 @@ String restorePolicy = requestedSessionId == null ? "create" : "restore_or_creat
 
 Keep the fallback behavior in `agent-dialog`: if the old state cannot be restored, it may create a new runtime session and return the new id.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 ```bash
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am -Dtest=ProjectControllerTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 Expected: PASS.

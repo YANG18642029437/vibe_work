@@ -213,7 +213,6 @@ public class ProjectServiceImpl implements ProjectService {
         upsertSandboxBinding(binding);
       }
     }
-    boolean sandboxRecreated = false;
     if (binding == null || !"ready".equals(binding.getSandboxStatus())) {
       String workspacePath = resolveWorkspacePath(project, command.workspacePath());
       if (provisionWorkspaceBeforeSession) {
@@ -257,10 +256,9 @@ public class ProjectServiceImpl implements ProjectService {
         binding.setUpdatedAt(now);
       }
       upsertSandboxBinding(binding);
-      sandboxRecreated = true;
     }
 
-    String requestedSessionId = sandboxRecreated ? null : session.getAgentDialogSessionId();
+    String requestedSessionId = session.getAgentDialogSessionId();
     String restorePolicy = requestedSessionId == null ? "create" : "restore_or_create";
     String stateRoot = resolveStateRoot(project, binding.getWorkspacePath());
     AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
