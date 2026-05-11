@@ -4,18 +4,22 @@ import { initialSessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import { AgentDialogPanel } from "./agent-dialog-panel"
 
-const { resolveApprovalMock, setAgentPermissionModeMock, setAgentModelMock } = vi.hoisted(() => ({
-  resolveApprovalMock: vi.fn(),
-  setAgentPermissionModeMock: vi.fn(),
-  setAgentModelMock: vi.fn(),
-}))
+const { sendAgentMessageMock, resolveApprovalMock, setAgentPermissionModeMock, setAgentModelMock, uploadSessionFilesMock } =
+  vi.hoisted(() => ({
+    sendAgentMessageMock: vi.fn(),
+    resolveApprovalMock: vi.fn(),
+    setAgentPermissionModeMock: vi.fn(),
+    setAgentModelMock: vi.fn(),
+    uploadSessionFilesMock: vi.fn(),
+  }))
 
 vi.mock("@/lib/api/agent-dialog-client", () => ({
-  sendAgentMessage: vi.fn(),
+  sendAgentMessage: sendAgentMessageMock,
   resolveApproval: resolveApprovalMock,
   interruptAgentRun: vi.fn(),
   setAgentPermissionMode: setAgentPermissionModeMock,
   setAgentModel: setAgentModelMock,
+  uploadSessionFiles: uploadSessionFilesMock,
 }))
 
 describe("AgentDialogPanel", () => {
@@ -240,6 +244,84 @@ describe("AgentDialogPanel", () => {
     )
 
     expect(screen.getByLabelText("思考模式")).toBeDisabled()
+  })
+
+  it("uploads selected files and sends uploaded attachments with the message", async () => {
+    uploadSessionFilesMock.mockResolvedValueOnce({
+      sessionId: "adlg_1",
+      uploads: [
+        {
+          uploadId: "upload_demo",
+          fileName: "requirements.md",
+          mimeType: "text/markdown",
+          sizeBytes: 15,
+          sha256: "abc",
+          storage: {
+            kind: "agent_state",
+            relativePath: "uploads/upload_demo/requirements.md",
+          },
+          createdAt: "2026-05-11T12:00:00.000Z",
+        },
+      ],
+    })
+    sendAgentMessageMock.mockResolvedValueOnce({
+      accepted: true,
+      queuedPosition: 0,
+    })
+
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        providerCapabilities={{
+          approval: true,
+          interrupt: true,
+          thinking: true,
+          dynamicModel: true,
+          slashCommands: false,
+          attachments: true,
+        }}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "idle",
+        }}
+      />,
+    )
+
+    const fileInput = screen.getByLabelText("选择附件") as HTMLInputElement
+    const file = new File(["# Requirements\n"], "requirements.md", { type: "text/markdown" })
+    fireEvent.change(fileInput, { target: { files: [file] } })
+
+    expect(await screen.findByText("requirements.md")).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText("发送一条消息以恢复会话..."), {
+      target: { value: "请读取附件" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "发送消息" }))
+
+    await waitFor(() => {
+      expect(uploadSessionFilesMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentDialogSessionId: "adlg_1",
+          files: [file],
+        }),
+      )
+      expect(sendAgentMessageMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            input: expect.objectContaining({
+              attachments: [
+                expect.objectContaining({
+                  uploadId: "upload_demo",
+                  fileName: "requirements.md",
+                }),
+              ],
+            }),
+          }),
+        }),
+      )
+    })
   })
 })
 

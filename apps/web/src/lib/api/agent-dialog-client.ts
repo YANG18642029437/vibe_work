@@ -42,6 +42,24 @@ export interface AgentTranscript {
   hasMore: boolean
 }
 
+export interface UploadedFile {
+  uploadId: string
+  fileName: string
+  mimeType: string
+  sizeBytes: number
+  sha256: string
+  storage: {
+    kind: "agent_state"
+    relativePath: string
+  }
+  createdAt: string
+}
+
+export interface UploadSessionFilesResult {
+  sessionId: string
+  uploads: UploadedFile[]
+}
+
 export interface ProviderModel {
   id: string
   label?: string
@@ -103,7 +121,7 @@ export interface SendAgentMessageInput {
   deferred?: boolean
   input: {
     text: string
-    attachments?: unknown[]
+    attachments?: UploadedFile[]
   }
   overrides?: {
     model?: string
@@ -140,6 +158,33 @@ export async function sendAgentMessage(input: {
   }
 
   return response.json() as Promise<SendAgentMessageResult>
+}
+
+export async function uploadSessionFiles(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  files: File[]
+  accessToken?: string
+}): Promise<UploadSessionFilesResult> {
+  const formData = new FormData()
+  for (const file of input.files) {
+    formData.append("file", file)
+  }
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/uploads`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+      body: formData,
+    },
+  )
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `附件上传失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<UploadSessionFilesResult>
 }
 
 export async function interruptAgentRun(input: {

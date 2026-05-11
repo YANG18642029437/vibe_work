@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import {
   Check,
   CircleStop,
@@ -14,11 +14,14 @@ import {
   sendAgentMessage,
   setAgentModel,
   setAgentPermissionMode,
+  uploadSessionFiles,
   type ProviderCapabilities,
+  type UploadedFile,
 } from "@/lib/api/agent-dialog-client"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AttachmentChipList } from "@/components/chat/attachment-chip-list"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { AgentMessageList } from "@/components/chat/message-list"
@@ -44,7 +47,9 @@ const RUMINATING_HINTS = [
 
 export function AgentDialogPanel({ sessionView, runtimeState, connecting, providerCapabilities }: AgentDialogPanelProps) {
   const [text, setText] = useState("")
+  const [attachments, setAttachments] = useState<UploadedFile[]>([])
   const [sending, setSending] = useState(false)
+  const [uploadingAttachments, setUploadingAttachments] = useState(false)
   const [interrupting, setInterrupting] = useState(false)
   const [updatingPermissionMode, setUpdatingPermissionMode] = useState(false)
   const [updatingModel, setUpdatingModel] = useState(false)
@@ -65,6 +70,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const supportsInterrupt = providerCapabilities?.interrupt ?? sessionView?.capabilities.supportsInterrupt ?? true
   const supportsThinking = providerCapabilities?.thinking ?? sessionView?.capabilities.supportsReasoning ?? true
   const supportsSlashCommands = providerCapabilities?.slashCommands ?? sessionView?.capabilities.supportsSlashTools ?? false
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const scrollHostRef = useRef<HTMLDivElement>(null)
   const shouldStickToBottomRef = useRef(true)
@@ -155,7 +161,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
     isRunning &&
     supportsInterrupt &&
     runtimeState.connectionState === "connected"
-  const sendDisabled = composerUnavailable || sending
+  const sendDisabled = composerUnavailable || sending || uploadingAttachments
   const hasMessageToSend = text.trim().length > 0
   const canQueue = isRunning && hasMessageToSend && !sendDisabled
   const showStopButton = canInterrupt && !hasMessageToSend
@@ -180,7 +186,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
           deferred: queued,
           input: {
             text: message,
-            attachments: [],
+            attachments,
           },
           overrides: {
             model: modelValue,
@@ -193,6 +199,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
         },
       })
       setText("")
+      setAttachments([])
       setShowSlashMenu(false)
       if (queued || (result.queuedPosition ?? 0) > 0) {
         toast.message(`已加入队列（位置 ${result.queuedPosition ?? 1}）`)
@@ -202,6 +209,32 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
     } finally {
       setSending(false)
     }
+  }
+
+  async function onAttachmentFilesSelected(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ""
+    if (files.length === 0 || !sessionView) {
+      return
+    }
+    setUploadingAttachments(true)
+    try {
+      const result = await uploadSessionFiles({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+        files,
+      })
+      setAttachments((current) => [...current, ...result.uploads])
+    } catch (error) {
+      toast.error(toRuntimeErrorMessage(error, "附件上传失败"))
+    } finally {
+      setUploadingAttachments(false)
+    }
+  }
+
+  function removeAttachment(uploadId: string) {
+    setAttachments((current) => current.filter((attachment) => attachment.uploadId !== uploadId))
   }
 
   async function onResolveApproval(
@@ -464,6 +497,14 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
 
       <form onSubmit={onSubmit} className="border-t p-3">
         <div className="flex flex-col gap-2">
+          <input
+            ref={fileInputRef}
+            className="sr-only"
+            type="file"
+            aria-label="选择附件"
+            multiple
+            onChange={onAttachmentFilesSelected}
+          />
           <Textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -480,6 +521,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
           />
 
           <div ref={toolbarRef} className="relative">
+            <AttachmentChipList attachments={attachments} onRemove={removeAttachment} />
             {showSlashMenu ? (
               <div className="absolute bottom-full left-0 z-30 mb-2 w-80 rounded-lg border bg-popover p-3 shadow-lg">
                 <div className="text-xs font-medium text-muted-foreground">工具与运行配置</div>
@@ -551,7 +593,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
               updatingPermissionMode={updatingPermissionMode}
               onPermissionModeChange={(value) => void onPermissionModeChange(value)}
               showAttachmentButton={supportsAttachments}
-              onAttachmentClick={() => toast.message("附件上传将在下一步接入")}
+              onAttachmentClick={() => fileInputRef.current?.click()}
               onCycleThinkingMode={onCycleThinkingMode}
               thinkingDisabled={!supportsThinking}
               thinkingLabel={thinkingLabel(thinkingMode)}
