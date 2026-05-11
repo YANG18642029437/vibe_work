@@ -525,7 +525,7 @@ pnpm --dir apps/agent-dialog typecheck
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/agent-dialog/src/sessions/session-supervisor.ts apps/agent-dialog/src/routes/session-routes.ts apps/agent-dialog/tests/session-routes.test.ts
@@ -544,7 +544,7 @@ git commit -m "feat: expose process queue routes"
 - Modify: `apps/web/src/components/chat/agent-dialog-panel.tsx`
 - Modify: `apps/web/src/components/chat/agent-dialog-panel.test.tsx`
 
-- [ ] **Step 1: Write failing Web tests**
+- [x] **Step 1: Write failing Web tests**
 
 Create `apps/web/src/components/chat/process-queue-panel.test.tsx`:
 
@@ -599,7 +599,7 @@ describe("ProcessQueuePanel", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pnpm --dir apps/web test src/components/chat/process-queue-panel.test.tsx src/lib/agent-events/event-reducer.test.ts src/components/chat/agent-dialog-panel.test.tsx
@@ -607,7 +607,7 @@ pnpm --dir apps/web test src/components/chat/process-queue-panel.test.tsx src/li
 
 Expected: FAIL because queue client, reducer state and component do not exist.
 
-- [ ] **Step 3: Add API client types and methods**
+- [x] **Step 3: Add API client types and methods**
 
 In `apps/web/src/lib/api/agent-dialog-client.ts`, add:
 
@@ -633,7 +633,7 @@ export async function cancelQueuedRun(input: AgentDialogSessionRequest & { runId
 }
 ```
 
-- [ ] **Step 4: Add queue_changed reducer support**
+- [x] **Step 4: Add queue_changed reducer support**
 
 Extend event state with:
 
@@ -649,7 +649,7 @@ queue: {
 
 When `event.type === "queue_changed"`, merge payload into state.
 
-- [ ] **Step 5: Implement ProcessQueuePanel**
+- [x] **Step 5: Implement ProcessQueuePanel**
 
 Create `apps/web/src/components/chat/process-queue-panel.tsx` with compact UI:
 
@@ -704,11 +704,11 @@ function labelForState(state: string): string {
 }
 ```
 
-- [ ] **Step 6: Wire AgentDialogPanel**
+- [x] **Step 6: Wire AgentDialogPanel**
 
 In `AgentDialogPanel`, load queue with TanStack Query when session is ready, refetch on `queue_changed`, and call `cancelQueuedRun()` from the panel.
 
-- [ ] **Step 7: Run tests to verify they pass**
+- [x] **Step 7: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/web test src/components/chat/process-queue-panel.test.tsx src/lib/agent-events/event-reducer.test.ts src/components/chat/agent-dialog-panel.test.tsx

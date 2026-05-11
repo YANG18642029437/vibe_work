@@ -12,6 +12,7 @@ export const AGENT_EVENT_TYPES = [
   "file_changed",
   "approval.requested",
   "approval.resolved",
+  "queue_changed",
   "deferred_queue_changed",
   "status",
   "error",
@@ -77,6 +78,14 @@ export interface DeferredQueuePayload {
   messages?: Array<{ id: string; text: string }>
 }
 
+export interface QueueChangedPayload {
+  processState?: string
+  activeRunId?: string | null
+  queuedCount?: number
+  queuedRunIds?: string[]
+  updatedAt?: string
+}
+
 export interface ErrorPayload {
   code?: string
   message?: string
@@ -97,7 +106,7 @@ export interface StatusPayload {
   permissionMode?: string
   modeVersion?: number
   slashCommands?: string[]
-  processState?: "idle" | "running" | "waiting_approval" | "interrupting" | "failed" | "terminated"
+  processState?: "idle" | "queued" | "running" | "waiting_approval" | "interrupting" | "cancelling" | "failed" | "terminated"
 }
 
 export type RenderItemType = "text" | "thinking" | "tool_call" | "tool_result" | "system" | "session_setup" | "unknown"

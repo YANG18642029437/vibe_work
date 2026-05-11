@@ -11,6 +11,45 @@ export interface SendAgentMessageResult {
   }
 }
 
+export interface AgentDialogSessionRequest {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+}
+
+export interface ProcessQueueView {
+  processState: string
+  activeRun: null | {
+    runId: string
+    messageId: string
+    status: string
+    startedAt: string
+    deadlineAt?: string
+  }
+  queuedCount: number
+  queuedMessages: Array<{
+    runId: string
+    messageId: string
+    status: "queued"
+    queuedAt: string
+    position: number
+  }>
+  lastRun: null | {
+    runId: string
+    messageId: string
+    status: string
+    finishedAt: string
+    reason?: string
+  }
+  updatedAt: string
+}
+
+export interface CancelQueuedRunResult {
+  cancelled: boolean
+  runId?: string
+  reason?: string
+}
+
 export interface WorkspaceFileEntry {
   path: string
   name: string
@@ -373,6 +412,39 @@ export async function setAgentModel(input: {
   }
 
   return response.json() as Promise<SetModelResult>
+}
+
+export async function getProcessQueue(input: AgentDialogSessionRequest): Promise<ProcessQueueView> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/queue`,
+    authInit(input.accessToken),
+  )
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `队列状态读取失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<ProcessQueueView>
+}
+
+export async function cancelQueuedRun(
+  input: AgentDialogSessionRequest & { runId: string },
+): Promise<CancelQueuedRunResult> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/queue/${input.runId}`,
+    {
+      method: "DELETE",
+      ...authInit(input.accessToken),
+    },
+  )
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `取消排队失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<CancelQueuedRunResult>
 }
 
 export function createAgentEventSource(input: {

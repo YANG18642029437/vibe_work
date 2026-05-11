@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Check,
   CircleStop,
@@ -9,6 +10,8 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import {
+  cancelQueuedRun,
+  getProcessQueue,
   interruptAgentRun,
   resolveApproval,
   sendAgentMessage,
@@ -27,6 +30,7 @@ import { Button } from "@/components/ui/button"
 import { AgentMessageList } from "@/components/chat/message-list"
 import { MessageInputToolbar } from "@/components/chat/message-input-toolbar"
 import { normalizePermissionMode, permissionShortLabel, type PermissionModeValue } from "@/components/chat/permission-mode"
+import { ProcessQueuePanel } from "@/components/chat/process-queue-panel"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -46,6 +50,7 @@ const RUMINATING_HINTS = [
 ]
 
 export function AgentDialogPanel({ sessionView, runtimeState, connecting, providerCapabilities }: AgentDialogPanelProps) {
+  const queryClient = useQueryClient()
   const [text, setText] = useState("")
   const [attachments, setAttachments] = useState<UploadedFile[]>([])
   const [sending, setSending] = useState(false)
@@ -74,6 +79,43 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const toolbarRef = useRef<HTMLDivElement>(null)
   const scrollHostRef = useRef<HTMLDivElement>(null)
   const shouldStickToBottomRef = useRef(true)
+  const queueQueryKey = [
+    "agent-dialog-queue",
+    sessionView?.sandbox.agentDialogPublicBaseUrl ?? "missing",
+    sessionView?.session.agentDialogSessionId ?? "missing",
+  ] as const
+  const {
+    data: processQueue,
+    refetch: refetchProcessQueue,
+  } = useQuery({
+    queryKey: queueQueryKey,
+    enabled: Boolean(sessionView && runtimeState.connectionState === "connected"),
+    queryFn: () =>
+      getProcessQueue({
+        agentDialogBaseUrl: sessionView!.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView!.session.agentDialogSessionId,
+        accessToken: sessionView!.runtimeAccess.accessToken ?? undefined,
+      }),
+  })
+  const cancelQueuedRunMutation = useMutation({
+    mutationFn: (runId: string) => {
+      if (!sessionView) {
+        throw new Error("缺少会话")
+      }
+      return cancelQueuedRun({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+        runId,
+      })
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queueQueryKey })
+    },
+    onError: (error) => {
+      toast.error(toRuntimeErrorMessage(error, "取消排队失败"))
+    },
+  })
 
   const slashCommands = useMemo(() => {
     if (runtimeState.slashCommands.length > 0) {
@@ -118,6 +160,13 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   }, [runtimeState.processState])
 
   useEffect(() => {
+    if (!sessionView || !runtimeState.queue.updatedAt) {
+      return
+    }
+    void refetchProcessQueue()
+  }, [refetchProcessQueue, runtimeState.queue.updatedAt, sessionView])
+
+  useEffect(() => {
     const viewport = getScrollViewport(scrollHostRef.current)
     if (!viewport) {
       return
@@ -155,7 +204,8 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const isRunning =
     runtimeState.processState === "running" ||
     runtimeState.processState === "waiting_approval" ||
-    runtimeState.processState === "interrupting"
+    runtimeState.processState === "interrupting" ||
+    runtimeState.processState === "cancelling"
   const canInterrupt =
     !composerUnavailable &&
     isRunning &&
@@ -289,6 +339,10 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
     } finally {
       setInterrupting(false)
     }
+  }
+
+  function onCancelQueuedRun(runId: string) {
+    cancelQueuedRunMutation.mutate(runId)
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
@@ -488,12 +542,20 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
                   ? "Waiting for approval..."
                   : runtimeState.processState === "interrupting"
                     ? "Interrupting..."
-                    : "Task running..."}
+                    : runtimeState.processState === "cancelling"
+                      ? "Cancelling..."
+                      : "Task running..."}
             </div>
           ) : null}
           </div>
         </ScrollArea>
       </div>
+
+      <ProcessQueuePanel
+        queue={processQueue ?? null}
+        updatingRunId={cancelQueuedRunMutation.isPending ? (cancelQueuedRunMutation.variables ?? null) : null}
+        onCancelQueuedRun={onCancelQueuedRun}
+      />
 
       <form onSubmit={onSubmit} className="border-t p-3">
         <div className="flex flex-col gap-2">
@@ -633,9 +695,11 @@ function connectionText(state: SessionRuntimeState["connectionState"]) {
 function processText(state: SessionRuntimeState["processState"]) {
   const mapping: Record<SessionRuntimeState["processState"], string> = {
     idle: "idle",
+    queued: "queued",
     running: "running",
     waiting_approval: "approval",
     interrupting: "interrupting",
+    cancelling: "cancelling",
     failed: "failed",
     terminated: "terminated",
   }

@@ -1,16 +1,28 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeAll, describe, expect, it, vi } from "vitest"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import type { ReactElement } from "react"
 import { initialSessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import { AgentDialogPanel } from "./agent-dialog-panel"
 
-const { sendAgentMessageMock, resolveApprovalMock, setAgentPermissionModeMock, setAgentModelMock, uploadSessionFilesMock } =
+const {
+  sendAgentMessageMock,
+  resolveApprovalMock,
+  setAgentPermissionModeMock,
+  setAgentModelMock,
+  uploadSessionFilesMock,
+  getProcessQueueMock,
+  cancelQueuedRunMock,
+} =
   vi.hoisted(() => ({
     sendAgentMessageMock: vi.fn(),
     resolveApprovalMock: vi.fn(),
     setAgentPermissionModeMock: vi.fn(),
     setAgentModelMock: vi.fn(),
     uploadSessionFilesMock: vi.fn(),
+    getProcessQueueMock: vi.fn(),
+    cancelQueuedRunMock: vi.fn(),
   }))
 
 vi.mock("@/lib/api/agent-dialog-client", () => ({
@@ -20,7 +32,20 @@ vi.mock("@/lib/api/agent-dialog-client", () => ({
   setAgentPermissionMode: setAgentPermissionModeMock,
   setAgentModel: setAgentModelMock,
   uploadSessionFiles: uploadSessionFilesMock,
+  getProcessQueue: getProcessQueueMock,
+  cancelQueuedRun: cancelQueuedRunMock,
 }))
+
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  })
+  return rtlRender(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+}
 
 describe("AgentDialogPanel", () => {
   beforeAll(() => {
@@ -28,6 +53,17 @@ describe("AgentDialogPanel", () => {
       value: vi.fn(),
       writable: true,
     })
+  })
+
+  beforeEach(() => {
+    sendAgentMessageMock.mockReset()
+    resolveApprovalMock.mockReset()
+    setAgentPermissionModeMock.mockReset()
+    setAgentModelMock.mockReset()
+    uploadSessionFilesMock.mockReset()
+    getProcessQueueMock.mockReset()
+    cancelQueuedRunMock.mockReset()
+    getProcessQueueMock.mockResolvedValue(emptyQueue)
   })
 
   it("renders render-item pipeline blocks including fallback unknown item", () => {
@@ -116,6 +152,58 @@ describe("AgentDialogPanel", () => {
 
     fireEvent.change(composer, { target: { value: "" } })
     expect(screen.getByRole("button", { name: "中断运行" })).toBeInTheDocument()
+  })
+
+  it("shows process queue state and cancels queued run", async () => {
+    getProcessQueueMock.mockResolvedValueOnce({
+      ...emptyQueue,
+      processState: "running",
+      activeRun: {
+        runId: "run_a",
+        messageId: "msg_a",
+        status: "running",
+        startedAt: "2026-05-11T12:00:00.000Z",
+      },
+      queuedCount: 1,
+      queuedMessages: [
+        {
+          runId: "run_b",
+          messageId: "msg_b",
+          status: "queued",
+          queuedAt: "2026-05-11T12:01:00.000Z",
+          position: 0,
+        },
+      ],
+      updatedAt: "2026-05-11T12:01:00.000Z",
+    })
+    cancelQueuedRunMock.mockResolvedValueOnce({
+      cancelled: true,
+      runId: "run_b",
+    })
+
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "running",
+        }}
+      />,
+    )
+
+    expect(await screen.findByText("排队 1")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "取消排队 run_b" }))
+
+    await waitFor(() => {
+      expect(cancelQueuedRunMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentDialogSessionId: "adlg_1",
+          runId: "run_b",
+        }),
+      )
+    })
   })
 
   it("calls mode API when switching permission mode", async () => {
@@ -324,6 +412,15 @@ describe("AgentDialogPanel", () => {
     })
   })
 })
+
+const emptyQueue = {
+  processState: "idle",
+  activeRun: null,
+  queuedCount: 0,
+  queuedMessages: [],
+  lastRun: null,
+  updatedAt: "2026-05-11T12:00:00.000Z",
+}
 
 const sessionView: ProjectSessionView = {
   project: {

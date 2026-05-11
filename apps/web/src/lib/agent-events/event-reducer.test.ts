@@ -101,6 +101,30 @@ describe("reduceAgentEvent", () => {
     expect(state.waitingForAssistant).toBe(false)
   })
 
+  it("merges queue_changed payload into runtime queue state", () => {
+    const state = reduceAgentEvent(
+      initialSessionRuntimeState,
+      event(1, "queue_changed", {
+        payload: {
+          processState: "running",
+          activeRunId: "run_a",
+          queuedCount: 1,
+          queuedRunIds: ["run_b"],
+          updatedAt: "2026-05-11T12:01:00.000Z",
+        },
+      }),
+    )
+
+    expect(state.processState).toBe("running")
+    expect(state.queue).toEqual({
+      processState: "running",
+      activeRunId: "run_a",
+      queuedCount: 1,
+      queuedRunIds: ["run_b"],
+      updatedAt: "2026-05-11T12:01:00.000Z",
+    })
+  })
+
   it("restores model and permission mode from connected snapshot", () => {
     const state = reduceAgentEvent(
       initialSessionRuntimeState,

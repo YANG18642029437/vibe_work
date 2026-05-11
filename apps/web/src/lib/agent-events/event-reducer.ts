@@ -7,6 +7,7 @@ import type {
   ErrorPayload,
   FileChangedPayload,
   MessagePayload,
+  QueueChangedPayload,
   ReasoningPayload,
   RenderItem,
   StatusPayload,
@@ -14,7 +15,15 @@ import type {
 } from "./event-types"
 
 export type ConnectionState = "connecting" | "connected" | "reconnecting" | "closed"
-export type ProcessState = "idle" | "running" | "waiting_approval" | "interrupting" | "failed" | "terminated"
+export type ProcessState =
+  | "idle"
+  | "queued"
+  | "running"
+  | "waiting_approval"
+  | "interrupting"
+  | "cancelling"
+  | "failed"
+  | "terminated"
 
 export interface ConversationMessage {
   id: string
@@ -43,6 +52,14 @@ export interface DeferredMessage {
   text: string
 }
 
+export interface ProcessQueueSummary {
+  processState: ProcessState
+  activeRunId: string | null
+  queuedCount: number
+  queuedRunIds: string[]
+  updatedAt: string | null
+}
+
 export interface ReasoningBlock {
   id: string
   runId?: string
@@ -69,6 +86,7 @@ export interface SessionRuntimeState {
   tools: ToolActivity[]
   pendingApprovals: ApprovalRequest[]
   deferredMessages: DeferredMessage[]
+  queue: ProcessQueueSummary
   changedFiles: ChangedFile[]
   contextUsage?: ContextUsagePayload
   model?: string
@@ -96,6 +114,13 @@ export const initialSessionRuntimeState: SessionRuntimeState = {
   tools: [],
   pendingApprovals: [],
   deferredMessages: [],
+  queue: {
+    processState: "idle",
+    activeRunId: null,
+    queuedCount: 0,
+    queuedRunIds: [],
+    updatedAt: null,
+  },
   changedFiles: [],
   availableModels: [],
   slashCommands: [],
@@ -228,6 +253,8 @@ export function reduceAgentEvent(
         ...next,
         deferredMessages: normalizeDeferredMessages(event.payload as DeferredQueuePayload),
       }
+    case "queue_changed":
+      return mergeQueueChanged(next, event)
     case "status":
       return mergeStatus(next, event)
     case "error": {
@@ -731,6 +758,23 @@ function normalizeDeferredMessages(payload: DeferredQueuePayload) {
   return payload.messages ?? []
 }
 
+function mergeQueueChanged(state: SessionRuntimeState, event: AgentEventEnvelope): SessionRuntimeState {
+  const payload = event.payload as QueueChangedPayload
+  const processState = toProcessState(payload.processState) ?? state.processState
+  return {
+    ...state,
+    processState,
+    activeRunId: payload.activeRunId ?? undefined,
+    queue: {
+      processState,
+      activeRunId: payload.activeRunId ?? null,
+      queuedCount: payload.queuedCount ?? state.queue.queuedCount,
+      queuedRunIds: payload.queuedRunIds ?? state.queue.queuedRunIds,
+      updatedAt: payload.updatedAt ?? state.queue.updatedAt,
+    },
+  }
+}
+
 function mergeStatus(state: SessionRuntimeState, event: AgentEventEnvelope): SessionRuntimeState {
   const payload = event.payload as StatusPayload
   const nextProcessState = payload.processState ?? state.processState
@@ -787,9 +831,11 @@ function numberOrUndefined(value: unknown) {
 function toProcessState(value: unknown): ProcessState | undefined {
   if (
     value === "idle" ||
+    value === "queued" ||
     value === "running" ||
     value === "waiting_approval" ||
     value === "interrupting" ||
+    value === "cancelling" ||
     value === "failed" ||
     value === "terminated"
   ) {
@@ -836,6 +882,7 @@ function isKnownEventType(type: string): type is AgentEventType {
     type === "file_changed" ||
     type === "approval.requested" ||
     type === "approval.resolved" ||
+    type === "queue_changed" ||
     type === "deferred_queue_changed" ||
     type === "status" ||
     type === "error" ||
