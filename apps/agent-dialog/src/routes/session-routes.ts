@@ -6,6 +6,7 @@ import { writeSseEvent, writeSseHeaders } from "../events/sse-writer";
 import { assertInternalToken } from "../security/auth";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
 import { subscribeToProcess } from "../sessions/session-subscription";
+import { uploadedFileSchema } from "../uploads/uploaded-file";
 import { listWorkspaceFiles, readWorkspaceFile } from "../workspace/workspace-files";
 
 const createSessionSchema = z.object({
@@ -29,7 +30,7 @@ const messageSchema = z.object({
   messageId: z.string().optional(),
   input: z.object({
     text: z.string().min(1),
-    attachments: z.array(z.unknown()).optional()
+    attachments: z.array(uploadedFileSchema).optional()
   }),
   overrides: z.object({
     model: z.string().min(1).optional(),

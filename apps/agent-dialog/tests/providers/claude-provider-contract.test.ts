@@ -151,6 +151,45 @@ describe("ClaudeProvider", () => {
     ]);
   });
 
+  it("passes uploaded file paths in the claude prompt", async () => {
+    const calls: Array<{ prompt: string }> = [];
+    const queryFactory: ClaudeQueryFactory = (input) => {
+      calls.push({
+        prompt: input.prompt
+      });
+      return messages([{ type: "result", subtype: "success", session_id: "claude_session_1" }]);
+    };
+    const provider = new ClaudeProvider({ queryFactory });
+
+    for await (const _event of provider.run({
+      messageId: "msg_1",
+      runId: "run_1",
+      sessionId: "adlg_1",
+      text: "请读取附件",
+      workspacePath: "/tmp/vibe-work-claude-attachment-project",
+      attachments: [
+        {
+          uploadId: "upload_demo",
+          fileName: "requirements.md",
+          mimeType: "text/markdown",
+          sizeBytes: 15,
+          sha256: "abc",
+          absolutePath: "/tmp/vibe-work-claude-attachment-project/.agent-state/uploads/upload_demo/requirements.md",
+          storage: {
+            kind: "agent_state",
+            relativePath: "uploads/upload_demo/requirements.md"
+          },
+          createdAt: "2026-05-11T12:00:00.000Z"
+        }
+      ]
+    })) {
+      // drain
+    }
+
+    expect(calls[0].prompt).toContain("User attached files:");
+    expect(calls[0].prompt).toContain("/tmp/vibe-work-claude-attachment-project/.agent-state/uploads/upload_demo/requirements.md");
+  });
+
   it("uses gateway default model when runtime model is empty", async () => {
     const calls: Array<{ model?: string }> = [];
     const queryFactory: ClaudeQueryFactory = (input) => {

@@ -21,7 +21,7 @@ describe("provider catalog", () => {
         thinking: true,
         dynamicModel: true,
         slashCommands: false,
-        attachments: false
+        attachments: true
       }
     });
     expect(catalog.providers.find((provider) => provider.id === "fake")).toMatchObject({

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import type { AgentDialogGatewayConfig } from "../config";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
+import { appendAttachmentContext } from "../uploads/uploaded-file";
 import { buildProviderContextUsage, resolveModelContextWindow } from "./context-usage";
 import type {
   PermissionMode,
@@ -634,9 +635,10 @@ export class CodexAppServerProvider implements ProviderAdapter {
     let interrupted = false;
     const reasoningSnapshots = new Map<string, string>();
     const runner = this.options.runner ?? new SpawnCodexAppServerRunner({ gateway: this.options.gateway });
+    const prompt = appendAttachmentContext(input.text, input.attachments);
 
     for await (const event of runner.run({
-      prompt: input.text,
+      prompt,
       cwd: input.workspacePath,
       model: input.model,
       permissionMode: input.permissionMode,

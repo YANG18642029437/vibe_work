@@ -219,6 +219,46 @@ describe("CodexAppServerProvider", () => {
     });
   });
 
+  it("passes uploaded file paths in the codex prompt", async () => {
+    const calls: Array<{ prompt: string }> = [];
+    const provider = new CodexAppServerProvider({
+      runner: {
+        run: (input) => {
+          calls.push({ prompt: input.prompt });
+          return events([{ type: "turn/completed", params: {} }]);
+        }
+      }
+    });
+
+    for await (const _event of provider.run({
+      messageId: "msg_1",
+      runId: "run_1",
+      text: "请读取附件",
+      sessionId: "adlg_1",
+      workspacePath: "/workspace/project",
+      attachments: [
+        {
+          uploadId: "upload_demo",
+          fileName: "requirements.md",
+          mimeType: "text/markdown",
+          sizeBytes: 15,
+          sha256: "abc",
+          absolutePath: "/workspace/project/.agent-state/uploads/upload_demo/requirements.md",
+          storage: {
+            kind: "agent_state",
+            relativePath: "uploads/upload_demo/requirements.md"
+          },
+          createdAt: "2026-05-11T12:00:00.000Z"
+        }
+      ]
+    })) {
+      // drain
+    }
+
+    expect(calls[0].prompt).toContain("User attached files:");
+    expect(calls[0].prompt).toContain("/workspace/project/.agent-state/uploads/upload_demo/requirements.md");
+  });
+
   it("forwards requestApproval callback to app-server runner", async () => {
     const observedDecisions: string[] = [];
     const runner: CodexAppServerRunner = {

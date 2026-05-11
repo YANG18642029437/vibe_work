@@ -8,6 +8,7 @@ import type {
   RuntimeDefaults,
   RuntimeOverrides
 } from "../providers/provider-adapter";
+import { resolveUploadedFiles, type ResolvedUploadedFile, type UploadedFile } from "../uploads/uploaded-file";
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
 import { ReplayBuffer } from "./replay-buffer";
@@ -17,13 +18,23 @@ export interface QueueMessageInput {
   messageId?: string;
   input: {
     text: string;
-    attachments?: unknown[];
+    attachments?: UploadedFile[];
   };
   overrides?: RuntimeOverrides;
   client?: {
     browserClientId?: string;
   };
 }
+
+type QueuedMessage = Omit<QueueMessageInput, "input"> & {
+  input: {
+    text: string;
+    attachments: ResolvedUploadedFile[];
+  };
+  runId: string;
+  messageId: string;
+  effective: RuntimeDefaults;
+};
 
 export interface DialogProcessView {
   agentDialogSessionId: string;
@@ -46,11 +57,7 @@ export interface DialogProcessView {
 }
 
 export class DialogProcess {
-  readonly queue = new MessageQueue<QueueMessageInput & {
-    runId: string;
-    messageId: string;
-    effective: RuntimeDefaults;
-  }>();
+  readonly queue = new MessageQueue<QueuedMessage>();
   readonly replayBuffer: ReplayBuffer;
   readonly eventBus = new EventBus();
   private processState = "idle";
@@ -164,9 +171,14 @@ export class DialogProcess {
   }
 
   async queueMessage(input: QueueMessageInput) {
+    const attachments = await resolveUploadedFiles(this.view.stateRoot, input.input.attachments ?? []);
     const effective = applyOverrides(this.defaults, input.overrides);
     const queued = {
       ...input,
+      input: {
+        ...input.input,
+        attachments
+      },
       messageId: input.messageId ?? `msg_${nanoid(10)}`,
       runId: `run_${nanoid(10)}`,
       effective
@@ -176,7 +188,7 @@ export class DialogProcess {
       messageId: queued.messageId,
       runId: queued.runId,
       text: queued.input.text,
-      attachments: queued.input.attachments ?? [],
+      attachments: queued.input.attachments.map(toUploadedFile),
       browserClientId: queued.client?.browserClientId,
       effective: queued.effective,
       queuedAt: new Date().toISOString()
@@ -286,11 +298,7 @@ export class DialogProcess {
     };
   }
 
-  private async runProvider(input: QueueMessageInput & {
-    runId: string;
-    messageId: string;
-    effective: RuntimeDefaults;
-  }) {
+  private async runProvider(input: QueuedMessage) {
     const abortController = new AbortController();
     this.activeRunAbortController = abortController;
     this.activeRunId = input.runId;
@@ -497,6 +505,18 @@ function applyOverrides(defaults: RuntimeDefaults, overrides?: RuntimeOverrides)
     model: overrides.model ?? defaults.model,
     permissionMode: overrides.permissionMode ?? defaults.permissionMode,
     thinkingEnabled: overrides.thinkingEnabled ?? defaults.thinkingEnabled
+  };
+}
+
+function toUploadedFile(attachment: UploadedFile & { absolutePath?: string }): UploadedFile {
+  return {
+    uploadId: attachment.uploadId,
+    fileName: attachment.fileName,
+    mimeType: attachment.mimeType,
+    sizeBytes: attachment.sizeBytes,
+    sha256: attachment.sha256,
+    storage: attachment.storage,
+    createdAt: attachment.createdAt
   };
 }
 

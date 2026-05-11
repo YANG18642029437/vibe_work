@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import type { AgentEventEnvelope } from "../events/agent-event";
 import type { RuntimeDefaults } from "../providers/provider-adapter";
+import type { UploadedFile } from "../uploads/uploaded-file";
 
 interface SessionRecordInput {
   agentDialogSessionId: string;
@@ -41,7 +42,7 @@ interface HistoryInputItem {
   messageId: string;
   runId: string;
   text: string;
-  attachments: unknown[];
+  attachments: UploadedFile[];
   browserClientId?: string;
   effective: RuntimeDefaults;
   queuedAt: string;

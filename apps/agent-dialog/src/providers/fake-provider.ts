@@ -1,4 +1,5 @@
 import { createEvent } from "../events/agent-event";
+import { appendAttachmentContext } from "../uploads/uploaded-file";
 import type { ProviderAdapter, ProviderUserMessage } from "./provider-adapter";
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -113,12 +114,14 @@ export class FakeProvider implements ProviderAdapter {
       return;
     }
 
+    const effectiveText = appendAttachmentContext(input.text, input.attachments);
+
     yield createEvent({
       sessionId: input.sessionId,
       runId: input.runId,
       type: "assistant.message",
       payload: {
-        text: `Fake provider 已接收请求：「${input.text}」。`
+        text: `Fake provider 已接收请求：「${effectiveText}」。`
       }
     });
 

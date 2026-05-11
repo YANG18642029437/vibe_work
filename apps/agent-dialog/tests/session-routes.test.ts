@@ -366,4 +366,65 @@ describe("session routes", () => {
     await app.close();
     rmSync(sandboxDir, { recursive: true, force: true });
   });
+
+  it("rejects message attachments that point outside stateRoot uploads", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-attachment-message-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    const stateRoot = join(sandboxDir, ".agent-state");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_attachment",
+        agentSessionId: "as_attachment",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot,
+        defaults: {
+          model: "default",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
+      }
+    });
+    const sessionId = createResponse.json().agentDialogSessionId;
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${sessionId}/messages`,
+      payload: {
+        input: {
+          text: "read it",
+          attachments: [
+            {
+              uploadId: "upload_bad",
+              fileName: "secret.md",
+              mimeType: "text/markdown",
+              sizeBytes: 1,
+              sha256: "abc",
+              storage: {
+                kind: "agent_state",
+                relativePath: "uploads/upload_bad/../../secret.md"
+              },
+              createdAt: "2026-05-11T12:00:00.000Z"
+            }
+          ]
+        }
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: {
+        code: "UPLOAD_INVALID_PATH"
+      }
+    });
+
+    await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
 });

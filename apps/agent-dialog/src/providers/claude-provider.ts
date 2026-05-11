@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import type { AgentDialogGatewayConfig } from "../config";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
+import { appendAttachmentContext } from "../uploads/uploaded-file";
 import { buildProviderContextUsage, resolveModelContextWindow } from "./context-usage";
 import type {
   ProviderAdapter,
@@ -220,9 +221,10 @@ export class ClaudeProvider implements ProviderAdapter {
       process.env.CLAUDE_PERMISSION_MODE
     );
     const model = resolveClaudeModel(input.model, this.options.gateway);
+    const prompt = appendAttachmentContext(input.text, input.attachments);
     if (this.options.queryFactory) {
       return this.options.queryFactory({
-        prompt: input.text,
+        prompt,
         cwd: input.workspacePath,
         model,
         abortController,
@@ -234,7 +236,7 @@ export class ClaudeProvider implements ProviderAdapter {
 
     const gatewayEnv = buildClaudeGatewayEnv(this.options.gateway);
     return query({
-      prompt: input.text,
+      prompt,
       options: {
         cwd: input.workspacePath,
         ...(model ? { model } : {}),

@@ -52,7 +52,7 @@ const CAPABILITIES: Record<ProviderName, ProviderCapabilities> = {
     thinking: true,
     dynamicModel: true,
     slashCommands: false,
-    attachments: false
+    attachments: true
   },
   claude: {
     approval: true,
@@ -60,7 +60,7 @@ const CAPABILITIES: Record<ProviderName, ProviderCapabilities> = {
     thinking: true,
     dynamicModel: true,
     slashCommands: false,
-    attachments: false
+    attachments: true
   },
   fake: {
     approval: true,
@@ -68,7 +68,7 @@ const CAPABILITIES: Record<ProviderName, ProviderCapabilities> = {
     thinking: false,
     dynamicModel: false,
     slashCommands: false,
-    attachments: false
+    attachments: true
   }
 };
 
