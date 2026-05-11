@@ -46,6 +46,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-11-agent-dialog-cliproxy-gateway-design.md`：agent-dialog 接入 CLIProxy 网关设计，统一 `codex/deepseek/kimi` 模型入口与运行时模型目录。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-yepanywhere-capability-roadmap-design.md`：agent-dialog 对齐 yepanywhere 的 5 个能力方向路线设计，限定 provider catalog、附件、workspace 观测、session 元数据和进程治理的实施顺序。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md`：agent-dialog provider catalog 设计，定义 provider 状态、模型目录和运行期 capability API。
+- `docs/superpowers/specs/2026-05-11-agent-dialog-upload-attachments-design.md`：agent-dialog upload / attachments 设计，定义 session 级上传、`UploadedFile` 协议、`.agent-state/uploads` 落盘和 provider 路径引用策略。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
