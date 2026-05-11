@@ -60,6 +60,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-10-agent-runtime-capability-awareness-plan.md`：Agent Runtime 轻量能力对齐实施计划，按 provider、session、process 三层事实和 provider 文案收敛分阶段推进。
 - `docs/superpowers/plans/2026-05-10-yepanywhere-permission-mode-alignment-plan.md`：yepanywhere 权限模式对齐实施计划，覆盖 mode 状态、接口、SSE、审批联动和三端回归。
 - `docs/superpowers/plans/2026-05-11-agent-dialog-cliproxy-gateway-execution-plan.md`：agent-dialog 接入 CLIProxy 的执行计划，覆盖配置层、codex/claude 双协议接入、Web 模型目录与回滚策略。
+- `docs/superpowers/plans/2026-05-11-agent-dialog-workspace-observability-plan.md`：agent-dialog workspace observability 实施计划，覆盖 git status、changed files、`file_changed` 和 Web 变更面板。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
