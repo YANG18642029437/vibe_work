@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Bot, Cloud, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
@@ -27,21 +27,42 @@ export function ProjectWorkspacePage() {
   })
   const [openedFiles, setOpenedFiles] = useState<OpenedPreviewFile[]>([])
   const [activePreviewTab, setActivePreviewTab] = useState(RUNTIME_PREVIEW_TAB)
+  const syncedWorkspaceChangeRef = useRef<{ sessionId?: string; changeKey: string }>({ changeKey: "" })
 
   const sessionView = sessionQuery.data
   const project = sessionView?.project ?? projectQuery.data
   const connecting = sessionQuery.isPending || projectQuery.isLoading
+  const agentDialogSessionId = sessionView?.session.agentDialogSessionId
+  const refetchWorkspaceFiles = filesQuery.refetch
+  const refetchWorkspaceChanges = changesQuery.refetch
   const providerCapabilities = providerCatalogQuery.data?.providers.find(
     (provider) => provider.id === sessionView?.session.provider,
   )?.capabilities
   const changedFiles = mergeChangedFiles(changesQuery.data?.changes ?? [], runtimeState.changedFiles)
+  const runtimeChangedFilesKey = useMemo(
+    () => workspaceChangeSyncKey(runtimeState.changedFiles),
+    [runtimeState.changedFiles],
+  )
 
   useEffect(() => {
-    if (runtimeState.changedFiles.length > 0) {
-      void filesQuery.refetch()
-      void changesQuery.refetch()
+    if (!agentDialogSessionId) {
+      syncedWorkspaceChangeRef.current = { changeKey: "" }
+      return
     }
-  }, [changesQuery, filesQuery, runtimeState.changedFiles.length])
+
+    const synced = syncedWorkspaceChangeRef.current
+    if (synced.sessionId !== agentDialogSessionId) {
+      syncedWorkspaceChangeRef.current = { sessionId: agentDialogSessionId, changeKey: "" }
+    }
+
+    if (!runtimeChangedFilesKey || syncedWorkspaceChangeRef.current.changeKey === runtimeChangedFilesKey) {
+      return
+    }
+
+    syncedWorkspaceChangeRef.current = { sessionId: agentDialogSessionId, changeKey: runtimeChangedFilesKey }
+    void refetchWorkspaceFiles()
+    void refetchWorkspaceChanges()
+  }, [agentDialogSessionId, refetchWorkspaceChanges, refetchWorkspaceFiles, runtimeChangedFilesKey])
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {
@@ -203,4 +224,21 @@ function mergeChangedFiles(apiChanges: ChangedFile[], streamChanges: ChangedFile
   for (const change of apiChanges) byPath.set(change.path, change)
   for (const change of streamChanges) byPath.set(change.path, change)
   return [...byPath.values()].slice(0, 20)
+}
+
+function workspaceChangeSyncKey(changedFiles: ChangedFile[]) {
+  return changedFiles
+    .map((file) =>
+      [
+        file.path,
+        file.changeType,
+        file.source ?? "",
+        file.gitStatus ?? "",
+        file.modifiedAt ?? "",
+        file.lastSeenAt ?? "",
+        file.sizeBytes ?? "",
+      ].join(":"),
+    )
+    .sort()
+    .join("\n")
 }

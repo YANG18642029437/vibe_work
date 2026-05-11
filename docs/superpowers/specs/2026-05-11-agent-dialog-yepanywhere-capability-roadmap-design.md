@@ -91,7 +91,9 @@
 
 ### Phase 4：Session Index / Metadata
 
-目标是改善长期会话体验，让 session title、最近会话、收藏、归档和恢复有稳定状态。
+目标是改善长期会话体验，让 session title、最近会话、收藏、归档和恢复有稳定状态；同时解决项目重启、sandbox 重建或 `agent-dialog` 进程重启后，历史聊天记录无法按项目找回的问题。
+
+当前恢复链路仍直接依赖 control-plane 返回的 `agentDialogSessionId`。如果 sandbox 被重建时生成了新的 `agentDialogSessionId`，前端会按新 session 过滤 transcript，导致旧记录虽然可能仍在 `.agent-state/transcript-events.jsonl`，但界面上看起来像“聊天记录丢失”。Phase 4 需要把“项目级会话索引”和“当前运行时 session”解耦。
 
 范围：
 
@@ -100,12 +102,18 @@
 3. title 自动生成和手动覆盖。
 4. starred / archived / lastSeenAt。
 5. transcript summary 的最小字段。
+6. sandbox 重建时优先使用旧 `agentDialogSessionId` 执行 `restore_or_create`，避免当前会话无故换号。
+7. session index 记录 projectId、agentSessionId、agentDialogSessionId、workspacePath、stateRoot、createdAt、lastSeenAt 和 archived 状态。
+8. transcript 预加载支持按 session index 恢复最近会话，不能只依赖当前新建 session id。
+9. Web 提供最近会话入口，项目重新打开后默认恢复最近未归档会话。
 
 不做：
 
 1. 第一版不扫描用户宿主机上所有 Claude/Codex 原生历史。
 2. 第一版不做跨项目全局搜索。
 3. 第一版不做复杂缓存淘汰。
+4. 第一版不合并多个项目的 transcript，也不把历史会话提升为全局账号级历史。
+5. 第一版不强行恢复已经丢失 stateRoot 的聊天记录；OpenSandbox 模式仍要求 `<workspacePath>/.agent-state` 位于持久化 workspace volume 内。
 
 ### Phase 5：Worker / Process Governance
 
