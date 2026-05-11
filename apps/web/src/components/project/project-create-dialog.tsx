@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Loader2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -66,17 +66,10 @@ export function ProjectCreateDialog({
   const [provider, setProvider] = useState<Provider>("codex")
   const options = providerOptions?.length ? providerOptions : DEFAULT_PROVIDER_OPTIONS
   const selectedProvider = options.find((option) => option.id === provider)
-  const canSubmit = name.trim().length > 0 && !pending && selectedProvider?.enabled !== false
-
-  useEffect(() => {
-    if (selectedProvider?.enabled !== false) {
-      return
-    }
-    const nextProvider = options.find((option) => option.enabled)?.id
-    if (nextProvider) {
-      setProvider(nextProvider)
-    }
-  }, [options, selectedProvider?.enabled])
+  const effectiveProvider =
+    selectedProvider?.enabled === false ? options.find((option) => option.enabled)?.id ?? provider : provider
+  const effectiveSelectedProvider = options.find((option) => option.id === effectiveProvider)
+  const canSubmit = name.trim().length > 0 && !pending && effectiveSelectedProvider?.enabled !== false
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -95,7 +88,7 @@ export function ProjectCreateDialog({
             onSubmit({
               name: name.trim(),
               description: description.trim(),
-              provider,
+              provider: effectiveProvider,
             })
           }}
         >
@@ -124,7 +117,7 @@ export function ProjectCreateDialog({
               <FieldLabel>执行 Agent</FieldLabel>
               <ToggleGroup
                 type="single"
-                value={provider}
+                value={effectiveProvider}
                 onValueChange={(value) => value && setProvider(value as Provider)}
                 className="grid w-full grid-cols-2"
                 disabled={pending}

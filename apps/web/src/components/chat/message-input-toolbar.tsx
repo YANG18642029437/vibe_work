@@ -2,7 +2,8 @@ import { CircleStop, Clock3, Loader2, Mic, Paperclip, Send, Slash } from "lucide
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
-import { ModeSelector, type PermissionModeValue } from "./mode-selector"
+import { ModeSelector } from "./mode-selector"
+import type { PermissionModeValue } from "./permission-mode"
 
 interface MessageInputToolbarProps {
   permissionMode: PermissionModeValue
