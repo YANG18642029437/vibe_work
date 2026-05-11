@@ -71,6 +71,7 @@ React Web 工作台
 - `docs/protocols/workspace-observability.md`：Workspace Observability 协议，记录 git status、changed files 和 `file_changed` payload。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
+- `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 - `docs/.ai/doc-index.yaml`：机器可读文档索引，供 AI 快速定位文档分类和入口。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。

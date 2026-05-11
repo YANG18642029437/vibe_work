@@ -270,3 +270,31 @@ Web 发送用户输入，agent-dialog 按当前 defaults 和单条 overrides 驱
 - `apps/agent-dialog/src/sessions/dialog-process.ts`
 - `apps/agent-dialog/src/providers/codex-app-server-provider.ts`
 - `apps/agent-dialog/src/providers/claude-provider.ts`
+
+## Workspace 观测
+
+### Goal
+
+让 Web 可以查看 AI 对 workspace 的最近文件变更和 git 状态。
+
+### Trigger
+
+- `GET /v1/sessions/:sessionId/workspace/git/status`
+- `GET /v1/sessions/:sessionId/workspace/changes`
+- provider 或 observer 发出 `file_changed`
+
+### Steps
+
+1. Web 调用 `/workspace/git/status` 读取 git repo 状态。
+2. `agent-dialog` 使用受限 git 命令解析 porcelain 输出，并过滤隐藏路径。
+3. provider 或 observer 发现文件变化时，`DialogProcess` 记录到 `WorkspaceObservationStore`。
+4. `WorkspaceObservationStore` 写入 `<stateRoot>/workspace-observation.json`。
+5. Web 可通过 `/workspace/changes` 恢复最近变更。
+
+### Key Files
+
+- `apps/agent-dialog/src/workspace/workspace-git-status.ts`
+- `apps/agent-dialog/src/workspace/workspace-observation.ts`
+- `apps/agent-dialog/src/workspace/workspace-ignore.ts`
+- `apps/agent-dialog/src/sessions/dialog-process.ts`
+- `apps/agent-dialog/src/routes/session-routes.ts`

@@ -202,11 +202,15 @@ session 创建成功后自动加载，或用户刷新文件面板。
 3. `WorkspaceFilesPanel` 展示 entries、变更文件提示和加载状态。
 4. 需要读取文件内容时调用 `readWorkspaceFile`。
 5. runtime state 中的 `changedFiles` 可作为文件变更视觉提示。
+6. `useProjectWorkspaceSession` 同时读取 `/workspace/changes`。
+7. SSE `file_changed` 与 API changes 按 path 合并。
+8. `ChangedFilesList` 展示最近变更并复用文件读取 API 打开文件。
 
 ### Key Files
 
 - `apps/web/src/hooks/use-project-workspace-session.ts`
 - `apps/web/src/components/files/workspace-files-panel.tsx`
+- `apps/web/src/components/files/changed-files-list.tsx`
 - `apps/web/src/lib/api/agent-dialog-client.ts`
 - `apps/web/src/lib/agent-events/event-reducer.ts`
 

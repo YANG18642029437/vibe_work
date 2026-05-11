@@ -55,7 +55,7 @@ Modify:
 - Modify: `apps/agent-dialog/src/workspace/workspace-files.ts`
 - Modify: `apps/agent-dialog/tests/workspace-files.test.ts`
 
-- [ ] **Step 1: Write failing git status tests**
+- [x] **Step 1: Write failing git status tests**
 
 Create `apps/agent-dialog/tests/workspace-git-status.test.ts`:
 
@@ -123,7 +123,7 @@ describe("workspace git status", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run:
 
@@ -133,7 +133,7 @@ pnpm --dir apps/agent-dialog test -- tests/workspace-git-status.test.ts
 
 Expected: FAIL because `workspace-git-status.ts` and `workspace-ignore.ts` do not exist.
 
-- [ ] **Step 3: Implement shared workspace ignore rules**
+- [x] **Step 3: Implement shared workspace ignore rules**
 
 Create `apps/agent-dialog/src/workspace/workspace-ignore.ts`:
 
@@ -168,7 +168,7 @@ export function isWorkspaceObservablePath(path: string): boolean {
 }
 ```
 
-- [ ] **Step 4: Implement git status service**
+- [x] **Step 4: Implement git status service**
 
 Create `apps/agent-dialog/src/workspace/workspace-git-status.ts`:
 
@@ -300,7 +300,7 @@ function isCommandMissing(error: unknown): boolean {
 }
 ```
 
-- [ ] **Step 5: Reuse ignore rules in workspace file listing**
+- [x] **Step 5: Reuse ignore rules in workspace file listing**
 
 Modify `apps/agent-dialog/src/workspace/workspace-files.ts`:
 
@@ -326,7 +326,7 @@ if (!isWorkspaceObservablePath(resolved.relativePath)) {
 
 Keep `resolveWorkspacePath()` as the path traversal boundary.
 
-- [ ] **Step 6: Update file list test for shared ignore rules**
+- [x] **Step 6: Update file list test for shared ignore rules**
 
 Modify `apps/agent-dialog/tests/workspace-files.test.ts` so the first test also creates `.agent-state` and `target` files:
 
@@ -340,7 +340,7 @@ expect(files.entries.map((entry) => entry.path)).not.toContain(".agent-state/upl
 expect(files.entries.map((entry) => entry.path)).not.toContain("target/App.class");
 ```
 
-- [ ] **Step 7: Run agent-dialog workspace core tests**
+- [x] **Step 7: Run agent-dialog workspace core tests**
 
 Run:
 
@@ -350,7 +350,7 @@ pnpm --dir apps/agent-dialog test -- tests/workspace-git-status.test.ts tests/wo
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit workspace core**
+- [x] **Step 8: Commit workspace core**
 
 ```bash
 git add apps/agent-dialog/src/workspace/workspace-ignore.ts \
@@ -369,7 +369,7 @@ git commit -m "feat: add workspace git status"
 - Create: `apps/agent-dialog/src/workspace/workspace-observation.ts`
 - Create: `apps/agent-dialog/tests/workspace-observation.test.ts`
 
-- [ ] **Step 1: Write failing observation tests**
+- [x] **Step 1: Write failing observation tests**
 
 Create `apps/agent-dialog/tests/workspace-observation.test.ts`:
 
@@ -458,7 +458,7 @@ describe("workspace observation store", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run:
 
@@ -468,7 +468,7 @@ pnpm --dir apps/agent-dialog test -- tests/workspace-observation.test.ts
 
 Expected: FAIL because `workspace-observation.ts` does not exist.
 
-- [ ] **Step 3: Implement observation DTOs and cache**
+- [x] **Step 3: Implement observation DTOs and cache**
 
 Create `apps/agent-dialog/src/workspace/workspace-observation.ts` with these exported shapes:
 
@@ -517,7 +517,7 @@ Implementation requirements:
 6. Keep at most `maxChanges ?? 50` entries.
 7. Sort new changes by path for deterministic tests.
 
-- [ ] **Step 4: Implement snapshot scanning**
+- [x] **Step 4: Implement snapshot scanning**
 
 Inside `workspace-observation.ts`, implement snapshot entries:
 
@@ -545,7 +545,7 @@ const DEFAULT_MAX_ENTRIES = 2000;
 5. Existing changed path becomes `updated`.
 6. Each detected change is passed through `recordFileChange({ source: "observer" })`.
 
-- [ ] **Step 5: Run observation tests**
+- [x] **Step 5: Run observation tests**
 
 Run:
 
@@ -555,7 +555,7 @@ pnpm --dir apps/agent-dialog test -- tests/workspace-observation.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit observation store**
+- [x] **Step 6: Commit observation store**
 
 ```bash
 git add apps/agent-dialog/src/workspace/workspace-observation.ts \
@@ -572,7 +572,7 @@ git commit -m "feat: persist workspace changed files"
 - Modify: `apps/agent-dialog/tests/session-routes.test.ts`
 - Modify: `docs/protocols/session-runtime.md`
 
-- [ ] **Step 1: Add failing route tests**
+- [x] **Step 1: Add failing route tests**
 
 In `apps/agent-dialog/tests/session-routes.test.ts`, add tests that create a session with temp `workspacePath` and `stateRoot`, then call:
 
@@ -614,7 +614,7 @@ expect(response.statusCode).toBe(404);
 expect(response.json().error.code).toBe("SESSION_NOT_FOUND");
 ```
 
-- [ ] **Step 2: Run route tests to verify failure**
+- [x] **Step 2: Run route tests to verify failure**
 
 Run:
 
@@ -624,7 +624,7 @@ pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
 
 Expected: FAIL with 404 for the new workspace observation routes.
 
-- [ ] **Step 3: Add route handlers**
+- [x] **Step 3: Add route handlers**
 
 Modify `apps/agent-dialog/src/routes/session-routes.ts` imports:
 
@@ -673,7 +673,7 @@ app.get("/v1/sessions/:sessionId/workspace/changes", async (request, reply) => {
 
 This step depends on Task 4 methods on `DialogProcess`. Temporarily add compile-only stubs in Task 4 before expecting typecheck to pass.
 
-- [ ] **Step 4: Add session runtime docs entry**
+- [x] **Step 4: Add session runtime docs entry**
 
 Modify `docs/protocols/session-runtime.md` under `agent-dialog 运行期直连接口`:
 
@@ -682,7 +682,7 @@ Modify `docs/protocols/session-runtime.md` under `agent-dialog 运行期直连�
 - `GET /v1/sessions/:sessionId/workspace/changes`
 ```
 
-- [ ] **Step 5: Run route tests after Task 4 stubs exist**
+- [x] **Step 5: Run route tests after Task 4 stubs exist**
 
 Run:
 
@@ -692,7 +692,7 @@ pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
 
 Expected: PASS after Task 4 exposes `recordWorkspaceGitStatus()` and `listWorkspaceChanges()`.
 
-- [ ] **Step 6: Commit routes**
+- [x] **Step 6: Commit routes**
 
 ```bash
 git add apps/agent-dialog/src/routes/session-routes.ts \
@@ -712,7 +712,7 @@ git commit -m "feat: expose workspace observation routes"
 - Modify: `docs/protocols/agent-event.md`
 - Modify: `docs/protocols/workspace-observability.md`
 
-- [ ] **Step 1: Write failing process-level expectations**
+- [x] **Step 1: Write failing process-level expectations**
 
 In an existing `DialogProcess` test or a new test section in `apps/agent-dialog/tests/sessions/dialog-process.test.ts`, add:
 
@@ -772,7 +772,7 @@ it("persists provider file changes and restores them through process APIs", asyn
 
 If the file lacks helper imports, use the local patterns already in `dialog-process.test.ts` for provider fakes and idle waiting.
 
-- [ ] **Step 2: Run process tests to verify failure**
+- [x] **Step 2: Run process tests to verify failure**
 
 Run:
 
@@ -782,7 +782,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts
 
 Expected: FAIL because `DialogProcess` has no workspace observation APIs.
 
-- [ ] **Step 3: Extend event payload typing**
+- [x] **Step 3: Extend event payload typing**
 
 Modify `apps/agent-dialog/src/events/agent-event.ts`:
 
@@ -799,7 +799,7 @@ export interface FileChangedPayload {
 
 Keep `AgentEventType` unchanged.
 
-- [ ] **Step 4: Add observation store to DialogProcess**
+- [x] **Step 4: Add observation store to DialogProcess**
 
 Modify `apps/agent-dialog/src/sessions/dialog-process.ts` imports:
 
@@ -862,7 +862,7 @@ function toFileChangedPayload(change: WorkspaceChangedFile): FileChangedPayload 
 }
 ```
 
-- [ ] **Step 5: Capture provider file_changed events and turn-completed snapshot diff**
+- [x] **Step 5: Capture provider file_changed events and turn-completed snapshot diff**
 
 Inside the `for await` loop in `runProvider()`, before `this.appendEvent(event)`:
 
@@ -897,7 +897,7 @@ for (const change of this.workspaceObservation.refreshSnapshot()) {
 }
 ```
 
-- [ ] **Step 6: Verify provider event compatibility**
+- [x] **Step 6: Verify provider event compatibility**
 
 Update `apps/agent-dialog/tests/providers/codex-app-server-provider-contract.test.ts` only if the existing assertion assumes the old exact payload. New assertion should allow enhanced fields:
 
@@ -910,7 +910,7 @@ expect(fileChangedEvent).toMatchObject({
 });
 ```
 
-- [ ] **Step 7: Update AgentEvent protocol docs**
+- [x] **Step 7: Update AgentEvent protocol docs**
 
 Modify `docs/protocols/agent-event.md` key payload section:
 
@@ -922,7 +922,7 @@ Modify `docs/protocols/agent-event.md` key payload section:
   - 可选 `gitStatus`：`modified`、`added`、`deleted`、`renamed`、`copied`、`untracked`、`unknown`
 ```
 
-- [ ] **Step 8: Run process and provider tests**
+- [x] **Step 8: Run process and provider tests**
 
 Run:
 
@@ -932,7 +932,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests
 
 Expected: PASS.
 
-- [ ] **Step 9: Commit process wiring**
+- [x] **Step 9: Commit process wiring**
 
 ```bash
 git add apps/agent-dialog/src/events/agent-event.ts \
@@ -960,7 +960,7 @@ git commit -m "feat: observe workspace file changes"
 - Modify: `apps/web/src/components/files/workspace-files-panel.tsx`
 - Modify: `apps/web/src/components/files/workspace-files-panel.test.tsx`
 
-- [ ] **Step 1: Write failing reducer tests for enhanced file_changed payload**
+- [x] **Step 1: Write failing reducer tests for enhanced file_changed payload**
 
 Modify `apps/web/src/lib/agent-events/event-reducer.test.ts`:
 
@@ -1003,7 +1003,7 @@ it("merges enhanced file_changed payloads and keeps latest state per path", () =
 });
 ```
 
-- [ ] **Step 2: Run reducer test to verify failure**
+- [x] **Step 2: Run reducer test to verify failure**
 
 Run:
 
@@ -1013,7 +1013,7 @@ pnpm --dir apps/web test -- src/lib/agent-events/event-reducer.test.ts
 
 Expected: FAIL because `ChangedFile` does not include `source`, `gitStatus`, or `lastSeenAt`.
 
-- [ ] **Step 3: Extend Web API types and clients**
+- [x] **Step 3: Extend Web API types and clients**
 
 Modify `apps/web/src/lib/api/agent-dialog-client.ts`:
 
@@ -1096,7 +1096,7 @@ export async function listWorkspaceChanges(input: {
 }
 ```
 
-- [ ] **Step 4: Extend event payload and reducer**
+- [x] **Step 4: Extend event payload and reducer**
 
 Modify `apps/web/src/lib/agent-events/event-types.ts`:
 
@@ -1142,7 +1142,7 @@ return [
 ].slice(0, 20)
 ```
 
-- [ ] **Step 5: Create changed files list component**
+- [x] **Step 5: Create changed files list component**
 
 Create `apps/web/src/components/files/changed-files-list.tsx`:
 
@@ -1205,7 +1205,7 @@ function labelForChange(changeType: ChangedFile["changeType"]) {
 }
 ```
 
-- [ ] **Step 6: Add changed files list test**
+- [x] **Step 6: Add changed files list test**
 
 Create `apps/web/src/components/files/changed-files-list.test.tsx`:
 
@@ -1236,7 +1236,7 @@ describe("ChangedFilesList", () => {
 });
 ```
 
-- [ ] **Step 7: Load workspace changes in the project hook**
+- [x] **Step 7: Load workspace changes in the project hook**
 
 Modify `apps/web/src/hooks/use-project-workspace-session.ts` imports:
 
@@ -1261,7 +1261,7 @@ const changesQuery = useQuery({
 
 Return `changesQuery`.
 
-- [ ] **Step 8: Merge API and SSE changed files in workspace page**
+- [x] **Step 8: Merge API and SSE changed files in workspace page**
 
 Modify `apps/web/src/pages/project-workspace-page.tsx`:
 
@@ -1299,7 +1299,7 @@ useEffect(() => {
 
 Import `useEffect` if this refresh hook is added.
 
-- [ ] **Step 9: Use ChangedFilesList in workspace panel**
+- [x] **Step 9: Use ChangedFilesList in workspace panel**
 
 Modify `apps/web/src/components/files/workspace-files-panel.tsx`:
 
@@ -1315,7 +1315,7 @@ Replace the inline recent changes block with:
 
 Deleted files will call `readWorkspaceFile` and surface the existing read error through `onFileOpen`.
 
-- [ ] **Step 10: Run Web tests**
+- [x] **Step 10: Run Web tests**
 
 Run:
 
@@ -1325,7 +1325,7 @@ pnpm --dir apps/web test -- src/lib/agent-events/event-reducer.test.ts src/compo
 
 Expected: PASS.
 
-- [ ] **Step 11: Commit Web UI**
+- [x] **Step 11: Commit Web UI**
 
 ```bash
 git add apps/web/src/lib/api/agent-dialog-client.ts \
@@ -1355,7 +1355,7 @@ git commit -m "feat: show workspace changed files"
 - Modify: `docs/runbooks/README.md`
 - Modify: `docs/superpowers/plans/2026-05-11-agent-dialog-workspace-observability-plan.md`
 
-- [ ] **Step 1: Add smoke runbook**
+- [x] **Step 1: Add smoke runbook**
 
 Create `docs/runbooks/workspace-observability-smoke.md`:
 
@@ -1403,7 +1403,7 @@ curl -s http://127.0.0.1:8787/v1/sessions/<agentDialogSessionId>/workspace/chang
 6. 刷新页面后，最近变更仍从 `/workspace/changes` 恢复。
 ````
 
-- [ ] **Step 2: Update docs indexes**
+- [x] **Step 2: Update docs indexes**
 
 Update:
 
@@ -1422,7 +1422,7 @@ Required entries:
 
 In `docs/.ai/doc-index.yaml`, add the runbook under `runbooks.docs`.
 
-- [ ] **Step 3: Update module flows**
+- [x] **Step 3: Update module flows**
 
 In `docs/modules/agent-dialog/FLOWS.md`, add a “Workspace 观测” section:
 
@@ -1444,7 +1444,7 @@ In `docs/modules/web/FLOWS.md`, extend “Workspace 文件面板”:
 8. `ChangedFilesList` 展示最近变更并复用文件读取 API 打开文件。
 ```
 
-- [ ] **Step 4: Run full verification**
+- [x] **Step 4: Run full verification**
 
 Run:
 
@@ -1460,7 +1460,7 @@ git diff --check
 
 Expected: all commands PASS.
 
-- [ ] **Step 5: Mark completed plan checkboxes**
+- [x] **Step 5: Mark completed plan checkboxes**
 
 After every implementation step passes, update this plan by replacing completed task checkboxes with `[x]`.
 
@@ -1470,7 +1470,7 @@ Verify only the header example remains unchecked if needed:
 rg -n -- "- \\[ \\]" docs/superpowers/plans/2026-05-11-agent-dialog-workspace-observability-plan.md
 ```
 
-- [ ] **Step 6: Commit docs and plan status**
+- [x] **Step 6: Commit docs and plan status**
 
 ```bash
 git add README.md docs/.ai/doc-index.yaml docs/modules/agent-dialog/FLOWS.md docs/modules/web/FLOWS.md \

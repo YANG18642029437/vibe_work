@@ -10,6 +10,7 @@
 |---|---|
 | `smoke-tests.md` | fake runtime、workbench runtime、OpenSandbox runtime 的 smoke 验收入口 |
 | `permission-mode-smoke.md` | yepanywhere 权限模式对齐 smoke：mode 切换、SSE 同步、审批联动 |
+| `workspace-observability-smoke.md` | workspace observability 专项 smoke：git status、changed files 和 Web 最近变更面板 |
 
 ## 维护规则
 
