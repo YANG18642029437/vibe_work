@@ -161,7 +161,7 @@ git commit -m "feat: persist session metadata index"
 - Modify: `apps/agent-dialog/tests/sessions/dialog-process.test.ts`
 - Modify: `apps/agent-dialog/tests/session-routes.test.ts`
 
-- [ ] **Step 1: Write failing runtime tests**
+- [x] **Step 1: Write failing runtime tests**
 
 Add tests for:
 
@@ -169,7 +169,7 @@ Add tests for:
 2. `restore_or_create` keeps the same metadata record.
 3. sending user and assistant messages updates `summary.messageCount`, `lastUserMessage`, `lastAssistantMessage`, and `lastSeenAt`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests/session-routes.test.ts
@@ -177,15 +177,15 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests
 
 Expected: FAIL because runtime does not update metadata yet.
 
-- [ ] **Step 3: Upsert metadata on create and restore**
+- [x] **Step 3: Upsert metadata on create and restore**
 
 In `SessionSupervisor.createSession()` and `restoreSession()`, instantiate `SessionMetadataStore` with `stateRoot` and upsert the current session. Fallback title should be `新会话 YYYY-MM-DD HH:mm`.
 
-- [ ] **Step 4: Update summary on message events**
+- [x] **Step 4: Update summary on message events**
 
 In `DialogProcess`, when recording user input or assistant text events, call metadata store update with a trimmed 120-character summary.
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests/session-routes.test.ts

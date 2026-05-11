@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createEvent } from "../../src/events/agent-event";
 import type { ProviderAdapter, ProviderUserMessage } from "../../src/providers/provider-adapter";
 import { DialogProcess } from "../../src/sessions/dialog-process";
+import { SessionMetadataStore } from "../../src/sessions/session-metadata-store";
 
 function waitFor(condition: () => boolean): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -89,6 +90,89 @@ describe("DialogProcess", () => {
     expect(readJsonFile(join(stateRoot, "history-inputs.json")).items[1].text).toBe("第二条");
     const transcript = readTranscriptFile(join(stateRoot, "transcript-events.jsonl"));
     expect(transcript.some((event) => event.type === "turn.completed")).toBe(true);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("updates session metadata summary from user and assistant messages", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-metadata-summary-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "codex",
+      runnerMode: "codex_app_server",
+      async *run(input) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "assistant.message",
+          payload: {
+            text: "已经完成 README 修改"
+          }
+        });
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "turn.completed",
+          payload: {
+            status: "completed"
+          }
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_metadata_summary",
+        projectId: "project_metadata_summary",
+        agentSessionId: "as_metadata_summary",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath,
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
+      },
+      provider,
+      {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+    new SessionMetadataStore(stateRoot).upsertSession({
+      agentSessionId: "as_metadata_summary",
+      agentDialogSessionId: "adlg_metadata_summary",
+      externalSessionId: null,
+      provider: "codex",
+      runnerMode: "codex_app_server",
+      title: "Session",
+      titleSource: "fallback",
+      starred: false,
+      archived: false,
+      createdAt: "2026-05-11T12:00:00.000Z",
+      updatedAt: "2026-05-11T12:00:00.000Z",
+      lastSeenAt: "2026-05-11T12:00:00.000Z",
+      summary: {
+        messageCount: 0
+      }
+    });
+
+    await process.queueMessage({
+      messageId: "msg_metadata_summary",
+      input: {
+        text: "请修改 README"
+      }
+    });
+    await waitFor(() => process.snapshot().processState === "idle");
+
+    expect(new SessionMetadataStore(stateRoot).getSession("adlg_metadata_summary")).toMatchObject({
+      summary: {
+        messageCount: 2,
+        lastUserMessage: "请修改 README",
+        lastAssistantMessage: "已经完成 README 修改"
+      }
+    });
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });

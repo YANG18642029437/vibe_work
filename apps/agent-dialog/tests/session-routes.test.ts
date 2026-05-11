@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server";
+import { SessionMetadataStore } from "../src/sessions/session-metadata-store";
 
 describe("session routes", () => {
   it("returns health", async () => {
@@ -230,6 +231,12 @@ describe("session routes", () => {
     });
     expect(createA.statusCode).toBe(200);
     const firstSessionId = createA.json().agentDialogSessionId;
+    expect(new SessionMetadataStore(stateRoot).listSessions({ includeArchived: true }).sessions).toEqual([
+      expect.objectContaining({
+        agentDialogSessionId: firstSessionId,
+        agentSessionId: "as_restore"
+      })
+    ]);
 
     const modeUpdate = await appA.inject({
       method: "PUT",
@@ -287,6 +294,7 @@ describe("session routes", () => {
       permissionMode: "plan",
       modeVersion: 2
     });
+    expect(new SessionMetadataStore(stateRoot).listSessions({ includeArchived: true }).sessions).toHaveLength(1);
 
     await appB.close();
     rmSync(sandboxDir, { recursive: true, force: true });

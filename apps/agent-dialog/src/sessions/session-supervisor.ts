@@ -4,6 +4,7 @@ import { resolveAvailableModels, resolveProvider } from "../providers/provider-r
 import type { ProviderName, RunnerMode, RuntimeDefaults } from "../providers/provider-adapter";
 import { DialogProcess } from "./dialog-process";
 import { RuntimeStateStore } from "./runtime-state-store";
+import { SessionMetadataStore, type SessionMetadataRecord } from "./session-metadata-store";
 
 export interface CreateSessionInput {
   projectId: string;
@@ -53,6 +54,7 @@ export class SessionSupervisor {
     );
 
     this.processes.set(agentDialogSessionId, process);
+    upsertSessionMetadata(process.snapshot());
     return process.snapshot();
   }
 
@@ -121,6 +123,7 @@ export class SessionSupervisor {
       stored.modeVersion ?? 1
     );
     this.processes.set(stored.agentDialogSessionId, process);
+    upsertSessionMetadata(process.snapshot());
     return process;
   }
 }
@@ -136,5 +139,30 @@ function summarizeGateway(gateway: AgentDialogGatewayConfig | undefined) {
     enabled: gateway.enabled,
     source: gateway.enabled ? "cliproxy" : "disabled",
     ...(gateway.baseUrl ? { baseUrl: gateway.baseUrl } : {})
+  };
+}
+
+function upsertSessionMetadata(view: ReturnType<DialogProcess["snapshot"]>) {
+  new SessionMetadataStore(view.stateRoot).upsertSession(toMetadataRecord(view));
+}
+
+function toMetadataRecord(view: ReturnType<DialogProcess["snapshot"]>): SessionMetadataRecord {
+  const now = new Date().toISOString();
+  return {
+    agentSessionId: view.agentSessionId,
+    agentDialogSessionId: view.agentDialogSessionId,
+    externalSessionId: view.externalSessionId,
+    provider: view.provider,
+    runnerMode: view.runnerMode,
+    title: `New session ${now.slice(0, 16).replace("T", " ")}`,
+    titleSource: "fallback",
+    starred: false,
+    archived: false,
+    createdAt: now,
+    updatedAt: now,
+    lastSeenAt: now,
+    summary: {
+      messageCount: 0
+    }
   };
 }

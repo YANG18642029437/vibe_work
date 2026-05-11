@@ -15,6 +15,7 @@ import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
 import { ReplayBuffer } from "./replay-buffer";
 import { RuntimeStateStore, type PendingApprovalRecord } from "./runtime-state-store";
+import { SessionMetadataStore } from "./session-metadata-store";
 
 export interface QueueMessageInput {
   messageId?: string;
@@ -74,6 +75,7 @@ export class DialogProcess {
   private pendingApprovals = new Map<string, PendingApprovalRecord>();
   private pendingApprovalResolvers = new Map<string, (decision: ProviderApprovalDecision) => void>();
   private readonly workspaceObservation: WorkspaceObservationStore;
+  private readonly sessionMetadata: SessionMetadataStore;
 
   constructor(
     readonly view: Omit<DialogProcessView, "processState" | "externalSessionId" | "defaults" | "modeVersion">,
@@ -86,6 +88,7 @@ export class DialogProcess {
     this.externalSessionId = initialExternalSessionId;
     this.modeVersion = initialModeVersion;
     this.stateStore = new RuntimeStateStore(this.view.stateRoot);
+    this.sessionMetadata = new SessionMetadataStore(this.view.stateRoot);
     this.workspaceObservation = new WorkspaceObservationStore({
       workspacePath: this.view.workspacePath,
       stateRoot: this.view.stateRoot
@@ -115,6 +118,7 @@ export class DialogProcess {
     const envelope = this.replayBuffer.append(event);
     this.syncPendingApprovals(envelope);
     this.stateStore.appendTranscriptEvent(envelope);
+    this.updateMetadataFromEvent(envelope);
     this.eventBus.broadcast(envelope);
     return envelope;
   }
@@ -218,6 +222,10 @@ export class DialogProcess {
       browserClientId: queued.client?.browserClientId,
       effective: queued.effective,
       queuedAt: new Date().toISOString()
+    });
+    this.sessionMetadata.recordMessage(this.view.agentDialogSessionId, {
+      role: "user",
+      text: queued.input.text
     });
     const queuedLength = this.queue.push(queued);
     this.providerChain = this.providerChain.then(() => this.runProvider(queued));
@@ -474,6 +482,21 @@ export class DialogProcess {
         externalSessionId: this.externalSessionId
       });
     }
+  }
+
+  private updateMetadataFromEvent(event: AgentEventEnvelope): void {
+    if (event.type !== "assistant.message") {
+      return;
+    }
+    const payload = toRecord(event.payload);
+    const text = stringOrUndefined(payload?.text);
+    if (!text) {
+      return;
+    }
+    this.sessionMetadata.recordMessage(this.view.agentDialogSessionId, {
+      role: "assistant",
+      text
+    });
   }
 
   private setProcessState(nextState: string, activeRunId?: string) {
