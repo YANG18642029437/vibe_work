@@ -130,7 +130,7 @@
 ### Fake runtime
 
 ```bash
-AGENT_DIALOG_PORT=8787 pnpm --dir apps/agent-dialog dev
+./scripts/dev/start-agent-dialog.sh
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 bash ./examples/smoke-session-runtime.sh
 bash ./examples/smoke-workbench-runtime.sh

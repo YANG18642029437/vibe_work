@@ -4,22 +4,41 @@ import { Plus, Search, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
 import { ProjectSidebar } from "@/components/layout/project-sidebar"
 import { ProjectCardGrid } from "@/components/project/project-card-grid"
-import { ProjectCreateDialog } from "@/components/project/project-create-dialog"
+import { ProjectCreateDialog, type ProjectProviderOption } from "@/components/project/project-create-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { useAgentProviderCatalog } from "@/hooks/use-agent-provider-catalog"
+import type { ProviderCatalogItem } from "@/lib/api/agent-dialog-client"
 import { createProject, listProjects, type Provider } from "@/lib/api/control-plane-client"
+
+const PROJECT_PROVIDER_IDS: Provider[] = ["codex", "claude"]
+
+const PROJECT_PROVIDER_COPY: Record<Provider, Pick<ProjectProviderOption, "displayName" | "description">> = {
+  codex: {
+    displayName: "Codex",
+    description: "默认开发执行",
+  },
+  claude: {
+    displayName: "Claude",
+    description: "保留同一协议",
+  },
+}
 
 export function ProjectManagementPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [sandboxStatus, setSandboxStatus] = useState("all")
   const queryClient = useQueryClient()
+  const agentDialogBaseUrl = import.meta.env.VITE_AGENT_DIALOG_BASE_URL as string | undefined
 
   const projectsQuery = useQuery({
     queryKey: ["projects"],
     queryFn: listProjects,
+  })
+  const providerCatalogQuery = useAgentProviderCatalog({
+    agentDialogBaseUrl,
   })
 
   const createProjectMutation = useMutation({
@@ -42,6 +61,10 @@ export function ProjectManagementPage() {
       return matchesSearch && matchesStatus
     })
   }, [projectsQuery.data?.items, sandboxStatus, search])
+  const providerOptions = useMemo(
+    () => providerOptionsFromCatalog(providerCatalogQuery.data?.providers),
+    [providerCatalogQuery.data?.providers],
+  )
 
   return (
     <SidebarProvider>
@@ -98,6 +121,7 @@ export function ProjectManagementPage() {
         open={createOpen}
         pending={createProjectMutation.isPending}
         error={createProjectMutation.error?.message}
+        providerOptions={providerOptions}
         onOpenChange={setCreateOpen}
         onSubmit={(input: { name: string; description: string; provider: Provider }) => {
           createProjectMutation.mutate(input)
@@ -105,4 +129,22 @@ export function ProjectManagementPage() {
       />
     </SidebarProvider>
   )
+}
+
+function providerOptionsFromCatalog(providers?: ProviderCatalogItem[]): ProjectProviderOption[] | undefined {
+  if (!providers) {
+    return undefined
+  }
+
+  return PROJECT_PROVIDER_IDS.map((id) => {
+    const catalogProvider = providers.find((provider) => provider.id === id)
+    const copy = PROJECT_PROVIDER_COPY[id]
+    return {
+      id,
+      displayName: catalogProvider?.displayName ?? copy.displayName,
+      description: copy.description,
+      enabled: catalogProvider?.enabled ?? true,
+      statusMessage: catalogProvider?.enabled === false ? catalogProvider.statusMessage : null,
+    }
+  })
 }

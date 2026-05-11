@@ -8,6 +8,7 @@
 | 2026-05-08 | yepanywhere hard cut | 对齐事件命名、process state、browser takeover、runtime defaults | `apps/agent-dialog/` | `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md` |
 | 2026-05-09 | message block backfill | 补齐 thinking、tool、status、queue 等消息块数据链路 | `apps/agent-dialog/`, `apps/web/` | `docs/superpowers/specs/2026-05-09-agent-dialog-web-yepanywhere-message-block-backfill-design.md` |
 | 2026-05-11 | yepanywhere capability roadmap | 对照 yepanywhere dependency graph，拆分 provider catalog、附件、workspace 观测、session 元数据和进程治理 5 个后续方向 | `docs/superpowers/specs/2026-05-11-agent-dialog-yepanywhere-capability-roadmap-design.md` | `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md` |
+| 2026-05-11 | provider catalog implementation | 增加 `/v1/providers`、Web catalog client/hook 和 capability 控件消费 | `apps/agent-dialog/`, `apps/web/`, `docs/protocols/provider-capability.md` | `pnpm --dir apps/agent-dialog test -- provider-routes`; `pnpm --dir apps/web test -- project-management-page` |
 
 ## 维护规则
 

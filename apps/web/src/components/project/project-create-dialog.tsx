@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Loader2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,21 +25,58 @@ interface ProjectCreateDialogProps {
   open: boolean
   pending: boolean
   error?: string
+  providerOptions?: ProjectProviderOption[]
   onOpenChange: (open: boolean) => void
   onSubmit: (input: { name: string; description: string; provider: Provider }) => void
 }
+
+export interface ProjectProviderOption {
+  id: Provider
+  displayName: string
+  description: string
+  enabled: boolean
+  statusMessage?: string | null
+}
+
+const DEFAULT_PROVIDER_OPTIONS: ProjectProviderOption[] = [
+  {
+    id: "codex",
+    displayName: "Codex",
+    description: "默认开发执行",
+    enabled: true,
+  },
+  {
+    id: "claude",
+    displayName: "Claude",
+    description: "保留同一协议",
+    enabled: true,
+  },
+]
 
 export function ProjectCreateDialog({
   open,
   pending,
   error,
+  providerOptions,
   onOpenChange,
   onSubmit,
 }: ProjectCreateDialogProps) {
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [provider, setProvider] = useState<Provider>("codex")
-  const canSubmit = name.trim().length > 0 && !pending
+  const options = providerOptions?.length ? providerOptions : DEFAULT_PROVIDER_OPTIONS
+  const selectedProvider = options.find((option) => option.id === provider)
+  const canSubmit = name.trim().length > 0 && !pending && selectedProvider?.enabled !== false
+
+  useEffect(() => {
+    if (selectedProvider?.enabled !== false) {
+      return
+    }
+    const nextProvider = options.find((option) => option.enabled)?.id
+    if (nextProvider) {
+      setProvider(nextProvider)
+    }
+  }, [options, selectedProvider?.enabled])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -92,14 +129,18 @@ export function ProjectCreateDialog({
                 className="grid w-full grid-cols-2"
                 disabled={pending}
               >
-                <ToggleGroupItem value="codex" className="h-16 flex-col gap-1">
-                  <span className="text-sm font-medium">Codex</span>
-                  <span className="text-xs text-muted-foreground">默认开发执行</span>
-                </ToggleGroupItem>
-                <ToggleGroupItem value="claude" className="h-16 flex-col gap-1">
-                  <span className="text-sm font-medium">Claude</span>
-                  <span className="text-xs text-muted-foreground">保留同一协议</span>
-                </ToggleGroupItem>
+                {options.map((option) => (
+                  <ToggleGroupItem
+                    key={option.id}
+                    value={option.id}
+                    className="h-16 flex-col gap-1"
+                    disabled={pending || !option.enabled}
+                    aria-label={option.enabled ? option.displayName : `${option.displayName}（不可用）`}
+                  >
+                    <span className="text-sm font-medium">{option.displayName}</span>
+                    <span className="text-xs text-muted-foreground">{option.statusMessage ?? option.description}</span>
+                  </ToggleGroupItem>
+                ))}
               </ToggleGroup>
               <FieldDescription>provider 会作为项目元数据保存，进入工作台时由 control-plane 读取。</FieldDescription>
             </Field>

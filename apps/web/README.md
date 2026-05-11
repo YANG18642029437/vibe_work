@@ -15,14 +15,14 @@
 先启动 agent-dialog 和 control-plane：
 
 ```bash
-AGENT_DIALOG_PORT=8787 pnpm --dir apps/agent-dialog dev
+./scripts/dev/start-agent-dialog.sh
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
 再启动 Web：
 
 ```bash
-pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+./scripts/dev/start-web.sh
 ```
 
 浏览器打开：

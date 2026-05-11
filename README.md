@@ -63,6 +63,7 @@ React Web 工作台
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
 - `docs/protocols/`：跨模块协议文档，首版覆盖 `AgentEvent` 和 session runtime。
+- `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
@@ -113,7 +114,7 @@ Java 控制面固定使用 JDK 21。本地默认优先使用：
 终端 A：
 
 ```bash
-AGENT_DIALOG_PORT=8787 pnpm --dir apps/agent-dialog dev
+./scripts/dev/start-agent-dialog.sh
 ```
 
 终端 B：
@@ -146,17 +147,25 @@ curl -s -X POST http://127.0.0.1:8080/projects/<projectId>/session \
 在 agent-dialog 和 control-plane 启动后，启动 Web：
 
 ```bash
-pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+./scripts/dev/start-web.sh
 ```
 
 如果临时让 Web 连接宿主机本地 `agent-dialog` 来调试真实 Codex/Claude provider，而不是连接 OpenSandbox 容器内服务，Web 需要覆盖 workspace root：
 
 ```bash
 VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects \
-pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+./scripts/dev/start-web.sh
 ```
 
 该覆盖只用于本地 provider 调试；OpenSandbox 容器内正式 workspace 仍是 `/workspace/projects/<projectId>`。
+
+`scripts/dev/start-web.sh` 默认会把 `VITE_AGENT_DIALOG_BASE_URL` 指向 `http://127.0.0.1:${AGENT_DIALOG_PORT:-8787}`，让项目创建弹窗在 session 创建前读取本地 `agent-dialog` 的 provider catalog。需要覆盖时可额外设置：
+
+```bash
+VITE_AGENT_DIALOG_BASE_URL=http://127.0.0.1:8787
+```
+
+未设置或 catalog 请求失败时，Web 保留静态 `Codex` / `Claude` provider 选项。
 
 浏览器打开：
 
@@ -202,10 +211,11 @@ VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
 
 说明：
 
-1. `codex` provider 使用 OpenAI-compatible 网关路径。
-2. `claude` provider 使用 Claude-compatible `/v1/messages` 路径。
-3. Claude 通道不强制 `claude-*` 模型名，只要网关模型映射已配置即可。
-4. 模型选择器优先使用 runtime 下发的 `availableModels`。
+1. 本地启动 `agent-dialog` 必须使用 `./scripts/dev/start-agent-dialog.sh` 或 `bash ./scripts/with-env.sh pnpm --dir apps/agent-dialog dev`，否则 `.env` 不会加载，Codex 会回落到 OpenAI 官方链路。
+2. `codex` provider 使用 OpenAI-compatible 网关路径。
+3. `claude` provider 使用 Claude-compatible `/v1/messages` 路径。
+4. Claude 通道不强制 `claude-*` 模型名，只要网关模型映射已配置即可。
+5. 模型选择器优先使用 runtime 下发的 `availableModels`。
 
 CLIProxy smoke 最小路径：
 

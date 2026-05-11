@@ -14,6 +14,7 @@ import {
   sendAgentMessage,
   setAgentModel,
   setAgentPermissionMode,
+  type ProviderCapabilities,
 } from "@/lib/api/agent-dialog-client"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
@@ -31,6 +32,7 @@ interface AgentDialogPanelProps {
   sessionView?: ProjectSessionView
   runtimeState: SessionRuntimeState
   connecting: boolean
+  providerCapabilities?: ProviderCapabilities
 }
 
 const RUMINATING_HINTS = [
@@ -40,7 +42,7 @@ const RUMINATING_HINTS = [
   "构建可执行答案中...",
 ]
 
-export function AgentDialogPanel({ sessionView, runtimeState, connecting }: AgentDialogPanelProps) {
+export function AgentDialogPanel({ sessionView, runtimeState, connecting, providerCapabilities }: AgentDialogPanelProps) {
   const [text, setText] = useState("")
   const [sending, setSending] = useState(false)
   const [interrupting, setInterrupting] = useState(false)
@@ -57,6 +59,12 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     permissionModeOverride ?? normalizePermissionMode(runtimeState.permissionMode ?? sessionView?.runtimeDefaults.permissionMode)
   const modelValue = selectedModelOverride ?? runtimeState.model ?? sessionView?.runtimeDefaults.model ?? modelFallback(sessionView)
   const modelOptions = getModelOptions(sessionView, runtimeState.availableModels)
+  const supportsApproval = providerCapabilities?.approval ?? sessionView?.capabilities.supportsApproval ?? true
+  const supportsAttachments = providerCapabilities?.attachments ?? sessionView?.capabilities.supportsAttachments ?? true
+  const supportsDynamicModel = providerCapabilities?.dynamicModel ?? true
+  const supportsInterrupt = providerCapabilities?.interrupt ?? sessionView?.capabilities.supportsInterrupt ?? true
+  const supportsThinking = providerCapabilities?.thinking ?? sessionView?.capabilities.supportsReasoning ?? true
+  const supportsSlashCommands = providerCapabilities?.slashCommands ?? sessionView?.capabilities.supportsSlashTools ?? false
   const toolbarRef = useRef<HTMLDivElement>(null)
   const scrollHostRef = useRef<HTMLDivElement>(null)
   const shouldStickToBottomRef = useRef(true)
@@ -65,11 +73,11 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     if (runtimeState.slashCommands.length > 0) {
       return runtimeState.slashCommands
     }
-    if (sessionView?.capabilities.supportsSlashTools) {
+    if (supportsSlashCommands) {
       return ["/model", "/permission", "/context", "/help"]
     }
     return [] as string[]
-  }, [runtimeState.slashCommands, sessionView?.capabilities.supportsSlashTools])
+  }, [runtimeState.slashCommands, supportsSlashCommands])
 
   useEffect(() => {
     if (!showSlashMenu) {
@@ -145,7 +153,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
   const canInterrupt =
     !composerUnavailable &&
     isRunning &&
-    !!sessionView?.capabilities.supportsInterrupt &&
+    supportsInterrupt &&
     runtimeState.connectionState === "connected"
   const sendDisabled = composerUnavailable || sending
   const hasMessageToSend = text.trim().length > 0
@@ -161,7 +169,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
     }
 
     const queued = isRunning
-    const thinkingEnabled = thinkingMode !== "off"
+    const thinkingEnabled = supportsThinking && thinkingMode !== "off"
     setSending(true)
     try {
       const result = await sendAgentMessage({
@@ -324,6 +332,9 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
   }
 
   function onCycleThinkingMode() {
+    if (!supportsThinking) {
+      return
+    }
     setThinkingMode((current) => {
       if (current === "off") {
         return "auto"
@@ -390,38 +401,40 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                   <CircleStop className="size-4" />
                   <AlertTitle>{approval.title}</AlertTitle>
                   {approval.body ? <AlertDescription className="col-start-2">{approval.body}</AlertDescription> : null}
-                  <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => void onResolveApproval(approval.id, "approved")}
-                      disabled={resolvingApprovalId === approval.id}
-                    >
-                      <Check data-icon="inline-start" />
-                      允许
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void onResolveApproval(approval.id, "denied")}
-                      disabled={resolvingApprovalId === approval.id}
-                    >
-                      <X data-icon="inline-start" />
-                      拒绝
-                    </Button>
-                    {permissionMode === "default" || permissionMode === "plan" ? (
+                  {supportsApproval ? (
+                    <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => void onResolveApproval(approval.id, "approved")}
+                        disabled={resolvingApprovalId === approval.id}
+                      >
+                        <Check data-icon="inline-start" />
+                        允许
+                      </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => void onResolveApproval(approval.id, "approve_accept_edits")}
+                        onClick={() => void onResolveApproval(approval.id, "denied")}
                         disabled={resolvingApprovalId === approval.id}
                       >
-                        批准并改为自动编辑
+                        <X data-icon="inline-start" />
+                        拒绝
                       </Button>
-                    ) : null}
-                  </div>
+                      {permissionMode === "default" || permissionMode === "plan" ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void onResolveApproval(approval.id, "approve_accept_edits")}
+                          disabled={resolvingApprovalId === approval.id}
+                        >
+                          批准并改为自动编辑
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </Alert>
               ))}
             </div>
@@ -473,14 +486,18 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                 <div className="mt-2 grid grid-cols-1 gap-2">
                   <div className="space-y-1">
                     <div className="text-[11px] uppercase text-muted-foreground">模型</div>
-                    <Select value={modelValue} onValueChange={(value) => void onModelChange(value)} disabled={updatingModel}>
+                    <Select
+                      value={modelValue}
+                      onValueChange={(value) => void onModelChange(value)}
+                      disabled={updatingModel || !supportsDynamicModel}
+                    >
                       <SelectTrigger aria-label="模型选择" size="sm" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
                           {modelOptions.map((model) => (
-                            <SelectItem key={model} value={model} disabled={updatingModel}>
+                            <SelectItem key={model} value={model} disabled={updatingModel || !supportsDynamicModel}>
                               {model}
                             </SelectItem>
                           ))}
@@ -533,8 +550,10 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
               permissionMode={permissionMode}
               updatingPermissionMode={updatingPermissionMode}
               onPermissionModeChange={(value) => void onPermissionModeChange(value)}
+              showAttachmentButton={supportsAttachments}
               onAttachmentClick={() => toast.message("附件上传将在下一步接入")}
               onCycleThinkingMode={onCycleThinkingMode}
+              thinkingDisabled={!supportsThinking}
               thinkingLabel={thinkingLabel(thinkingMode)}
               onVoiceClick={() => toast.message("语音输入将在下一步接入")}
               slashCommands={slashCommands}

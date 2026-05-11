@@ -8,8 +8,10 @@ interface MessageInputToolbarProps {
   permissionMode: PermissionModeValue
   updatingPermissionMode: boolean
   onPermissionModeChange: (value: PermissionModeValue) => void
+  showAttachmentButton: boolean
   onAttachmentClick: () => void
   onCycleThinkingMode: () => void
+  thinkingDisabled: boolean
   thinkingLabel: string
   onVoiceClick: () => void
   slashCommands: string[]
@@ -30,8 +32,10 @@ export function MessageInputToolbar({
   permissionMode,
   updatingPermissionMode,
   onPermissionModeChange,
+  showAttachmentButton,
   onAttachmentClick,
   onCycleThinkingMode,
+  thinkingDisabled,
   thinkingLabel,
   onVoiceClick,
   slashCommands,
@@ -52,10 +56,20 @@ export function MessageInputToolbar({
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <ModeSelector value={permissionMode} disabled={updatingPermissionMode} onModeChange={onPermissionModeChange} />
 
-        <Button type="button" variant="outline" size="icon-sm" aria-label="附件上传" onClick={onAttachmentClick}>
-          <Paperclip />
-        </Button>
-        <Button type="button" variant="outline" size="icon-sm" aria-label="思考模式" onClick={onCycleThinkingMode} title={thinkingLabel}>
+        {showAttachmentButton ? (
+          <Button type="button" variant="outline" size="icon-sm" aria-label="附件上传" onClick={onAttachmentClick}>
+            <Paperclip />
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="思考模式"
+          onClick={onCycleThinkingMode}
+          title={thinkingLabel}
+          disabled={thinkingDisabled}
+        >
           <Clock3 />
         </Button>
         <Button type="button" variant="outline" size="icon-sm" aria-label="语音输入" onClick={onVoiceClick}>

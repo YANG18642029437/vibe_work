@@ -23,6 +23,8 @@ src/
 |---|---|---|
 | `server.ts` | 创建 Fastify app 并注册 health/session routes | 被 `index.ts` 启动 |
 | `session-routes.ts` | 暴露 session、message、workspace、transcript、approval、interrupt、SSE routes | 只解析请求和调用 supervisor/process |
+| `provider-routes.ts` | 暴露 provider catalog route | 返回 provider 状态、模型目录和 capability，不包含密钥 |
+| `provider-catalog.ts` | 生成 provider catalog response | 复用 gateway model 配置和 provider registry 默认模型 |
 | `SessionSupervisor` | 创建、恢复、查询 `DialogProcess` | 进程内 `Map` 保存当前 session |
 | `DialogProcess` | 管理单 session 的状态、queue、provider turn、event append、approval、interrupt | runtime 核心 |
 | `MessageQueue` | 排队用户消息 | 当前通过 provider promise chain 串行执行 |
@@ -37,6 +39,7 @@ src/
 
 | Route | Purpose |
 |---|---|
+| `GET /v1/providers` | Web 查询 provider 状态、模型目录和运行期 capability |
 | `POST /v1/sessions` | control-plane 创建或恢复 agent-dialog session |
 | `GET /v1/sessions/:sessionId` | 查询 session snapshot |
 | `PUT /v1/sessions/:sessionId/model` | 切换当前 session 的默认模型 |
@@ -71,6 +74,7 @@ src/
 ## Boundaries
 
 - routes 层只做 Zod 入参校验、错误码映射和核心对象调用。
+- provider catalog 是 `agent-dialog` 直连浏览器 API，control-plane 不代理。
 - `SessionSupervisor` 决定 create/restore，不直接处理 HTTP。
 - `DialogProcess` 决定 turn 生命周期、状态落盘、事件持久化和 approval 状态。
 - provider adapter 负责把 provider 私有输出转换成统一 `AgentEvent`。

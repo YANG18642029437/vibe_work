@@ -9,7 +9,7 @@
 终端 A（agent-dialog）：
 
 ```bash
-AGENT_DIALOG_PORT=8787 pnpm --dir apps/agent-dialog dev
+./scripts/dev/start-agent-dialog.sh
 ```
 
 终端 B（control-plane）：
@@ -22,7 +22,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 终端 C（web）：
 
 ```bash
-pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+./scripts/dev/start-web.sh
 ```
 
 浏览器打开：

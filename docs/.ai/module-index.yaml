@@ -36,8 +36,8 @@ modules:
       - apps/agent-dialog/src/routes/session-routes.ts
       - apps/agent-dialog/src/sessions/session-supervisor.ts
     run:
-      cwd: apps/agent-dialog
-      command: pnpm dev
+      cwd: .
+      command: ./scripts/dev/start-agent-dialog.sh
     test:
       cwd: apps/agent-dialog
       command: pnpm test
@@ -51,6 +51,7 @@ modules:
       - deploy/opensandbox
       - examples/smoke-session-runtime.sh
       - examples/smoke-workbench-runtime.sh
+      - scripts/dev/start-agent-dialog.sh
 
   - id: web
     path: apps/web
@@ -63,8 +64,8 @@ modules:
       - apps/web/src/pages/project-management-page.tsx
       - apps/web/src/pages/project-workspace-page.tsx
     run:
-      cwd: apps/web
-      command: pnpm dev --host 127.0.0.1 --port 5173
+      cwd: .
+      command: ./scripts/dev/start-web.sh
     test:
       cwd: apps/web
       command: pnpm test
@@ -77,3 +78,4 @@ modules:
     related_support_paths:
       - examples/smoke-session-runtime.sh
       - examples/smoke-workbench-runtime.sh
+      - scripts/dev/start-web.sh

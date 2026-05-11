@@ -9,14 +9,14 @@
 fake runtime 常用前置：
 
 ```bash
-AGENT_DIALOG_PORT=8787 pnpm --dir apps/agent-dialog dev
+./scripts/dev/start-agent-dialog.sh
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
 Web 本地查看：
 
 ```bash
-pnpm --dir apps/web dev --host 127.0.0.1 --port 5173
+./scripts/dev/start-web.sh
 ```
 
 ## Session runtime smoke
@@ -70,16 +70,18 @@ bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialo
 
 ## CLIProxy 网关 smoke
 
-当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，先设置：
+当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，先在 `.env` 设置：
 
 ```bash
-export VIBE_WORK_LLM_GATEWAY_ENABLED=true
-export VIBE_WORK_LLM_GATEWAY_BASE_URL=http://127.0.0.1:31317
-export VIBE_WORK_LLM_GATEWAY_API_KEY=<your-key>
-export VIBE_WORK_ANTHROPIC_BASE_URL=http://127.0.0.1:31317
-export VIBE_WORK_ANTHROPIC_AUTH_TOKEN=<your-key>
-export VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
+VIBE_WORK_LLM_GATEWAY_ENABLED=true
+VIBE_WORK_LLM_GATEWAY_BASE_URL=http://127.0.0.1:31317
+VIBE_WORK_LLM_GATEWAY_API_KEY=<your-key>
+VIBE_WORK_ANTHROPIC_BASE_URL=http://127.0.0.1:31317
+VIBE_WORK_ANTHROPIC_AUTH_TOKEN=<your-key>
+VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
 ```
+
+然后必须通过 `./scripts/dev/start-agent-dialog.sh` 启动，避免绕过 `.env` 后回落到 OpenAI 官方链路。
 
 验收步骤：
 
@@ -94,6 +96,6 @@ export VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
 - control-plane 没有通过 `scripts/with-env.sh` 加载 JDK 21 和环境变量。
 - OpenSandbox server 未启动或镜像未构建。
 - 真实 Codex/Claude provider 缺少必要 API key 环境变量。
-- CLIProxy 返回 `401 invalid api key`：检查 `VIBE_WORK_LLM_GATEWAY_API_KEY` 与 `VIBE_WORK_ANTHROPIC_AUTH_TOKEN`。
+- CLIProxy 返回 `401 invalid api key`：先确认 `agent-dialog` 启动日志里 `gateway config loaded.enabled=true`，再检查 `VIBE_WORK_LLM_GATEWAY_API_KEY` 与 `VIBE_WORK_ANTHROPIC_AUTH_TOKEN`。
 - CLIProxy 返回 `unknown provider for model`：该模型未在网关配置路由，先改用已映射模型。
 - CLIProxy 返回超时或 `504`：网关上游不可达，先检查 CLIProxy 和上游模型供应商状态。

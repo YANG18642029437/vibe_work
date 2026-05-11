@@ -75,7 +75,7 @@
 - Modify: `apps/agent-dialog/src/providers/provider-registry.ts`
 - Test: `apps/agent-dialog/tests/provider-catalog.test.ts`
 
-- [ ] **Step 1: Write failing provider catalog service tests**
+- [x] **Step 1: Write failing provider catalog service tests**
 
 Create `apps/agent-dialog/tests/provider-catalog.test.ts`:
 
@@ -155,7 +155,7 @@ describe("provider catalog", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests and confirm failure**
+- [x] **Step 2: Run tests and confirm failure**
 
 Run:
 
@@ -165,7 +165,7 @@ pnpm --dir apps/agent-dialog test -- provider-catalog
 
 Expected: FAIL because `../src/providers/provider-catalog` does not exist.
 
-- [ ] **Step 3: Implement provider catalog service**
+- [x] **Step 3: Implement provider catalog service**
 
 Create `apps/agent-dialog/src/providers/provider-catalog.ts`:
 
@@ -338,7 +338,7 @@ function providerStatus(provider: ProviderName, gateway?: AgentDialogGatewayConf
 }
 ```
 
-- [ ] **Step 4: Run provider catalog tests**
+- [x] **Step 4: Run provider catalog tests**
 
 Run:
 
@@ -357,7 +357,7 @@ Expected: PASS.
 - Modify: `apps/agent-dialog/src/server.ts`
 - Test: `apps/agent-dialog/tests/provider-routes.test.ts`
 
-- [ ] **Step 1: Write failing route tests**
+- [x] **Step 1: Write failing route tests**
 
 Create `apps/agent-dialog/tests/provider-routes.test.ts`:
 
@@ -400,7 +400,7 @@ describe("provider routes", () => {
 });
 ```
 
-- [ ] **Step 2: Run route tests and confirm failure**
+- [x] **Step 2: Run route tests and confirm failure**
 
 Run:
 
@@ -410,7 +410,7 @@ pnpm --dir apps/agent-dialog test -- provider-routes
 
 Expected: FAIL with 404 for `/v1/providers`.
 
-- [ ] **Step 3: Implement provider route**
+- [x] **Step 3: Implement provider route**
 
 Create `apps/agent-dialog/src/routes/provider-routes.ts`:
 
@@ -470,7 +470,7 @@ export async function buildServer(options: BuildServerOptions = {}) {
 }
 ```
 
-- [ ] **Step 4: Run agent-dialog route tests**
+- [x] **Step 4: Run agent-dialog route tests**
 
 Run:
 
@@ -490,7 +490,7 @@ Expected: PASS.
 - Create: `apps/web/src/hooks/use-agent-provider-catalog.ts`
 - Test: `apps/web/src/lib/api/agent-dialog-client.test.ts` if existing pattern supports API tests; otherwise cover through component tests in Task 4.
 
-- [ ] **Step 1: Add web API types and client**
+- [x] **Step 1: Add web API types and client**
 
 Modify `apps/web/src/lib/api/agent-dialog-client.ts` by adding:
 
@@ -541,7 +541,7 @@ export async function listProviders(input: {
 }
 ```
 
-- [ ] **Step 2: Add catalog hook**
+- [x] **Step 2: Add catalog hook**
 
 Create `apps/web/src/hooks/use-agent-provider-catalog.ts`:
 
@@ -566,7 +566,7 @@ export function useAgentProviderCatalog(input: {
 }
 ```
 
-- [ ] **Step 3: Run web typecheck**
+- [x] **Step 3: Run web typecheck**
 
 Run:
 
@@ -585,7 +585,7 @@ Expected: PASS.
 - Modify: `apps/web/src/pages/project-workspace-page.tsx` if capability needs to be passed from page level.
 - Test: `apps/web/src/components/chat/agent-dialog-panel.test.tsx`
 
-- [ ] **Step 1: Write failing component test for disabled thinking**
+- [x] **Step 1: Write failing component test for disabled thinking**
 
 Modify `apps/web/src/components/chat/agent-dialog-panel.test.tsx` with a test that renders the panel with provider capabilities where `thinking=false`, then asserts the thinking toggle is disabled or hidden according to existing component shape.
 
@@ -597,7 +597,7 @@ expect(screen.queryByLabelText("思考模式")).toBeDisabled()
 
 If the component exposes only a title instead of label, use the existing accessible query pattern from current tests.
 
-- [ ] **Step 2: Run component test and confirm failure**
+- [x] **Step 2: Run component test and confirm failure**
 
 Run:
 
@@ -607,7 +607,7 @@ pnpm --dir apps/web test -- agent-dialog-panel
 
 Expected: FAIL because catalog capability is not consumed yet.
 
-- [ ] **Step 3: Wire provider capability into chat panel**
+- [x] **Step 3: Wire provider capability into chat panel**
 
 Implementation rule:
 
@@ -622,7 +622,7 @@ Implementation rule:
 
 Do not remove existing session snapshot behavior; catalog is additive.
 
-- [ ] **Step 4: Run web tests**
+- [x] **Step 4: Run web tests**
 
 Run:
 
@@ -641,7 +641,7 @@ Expected: PASS.
 - Modify: `apps/web/src/pages/project-management-page.tsx`
 - Test: `apps/web/src/pages/project-management-page.test.tsx`
 
-- [ ] **Step 1: Write failing fallback test**
+- [x] **Step 1: Write failing fallback test**
 
 Add a test that simulates provider catalog unavailable and asserts the page still shows `Codex` and `Claude` static options.
 
@@ -652,7 +652,7 @@ expect(screen.getByText("Codex")).toBeInTheDocument()
 expect(screen.getByText("Claude")).toBeInTheDocument()
 ```
 
-- [ ] **Step 2: Add provider catalog optional use**
+- [x] **Step 2: Add provider catalog optional use**
 
 Implementation rule:
 
@@ -662,7 +662,7 @@ Implementation rule:
 
 This task is intentionally conservative because provider catalog is most accurate after sandbox/session exists.
 
-- [ ] **Step 3: Run page tests**
+- [x] **Step 3: Run page tests**
 
 Run:
 
@@ -685,7 +685,7 @@ Expected: PASS.
 - Modify: `docs/modules/agent-dialog/TASKS.md`
 - Modify: `README.md`
 
-- [ ] **Step 1: Add provider capability protocol**
+- [x] **Step 1: Add provider capability protocol**
 
 Create `docs/protocols/provider-capability.md`:
 
@@ -742,7 +742,7 @@ Create `docs/protocols/provider-capability.md`:
 - catalog 是运行期事实，不替代 control-plane 的项目和 sandbox 生命周期状态。
 ```
 
-- [ ] **Step 2: Register docs**
+- [x] **Step 2: Register docs**
 
 Update:
 
@@ -752,7 +752,7 @@ Update:
 4. `docs/modules/agent-dialog/TASKS.md` 增加本任务行。
 5. `README.md` 当前内容增加 `docs/protocols/provider-capability.md`。
 
-- [ ] **Step 3: Run doc checks**
+- [x] **Step 3: Run doc checks**
 
 Run:
 
@@ -769,7 +769,7 @@ Expected: no output.
 **Files:**
 - All files changed by Tasks 1-6.
 
-- [ ] **Step 1: Run agent-dialog verification**
+- [x] **Step 1: Run agent-dialog verification**
 
 Run:
 
@@ -780,7 +780,7 @@ pnpm --dir apps/agent-dialog typecheck
 
 Expected: PASS.
 
-- [ ] **Step 2: Run web verification**
+- [x] **Step 2: Run web verification**
 
 Run:
 
@@ -792,7 +792,7 @@ pnpm --dir apps/web build
 
 Expected: PASS.
 
-- [ ] **Step 3: Run final diff checks**
+- [x] **Step 3: Run final diff checks**
 
 Run:
 
@@ -810,4 +810,3 @@ Expected: no output.
 - Scope: intentionally excludes provider login, new providers, tool-level detection, upload implementation, and control-plane proxying.
 - Type consistency: provider ids remain `codex | claude | fake`; runner modes remain `codex_app_server | claude_sdk | fake`; model item fields match gateway model fields.
 - Testing: starts with failing service and route tests, then Web behavior tests, then full module verification.
-

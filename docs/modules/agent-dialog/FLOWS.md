@@ -1,5 +1,33 @@
 # Core Flows
 
+## 查询 Provider Catalog
+
+### Goal
+
+让 Web 获取 `codex`、`claude`、`fake` 的可用状态、模型目录和运行期能力，用于控件显隐、模型选择和 provider 创建选项。
+
+### Trigger
+
+`GET /v1/providers`
+
+### Steps
+
+1. `provider-routes.ts` 接收浏览器请求。
+2. route 调用 `buildProviderCatalog`，并传入当前 gateway config。
+3. `provider-catalog.ts` 枚举 provider metadata 和 capability。
+4. 如果启用 LLM gateway，catalog 按 provider 与 runner mode 过滤 `VIBE_WORK_LLM_GATEWAY_MODELS_JSON`。
+5. 如果未配置 gateway 模型，catalog 回退到 `resolveAvailableModels` 的默认模型。
+6. catalog 只返回布尔鉴权状态和 `statusMessage`，不返回 API key、token 或 gateway base URL。
+7. Web 读取 catalog 后，在工作台中控制 thinking、interrupt、approval、attachments 等入口。
+
+### Key Files
+
+- `apps/agent-dialog/src/routes/provider-routes.ts`
+- `apps/agent-dialog/src/providers/provider-catalog.ts`
+- `apps/agent-dialog/src/providers/provider-registry.ts`
+- `apps/web/src/hooks/use-agent-provider-catalog.ts`
+- `apps/web/src/components/chat/agent-dialog-panel.tsx`
+
 ## 创建或恢复 session
 
 ### Goal

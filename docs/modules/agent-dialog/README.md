@@ -46,7 +46,7 @@
 
 ## Commands
 
-- Run: `pnpm --dir apps/agent-dialog dev`
+- Run: `./scripts/dev/start-agent-dialog.sh`
 - Test: `pnpm --dir apps/agent-dialog test`
 - Typecheck: `pnpm --dir apps/agent-dialog typecheck`
 - Build: `pnpm --dir apps/agent-dialog build`

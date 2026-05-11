@@ -42,6 +42,39 @@ export interface AgentTranscript {
   hasMore: boolean
 }
 
+export interface ProviderModel {
+  id: string
+  label?: string
+  provider: "codex" | "claude" | "fake" | string
+  runnerMode: string
+}
+
+export interface ProviderCapabilities {
+  approval: boolean
+  interrupt: boolean
+  thinking: boolean
+  dynamicModel: boolean
+  slashCommands: boolean
+  attachments: boolean
+}
+
+export interface ProviderCatalogItem {
+  id: "codex" | "claude" | "fake" | string
+  displayName: string
+  defaultRunnerMode: string
+  installed: boolean
+  authenticated: boolean
+  enabled: boolean
+  defaultModel: string
+  models: ProviderModel[]
+  capabilities: ProviderCapabilities
+  statusMessage?: string | null
+}
+
+export interface ProviderCatalog {
+  providers: ProviderCatalogItem[]
+}
+
 export interface InterruptAgentRunResult {
   interrupted: boolean
   runId?: string
@@ -290,6 +323,18 @@ export async function loadAgentTranscript(input: {
     throw new Error(body?.error?.message ?? `transcript 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<AgentTranscript>
+}
+
+export async function listProviders(input: {
+  agentDialogBaseUrl: string
+  accessToken?: string
+}): Promise<ProviderCatalog> {
+  const response = await fetch(`${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/providers`, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `provider catalog 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<ProviderCatalog>
 }
 
 export function parseAgentEvent(raw: MessageEvent<string>): AgentEventEnvelope {

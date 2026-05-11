@@ -217,6 +217,30 @@ describe("AgentDialogPanel", () => {
       )
     })
   })
+
+  it("disables thinking controls when provider catalog marks thinking unsupported", () => {
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        providerCapabilities={{
+          approval: true,
+          interrupt: true,
+          thinking: false,
+          dynamicModel: true,
+          slashCommands: false,
+          attachments: false,
+        }}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "idle",
+        }}
+      />,
+    )
+
+    expect(screen.getByLabelText("思考模式")).toBeDisabled()
+  })
 })
 
 const sessionView: ProjectSessionView = {

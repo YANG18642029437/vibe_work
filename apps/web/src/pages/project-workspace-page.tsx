@@ -13,18 +13,26 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAgentSessionStream } from "@/hooks/use-agent-session-stream"
+import { useAgentProviderCatalog } from "@/hooks/use-agent-provider-catalog"
 import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-session"
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
   const { projectQuery, sessionQuery, filesQuery, previewQuery } = useProjectWorkspaceSession(projectId)
   const runtimeState = useAgentSessionStream(sessionQuery.data)
+  const providerCatalogQuery = useAgentProviderCatalog({
+    agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
+    accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
+  })
   const [openedFiles, setOpenedFiles] = useState<OpenedPreviewFile[]>([])
   const [activePreviewTab, setActivePreviewTab] = useState(RUNTIME_PREVIEW_TAB)
 
   const sessionView = sessionQuery.data
   const project = sessionView?.project ?? projectQuery.data
   const connecting = sessionQuery.isPending || projectQuery.isLoading
+  const providerCapabilities = providerCatalogQuery.data?.providers.find(
+    (provider) => provider.id === sessionView?.session.provider,
+  )?.capabilities
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {
@@ -101,7 +109,12 @@ export function ProjectWorkspacePage() {
       <section className="hidden min-h-0 flex-1 lg:block">
         <ResizablePanelGroup orientation="horizontal">
           <ResizablePanel defaultSize={34} minSize={26}>
-            <AgentDialogPanel sessionView={sessionView} runtimeState={runtimeState} connecting={connecting} />
+            <AgentDialogPanel
+              sessionView={sessionView}
+              runtimeState={runtimeState}
+              connecting={connecting}
+              providerCapabilities={providerCapabilities}
+            />
           </ResizablePanel>
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={20} minSize={16}>
@@ -140,7 +153,12 @@ export function ProjectWorkspacePage() {
           </TabsList>
           <Separator className="mt-3" />
           <TabsContent value="dialog" className="min-h-0 flex-1">
-            <AgentDialogPanel sessionView={sessionView} runtimeState={runtimeState} connecting={connecting} />
+            <AgentDialogPanel
+              sessionView={sessionView}
+              runtimeState={runtimeState}
+              connecting={connecting}
+              providerCapabilities={providerCapabilities}
+            />
           </TabsContent>
           <TabsContent value="files" className="min-h-0 flex-1">
             <WorkspaceFilesPanel
