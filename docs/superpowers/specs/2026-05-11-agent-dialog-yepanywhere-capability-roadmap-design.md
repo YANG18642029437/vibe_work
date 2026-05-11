@@ -155,10 +155,10 @@
 
 ## 6. 当前推进状态
 
-Provider Catalog、Upload / Attachments 和 Workspace Observability 已进入专题设计与实施闭环。当前路线进入 Phase 4 Session Index / Metadata，优先解决项目重启、sandbox 重建和 `agent-dialog` 重启后，历史会话无法按项目稳定找回的问题。
+Provider Catalog、Upload / Attachments、Workspace Observability 和 Session Index / Metadata 已进入专题设计与实施闭环。当前路线进入 Phase 5 Worker / Process Governance，优先解决长任务、排队消息、provider 卡死和取消语义不清的问题。
 
-下一轮优先 Session Index / Metadata，原因：
+下一轮优先 Worker / Process Governance，原因：
 
-1. 当前恢复链路在 sandbox 重建时可能生成新的 `agentDialogSessionId`，导致旧 transcript 被前端过滤。
-2. Web 需要最近会话入口，才能展示 title、lastSeenAt、收藏和归档状态。
-3. Phase 4 能把 `session.json`、`transcript-events.jsonl` 和项目级 metadata index 串成长期会话体验，下一步再做 Worker / Process Governance 更稳。
+1. 当前 Web 只能看到粗粒度 `processState`，无法稳定区分 active run、queued message 和 provider 卡死。
+2. 用户只能中断 active run，无法取消尚未开始的 queued message。
+3. Phase 5 会补齐 queue status、active run timeout 和运行诊断，为后续更复杂的多 session / 多 provider 治理打基础。
