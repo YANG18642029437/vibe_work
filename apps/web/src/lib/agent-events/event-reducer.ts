@@ -134,6 +134,7 @@ export function reduceAgentEvent(
       const defaults = toRecord(snapshot?.defaults)
       const processStateFromSnapshot = toProcessState(snapshot?.processState)
       const slashCommands = arrayOfStrings(snapshot?.slashCommands) ?? next.slashCommands
+      const availableModels = arrayOfStrings(snapshot?.availableModels) ?? next.availableModels
       const model = stringOrUndefined(defaults?.model) ?? next.model
       const permissionMode = stringOrUndefined(defaults?.permissionMode) ?? next.permissionMode
       const modeVersion = numberOrUndefined(snapshot?.modeVersion) ?? next.modeVersion
@@ -142,6 +143,7 @@ export function reduceAgentEvent(
         connectionState: "connected" as const,
         processState: processStateFromSnapshot ?? "idle",
         model,
+        availableModels,
         slashCommands,
         permissionMode,
         modeVersion,

@@ -190,7 +190,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
         toast.message(`已加入队列（位置 ${result.queuedPosition ?? 1}）`)
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "消息发送失败")
+      toast.error(toRuntimeErrorMessage(error, "消息发送失败"))
     } finally {
       setSending(false)
     }
@@ -317,7 +317,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
       toast.success(`已切换模型：${updated.model}`)
     } catch (error) {
       setSelectedModelOverride(previous)
-      toast.error(error instanceof Error ? error.message : "模型切换失败")
+      toast.error(toRuntimeErrorMessage(error, "模型切换失败"))
     } finally {
       setUpdatingModel(false)
     }
@@ -605,6 +605,27 @@ function getModelOptions(sessionView: ProjectSessionView | undefined, availableM
     return ["default", "sonnet", "opus"]
   }
   return ["default", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini"]
+}
+
+function toRuntimeErrorMessage(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) {
+    return fallback
+  }
+  const raw = error.message.trim()
+  if (!raw) {
+    return fallback
+  }
+  const lower = raw.toLowerCase()
+  if (lower.includes("incorrect api key") || lower.includes("invalid api key")) {
+    return "网关鉴权失败：API Key 无效，请检查 VIBE_WORK_LLM_GATEWAY_API_KEY。"
+  }
+  if (lower.includes("unknown provider for model")) {
+    return `模型路由失败：${raw}`
+  }
+  if (lower.includes("timeout") || lower.includes("timed out") || lower.includes("504")) {
+    return "上游网关请求超时，请稍后重试或检查 CLIProxy 状态。"
+  }
+  return raw
 }
 
 function clampPercent(value: number) {

@@ -2,6 +2,7 @@ import { query, type CanUseTool, type PermissionMode, type SDKMessage } from "@a
 import { access, copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import type { AgentDialogGatewayConfig } from "../config";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
 import { buildProviderContextUsage, resolveModelContextWindow } from "./context-usage";
@@ -30,6 +31,7 @@ const CLAUDE_TOOL_NAME_ALIASES: Record<string, string> = {
 export type ClaudeQueryFactory = (input: {
   prompt: string;
   cwd: string;
+  model?: string;
   abortController: AbortController;
   permissionMode: PermissionMode;
   resumeSessionId?: string | null;
@@ -40,7 +42,9 @@ export class ClaudeProvider implements ProviderAdapter {
   name = "claude" as const;
   runnerMode = "claude_sdk" as const;
 
-  constructor(private readonly options: { queryFactory?: ClaudeQueryFactory } = {}) {}
+  constructor(
+    private readonly options: { queryFactory?: ClaudeQueryFactory; gateway?: AgentDialogGatewayConfig } = {}
+  ) {}
 
   async *run(input: ProviderUserMessage) {
     yield createEvent({
@@ -215,10 +219,12 @@ export class ClaudeProvider implements ProviderAdapter {
       input.permissionMode,
       process.env.CLAUDE_PERMISSION_MODE
     );
+    const model = resolveClaudeModel(input.model, this.options.gateway);
     if (this.options.queryFactory) {
       return this.options.queryFactory({
         prompt: input.text,
         cwd: input.workspacePath,
+        model,
         abortController,
         permissionMode,
         resumeSessionId: input.externalSessionId ?? null,
@@ -226,10 +232,12 @@ export class ClaudeProvider implements ProviderAdapter {
       });
     }
 
+    const gatewayEnv = buildClaudeGatewayEnv(this.options.gateway);
     return query({
       prompt: input.text,
       options: {
         cwd: input.workspacePath,
+        ...(model ? { model } : {}),
         resume: input.externalSessionId ?? undefined,
         abortController,
         includePartialMessages: true,
@@ -240,6 +248,7 @@ export class ClaudeProvider implements ProviderAdapter {
         env: {
           ...process.env,
           ...(input.stateRoot ? toProviderEnv(input.stateRoot) : {}),
+          ...gatewayEnv,
           CLAUDE_AGENT_SDK_CLIENT_APP: "vibe-work-agent-dialog/0.1.0"
         }
       }
@@ -289,6 +298,33 @@ function resolveClaudePermissionMode(value: string | undefined): PermissionMode 
     return value;
   }
   return "dontAsk";
+}
+
+function resolveClaudeModel(
+  requestedModel: ProviderUserMessage["model"],
+  gateway: AgentDialogGatewayConfig | undefined
+): string | undefined {
+  const model = (requestedModel ?? "").trim();
+  if (model.length > 0) {
+    return model;
+  }
+  const fallback = gateway?.anthropicDefaultModel?.trim();
+  return fallback && fallback.length > 0 ? fallback : undefined;
+}
+
+export function buildClaudeGatewayEnv(gateway: AgentDialogGatewayConfig | undefined): NodeJS.ProcessEnv {
+  if (!gateway?.enabled) {
+    return {};
+  }
+  const baseUrl = gateway.anthropicBaseUrl ?? gateway.baseUrl;
+  const authToken = gateway.anthropicAuthToken ?? gateway.apiKey;
+  if (!baseUrl || !authToken) {
+    return {};
+  }
+  return {
+    ANTHROPIC_BASE_URL: baseUrl,
+    ANTHROPIC_AUTH_TOKEN: authToken
+  };
 }
 
 function resolveClaudePermissionModeForRun(

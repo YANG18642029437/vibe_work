@@ -68,9 +68,32 @@ AGENT_DIALOG_PORT=8080 \
 bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
 ```
 
+## CLIProxy 网关 smoke
+
+当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，先设置：
+
+```bash
+export VIBE_WORK_LLM_GATEWAY_ENABLED=true
+export VIBE_WORK_LLM_GATEWAY_BASE_URL=http://127.0.0.1:31317
+export VIBE_WORK_LLM_GATEWAY_API_KEY=<your-key>
+export VIBE_WORK_ANTHROPIC_BASE_URL=http://127.0.0.1:31317
+export VIBE_WORK_ANTHROPIC_AUTH_TOKEN=<your-key>
+export VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
+```
+
+验收步骤：
+
+1. `codex` 项目发送消息成功（`gpt-5.5`）。
+2. 切模型到 `deepseek-chat`、`kimi-k2` 并发送消息成功。
+3. `claude` 项目发送消息成功（Claude 协议路径）。
+4. 修改前先询问模式下触发审批卡，验证“允许/拒绝/批准并改为自动编辑”。
+
 ## 常见失败点
 
 - `agent-dialog` 未启动或端口不匹配。
 - control-plane 没有通过 `scripts/with-env.sh` 加载 JDK 21 和环境变量。
 - OpenSandbox server 未启动或镜像未构建。
 - 真实 Codex/Claude provider 缺少必要 API key 环境变量。
+- CLIProxy 返回 `401 invalid api key`：检查 `VIBE_WORK_LLM_GATEWAY_API_KEY` 与 `VIBE_WORK_ANTHROPIC_AUTH_TOKEN`。
+- CLIProxy 返回 `unknown provider for model`：该模型未在网关配置路由，先改用已映射模型。
+- CLIProxy 返回超时或 `504`：网关上游不可达，先检查 CLIProxy 和上游模型供应商状态。

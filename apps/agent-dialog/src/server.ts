@@ -1,3 +1,4 @@
+import type { AgentDialogGatewayConfig } from "./config";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
 import { registerHealthRoutes } from "./routes/health-routes";
@@ -7,13 +8,16 @@ import { SessionSupervisor } from "./sessions/session-supervisor";
 export interface BuildServerOptions {
   token?: string;
   supervisor?: SessionSupervisor;
+  gateway?: AgentDialogGatewayConfig;
 }
 
 export async function buildServer(options: BuildServerOptions = {}) {
   const app = Fastify({
     logger: true
   });
-  const supervisor = options.supervisor ?? new SessionSupervisor();
+  const supervisor = options.supervisor ?? new SessionSupervisor({
+    gateway: options.gateway
+  });
 
   await app.register(cors, {
     origin: true
@@ -21,7 +25,8 @@ export async function buildServer(options: BuildServerOptions = {}) {
   await registerHealthRoutes(app);
   await registerSessionRoutes(app, {
     supervisor,
-    token: options.token
+    token: options.token,
+    gateway: options.gateway
   });
 
   return app;

@@ -33,6 +33,12 @@ export interface DialogProcessView {
   runnerMode: string;
   workspacePath: string;
   stateRoot: string;
+  availableModels: string[];
+  gateway: {
+    enabled: boolean;
+    source: string;
+    baseUrl?: string;
+  };
   processState: string;
   externalSessionId: string | null;
   defaults: RuntimeDefaults;
@@ -427,6 +433,8 @@ export class DialogProcess {
       runnerMode: this.view.runnerMode,
       workspacePath: this.view.workspacePath,
       stateRoot: this.view.stateRoot,
+      availableModels: this.view.availableModels,
+      gateway: this.view.gateway,
       externalSessionId: this.externalSessionId,
       defaults: this.defaults,
       modeVersion: this.modeVersion

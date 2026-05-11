@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  buildCodexGatewayEnv,
   CodexAppServerProvider,
   ensureCodexAuth,
   type CodexAppServerRunner
@@ -19,6 +20,23 @@ function events(values: Record<string, unknown>[]): AsyncIterable<Record<string,
 }
 
 describe("CodexAppServerProvider", () => {
+  it("builds codex gateway env when gateway is enabled", () => {
+    const env = buildCodexGatewayEnv({
+      enabled: true,
+      baseUrl: "http://127.0.0.1:31317",
+      apiKey: "sk-test",
+      timeoutMs: 90_000,
+      models: []
+    });
+
+    expect(env).toMatchObject({
+      CODEX_OPENAI_BASE_URL: "http://127.0.0.1:31317",
+      OPENAI_BASE_URL: "http://127.0.0.1:31317",
+      OPENAI_API_KEY: "sk-test",
+      OPENAI_REQUEST_TIMEOUT_MS: "90000"
+    });
+  });
+
   it("normalizes codex app-server events into agent events", async () => {
     const runner: CodexAppServerRunner = {
       run: () =>

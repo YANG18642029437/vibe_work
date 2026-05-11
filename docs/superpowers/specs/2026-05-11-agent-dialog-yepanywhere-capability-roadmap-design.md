@@ -1,0 +1,155 @@
+# Agent Dialog 对齐 yepanywhere 能力路线设计
+
+日期：2026-05-11  
+状态：设计草案，待评审  
+关联文档：
+- `docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`
+- `docs/superpowers/specs/2026-05-11-agent-dialog-cliproxy-gateway-design.md`
+- `docs/modules/agent-dialog/README.md`
+- `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`
+- `/Users/yangyongxiang/Desktop/code/github/yepanywhere/docs/codewiki/temp/dependency_graphs/yepanywhere_dependency_graph.json`
+
+---
+
+## 1. 背景
+
+当前 `agent-dialog` 已经具备容器内最小 runtime：session create/restore、message queue、Codex/Claude/fake provider、SSE replay、transcript、approval、interrupt、workspace list/read 和模型/权限模式切换。
+
+对照 yepanywhere dependency graph 后，剩余差距主要不是“单个接口缺失”，而是完整工作台运行期的几组基础设施：
+
+1. provider catalog：provider 状态、模型和能力发现。
+2. upload / attachments：附件上传、落盘和 provider 输入转换。
+3. workspace observability：git status、文件变更 watch 和 changed files。
+4. session index / metadata：会话标题、最近会话、收藏、归档和轻量索引。
+5. worker / process governance：容量、队列、超时、终止和进程治理。
+
+这些能力如果一次性实现，会把 `agent-dialog` 从 runtime 服务拉成完整 yepanywhere server。当前项目的目标仍是 OpenSandbox 容器内 AI 开发 runtime，因此应按最小闭环逐步吸收 yepanywhere 的成熟结构。
+
+## 2. 设计原则
+
+1. `agent-dialog` 只承接容器内运行期能力，不接管 control-plane 的项目、sandbox 生命周期。
+2. 优先做能直接辅助 AI 开发的能力：provider 状态、附件、git diff、文件变更、会话恢复。
+3. 每个方向都必须有独立协议和 smoke，不依赖一次性完成全部路线。
+4. 借鉴 yepanywhere 的模块边界和事件语义，但裁剪掉本项目当前不需要的远程访问、移动设备、推送通知和完整账号系统。
+5. OpenSandbox 模式下，所有会话状态、附件缓存和索引优先落在 `<workspacePath>/.agent-state`，随 workspace volume 持久化。
+
+## 3. 分阶段路线
+
+### Phase 1：Provider Catalog
+
+目标是让 Web 和 control-plane 能稳定知道每个 provider 当前是否可用、有哪些模型、支持哪些运行期能力。
+
+范围：
+
+1. `GET /v1/providers`
+2. provider installed/authenticated/enabled 状态。
+3. 模型目录和默认模型。
+4. `interrupt`、`approval`、`thinking`、`dynamicModel`、`slashCommands` 等 capability。
+5. Web 根据 capability 展示或禁用模型切换、thinking、approval 等控件。
+
+不做：
+
+1. 不实现完整 provider 账号登录。
+2. 不做工具级 `gh`、`curl`、`web_search` 逐项探测。
+3. 不新增复杂 Runtime Capability Model。
+
+### Phase 2：Upload / Attachments
+
+目标是让用户可以上传图片、文档和普通文件，并把附件作为标准 message 输入传给 provider。
+
+范围：
+
+1. HTTP multipart 上传作为第一版。
+2. 上传文件落在 `.agent-state/uploads` 或 workspace 的受控目录。
+3. 明确 `UploadedFile` 协议。
+4. Codex/Claude provider 将附件转换成各自支持的输入格式。
+5. 文件大小、MIME、路径和清理策略。
+
+不做：
+
+1. 第一版不做 WebSocket 分片上传。
+2. 第一版不做跨 session 附件复用。
+3. 第一版不做对象存储。
+
+### Phase 3：Workspace Observability
+
+目标是让 Web 能看到 AI 修改了什么，并能在文件树、changed files 和 preview 之间建立反馈。
+
+范围：
+
+1. workspace git status API。
+2. workspace watcher。
+3. `workspace.changed` 或扩展 `file_changed` 事件。
+4. changed files 面板。
+5. 忽略 `.git`、`node_modules`、`.agent-state` 等路径。
+
+不做：
+
+1. 不在 agent-dialog 内实现 git commit/push。
+2. 不替代 coding agent 自己的 git 操作。
+3. 不做大型仓库全量实时索引。
+
+### Phase 4：Session Index / Metadata
+
+目标是改善长期会话体验，让 session title、最近会话、收藏、归档和恢复有稳定状态。
+
+范围：
+
+1. `.agent-state/session-metadata.json`
+2. 轻量 session index。
+3. title 自动生成和手动覆盖。
+4. starred / archived / lastSeenAt。
+5. transcript summary 的最小字段。
+
+不做：
+
+1. 第一版不扫描用户宿主机上所有 Claude/Codex 原生历史。
+2. 第一版不做跨项目全局搜索。
+3. 第一版不做复杂缓存淘汰。
+
+### Phase 5：Worker / Process Governance
+
+目标是让 `agent-dialog` 在长时间运行、并发消息、卡死 provider 和多 session 场景下更可控。
+
+范围：
+
+1. session/process 状态机收敛。
+2. queue max size、queue status、cancel queued message。
+3. active run timeout 和 idle timeout。
+4. terminated process 记录。
+5. supervisor capacity 和简单清理策略。
+
+不做：
+
+1. 不实现 yepanywhere 完整 worker pool 抢占策略。
+2. 不做跨 sandbox 调度。
+3. 不做多租户 quota。
+
+## 4. 推荐实施顺序
+
+1. Provider Catalog：是后续 UI 控件、模型目录、附件支持和 provider 健康检查的共同基础。
+2. Upload / Attachments：直接提升 AI 开发输入能力。
+3. Workspace Observability：让 AI 改动可见，提升调试和验收效率。
+4. Session Index / Metadata：改善长期使用体验。
+5. Worker / Process Governance：在前面能力增多后再治理复杂运行状态。
+
+## 5. 需要新增的专题文档
+
+| 方向 | 设计文档 | 协议文档 |
+|---|---|---|
+| Provider Catalog | `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md` | `docs/protocols/provider-capability.md` |
+| Upload / Attachments | `docs/superpowers/specs/2026-05-11-agent-dialog-upload-attachments-design.md` | `docs/protocols/upload-attachment.md` |
+| Workspace Observability | `docs/superpowers/specs/2026-05-11-agent-dialog-workspace-observability-design.md` | `docs/protocols/workspace-observability.md` |
+| Session Index / Metadata | `docs/superpowers/specs/2026-05-11-agent-dialog-session-index-metadata-design.md` | `docs/protocols/session-metadata.md` |
+| Worker / Process Governance | `docs/superpowers/specs/2026-05-11-agent-dialog-worker-process-governance-design.md` | `docs/protocols/process-queue.md` |
+
+专题文档不需要一次性全部写满。每个专题进入实施前，先补齐对应 design、plan、protocol 和 runbook。
+
+## 6. 当前优先专题
+
+本轮先推进 Provider Catalog，原因：
+
+1. 当前已有 CLIProxy 模型目录和 `availableModels`，但缺少统一 provider API。
+2. Web 已经有模型、thinking、approval、interrupt 控件，需要稳定 capability 决定展示。
+3. 后续 attachments、workspace observability 和 worker governance 都需要 provider/session capability 作为 UI 和协议基础。
+

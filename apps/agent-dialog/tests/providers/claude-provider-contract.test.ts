@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ClaudeProvider, type ClaudeQueryFactory } from "../../src/providers/claude-provider";
+import { buildClaudeGatewayEnv, ClaudeProvider, type ClaudeQueryFactory } from "../../src/providers/claude-provider";
 
 function messages(values: unknown[]): AsyncIterable<never> {
   return {
@@ -12,6 +12,20 @@ function messages(values: unknown[]): AsyncIterable<never> {
 }
 
 describe("ClaudeProvider", () => {
+  it("builds claude gateway env when gateway is enabled", () => {
+    const env = buildClaudeGatewayEnv({
+      enabled: true,
+      baseUrl: "http://127.0.0.1:31317",
+      apiKey: "sk-test",
+      timeoutMs: 60_000,
+      models: []
+    });
+    expect(env).toMatchObject({
+      ANTHROPIC_BASE_URL: "http://127.0.0.1:31317",
+      ANTHROPIC_AUTH_TOKEN: "sk-test"
+    });
+  });
+
   it("normalizes claude sdk messages into agent events", async () => {
     const queryFactory: ClaudeQueryFactory = () =>
       messages([
@@ -130,10 +144,44 @@ describe("ClaudeProvider", () => {
       {
         prompt: "请修改项目",
         cwd: "/tmp/vibe-work-agent-dialog-test/project_1",
+        model: undefined,
         permissionMode: "plan",
         resumeSessionId: "claude_session_0"
       }
     ]);
+  });
+
+  it("uses gateway default model when runtime model is empty", async () => {
+    const calls: Array<{ model?: string }> = [];
+    const queryFactory: ClaudeQueryFactory = (input) => {
+      calls.push({
+        model: input.model
+      });
+      return messages([{ type: "result", subtype: "success", session_id: "claude_session_default_model" }]);
+    };
+    const provider = new ClaudeProvider({
+      queryFactory,
+      gateway: {
+        enabled: true,
+        baseUrl: "http://127.0.0.1:31317",
+        apiKey: "sk-test",
+        timeoutMs: 60_000,
+        models: [],
+        anthropicDefaultModel: "gpt-5.5"
+      }
+    });
+
+    for await (const _event of provider.run({
+      messageId: "msg_default_model",
+      runId: "run_default_model",
+      sessionId: "adlg_default_model",
+      text: "你好",
+      workspacePath: "/tmp/project"
+    })) {
+      // drain
+    }
+
+    expect(calls).toEqual([{ model: "gpt-5.5" }]);
   });
 
   it("passes approval callback through queryFactory input", async () => {

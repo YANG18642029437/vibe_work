@@ -11,6 +11,12 @@ interface SessionRecordInput {
   runnerMode: string;
   workspacePath: string;
   stateRoot: string;
+  availableModels: string[];
+  gateway: {
+    enabled: boolean;
+    source: string;
+    baseUrl?: string;
+  };
   externalSessionId: string | null;
   defaults: RuntimeDefaults;
   modeVersion: number;

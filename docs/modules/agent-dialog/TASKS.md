@@ -7,6 +7,7 @@
 | 2026-05-07 | fake provider runtime | 建立 agent-dialog fake provider、session、SSE 最小闭环 | `apps/agent-dialog/` | `docs/summaries/2026-05-07-task-1-agent-dialog-fake-provider-summary.md` |
 | 2026-05-08 | yepanywhere hard cut | 对齐事件命名、process state、browser takeover、runtime defaults | `apps/agent-dialog/` | `docs/summaries/2026-05-08-yepanywhere-hard-cut-phase-f-summary.md` |
 | 2026-05-09 | message block backfill | 补齐 thinking、tool、status、queue 等消息块数据链路 | `apps/agent-dialog/`, `apps/web/` | `docs/superpowers/specs/2026-05-09-agent-dialog-web-yepanywhere-message-block-backfill-design.md` |
+| 2026-05-11 | yepanywhere capability roadmap | 对照 yepanywhere dependency graph，拆分 provider catalog、附件、workspace 观测、session 元数据和进程治理 5 个后续方向 | `docs/superpowers/specs/2026-05-11-agent-dialog-yepanywhere-capability-roadmap-design.md` | `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md` |
 
 ## 维护规则
 

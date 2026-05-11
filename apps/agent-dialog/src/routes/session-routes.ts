@@ -1,3 +1,4 @@
+import type { AgentDialogGatewayConfig } from "../config";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { createEvent } from "../events/agent-event";
@@ -51,6 +52,7 @@ const modelSchema = z.object({
 export interface SessionRouteOptions {
   supervisor: SessionSupervisor;
   token?: string;
+  gateway?: AgentDialogGatewayConfig;
 }
 
 export async function registerSessionRoutes(app: FastifyInstance, options: SessionRouteOptions) {
@@ -251,11 +253,22 @@ function toSessionResponse(
   snapshot: {
     defaults: { permissionMode: string };
     modeVersion: number;
+    availableModels?: string[];
+    gateway?: {
+      enabled: boolean;
+      source: string;
+      baseUrl?: string;
+    };
   }
 ) {
   return {
     ...snapshot,
     permissionMode: snapshot.defaults.permissionMode,
-    modeVersion: snapshot.modeVersion
+    modeVersion: snapshot.modeVersion,
+    availableModels: Array.isArray(snapshot.availableModels) ? snapshot.availableModels : [],
+    gateway: snapshot.gateway ?? {
+      enabled: false,
+      source: "none"
+    }
   };
 }

@@ -43,6 +43,9 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-10-opensandbox-workspace-persistence-design.md`：OpenSandbox workspace 持久化设计，基于 OpenSandbox `pvc` volume 抽象。
 - `docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`：Agent Runtime 轻量能力对齐设计，按 yepanywhere 风格统一 provider、session、process 三层运行时事实展示。
 - `docs/superpowers/specs/2026-05-10-yepanywhere-permission-mode-alignment-design.md`：yepanywhere 权限模式对齐设计，统一 4 种 mode、process 状态、SSE 同步与审批联动。
+- `docs/superpowers/specs/2026-05-11-agent-dialog-cliproxy-gateway-design.md`：agent-dialog 接入 CLIProxy 网关设计，统一 `codex/deepseek/kimi` 模型入口与运行时模型目录。
+- `docs/superpowers/specs/2026-05-11-agent-dialog-yepanywhere-capability-roadmap-design.md`：agent-dialog 对齐 yepanywhere 的 5 个能力方向路线设计，限定 provider catalog、附件、workspace 观测、session 元数据和进程治理的实施顺序。
+- `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md`：agent-dialog provider catalog 设计，定义 provider 状态、模型目录和运行期 capability API。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -54,6 +57,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-10-opensandbox-workspace-persistence-plan.md`：OpenSandbox workspace 持久化实施计划。
 - `docs/superpowers/plans/2026-05-10-agent-runtime-capability-awareness-plan.md`：Agent Runtime 轻量能力对齐实施计划，按 provider、session、process 三层事实和 provider 文案收敛分阶段推进。
 - `docs/superpowers/plans/2026-05-10-yepanywhere-permission-mode-alignment-plan.md`：yepanywhere 权限模式对齐实施计划，覆盖 mode 状态、接口、SSE、审批联动和三端回归。
+- `docs/superpowers/plans/2026-05-11-agent-dialog-cliproxy-gateway-execution-plan.md`：agent-dialog 接入 CLIProxy 的执行计划，覆盖配置层、codex/claude 双协议接入、Web 模型目录与回滚策略。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -179,6 +183,36 @@ pnpm --dir apps/web build
 ```
 
 权限模式专项验收见：`docs/runbooks/permission-mode-smoke.md`。
+
+## CLIProxy 网关接入（Codex + Claude）
+
+`agent-dialog` 现在支持把 `codex` 与 `claude` provider 统一接到 CLIProxy 网关。
+推荐先在 `.env` 中配置（密钥只写本地，不提交仓库）：
+
+```env
+VIBE_WORK_LLM_GATEWAY_ENABLED=true
+VIBE_WORK_LLM_GATEWAY_BASE_URL=http://127.0.0.1:31317
+VIBE_WORK_LLM_GATEWAY_API_KEY=<your-key>
+VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS=60000
+VIBE_WORK_LLM_GATEWAY_MODELS_JSON=[{"id":"gpt-5.5","provider":"codex","runnerMode":"codex_app_server"},{"id":"deepseek-chat","provider":"codex","runnerMode":"codex_app_server"},{"id":"kimi-k2","provider":"codex","runnerMode":"codex_app_server"},{"id":"gpt-5.5","provider":"claude","runnerMode":"claude_sdk"}]
+VIBE_WORK_ANTHROPIC_BASE_URL=http://127.0.0.1:31317
+VIBE_WORK_ANTHROPIC_AUTH_TOKEN=<your-key>
+VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
+```
+
+说明：
+
+1. `codex` provider 使用 OpenAI-compatible 网关路径。
+2. `claude` provider 使用 Claude-compatible `/v1/messages` 路径。
+3. Claude 通道不强制 `claude-*` 模型名，只要网关模型映射已配置即可。
+4. 模型选择器优先使用 runtime 下发的 `availableModels`。
+
+CLIProxy smoke 最小路径：
+
+1. 创建 `codex` 项目，模型切换到 `gpt-5.5` 并发送消息。
+2. 切换到 `deepseek-chat`、`kimi-k2` 验证返回（前提是网关已配置路由）。
+3. 创建 `claude` 项目，模型切换到 `gpt-5.5` 并发送消息。
+4. 在“修改前先询问”模式触发写文件操作，验证审批卡“允许/拒绝/批准并改为自动编辑”。
 
 ## 项目会话链路 smoke（创建->发送->重连->接管）
 

@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
-import { resolveProvider } from "../providers/provider-registry";
+import type { AgentDialogGatewayConfig } from "../config";
+import { resolveAvailableModels, resolveProvider } from "../providers/provider-registry";
 import type { ProviderName, RunnerMode, RuntimeDefaults } from "../providers/provider-adapter";
 import { DialogProcess } from "./dialog-process";
 import { RuntimeStateStore } from "./runtime-state-store";
@@ -17,11 +18,21 @@ export interface CreateSessionInput {
   restorePolicy?: "create" | "restore_or_create";
 }
 
+export interface SessionSupervisorOptions {
+  gateway?: AgentDialogGatewayConfig;
+}
+
 export class SessionSupervisor {
   private processes = new Map<string, DialogProcess>();
 
+  constructor(private readonly options: SessionSupervisorOptions = {}) {}
+
   createSession(input: CreateSessionInput) {
     const agentDialogSessionId = input.requestedSessionId ?? `adlg_${nanoid(10)}`;
+    const gatewaySummary = summarizeGateway(this.options.gateway);
+    const availableModels = resolveAvailableModels(input.provider, input.runnerMode, {
+      gateway: this.options.gateway
+    });
     const process = new DialogProcess(
       {
         agentDialogSessionId,
@@ -30,9 +41,13 @@ export class SessionSupervisor {
         provider: input.provider,
         runnerMode: input.runnerMode,
         workspacePath: input.workspacePath,
-        stateRoot: input.stateRoot
+        stateRoot: input.stateRoot,
+        availableModels,
+        gateway: gatewaySummary
       },
-      resolveProvider(input.provider, input.runnerMode),
+      resolveProvider(input.provider, input.runnerMode, {
+        gateway: this.options.gateway
+      }),
       input.defaults,
       input.externalSessionId ?? null
     );
@@ -89,9 +104,18 @@ export class SessionSupervisor {
         provider: stored.provider,
         runnerMode: stored.runnerMode,
         workspacePath: stored.workspacePath,
-        stateRoot: stored.stateRoot
+        stateRoot: stored.stateRoot,
+        availableModels:
+          Array.isArray(stored.availableModels) && stored.availableModels.length > 0
+            ? stored.availableModels
+            : resolveAvailableModels(stored.provider as ProviderName, stored.runnerMode as RunnerMode, {
+                gateway: this.options.gateway
+              }),
+        gateway: stored.gateway && typeof stored.gateway === "object" ? stored.gateway : summarizeGateway(this.options.gateway)
       },
-      resolveProvider(stored.provider as ProviderName, stored.runnerMode as RunnerMode),
+      resolveProvider(stored.provider as ProviderName, stored.runnerMode as RunnerMode, {
+        gateway: this.options.gateway
+      }),
       stored.defaults,
       stored.externalSessionId ?? null,
       stored.modeVersion ?? 1
@@ -99,4 +123,18 @@ export class SessionSupervisor {
     this.processes.set(stored.agentDialogSessionId, process);
     return process;
   }
+}
+
+function summarizeGateway(gateway: AgentDialogGatewayConfig | undefined) {
+  if (!gateway) {
+    return {
+      enabled: false,
+      source: "none"
+    };
+  }
+  return {
+    enabled: gateway.enabled,
+    source: gateway.enabled ? "cliproxy" : "disabled",
+    ...(gateway.baseUrl ? { baseUrl: gateway.baseUrl } : {})
+  };
 }

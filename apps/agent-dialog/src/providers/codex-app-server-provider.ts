@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import type { AgentDialogGatewayConfig } from "../config";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
 import { buildProviderContextUsage, resolveModelContextWindow } from "./context-usage";
@@ -423,12 +424,29 @@ class CodexAppServerClient {
 }
 
 export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
+  private readonly gateway?: AgentDialogGatewayConfig;
+
   constructor(
-    private readonly command = process.env.CODEX_BINARY || "codex",
-    private readonly sandboxMode = resolveCodexSandboxMode(process.env.CODEX_SANDBOX_MODE),
-    private readonly approvalPolicy = resolveApprovalPolicy(process.env.CODEX_APP_SERVER_APPROVAL_POLICY),
-    private readonly loginExecutor: CodexLoginExecutor = loginCodexWithApiKey
-  ) {}
+    options: {
+      command?: string;
+      sandboxMode?: "read-only" | "workspace-write" | "danger-full-access";
+      approvalPolicy?: "never" | "on-failure";
+      loginExecutor?: CodexLoginExecutor;
+      gateway?: AgentDialogGatewayConfig;
+    } = {}
+  ) {
+    this.command = (options.command ?? process.env.CODEX_BINARY) || "codex";
+    this.sandboxMode = options.sandboxMode ?? resolveCodexSandboxMode(process.env.CODEX_SANDBOX_MODE);
+    this.approvalPolicy =
+      options.approvalPolicy ?? resolveApprovalPolicy(process.env.CODEX_APP_SERVER_APPROVAL_POLICY);
+    this.loginExecutor = options.loginExecutor ?? loginCodexWithApiKey;
+    this.gateway = options.gateway;
+  }
+
+  private readonly command: string;
+  private readonly sandboxMode: "read-only" | "workspace-write" | "danger-full-access";
+  private readonly approvalPolicy: "never" | "on-failure";
+  private readonly loginExecutor: CodexLoginExecutor;
 
   async *run(input: CodexAppServerRunInput): AsyncIterable<Record<string, unknown>> {
     await mkdir(input.cwd, { recursive: true });
@@ -549,13 +567,18 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
   }
 
   private async buildCodexEnv(stateRoot?: string): Promise<NodeJS.ProcessEnv> {
+    const gatewayEnv = buildCodexGatewayEnv(this.gateway);
     if (!stateRoot || stateRoot.length === 0) {
+      const env = {
+        ...process.env,
+        ...gatewayEnv
+      };
       await ensureCodexAuth({
         command: this.command,
-        env: process.env,
+        env,
         loginExecutor: this.loginExecutor
       });
-      return process.env;
+      return env;
     }
     const dirs = providerStateDirs(stateRoot);
     await mkdir(dirs.codex, { recursive: true });
@@ -563,6 +586,7 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
     await mkdir(dirs.yep, { recursive: true });
     const env = {
       ...process.env,
+      ...gatewayEnv,
       CODEX_HOME: dirs.codex,
       CLAUDE_CONFIG_DIR: dirs.claude,
       YEP_ANYWHERE_DATA_DIR: dirs.yep
@@ -580,7 +604,9 @@ export class CodexAppServerProvider implements ProviderAdapter {
   name = "codex" as const;
   runnerMode = "codex_app_server" as const;
 
-  constructor(private readonly options: { runner?: CodexAppServerRunner } = {}) {}
+  constructor(
+    private readonly options: { runner?: CodexAppServerRunner; gateway?: AgentDialogGatewayConfig } = {}
+  ) {}
 
   async *run(input: ProviderUserMessage) {
     yield createEvent({
@@ -607,7 +633,7 @@ export class CodexAppServerProvider implements ProviderAdapter {
     let externalSessionId = input.externalSessionId ?? null;
     let interrupted = false;
     const reasoningSnapshots = new Map<string, string>();
-    const runner = this.options.runner ?? new SpawnCodexAppServerRunner();
+    const runner = this.options.runner ?? new SpawnCodexAppServerRunner({ gateway: this.options.gateway });
 
     for await (const event of runner.run({
       prompt: input.text,
@@ -721,6 +747,19 @@ export class CodexAppServerProvider implements ProviderAdapter {
       }
     });
   }
+}
+
+export function buildCodexGatewayEnv(gateway: AgentDialogGatewayConfig | undefined): NodeJS.ProcessEnv {
+  if (!gateway?.enabled || !gateway.baseUrl || !gateway.apiKey) {
+    return {};
+  }
+
+  return {
+    CODEX_OPENAI_BASE_URL: gateway.baseUrl,
+    OPENAI_BASE_URL: gateway.baseUrl,
+    OPENAI_API_KEY: gateway.apiKey,
+    ...(gateway.timeoutMs > 0 ? { OPENAI_REQUEST_TIMEOUT_MS: String(gateway.timeoutMs) } : {})
+  };
 }
 
 function terminateChildProcess(child: ChildProcess) {

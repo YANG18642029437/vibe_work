@@ -51,6 +51,11 @@ describe("session routes", () => {
     expect(created.agentDialogSessionId).toMatch(/^adlg_/);
     expect(created.permissionMode).toBe("acceptEdits");
     expect(created.modeVersion).toBe(1);
+    expect(created.availableModels).toEqual(expect.arrayContaining(["default"]));
+    expect(created.gateway).toMatchObject({
+      enabled: false,
+      source: "none"
+    });
 
     const messageResponse = await app.inject({
       method: "POST",

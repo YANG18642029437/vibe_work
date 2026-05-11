@@ -54,7 +54,9 @@ describe("DialogProcess", () => {
         provider: "codex",
         runnerMode: "codex_app_server",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -117,7 +119,9 @@ describe("DialogProcess", () => {
         provider: "codex",
         runnerMode: "codex_app_server",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -174,7 +178,9 @@ describe("DialogProcess", () => {
         provider: "claude",
         runnerMode: "claude_sdk",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -240,7 +246,9 @@ describe("DialogProcess", () => {
         provider: "fake",
         runnerMode: "fake",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -302,7 +310,9 @@ describe("DialogProcess", () => {
         provider: "fake",
         runnerMode: "fake",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -385,7 +395,9 @@ describe("DialogProcess", () => {
         provider: "codex",
         runnerMode: "codex_app_server",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -462,7 +474,9 @@ describe("DialogProcess", () => {
         provider: "codex",
         runnerMode: "codex_app_server",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -524,7 +538,9 @@ describe("DialogProcess", () => {
         provider: "codex",
         runnerMode: "codex_app_server",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -586,7 +602,9 @@ describe("DialogProcess", () => {
         provider: "codex",
         runnerMode: "codex_app_server",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
@@ -637,7 +655,9 @@ describe("DialogProcess", () => {
         provider: "fake",
         runnerMode: "fake",
         workspacePath,
-        stateRoot
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
       },
       provider,
       {
