@@ -145,11 +145,12 @@
 
 专题文档不需要一次性全部写满。每个专题进入实施前，先补齐对应 design、plan、protocol 和 runbook。
 
-## 6. 当前优先专题
+## 6. 当前推进状态
 
-本轮先推进 Provider Catalog，原因：
+Provider Catalog 和 Upload / Attachments 已进入专题设计与实施闭环，后续路线从 Phase 3 Workspace Observability 继续推进。
 
-1. 当前已有 CLIProxy 模型目录和 `availableModels`，但缺少统一 provider API。
-2. Web 已经有模型、thinking、approval、interrupt 控件，需要稳定 capability 决定展示。
-3. 后续 attachments、workspace observability 和 worker governance 都需要 provider/session capability 作为 UI 和协议基础。
+下一轮优先 Workspace Observability，原因：
 
+1. Web 已经有文件树和最近变更入口，但缺少稳定的 git status 与 changed files API。
+2. Codex provider 已能上报部分 `file_changed`，需要用 observer 和 git status 补齐 Claude、fake 和刷新恢复场景。
+3. AI 开发的关键验收问题是“改了哪些文件、能不能快速查看”，该能力比 session 元数据和进程治理更靠近当前使用痛点。

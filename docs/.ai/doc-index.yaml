@@ -30,6 +30,7 @@ categories:
       - docs/protocols/session-runtime.md
       - docs/protocols/provider-capability.md
       - docs/protocols/upload-attachment.md
+      - docs/protocols/workspace-observability.md
 
   - id: runbooks
     name: 运行验收类

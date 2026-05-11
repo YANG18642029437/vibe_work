@@ -12,6 +12,7 @@
 | Session runtime | `session-runtime.md` | `control-plane`, `agent-dialog`, `web`（含 `/mode`、`/model` 直连契约） |
 | Provider Capability | `provider-capability.md` | `agent-dialog`, `web`（provider 状态、模型目录和运行期能力） |
 | Upload Attachment | `upload-attachment.md` | `agent-dialog`, `web`（session 级上传、`UploadedFile` 和 provider 路径引用） |
+| Workspace Observability | `workspace-observability.md` | `agent-dialog`, `web`（git status、changed files 和 `file_changed` 事件） |
 
 ## 维护规则
 

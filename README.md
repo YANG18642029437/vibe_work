@@ -47,6 +47,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-11-agent-dialog-yepanywhere-capability-roadmap-design.md`：agent-dialog 对齐 yepanywhere 的 5 个能力方向路线设计，限定 provider catalog、附件、workspace 观测、session 元数据和进程治理的实施顺序。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md`：agent-dialog provider catalog 设计，定义 provider 状态、模型目录和运行期 capability API。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-upload-attachments-design.md`：agent-dialog upload / attachments 设计，定义 session 级上传、`UploadedFile` 协议、`.agent-state/uploads` 落盘和 provider 路径引用策略。
+- `docs/superpowers/specs/2026-05-11-agent-dialog-workspace-observability-design.md`：agent-dialog workspace observability 设计，定义 git status、changed files、`file_changed` 事件和 Web 变更面板。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -66,6 +67,7 @@ React Web 工作台
 - `docs/protocols/`：跨模块协议文档，首版覆盖 `AgentEvent` 和 session runtime。
 - `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
 - `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
+- `docs/protocols/workspace-observability.md`：Workspace Observability 协议，记录 git status、changed files 和 `file_changed` payload。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
