@@ -254,7 +254,7 @@ git commit -m "feat: add process queue state model"
 - Modify: `apps/agent-dialog/tests/config.test.ts`
 - Modify: `apps/agent-dialog/tests/sessions/dialog-process.test.ts`
 
-- [ ] **Step 1: Write failing runtime tests**
+- [x] **Step 1: Write failing runtime tests**
 
 Add tests to `apps/agent-dialog/tests/sessions/dialog-process.test.ts`:
 
@@ -316,7 +316,7 @@ it("marks active run as timeout when the runtime deadline expires", async () => 
 
 The helper `blockingProvider()` should return a provider whose `run()` waits until `abortSignal` fires.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests/config.test.ts
@@ -324,7 +324,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests
 
 Expected: FAIL because `getQueueSnapshot`, `cancelQueuedRun`, timeout config, and `queue_changed` are not implemented.
 
-- [ ] **Step 3: Add timeout config**
+- [x] **Step 3: Add timeout config**
 
 Extend `apps/agent-dialog/src/config.ts`:
 
@@ -341,7 +341,7 @@ const activeRunTimeoutMs = parseOptionalInteger(process.env.AGENT_DIALOG_ACTIVE_
 
 Add `expect(config.activeRunTimeoutMs).toBe(0)` and env override coverage in `apps/agent-dialog/tests/config.test.ts`.
 
-- [ ] **Step 4: Add queue_changed event type**
+- [x] **Step 4: Add queue_changed event type**
 
 Update `apps/agent-dialog/src/events/agent-event.ts`:
 
@@ -357,7 +357,7 @@ export interface QueueChangedPayload {
 
 Include `"queue_changed"` in the event type union.
 
-- [ ] **Step 5: Persist extended process state**
+- [x] **Step 5: Persist extended process state**
 
 Extend `RuntimeStateStore.persistProcessState()` input to accept:
 
@@ -372,7 +372,7 @@ lastRun?: LastRunSnapshot | null;
 
 Keep existing callers compatible by making new fields optional.
 
-- [ ] **Step 6: Implement queue snapshot and cancellation in DialogProcess**
+- [x] **Step 6: Implement queue snapshot and cancellation in DialogProcess**
 
 In `DialogProcess`:
 
@@ -396,7 +396,7 @@ createEvent({
 })
 ```
 
-- [ ] **Step 7: Implement active run timeout**
+- [x] **Step 7: Implement active run timeout**
 
 In `runProvider()`:
 
@@ -405,7 +405,7 @@ In `runProvider()`:
 3. Ignore provider events for timed-out run after the timeout marker has been written.
 4. Clear the timer in `finally`.
 
-- [ ] **Step 8: Run tests to verify they pass**
+- [x] **Step 8: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests/config.test.ts

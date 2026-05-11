@@ -235,6 +235,95 @@ describe("DialogProcess", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 
+  it("exposes queued messages while one run is active", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-queue-status-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const process = createDialogProcess({
+      stateRoot,
+      workspacePath,
+      provider: blockingProvider()
+    });
+
+    await process.queueMessage({ messageId: "msg_a", input: { text: "first" } });
+    await waitFor(() => process.snapshot().processState === "running");
+    await process.queueMessage({ messageId: "msg_b", input: { text: "second" } });
+
+    expect(process.getQueueSnapshot()).toMatchObject({
+      processState: "running",
+      queuedCount: 1,
+      queuedMessages: [{ messageId: "msg_b", position: 0 }]
+    });
+
+    process.interruptActiveRun();
+    await waitFor(() => process.snapshot().processState === "running");
+    process.interruptActiveRun();
+    await waitFor(() => process.snapshot().processState === "idle");
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("cancels a queued message before provider starts it", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-cancel-queued-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const providerRuns: string[] = [];
+    const process = createDialogProcess({
+      stateRoot,
+      workspacePath,
+      provider: blockingProvider({ onRun: (input) => providerRuns.push(input.runId) })
+    });
+
+    await process.queueMessage({ messageId: "msg_a", input: { text: "first" } });
+    await waitFor(() => process.snapshot().processState === "running");
+    const queued = await process.queueMessage({ messageId: "msg_b", input: { text: "second" } });
+
+    expect(process.cancelQueuedRun(queued.runId)).toMatchObject({ cancelled: true });
+    expect(process.getQueueSnapshot().queuedCount).toBe(0);
+    expect(providerRuns).toHaveLength(1);
+    expect(process.loadTranscript({ afterSeq: 0, limit: 50 }).events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "turn.completed",
+          payload: expect.objectContaining({ status: "cancelled" })
+        })
+      ])
+    );
+
+    process.interruptActiveRun();
+    await waitFor(() => process.snapshot().processState === "idle");
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("marks active run as timeout when the runtime deadline expires", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-timeout-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const process = createDialogProcess({
+      stateRoot,
+      workspacePath,
+      activeRunTimeoutMs: 10,
+      provider: blockingProvider()
+    });
+
+    await process.queueMessage({ messageId: "msg_timeout", input: { text: "hang" } });
+    await waitFor(() => process.snapshot().processState === "idle");
+
+    expect(process.getQueueSnapshot().lastRun).toMatchObject({
+      messageId: "msg_timeout",
+      status: "timeout"
+    });
+    expect(process.loadTranscript({ afterSeq: 0, limit: 50 }).events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "turn.completed",
+          payload: expect.objectContaining({ status: "timeout" })
+        })
+      ])
+    );
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("continues event seq after persisted transcript when process is restored", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-seq-"));
     const stateRoot = join(sandboxDir, ".agent-state");
@@ -305,7 +394,7 @@ describe("DialogProcess", () => {
 
     const events = readTranscriptFile(join(stateRoot, "transcript-events.jsonl"));
     expect(Math.max(...events.map((event) => event.seq))).toBeGreaterThan(107);
-    expect(events.find((event) => event.type === "assistant.message" && event.seq === 108)).toBeTruthy();
+    expect(events.find((event) => event.type === "assistant.message" && event.seq > 107)).toBeTruthy();
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });
@@ -846,4 +935,53 @@ function readTranscriptFile(path: string): Array<{ type: string; seq: number }> 
     .split("\n")
     .filter((line) => line.trim().length > 0)
     .map((line) => JSON.parse(line) as { type: string; seq: number });
+}
+
+function createDialogProcess(input: {
+  stateRoot: string;
+  workspacePath: string;
+  provider: ProviderAdapter;
+  activeRunTimeoutMs?: number;
+}) {
+  return new DialogProcess(
+    {
+      agentDialogSessionId: "adlg_queue",
+      projectId: "project_queue",
+      agentSessionId: "as_queue",
+      provider: input.provider.name,
+      runnerMode: input.provider.runnerMode,
+      workspacePath: input.workspacePath,
+      stateRoot: input.stateRoot,
+      availableModels: ["default"],
+      gateway: { enabled: false, source: "none" }
+    },
+    input.provider,
+    {
+      model: "default",
+      permissionMode: "acceptEdits",
+      thinkingEnabled: true
+    },
+    null,
+    1,
+    {
+      activeRunTimeoutMs: input.activeRunTimeoutMs ?? 0
+    }
+  );
+}
+
+function blockingProvider(input: { onRun?: (message: ProviderUserMessage) => void } = {}): ProviderAdapter {
+  return {
+    name: "codex",
+    runnerMode: "codex_app_server",
+    async *run(message) {
+      input.onRun?.(message);
+      await new Promise<void>((_resolve, reject) => {
+        if (message.abortSignal?.aborted) {
+          reject(new Error("ABORTED"));
+          return;
+        }
+        message.abortSignal?.addEventListener("abort", () => reject(new Error("ABORTED")), { once: true });
+      });
+    }
+  };
 }

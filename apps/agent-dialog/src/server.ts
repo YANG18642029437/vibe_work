@@ -13,6 +13,7 @@ export interface BuildServerOptions {
   token?: string;
   supervisor?: SessionSupervisor;
   gateway?: AgentDialogGatewayConfig;
+  activeRunTimeoutMs?: number;
 }
 
 export async function buildServer(options: BuildServerOptions = {}) {
@@ -20,7 +21,8 @@ export async function buildServer(options: BuildServerOptions = {}) {
     logger: true
   });
   const supervisor = options.supervisor ?? new SessionSupervisor({
-    gateway: options.gateway
+    gateway: options.gateway,
+    activeRunTimeoutMs: options.activeRunTimeoutMs
   });
 
   await app.register(cors, {

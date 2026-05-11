@@ -12,6 +12,7 @@ export type AgentEventType =
   | "file_changed"
   | "approval.requested"
   | "approval.resolved"
+  | "queue_changed"
   | "deferred_queue_changed"
   | "status"
   | "error"
@@ -36,6 +37,14 @@ export interface FileChangedPayload {
   gitStatus?: "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "unknown";
   sizeBytes?: number;
   modifiedAt?: string;
+}
+
+export interface QueueChangedPayload {
+  processState: string;
+  activeRunId?: string | null;
+  queuedCount: number;
+  queuedRunIds: string[];
+  updatedAt: string;
 }
 
 export function createEvent(input: Omit<AgentEventEnvelope, "seq" | "timestamp">): Omit<AgentEventEnvelope, "seq"> {

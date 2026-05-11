@@ -21,6 +21,7 @@ export interface CreateSessionInput {
 
 export interface SessionSupervisorOptions {
   gateway?: AgentDialogGatewayConfig;
+  activeRunTimeoutMs?: number;
 }
 
 export class SessionSupervisor {
@@ -50,7 +51,11 @@ export class SessionSupervisor {
         gateway: this.options.gateway
       }),
       input.defaults,
-      input.externalSessionId ?? null
+      input.externalSessionId ?? null,
+      1,
+      {
+        activeRunTimeoutMs: this.options.activeRunTimeoutMs ?? 0
+      }
     );
 
     this.processes.set(agentDialogSessionId, process);
@@ -158,7 +163,10 @@ export class SessionSupervisor {
       }),
       stored.defaults,
       restoredExternalSessionId,
-      stored.modeVersion ?? 1
+      stored.modeVersion ?? 1,
+      {
+        activeRunTimeoutMs: this.options.activeRunTimeoutMs ?? 0
+      }
     );
     this.processes.set(stored.agentDialogSessionId, process);
     upsertSessionMetadata(process.snapshot());

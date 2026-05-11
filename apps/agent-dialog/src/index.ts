@@ -10,7 +10,8 @@ console.info("[agent-dialog] gateway config loaded", {
 });
 const app = await buildServer({
   token: config.token,
-  gateway: config.gateway
+  gateway: config.gateway,
+  activeRunTimeoutMs: config.activeRunTimeoutMs
 });
 
 await app.listen({

@@ -13,6 +13,7 @@ afterEach(() => {
   delete process.env.VIBE_WORK_ANTHROPIC_BASE_URL;
   delete process.env.VIBE_WORK_ANTHROPIC_AUTH_TOKEN;
   delete process.env.VIBE_WORK_ANTHROPIC_DEFAULT_MODEL;
+  delete process.env.AGENT_DIALOG_ACTIVE_RUN_TIMEOUT_MS;
 });
 
 describe("loadConfig", () => {
@@ -24,6 +25,15 @@ describe("loadConfig", () => {
     expect(config.gateway.enabled).toBe(false);
     expect(config.gateway.models).toEqual([]);
     expect(config.gateway.timeoutMs).toBe(60_000);
+    expect(config.activeRunTimeoutMs).toBe(0);
+  });
+
+  it("loads active run timeout from environment", () => {
+    process.env.AGENT_DIALOG_ACTIVE_RUN_TIMEOUT_MS = "300000";
+
+    const config = loadConfig();
+
+    expect(config.activeRunTimeoutMs).toBe(300000);
   });
 
   it("throws when gateway enabled but base url or key is missing", () => {

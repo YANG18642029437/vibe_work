@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { AgentEventEnvelope } from "../events/agent-event";
 import type { RuntimeDefaults } from "../providers/provider-adapter";
 import type { UploadedFile } from "../uploads/uploaded-file";
+import type { LastRunSnapshot } from "./process-queue-state";
 import { SessionMetadataStore } from "./session-metadata-store";
 
 interface SessionRecordInput {
@@ -32,6 +33,12 @@ interface ProcessStateInput {
   processState: string;
   externalSessionId: string | null;
   activeRunId?: string;
+  activeMessageId?: string;
+  activeStartedAt?: string;
+  activeDeadlineAt?: string;
+  queuedCount?: number;
+  queueUpdatedAt?: string;
+  lastRun?: LastRunSnapshot | null;
 }
 
 interface BrowserLeaseInput {

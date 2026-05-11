@@ -13,6 +13,14 @@ import { WorkspaceObservationStore, type WorkspaceChangedFile } from "../workspa
 import type { WorkspaceGitStatusFile } from "../workspace/workspace-git-status";
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
+import {
+  buildQueueSnapshot,
+  cancelQueuedRun as cancelQueuedRunState,
+  type ActiveRunSnapshot,
+  type LastRunSnapshot,
+  type ProcessQueueItem,
+  type ProcessQueueSnapshot
+} from "./process-queue-state";
 import { ReplayBuffer } from "./replay-buffer";
 import { RuntimeStateStore, type PendingApprovalRecord } from "./runtime-state-store";
 import { SessionMetadataStore } from "./session-metadata-store";
@@ -37,6 +45,7 @@ type QueuedMessage = Omit<QueueMessageInput, "input"> & {
   runId: string;
   messageId: string;
   effective: RuntimeDefaults;
+  queuedAt: string;
 };
 
 export interface DialogProcessView {
@@ -59,6 +68,10 @@ export interface DialogProcessView {
   modeVersion: number;
 }
 
+export interface DialogProcessOptions {
+  activeRunTimeoutMs?: number;
+}
+
 export class DialogProcess {
   readonly queue = new MessageQueue<QueuedMessage>();
   readonly replayBuffer: ReplayBuffer;
@@ -71,7 +84,10 @@ export class DialogProcess {
   private providerChain: Promise<void> = Promise.resolve();
   private activeRunAbortController: AbortController | null = null;
   private activeRunId: string | null = null;
+  private activeRun: ActiveRunSnapshot | null = null;
+  private lastRun: LastRunSnapshot | null = null;
   private interruptRequestedRunId: string | null = null;
+  private timedOutRunIds = new Set<string>();
   private pendingApprovals = new Map<string, PendingApprovalRecord>();
   private pendingApprovalResolvers = new Map<string, (decision: ProviderApprovalDecision) => void>();
   private readonly workspaceObservation: WorkspaceObservationStore;
@@ -82,7 +98,8 @@ export class DialogProcess {
     private readonly provider: ProviderAdapter,
     defaults: RuntimeDefaults,
     initialExternalSessionId: string | null = null,
-    initialModeVersion = 1
+    initialModeVersion = 1,
+    private readonly processOptions: DialogProcessOptions = {}
   ) {
     this.defaults = defaults;
     this.externalSessionId = initialExternalSessionId;
@@ -136,6 +153,60 @@ export class DialogProcess {
 
   listWorkspaceChanges() {
     return this.workspaceObservation.listChanges();
+  }
+
+  getQueueSnapshot(): ProcessQueueSnapshot {
+    return buildQueueSnapshot({
+      processState: toQueueProcessState(this.processState),
+      activeRun: this.activeRun,
+      queuedMessages: this.queue.snapshot().map((message, index) => toQueueItem(message, index)),
+      lastRun: this.lastRun,
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  cancelQueuedRun(runId: string):
+    | { cancelled: true; runId: string; reason: "QUEUED_MESSAGE_CANCELLED" }
+    | { cancelled: false; reason: "ACTIVE_RUN_REQUIRES_INTERRUPT" | "RUN_NOT_FOUND" } {
+    const result = cancelQueuedRunState(
+      this.queue.snapshot().map((message, index) => toQueueItem(message, index)),
+      runId,
+      this.activeRun
+    );
+    if (!result.cancelled) {
+      return result;
+    }
+    const removed = this.queue.remove((message) => message.runId === runId);
+    if (!removed) {
+      return {
+        cancelled: false,
+        reason: "RUN_NOT_FOUND"
+      };
+    }
+    this.lastRun = {
+      runId: removed.runId,
+      messageId: removed.messageId,
+      status: "cancelled",
+      finishedAt: new Date().toISOString(),
+      reason: "QUEUED_MESSAGE_CANCELLED"
+    };
+    this.appendEvent(
+      createEvent({
+        sessionId: this.view.agentDialogSessionId,
+        runId,
+        type: "turn.completed",
+        payload: {
+          status: "cancelled"
+        }
+      })
+    );
+    this.persistQueueState();
+    this.emitQueueChanged();
+    return {
+      cancelled: true,
+      runId,
+      reason: "QUEUED_MESSAGE_CANCELLED"
+    };
   }
 
   recordWorkspaceGitStatus(files: WorkspaceGitStatusFile[]): WorkspaceChangedFile[] {
@@ -211,7 +282,8 @@ export class DialogProcess {
       },
       messageId: input.messageId ?? `msg_${nanoid(10)}`,
       runId: `run_${nanoid(10)}`,
-      effective
+      effective,
+      queuedAt: new Date().toISOString()
     };
 
     this.stateStore.appendHistoryInput({
@@ -221,21 +293,27 @@ export class DialogProcess {
       attachments: queued.input.attachments.map(toUploadedFile),
       browserClientId: queued.client?.browserClientId,
       effective: queued.effective,
-      queuedAt: new Date().toISOString()
+      queuedAt: queued.queuedAt
     });
     this.sessionMetadata.recordMessage(this.view.agentDialogSessionId, {
       role: "user",
       text: queued.input.text
     });
     const queuedLength = this.queue.push(queued);
-    this.providerChain = this.providerChain.then(() => this.runProvider(queued));
+    this.persistQueueState();
+    this.emitQueueChanged();
+    this.providerChain = this.providerChain.then(() => this.runQueuedProvider(queued.runId));
     void this.providerChain;
 
     return {
       accepted: true,
       runId: queued.runId,
       queuedPosition: Math.max(0, queuedLength - 1),
-      effective
+      effective,
+      queue: {
+        queuedCount: this.queue.size(),
+        processState: this.processState
+      }
     };
   }
 
@@ -255,7 +333,7 @@ export class DialogProcess {
     }
 
     this.interruptRequestedRunId = this.activeRunId;
-    this.setProcessState("interrupting", this.activeRunId);
+    this.setProcessState("interrupting", this.activeRunId, this.activeRun?.messageId, this.activeRun ?? undefined);
     this.appendEvent(
       createEvent({
         sessionId: this.view.agentDialogSessionId,
@@ -334,9 +412,20 @@ export class DialogProcess {
 
   private async runProvider(input: QueuedMessage) {
     const abortController = new AbortController();
+    const startedAt = new Date().toISOString();
+    const deadlineAt = this.deadlineFrom(startedAt);
     this.activeRunAbortController = abortController;
     this.activeRunId = input.runId;
-    this.setProcessState("running", input.runId);
+    this.activeRun = {
+      runId: input.runId,
+      messageId: input.messageId,
+      status: "running",
+      startedAt,
+      ...(deadlineAt ? { deadlineAt } : {})
+    };
+    this.setProcessState("running", input.runId, input.messageId, this.activeRun);
+    this.emitQueueChanged();
+    const timeout = this.startActiveRunTimeout(input, abortController);
     try {
       for await (const event of this.provider.run({
         messageId: input.messageId,
@@ -359,11 +448,17 @@ export class DialogProcess {
             approval: approvalInput
           })
       })) {
+        if (this.timedOutRunIds.has(input.runId)) {
+          break;
+        }
         this.captureExternalSessionId(event);
         if (event.type === "file_changed") {
           this.recordProviderFileChange(event.payload);
         }
         this.appendEvent(event);
+      }
+      if (this.timedOutRunIds.has(input.runId)) {
+        return;
       }
       for (const change of this.workspaceObservation.refreshSnapshot()) {
         this.appendEvent(
@@ -376,11 +471,16 @@ export class DialogProcess {
         );
       }
       if (this.hasPendingApprovalForRun(input.runId)) {
-        this.setProcessState("waiting_approval");
+        this.activeRun = this.activeRun ? { ...this.activeRun, status: "waiting_approval" } : null;
+        this.setProcessState("waiting_approval", input.runId, input.messageId, this.activeRun ?? undefined);
       } else {
+        this.markLastRun(input, "completed");
         this.setProcessState("idle");
       }
     } catch (error) {
+      if (this.timedOutRunIds.has(input.runId)) {
+        return;
+      }
       if (this.interruptRequestedRunId === input.runId && isAbortError(error)) {
         this.appendEvent(
           createEvent({
@@ -393,10 +493,12 @@ export class DialogProcess {
             }
           })
         );
+        this.markLastRun(input, "interrupted");
         this.setProcessState("idle");
         return;
       }
       this.setProcessState("failed");
+      this.markLastRun(input, "failed", error instanceof Error ? error.message : "provider failed");
       this.appendEvent(
         createEvent({
           sessionId: this.view.agentDialogSessionId,
@@ -408,14 +510,29 @@ export class DialogProcess {
         })
       );
     } finally {
+      if (timeout) {
+        clearTimeout(timeout);
+      }
       if (this.activeRunId === input.runId) {
         this.activeRunAbortController = null;
         this.activeRunId = null;
+        this.activeRun = null;
       }
       if (this.interruptRequestedRunId === input.runId) {
         this.interruptRequestedRunId = null;
       }
+      this.timedOutRunIds.delete(input.runId);
+      this.persistQueueState();
+      this.emitQueueChanged();
     }
+  }
+
+  private async runQueuedProvider(runId: string) {
+    const queued = this.queue.remove((message) => message.runId === runId);
+    if (!queued) {
+      return;
+    }
+    await this.runProvider(queued);
   }
 
   private recordProviderFileChange(payload: unknown): void {
@@ -477,10 +594,7 @@ export class DialogProcess {
     if (typeof externalSessionId === "string" && externalSessionId.length > 0) {
       this.externalSessionId = externalSessionId;
       this.stateStore.persistSession(this.toSessionRecord());
-      this.stateStore.persistProcessState({
-        processState: this.processState,
-        externalSessionId: this.externalSessionId
-      });
+      this.persistQueueState();
     }
   }
 
@@ -499,12 +613,23 @@ export class DialogProcess {
     });
   }
 
-  private setProcessState(nextState: string, activeRunId?: string) {
+  private setProcessState(
+    nextState: string,
+    activeRunId?: string,
+    activeMessageId?: string,
+    activeRun?: ActiveRunSnapshot
+  ) {
     this.processState = nextState;
     this.stateStore.persistProcessState({
       processState: this.processState,
       externalSessionId: this.externalSessionId,
-      activeRunId
+      activeRunId,
+      activeMessageId,
+      activeStartedAt: activeRun?.startedAt,
+      activeDeadlineAt: activeRun?.deadlineAt,
+      queuedCount: this.queue.size(),
+      queueUpdatedAt: new Date().toISOString(),
+      lastRun: this.lastRun
     });
   }
 
@@ -547,7 +672,10 @@ export class DialogProcess {
       };
       this.pendingApprovals.set(approvalId, pending);
       this.persistPendingApprovals();
-      this.setProcessState("waiting_approval", event.runId);
+      this.activeRun = this.activeRun && event.runId === this.activeRun.runId
+        ? { ...this.activeRun, status: "waiting_approval" }
+        : this.activeRun;
+      this.setProcessState("waiting_approval", event.runId, this.activeRun?.messageId, this.activeRun ?? undefined);
       return;
     }
     if (event.type === "approval.resolved") {
@@ -563,6 +691,117 @@ export class DialogProcess {
   private persistPendingApprovals() {
     this.stateStore.persistPendingApprovals(Array.from(this.pendingApprovals.values()));
   }
+
+  private startActiveRunTimeout(input: QueuedMessage, abortController: AbortController): NodeJS.Timeout | null {
+    const timeoutMs = this.processOptions.activeRunTimeoutMs ?? 0;
+    if (timeoutMs <= 0) {
+      return null;
+    }
+    return setTimeout(() => {
+      if (this.activeRunId !== input.runId || this.timedOutRunIds.has(input.runId)) {
+        return;
+      }
+      this.timedOutRunIds.add(input.runId);
+      this.appendEvent(
+        createEvent({
+          sessionId: this.view.agentDialogSessionId,
+          runId: input.runId,
+          type: "turn.completed",
+          payload: {
+            status: "timeout"
+          }
+        })
+      );
+      this.markLastRun(input, "timeout", "ACTIVE_RUN_TIMEOUT");
+      this.activeRunAbortController = null;
+      this.activeRunId = null;
+      this.activeRun = null;
+      this.setProcessState("idle");
+      this.emitQueueChanged();
+      abortController.abort();
+    }, timeoutMs);
+  }
+
+  private deadlineFrom(startedAt: string): string | undefined {
+    const timeoutMs = this.processOptions.activeRunTimeoutMs ?? 0;
+    if (timeoutMs <= 0) {
+      return undefined;
+    }
+    return new Date(Date.parse(startedAt) + timeoutMs).toISOString();
+  }
+
+  private markLastRun(
+    input: Pick<QueuedMessage, "runId" | "messageId">,
+    status: LastRunSnapshot["status"],
+    reason?: string
+  ) {
+    this.lastRun = {
+      runId: input.runId,
+      messageId: input.messageId,
+      status,
+      finishedAt: new Date().toISOString(),
+      ...(reason ? { reason } : {})
+    };
+  }
+
+  private persistQueueState() {
+    const snapshot = this.getQueueSnapshot();
+    this.stateStore.persistProcessState({
+      processState: this.processState,
+      externalSessionId: this.externalSessionId,
+      activeRunId: snapshot.activeRun?.runId,
+      activeMessageId: snapshot.activeRun?.messageId,
+      activeStartedAt: snapshot.activeRun?.startedAt,
+      activeDeadlineAt: snapshot.activeRun?.deadlineAt,
+      queuedCount: snapshot.queuedCount,
+      queueUpdatedAt: snapshot.updatedAt,
+      lastRun: snapshot.lastRun
+    });
+  }
+
+  private emitQueueChanged() {
+    const snapshot = this.getQueueSnapshot();
+    this.appendEvent(
+      createEvent({
+        sessionId: this.view.agentDialogSessionId,
+        type: "queue_changed",
+        payload: {
+          processState: snapshot.processState,
+          activeRunId: snapshot.activeRun?.runId ?? null,
+          queuedCount: snapshot.queuedCount,
+          queuedRunIds: snapshot.queuedMessages.map((message) => message.runId),
+          updatedAt: snapshot.updatedAt
+        }
+      })
+    );
+  }
+}
+
+function toQueueItem(message: QueuedMessage, position: number): ProcessQueueItem {
+  return {
+    runId: message.runId,
+    messageId: message.messageId,
+    status: "queued",
+    queuedAt: message.queuedAt,
+    position
+  };
+}
+
+function toQueueProcessState(processState: string): ProcessQueueSnapshot["processState"] {
+  if (processState === "interrupting") {
+    return "cancelling";
+  }
+  if (
+    processState === "idle" ||
+    processState === "queued" ||
+    processState === "running" ||
+    processState === "waiting_approval" ||
+    processState === "cancelling" ||
+    processState === "failed"
+  ) {
+    return processState;
+  }
+  return "idle";
 }
 
 function isAbortError(error: unknown): boolean {

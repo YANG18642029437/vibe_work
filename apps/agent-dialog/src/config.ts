@@ -23,6 +23,7 @@ export interface AgentDialogConfig {
   port: number;
   token?: string;
   gateway: AgentDialogGatewayConfig;
+  activeRunTimeoutMs: number;
 }
 
 const DEFAULT_GATEWAY_TIMEOUT_MS = 60_000;
@@ -52,6 +53,7 @@ export function loadConfig(): AgentDialogConfig {
     host: process.env.AGENT_DIALOG_HOST ?? "0.0.0.0",
     port: Number(process.env.AGENT_DIALOG_PORT ?? "8787"),
     token: process.env.AGENT_DIALOG_TOKEN || undefined,
+    activeRunTimeoutMs: parseNonNegativeNumber(process.env.AGENT_DIALOG_ACTIVE_RUN_TIMEOUT_MS, 0),
     gateway: {
       enabled: gatewayEnabled,
       ...(gatewayBaseUrl ? { baseUrl: gatewayBaseUrl } : {}),
@@ -148,6 +150,14 @@ function parseBoolean(value: string | undefined, fallback: boolean): boolean {
 function parsePositiveNumber(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+}
+
+function parseNonNegativeNumber(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
     return fallback;
   }
   return parsed;
