@@ -51,7 +51,7 @@ Modify:
 - Create: `apps/agent-dialog/tests/uploads/uploaded-file.test.ts`
 - Modify: `apps/agent-dialog/src/providers/provider-adapter.ts`
 
-- [ ] **Step 1: Write failing protocol tests**
+- [x] **Step 1: Write failing protocol tests**
 
 Create `apps/agent-dialog/tests/uploads/uploaded-file.test.ts`:
 
@@ -151,7 +151,7 @@ describe("uploaded file protocol", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run:
 
@@ -161,7 +161,7 @@ pnpm --dir apps/agent-dialog test -- tests/uploads/uploaded-file.test.ts
 
 Expected: FAIL because `src/uploads/uploaded-file.ts` does not exist.
 
-- [ ] **Step 3: Implement attachment protocol helpers**
+- [x] **Step 3: Implement attachment protocol helpers**
 
 Create `apps/agent-dialog/src/uploads/uploaded-file.ts`:
 
@@ -272,7 +272,7 @@ Then change `ProviderUserMessage`:
 attachments?: ResolvedUploadedFile[];
 ```
 
-- [ ] **Step 4: Run protocol tests**
+- [x] **Step 4: Run protocol tests**
 
 Run:
 
@@ -282,7 +282,7 @@ pnpm --dir apps/agent-dialog test -- tests/uploads/uploaded-file.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/agent-dialog/src/uploads/uploaded-file.ts apps/agent-dialog/tests/uploads/uploaded-file.test.ts apps/agent-dialog/src/providers/provider-adapter.ts
@@ -300,7 +300,7 @@ git commit -m "feat: add uploaded file protocol"
 - Modify: `apps/agent-dialog/package.json`
 - Modify: `apps/agent-dialog/src/server.ts`
 
-- [ ] **Step 1: Add multipart dependency**
+- [x] **Step 1: Add multipart dependency**
 
 Run:
 
@@ -310,7 +310,7 @@ pnpm --dir apps/agent-dialog add @fastify/multipart
 
 Expected: `apps/agent-dialog/package.json` and lockfile update with `@fastify/multipart`.
 
-- [ ] **Step 2: Write failing upload route tests**
+- [x] **Step 2: Write failing upload route tests**
 
 Create `apps/agent-dialog/tests/upload-routes.test.ts`:
 
@@ -463,7 +463,7 @@ function multipartPayload(fieldName: string, fileName: string, content: string, 
 }
 ```
 
-- [ ] **Step 3: Run upload tests to verify they fail**
+- [x] **Step 3: Run upload tests to verify they fail**
 
 Run:
 
@@ -473,7 +473,7 @@ pnpm --dir apps/agent-dialog test -- tests/upload-routes.test.ts
 
 Expected: FAIL because `/v1/sessions/:sessionId/uploads` is not registered.
 
-- [ ] **Step 4: Implement upload service**
+- [x] **Step 4: Implement upload service**
 
 Create `apps/agent-dialog/src/uploads/upload-service.ts`:
 
@@ -558,7 +558,7 @@ function rejectExecutableFileName(fileName: string) {
 }
 ```
 
-- [ ] **Step 5: Implement upload route and server registration**
+- [x] **Step 5: Implement upload route and server registration**
 
 Create `apps/agent-dialog/src/routes/upload-routes.ts`:
 
@@ -641,7 +641,7 @@ Register upload route with the same supervisor:
   });
 ```
 
-- [ ] **Step 6: Run upload route tests**
+- [x] **Step 6: Run upload route tests**
 
 Run:
 
@@ -651,7 +651,7 @@ pnpm --dir apps/agent-dialog test -- tests/upload-routes.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/agent-dialog/package.json pnpm-lock.yaml apps/agent-dialog/src/server.ts apps/agent-dialog/src/routes/upload-routes.ts apps/agent-dialog/src/uploads/upload-service.ts apps/agent-dialog/tests/upload-routes.test.ts
@@ -675,7 +675,7 @@ git commit -m "feat: add session upload route"
 - Modify: `apps/agent-dialog/tests/providers/claude-provider-contract.test.ts`
 - Modify: `apps/agent-dialog/tests/provider-catalog.test.ts`
 
-- [ ] **Step 1: Write failing message validation test**
+- [x] **Step 1: Write failing message validation test**
 
 Append this case to `apps/agent-dialog/tests/session-routes.test.ts`:
 
@@ -742,7 +742,7 @@ Append this case to `apps/agent-dialog/tests/session-routes.test.ts`:
   });
 ```
 
-- [ ] **Step 2: Write failing provider prompt tests**
+- [x] **Step 2: Write failing provider prompt tests**
 
 Add a test to `apps/agent-dialog/tests/providers/codex-app-server-provider-contract.test.ts`:
 
@@ -795,7 +795,7 @@ expect(calls[0].prompt).toContain("User attached files:");
 expect(calls[0].prompt).toContain("/workspace/project/.agent-state/uploads/upload_demo/requirements.md");
 ```
 
-- [ ] **Step 3: Run targeted tests to verify they fail**
+- [x] **Step 3: Run targeted tests to verify they fail**
 
 Run:
 
@@ -805,7 +805,7 @@ pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts tests/provider
 
 Expected: FAIL because message attachments are still `unknown[]` and provider prompts still use raw `input.text`.
 
-- [ ] **Step 4: Validate and resolve attachments before queueing**
+- [x] **Step 4: Validate and resolve attachments before queueing**
 
 Modify `apps/agent-dialog/src/routes/session-routes.ts`:
 
@@ -872,7 +872,7 @@ Persist attachment protocol objects without `absolutePath`:
 attachments: queued.input.attachments.map(({ absolutePath: _absolutePath, ...attachment }) => attachment),
 ```
 
-- [ ] **Step 5: Add provider prompt context**
+- [x] **Step 5: Add provider prompt context**
 
 Modify `apps/agent-dialog/src/providers/codex-app-server-provider.ts`:
 
@@ -928,7 +928,7 @@ Then:
 text: `Fake provider 已接收请求：「${effectiveText}」。`
 ```
 
-- [ ] **Step 6: Update provider catalog attachment capability**
+- [x] **Step 6: Update provider catalog attachment capability**
 
 Modify `apps/agent-dialog/src/providers/provider-catalog.ts` so `codex`、`claude`、`fake` capabilities all use:
 
@@ -938,7 +938,7 @@ attachments: true
 
 Update `apps/agent-dialog/tests/provider-catalog.test.ts` expected values from `attachments: false` to `attachments: true`.
 
-- [ ] **Step 7: Run agent-dialog tests**
+- [x] **Step 7: Run agent-dialog tests**
 
 Run:
 
@@ -949,7 +949,7 @@ pnpm --dir apps/agent-dialog typecheck
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add apps/agent-dialog/src/routes/session-routes.ts apps/agent-dialog/src/sessions/dialog-process.ts apps/agent-dialog/src/sessions/runtime-state-store.ts apps/agent-dialog/src/providers apps/agent-dialog/tests
@@ -967,7 +967,7 @@ git commit -m "feat: send uploaded attachments to providers"
 - Modify: `apps/web/src/components/chat/agent-dialog-panel.tsx`
 - Modify: `apps/web/src/components/chat/agent-dialog-panel.test.tsx`
 
-- [ ] **Step 1: Write failing API client test by adding mock expectations to panel test**
+- [x] **Step 1: Write failing API client test by adding mock expectations to panel test**
 
 Replace the hoisted mocks in `apps/web/src/components/chat/agent-dialog-panel.test.tsx` with:
 
@@ -1067,7 +1067,7 @@ Add this test:
   });
 ```
 
-- [ ] **Step 2: Run web panel test to verify it fails**
+- [x] **Step 2: Run web panel test to verify it fails**
 
 Run:
 
@@ -1077,7 +1077,7 @@ pnpm --dir apps/web test -- src/components/chat/agent-dialog-panel.test.tsx
 
 Expected: FAIL because `uploadSessionFiles` and the hidden file input do not exist.
 
-- [ ] **Step 3: Add upload client types and function**
+- [x] **Step 3: Add upload client types and function**
 
 Modify `apps/web/src/lib/api/agent-dialog-client.ts`:
 
@@ -1138,7 +1138,7 @@ export async function uploadSessionFiles(input: {
 }
 ```
 
-- [ ] **Step 4: Add attachment chip list component**
+- [x] **Step 4: Add attachment chip list component**
 
 Create `apps/web/src/components/chat/attachment-chip-list.tsx`:
 
@@ -1233,7 +1233,7 @@ describe("AttachmentChipList", () => {
 })
 ```
 
-- [ ] **Step 5: Wire upload UI into AgentDialogPanel**
+- [x] **Step 5: Wire upload UI into AgentDialogPanel**
 
 Modify imports in `apps/web/src/components/chat/agent-dialog-panel.tsx`:
 
@@ -1335,7 +1335,7 @@ Change toolbar attachment click:
 onAttachmentClick={() => fileInputRef.current?.click()}
 ```
 
-- [ ] **Step 6: Run web tests**
+- [x] **Step 6: Run web tests**
 
 Run:
 
@@ -1346,7 +1346,7 @@ pnpm --dir apps/web typecheck
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/web/src/lib/api/agent-dialog-client.ts apps/web/src/components/chat/agent-dialog-panel.tsx apps/web/src/components/chat/agent-dialog-panel.test.tsx apps/web/src/components/chat/attachment-chip-list.tsx apps/web/src/components/chat/attachment-chip-list.test.tsx
@@ -1365,7 +1365,7 @@ git commit -m "feat: upload attachments from web composer"
 - Modify: `docs/modules/web/FLOWS.md`
 - Modify: `README.md`
 
-- [ ] **Step 1: Write protocol document**
+- [x] **Step 1: Write protocol document**
 
 Create `docs/protocols/upload-attachment.md`:
 
@@ -1451,7 +1451,7 @@ User attached files:
 上传文件只写入 `<stateRoot>/uploads/<uploadId>/<safeFileName>`。客户端文件名只保留安全 basename，消息引用不能提供绝对路径。
 ````
 
-- [ ] **Step 2: Register protocol and module flow docs**
+- [x] **Step 2: Register protocol and module flow docs**
 
 Modify `docs/protocols/README.md` current protocol table:
 
@@ -1496,7 +1496,7 @@ Modify `README.md` current content list:
 - `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
 ```
 
-- [ ] **Step 3: Run full verification**
+- [x] **Step 3: Run full verification**
 
 Run:
 
@@ -1512,7 +1512,7 @@ git diff --check
 
 Expected: all commands PASS.
 
-- [ ] **Step 4: Commit docs and verification fixes**
+- [x] **Step 4: Commit docs and verification fixes**
 
 ```bash
 git add docs/protocols/upload-attachment.md docs/protocols/README.md docs/.ai/doc-index.yaml docs/modules/agent-dialog/FLOWS.md docs/modules/web/FLOWS.md README.md
