@@ -19,4 +19,14 @@ describe("MessageQueue", () => {
 
     await expect(iterator.next()).resolves.toEqual({ value: undefined, done: true });
   });
+
+  it("removes a queued item before it is consumed", () => {
+    const queue = new MessageQueue<{ runId: string }>();
+    queue.push({ runId: "run_a" });
+    queue.push({ runId: "run_b" });
+
+    expect(queue.remove((item) => item.runId === "run_a")).toEqual({ runId: "run_a" });
+    expect(queue.snapshot()).toEqual([{ runId: "run_b" }]);
+    expect(queue.size()).toBe(1);
+  });
 });

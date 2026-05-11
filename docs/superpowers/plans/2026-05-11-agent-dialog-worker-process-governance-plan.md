@@ -50,7 +50,7 @@ Modify:
 - Modify: `apps/agent-dialog/src/sessions/message-queue.ts`
 - Modify: `apps/agent-dialog/tests/message-queue.test.ts`
 
-- [ ] **Step 1: Write failing queue state tests**
+- [x] **Step 1: Write failing queue state tests**
 
 Create `apps/agent-dialog/tests/sessions/process-queue-state.test.ts`:
 
@@ -112,7 +112,7 @@ describe("process queue state", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/process-queue-state.test.ts
@@ -120,7 +120,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/process-queue-state.test.ts
 
 Expected: FAIL because `process-queue-state.ts` does not exist.
 
-- [ ] **Step 3: Implement process queue state types**
+- [x] **Step 3: Implement process queue state types**
 
 Create `apps/agent-dialog/src/sessions/process-queue-state.ts`:
 
@@ -193,7 +193,7 @@ export function cancelQueuedRun(
 }
 ```
 
-- [ ] **Step 4: Extend MessageQueue with inspection and removal**
+- [x] **Step 4: Extend MessageQueue with inspection and removal**
 
 Update `apps/agent-dialog/src/sessions/message-queue.ts` with:
 
@@ -229,7 +229,7 @@ it("removes a queued item before it is consumed", () => {
 });
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/process-queue-state.test.ts tests/message-queue.test.ts
@@ -237,7 +237,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/process-queue-state.test.ts 
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/agent-dialog/src/sessions/process-queue-state.ts apps/agent-dialog/src/sessions/message-queue.ts apps/agent-dialog/tests/sessions/process-queue-state.test.ts apps/agent-dialog/tests/message-queue.test.ts

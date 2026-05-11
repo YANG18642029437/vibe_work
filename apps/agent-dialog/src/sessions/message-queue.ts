@@ -20,6 +20,23 @@ export class MessageQueue<T> {
     return this.items.length;
   }
 
+  size(): number {
+    return this.items.length;
+  }
+
+  snapshot(): readonly T[] {
+    return [...this.items];
+  }
+
+  remove(predicate: (item: T) => boolean): T | null {
+    const index = this.items.findIndex(predicate);
+    if (index < 0) {
+      return null;
+    }
+    const [removed] = this.items.splice(index, 1);
+    return removed ?? null;
+  }
+
   async *generator(): AsyncGenerator<T> {
     while (true) {
       if (this.items.length > 0) {
