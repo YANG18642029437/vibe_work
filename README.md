@@ -48,6 +48,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md`：agent-dialog provider catalog 设计，定义 provider 状态、模型目录和运行期 capability API。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-upload-attachments-design.md`：agent-dialog upload / attachments 设计，定义 session 级上传、`UploadedFile` 协议、`.agent-state/uploads` 落盘和 provider 路径引用策略。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-workspace-observability-design.md`：agent-dialog workspace observability 设计，定义 git status、changed files、`file_changed` 事件和 Web 变更面板。
+- `docs/superpowers/specs/2026-05-11-agent-dialog-session-index-metadata-design.md`：agent-dialog session index / metadata 设计，定义项目级会话索引、恢复策略、标题、收藏、归档和摘要字段。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -61,6 +62,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-10-yepanywhere-permission-mode-alignment-plan.md`：yepanywhere 权限模式对齐实施计划，覆盖 mode 状态、接口、SSE、审批联动和三端回归。
 - `docs/superpowers/plans/2026-05-11-agent-dialog-cliproxy-gateway-execution-plan.md`：agent-dialog 接入 CLIProxy 的执行计划，覆盖配置层、codex/claude 双协议接入、Web 模型目录与回滚策略。
 - `docs/superpowers/plans/2026-05-11-agent-dialog-workspace-observability-plan.md`：agent-dialog workspace observability 实施计划，覆盖 git status、changed files、`file_changed` 和 Web 变更面板。
+- `docs/superpowers/plans/2026-05-11-agent-dialog-session-index-metadata-plan.md`：agent-dialog session index / metadata 实施计划，覆盖 sandbox 重建恢复、metadata store、API、Web 最近会话和 smoke。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -69,9 +71,11 @@ React Web 工作台
 - `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
 - `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
 - `docs/protocols/workspace-observability.md`：Workspace Observability 协议，记录 git status、changed files 和 `file_changed` payload。
+- `docs/protocols/session-metadata.md`：Session Metadata 协议草案，记录 session index、metadata API、title/starred/archived 和 transcript 恢复关系。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。
+- `docs/runbooks/session-metadata-smoke.md`：session metadata 专项 smoke，覆盖项目重启、sandbox 重建和最近会话恢复。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 - `docs/.ai/doc-index.yaml`：机器可读文档索引，供 AI 快速定位文档分类和入口。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。

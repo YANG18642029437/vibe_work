@@ -155,10 +155,10 @@
 
 ## 6. 当前推进状态
 
-Provider Catalog 和 Upload / Attachments 已进入专题设计与实施闭环，后续路线从 Phase 3 Workspace Observability 继续推进。
+Provider Catalog、Upload / Attachments 和 Workspace Observability 已进入专题设计与实施闭环。当前路线进入 Phase 4 Session Index / Metadata，优先解决项目重启、sandbox 重建和 `agent-dialog` 重启后，历史会话无法按项目稳定找回的问题。
 
-下一轮优先 Workspace Observability，原因：
+下一轮优先 Session Index / Metadata，原因：
 
-1. Web 已经有文件树和最近变更入口，但缺少稳定的 git status 与 changed files API。
-2. Codex provider 已能上报部分 `file_changed`，需要用 observer 和 git status 补齐 Claude、fake 和刷新恢复场景。
-3. AI 开发的关键验收问题是“改了哪些文件、能不能快速查看”，该能力比 session 元数据和进程治理更靠近当前使用痛点。
+1. 当前恢复链路在 sandbox 重建时可能生成新的 `agentDialogSessionId`，导致旧 transcript 被前端过滤。
+2. Web 需要最近会话入口，才能展示 title、lastSeenAt、收藏和归档状态。
+3. Phase 4 能把 `session.json`、`transcript-events.jsonl` 和项目级 metadata index 串成长期会话体验，下一步再做 Worker / Process Governance 更稳。

@@ -31,6 +31,7 @@ categories:
       - docs/protocols/provider-capability.md
       - docs/protocols/upload-attachment.md
       - docs/protocols/workspace-observability.md
+      - docs/protocols/session-metadata.md
 
   - id: runbooks
     name: 运行验收类
@@ -39,6 +40,7 @@ categories:
       - docs/runbooks/README.md
       - docs/runbooks/smoke-tests.md
       - docs/runbooks/workspace-observability-smoke.md
+      - docs/runbooks/session-metadata-smoke.md
 
   - id: task-history
     name: 任务历史类

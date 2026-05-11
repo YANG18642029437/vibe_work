@@ -14,6 +14,12 @@
 | Upload Attachment | `upload-attachment.md` | `agent-dialog`, `web`（session 级上传、`UploadedFile` 和 provider 路径引用） |
 | Workspace Observability | `workspace-observability.md` | `agent-dialog`, `web`（git status、changed files 和 `file_changed` 事件） |
 
+## 设计中协议
+
+| 协议 | 文档 | 目标 |
+|---|---|---|
+| Session Metadata | `session-metadata.md` | 项目级 session index、最近会话、标题、收藏、归档和 transcript 恢复 |
+
 ## 维护规则
 
 - 协议字段变化时，同步更新生产端、消费端、测试和本文档。
