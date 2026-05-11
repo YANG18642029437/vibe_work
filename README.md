@@ -65,6 +65,7 @@ React Web 工作台
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
 - `docs/protocols/`：跨模块协议文档，首版覆盖 `AgentEvent` 和 session runtime。
 - `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
+- `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。

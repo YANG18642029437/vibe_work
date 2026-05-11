@@ -11,6 +11,7 @@
 | AgentEvent | `agent-event.md` | `agent-dialog`, `web`（含 `mode-change`、approval 决策联动） |
 | Session runtime | `session-runtime.md` | `control-plane`, `agent-dialog`, `web`（含 `/mode`、`/model` 直连契约） |
 | Provider Capability | `provider-capability.md` | `agent-dialog`, `web`（provider 状态、模型目录和运行期能力） |
+| Upload Attachment | `upload-attachment.md` | `agent-dialog`, `web`（session 级上传、`UploadedFile` 和 provider 路径引用） |
 
 ## 维护规则
 

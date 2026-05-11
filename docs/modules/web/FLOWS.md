@@ -233,3 +233,27 @@ session 创建成功后自动加载，或用户刷新 preview 面板。
 - `apps/web/src/hooks/use-project-workspace-session.ts`
 - `apps/web/src/components/preview/runtime-preview-panel.tsx`
 - `apps/web/src/lib/api/control-plane-client.ts`
+
+## 附件上传和发送
+
+### Goal
+
+让用户在工作台输入框中选择文件，上传到当前 agent-dialog session，并随下一条消息发送附件引用。
+
+### Trigger
+
+用户点击 composer 附件按钮并选择文件。
+
+### Steps
+
+1. Web 根据 provider catalog 的 `capabilities.attachments` 展示附件按钮。
+2. 用户选择文件后，Web 立即调用 `uploadSessionFiles()`。
+3. 上传成功后 composer 展示附件 chip。
+4. 发送消息时，Web 把 chip 对应的 `UploadedFile[]` 作为 `input.attachments` 发送。
+5. 消息发送成功后清空当前 composer 附件列表。
+
+### Key Files
+
+- `apps/web/src/components/chat/agent-dialog-panel.tsx`
+- `apps/web/src/components/chat/attachment-chip-list.tsx`
+- `apps/web/src/lib/api/agent-dialog-client.ts`

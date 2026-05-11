@@ -29,6 +29,7 @@ categories:
       - docs/protocols/agent-event.md
       - docs/protocols/session-runtime.md
       - docs/protocols/provider-capability.md
+      - docs/protocols/upload-attachment.md
 
   - id: runbooks
     name: 运行验收类

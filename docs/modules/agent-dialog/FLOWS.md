@@ -241,3 +241,32 @@ Web 发送用户输入，agent-dialog 按当前 defaults 和单条 overrides 驱
 - `apps/agent-dialog/src/sessions/runtime-state-store.ts`
 - `apps/agent-dialog/src/providers/fake-provider.ts`
 - `apps/agent-dialog/tests/session-routes.test.ts`
+
+## Upload / Attachments
+
+### Goal
+
+让 Web 可以上传 session 级附件，并让 provider 通过安全路径读取附件。
+
+### Trigger
+
+- `POST /v1/sessions/:sessionId/uploads`
+- `POST /v1/sessions/:sessionId/messages` with `input.attachments`
+
+### Steps
+
+1. Web 对当前 `agentDialogSessionId` 调用 `POST /v1/sessions/:sessionId/uploads`。
+2. `agent-dialog` 使用 session 的 `stateRoot` 写入 `.agent-state/uploads/<uploadId>/<safeFileName>`。
+3. upload API 返回 `UploadedFile[]`，不暴露宿主机路径。
+4. Web 发送消息时把 `UploadedFile[]` 放入 `input.attachments`。
+5. `DialogProcess` 入队前校验路径、大小和 sha256。
+6. provider 收到已解析附件路径，并在 prompt 中看到附件摘要。
+
+### Key Files
+
+- `apps/agent-dialog/src/routes/upload-routes.ts`
+- `apps/agent-dialog/src/uploads/upload-service.ts`
+- `apps/agent-dialog/src/uploads/uploaded-file.ts`
+- `apps/agent-dialog/src/sessions/dialog-process.ts`
+- `apps/agent-dialog/src/providers/codex-app-server-provider.ts`
+- `apps/agent-dialog/src/providers/claude-provider.ts`
