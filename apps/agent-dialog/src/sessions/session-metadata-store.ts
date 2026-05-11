@@ -219,7 +219,8 @@ function mergeSessionRecord(
     titleSource: preserveManualTitle ? current.titleSource : incoming.titleSource,
     summary: {
       ...current.summary,
-      ...incoming.summary
+      ...incoming.summary,
+      messageCount: Math.max(current.summary.messageCount, incoming.summary.messageCount)
     }
   };
 }

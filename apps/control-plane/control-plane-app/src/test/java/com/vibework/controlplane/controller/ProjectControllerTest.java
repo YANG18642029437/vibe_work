@@ -166,6 +166,7 @@ class ProjectControllerTest {
 
     CreateAgentDialogSessionRequest recreatedRequest = agentDialogClient.requests().get(1);
     assertEquals("adlg_test", recreatedRequest.requestedSessionId());
+    assertEquals("external_test", recreatedRequest.externalSessionId());
     assertEquals("restore_or_create", recreatedRequest.restorePolicy());
   }
 
@@ -184,7 +185,7 @@ class ProjectControllerTest {
     @Override
     public AgentDialogSessionResult createSession(CreateAgentDialogSessionRequest input) {
       requests.add(input);
-      return new AgentDialogSessionResult("adlg_test", null);
+      return new AgentDialogSessionResult("adlg_test", "external_test");
     }
 
     List<CreateAgentDialogSessionRequest> requests() {

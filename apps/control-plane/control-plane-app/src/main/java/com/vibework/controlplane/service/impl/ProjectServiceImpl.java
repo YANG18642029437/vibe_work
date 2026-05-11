@@ -276,6 +276,7 @@ public class ProjectServiceImpl implements ProjectService {
                 DEFAULT_RUNTIME_DEFAULTS.thinkingEnabled()
             ),
             requestedSessionId,
+            session.getExternalSessionId(),
             restorePolicy
         )
     );

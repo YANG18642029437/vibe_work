@@ -64,6 +64,9 @@ public class HttpAgentDialogClient implements AgentDialogClient {
     if (input.requestedSessionId() != null && !input.requestedSessionId().isBlank()) {
       body.put("requestedSessionId", input.requestedSessionId());
     }
+    if (input.externalSessionId() != null && !input.externalSessionId().isBlank()) {
+      body.put("externalSessionId", input.externalSessionId());
+    }
     if (input.restorePolicy() != null && !input.restorePolicy().isBlank()) {
       body.put("restorePolicy", input.restorePolicy());
     }

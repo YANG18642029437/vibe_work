@@ -12,6 +12,7 @@ public record CreateAgentDialogSessionRequest(
     String stateRoot,
     RuntimeDefaults defaults,
     String requestedSessionId,
+    String externalSessionId,
     String restorePolicy
 ) {
   public record RuntimeDefaults(

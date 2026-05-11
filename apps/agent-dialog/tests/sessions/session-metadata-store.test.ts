@@ -40,6 +40,32 @@ describe("session metadata store", () => {
     });
   });
 
+  it("does not let restore upserts erase accumulated message summary", () => {
+    const stateRoot = mkStateRoot("vibe-work-session-metadata-summary-");
+    const store = new SessionMetadataStore(stateRoot);
+
+    store.upsertSession(record({
+      agentDialogSessionId: "adlg_1",
+      summary: {
+        messageCount: 12,
+        lastMessageAt: "2026-05-11T12:30:00.000Z",
+        lastUserMessage: "继续"
+      }
+    }));
+    store.upsertSession(record({
+      agentDialogSessionId: "adlg_1",
+      summary: {
+        messageCount: 0
+      }
+    }));
+
+    expect(store.getSession("adlg_1")?.summary).toMatchObject({
+      messageCount: 12,
+      lastMessageAt: "2026-05-11T12:30:00.000Z",
+      lastUserMessage: "继续"
+    });
+  });
+
   it("sorts starred sessions before recent normal sessions", () => {
     const stateRoot = mkStateRoot("vibe-work-session-metadata-sort-");
     const store = new SessionMetadataStore(stateRoot);

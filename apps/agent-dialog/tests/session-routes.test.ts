@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server";
@@ -265,6 +265,13 @@ describe("session routes", () => {
 
     await appA.close();
 
+    const sessionFile = join(stateRoot, "session.json");
+    writeFileSync(
+      sessionFile,
+      JSON.stringify({ ...JSON.parse(readFileSync(sessionFile, "utf8")), externalSessionId: null }, null, 2),
+      "utf8"
+    );
+
     const appB = await buildServer();
     const restoreB = await appB.inject({
       method: "POST",
@@ -282,11 +289,13 @@ describe("session routes", () => {
           thinkingEnabled: true
         },
         requestedSessionId: firstSessionId,
-        restorePolicy: "restore_or_create"
+        restorePolicy: "restore_or_create",
+        externalSessionId: "external_from_control_plane"
       }
     });
     expect(restoreB.statusCode).toBe(200);
     expect(restoreB.json().agentDialogSessionId).toBe(firstSessionId);
+    expect(restoreB.json().externalSessionId).toBe("external_from_control_plane");
     expect(restoreB.json()).toMatchObject({
       defaults: expect.objectContaining({
         model: "gpt-5.4"

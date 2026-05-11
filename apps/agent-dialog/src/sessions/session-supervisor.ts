@@ -134,6 +134,7 @@ export class SessionSupervisor {
     if (!stored || stored.agentDialogSessionId !== requestedSessionId) {
       return null;
     }
+    const restoredExternalSessionId = stored.externalSessionId ?? input.externalSessionId ?? null;
 
     const process = new DialogProcess(
       {
@@ -156,7 +157,7 @@ export class SessionSupervisor {
         gateway: this.options.gateway
       }),
       stored.defaults,
-      stored.externalSessionId ?? null,
+      restoredExternalSessionId,
       stored.modeVersion ?? 1
     );
     this.processes.set(stored.agentDialogSessionId, process);
