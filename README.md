@@ -67,11 +67,11 @@ React Web 工作台
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
-- `docs/protocols/`：跨模块协议文档，首版覆盖 `AgentEvent` 和 session runtime。
+- `docs/protocols/`：跨模块协议文档，覆盖 `AgentEvent`、session runtime、provider capability、附件上传、workspace observability 和 session metadata。
 - `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
 - `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
 - `docs/protocols/workspace-observability.md`：Workspace Observability 协议，记录 git status、changed files 和 `file_changed` payload。
-- `docs/protocols/session-metadata.md`：Session Metadata 协议草案，记录 session index、metadata API、title/starred/archived 和 transcript 恢复关系。
+- `docs/protocols/session-metadata.md`：Session Metadata 当前协议，记录 session index、metadata API、title/starred/archived 和 transcript 恢复关系。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。

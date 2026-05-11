@@ -4,14 +4,14 @@
 
 `docs/runbooks/` 记录本地运行、smoke 验收和排查步骤。README 保留简短入口，具体命令逐步沉淀到 runbook。
 
-## 当前 Runbook
+## 当前可执行 Runbook
 
-| 文档 | 用途 |
-|---|---|
-| `smoke-tests.md` | fake runtime、workbench runtime、OpenSandbox runtime 的 smoke 验收入口 |
-| `permission-mode-smoke.md` | yepanywhere 权限模式对齐 smoke：mode 切换、SSE 同步、审批联动 |
-| `workspace-observability-smoke.md` | workspace observability 专项 smoke：git status、changed files 和 Web 最近变更面板 |
-| `session-metadata-smoke.md` | session metadata 专项 smoke：项目重启、sandbox 重建和最近会话恢复 |
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| `smoke-tests.md` | 当前可执行 | fake runtime、workbench runtime、OpenSandbox runtime 的 smoke 验收入口 |
+| `permission-mode-smoke.md` | 当前可执行 | yepanywhere 权限模式对齐 smoke：mode 切换、SSE 同步、审批联动 |
+| `workspace-observability-smoke.md` | 当前可执行 | workspace observability 专项 smoke：git status、changed files 和 Web 最近变更面板 |
+| `session-metadata-smoke.md` | 当前可执行 | session metadata 专项 smoke：项目重启、sandbox 重建和最近会话恢复 |
 
 ## 维护规则
 

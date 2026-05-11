@@ -73,7 +73,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/service/impl/ProjectServiceImpl.java apps/control-plane/control-plane-app/src/test/java/com/vibework/controlplane/controller/ProjectControllerTest.java
@@ -146,7 +146,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/session-metadata-store.test.
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/agent-dialog/src/sessions/session-metadata-store.ts apps/agent-dialog/src/sessions/runtime-state-store.ts apps/agent-dialog/tests/sessions/session-metadata-store.test.ts
@@ -193,7 +193,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/dialog-process.test.ts tests
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/agent-dialog/src/sessions/session-supervisor.ts apps/agent-dialog/src/sessions/dialog-process.ts apps/agent-dialog/tests/sessions/dialog-process.test.ts apps/agent-dialog/tests/session-routes.test.ts
@@ -235,7 +235,7 @@ pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/agent-dialog/src/routes/session-routes.ts apps/agent-dialog/tests/session-routes.test.ts
@@ -290,7 +290,7 @@ pnpm --dir apps/web lint
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/web/src/components/chat/session-history-panel.tsx apps/web/src/components/chat/session-history-panel.test.tsx apps/web/src/lib/api/agent-dialog-client.ts apps/web/src/hooks/use-project-workspace-session.ts apps/web/src/pages/project-workspace-page.tsx
@@ -307,15 +307,15 @@ git commit -m "feat: show session history metadata"
 - Modify: `README.md`
 - Modify: `docs/.ai/doc-index.yaml`
 
-- [ ] **Step 1: Update protocol status**
+- [x] **Step 1: Update protocol status**
 
 Change `docs/protocols/session-metadata.md` from `设计中，待实现` to `当前事实` only after Tasks 1-5 pass.
 
-- [ ] **Step 2: Update runbook status**
+- [x] **Step 2: Update runbook status**
 
 Change `docs/runbooks/session-metadata-smoke.md` from `待实现后启用` to `当前可执行`.
 
-- [ ] **Step 3: Run full verification**
+- [x] **Step 3: Run full verification**
 
 ```bash
 pnpm --dir apps/agent-dialog test
@@ -329,7 +329,7 @@ git diff --check
 
 Expected: all commands pass.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add docs/protocols/session-metadata.md docs/runbooks/session-metadata-smoke.md docs/protocols/README.md docs/runbooks/README.md README.md docs/.ai/doc-index.yaml
