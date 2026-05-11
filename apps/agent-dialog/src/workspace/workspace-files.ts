@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
-import { isHiddenWorkspacePath, resolveWorkspacePath } from "./workspace-path";
+import { isWorkspaceObservablePath } from "./workspace-ignore";
+import { resolveWorkspacePath } from "./workspace-path";
 
 const DEFAULT_MAX_DEPTH = 8;
 const DEFAULT_MAX_ENTRIES = 1000;
@@ -49,7 +50,7 @@ export function listWorkspaceFiles(input: { workspacePath: string; maxDepth?: nu
     for (const child of readdirSync(current, { withFileTypes: true })) {
       const absolute = join(current, child.name);
       const rel = relative(root, absolute).split(sep).join("/");
-      if (isHiddenWorkspacePath(rel)) {
+      if (!isWorkspaceObservablePath(rel)) {
         continue;
       }
       const stat = statSync(absolute);
@@ -82,7 +83,7 @@ export function listWorkspaceFiles(input: { workspacePath: string; maxDepth?: nu
 
 export function readWorkspaceFile(input: { workspacePath: string; path: string; maxBytes?: number }): WorkspaceFileRead {
   const resolved = resolveWorkspacePath(input.workspacePath, input.path);
-  if (isHiddenWorkspacePath(resolved.relativePath)) {
+  if (!isWorkspaceObservablePath(resolved.relativePath)) {
     throw new Error("INVALID_FILE_PATH");
   }
   const maxBytes = input.maxBytes ?? DEFAULT_MAX_BYTES;

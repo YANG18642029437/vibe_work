@@ -11,10 +11,16 @@ describe("workspace files", () => {
     writeFileSync(join(workspace, "src", "App.tsx"), "export function App() { return null }\n", "utf8");
     mkdirSync(join(workspace, "node_modules"), { recursive: true });
     writeFileSync(join(workspace, "node_modules", "hidden.js"), "hidden", "utf8");
+    mkdirSync(join(workspace, ".agent-state", "uploads"), { recursive: true });
+    writeFileSync(join(workspace, ".agent-state", "uploads", "hidden.md"), "hidden", "utf8");
+    mkdirSync(join(workspace, "target"), { recursive: true });
+    writeFileSync(join(workspace, "target", "App.class"), "hidden", "utf8");
 
     const files = listWorkspaceFiles({ workspacePath: workspace });
     expect(files.entries.map((entry) => entry.path)).toContain("src/App.tsx");
     expect(files.entries.map((entry) => entry.path)).not.toContain("node_modules/hidden.js");
+    expect(files.entries.map((entry) => entry.path)).not.toContain(".agent-state/uploads/hidden.md");
+    expect(files.entries.map((entry) => entry.path)).not.toContain("target/App.class");
 
     const read = readWorkspaceFile({ workspacePath: workspace, path: "src/App.tsx" });
     expect(read.content).toContain("export function App");
