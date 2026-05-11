@@ -159,12 +159,9 @@ describe("session routes", () => {
       }
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 120));
-
-    const transcriptResponse = await app.inject({
-      method: "GET",
-      url: `/v1/sessions/${created.agentDialogSessionId}/transcript?afterSeq=0&limit=500`
-    });
+    const transcriptResponse = await waitForTranscriptEvents(app, created.agentDialogSessionId, (events) =>
+      events.some((event) => event.type === "turn.completed")
+    );
     expect(transcriptResponse.statusCode).toBe(200);
     expect(transcriptResponse.json()).toMatchObject({
       sessionId: created.agentDialogSessionId,
@@ -689,4 +686,23 @@ async function createTestSession(
   });
   expect(response.statusCode).toBe(200);
   return response.json();
+}
+
+async function waitForTranscriptEvents(
+  app: Awaited<ReturnType<typeof buildServer>>,
+  sessionId: string,
+  predicate: (events: Array<{ type: string }>) => boolean
+) {
+  let lastResponse: Awaited<ReturnType<typeof app.inject>> | undefined;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    lastResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${sessionId}/transcript?afterSeq=0&limit=500`
+    });
+    if (lastResponse.statusCode === 200 && predicate(lastResponse.json().events)) {
+      return lastResponse;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return lastResponse!;
 }
