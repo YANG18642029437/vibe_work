@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { AgentEventEnvelope } from "../events/agent-event";
 import type { RuntimeDefaults } from "../providers/provider-adapter";
 import type { UploadedFile } from "../uploads/uploaded-file";
+import { SessionMetadataStore } from "./session-metadata-store";
 
 interface SessionRecordInput {
   agentDialogSessionId: string;
@@ -102,6 +103,10 @@ export class RuntimeStateStore {
     if (!existsSync(this.pathOf("pending-approvals.json"))) {
       this.writeJson("pending-approvals.json", withTimestamp({ items: [] as PendingApprovalRecord[] }));
     }
+    new SessionMetadataStore(this.stateRoot).initialize({
+      projectId: input.projectId,
+      workspacePath: input.workspacePath
+    });
   }
 
   persistSession(input: SessionRecordInput): void {

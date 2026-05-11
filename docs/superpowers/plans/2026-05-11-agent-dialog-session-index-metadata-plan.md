@@ -87,7 +87,7 @@ git commit -m "fix: restore agent dialog session after sandbox recreation"
 - Create: `apps/agent-dialog/tests/sessions/session-metadata-store.test.ts`
 - Modify: `apps/agent-dialog/src/sessions/runtime-state-store.ts`
 
-- [ ] **Step 1: Write failing metadata store tests**
+- [x] **Step 1: Write failing metadata store tests**
 
 Cover these behaviors:
 
@@ -97,7 +97,7 @@ Cover these behaviors:
 4. excludes archived sessions unless `includeArchived=true`.
 5. moves corrupt JSON to `session-metadata.json.corrupt.<timestamp>` and returns an empty index.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/session-metadata-store.test.ts
@@ -105,7 +105,7 @@ pnpm --dir apps/agent-dialog test -- tests/sessions/session-metadata-store.test.
 
 Expected: FAIL because `session-metadata-store.ts` does not exist.
 
-- [ ] **Step 3: Implement metadata store**
+- [x] **Step 3: Implement metadata store**
 
 Implement:
 
@@ -134,11 +134,11 @@ export interface SessionMetadataRecord {
 
 Use atomic write via temp file + rename. Reuse existing timestamp style from `RuntimeStateStore`.
 
-- [ ] **Step 4: Initialize metadata file**
+- [x] **Step 4: Initialize metadata file**
 
 Update `RuntimeStateStore.initialize()` so missing metadata is initialized without overwriting existing history.
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/sessions/session-metadata-store.test.ts
