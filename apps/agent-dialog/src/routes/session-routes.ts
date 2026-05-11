@@ -7,6 +7,7 @@ import { assertInternalToken } from "../security/auth";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
 import { subscribeToProcess } from "../sessions/session-subscription";
 import { uploadedFileSchema } from "../uploads/uploaded-file";
+import { getWorkspaceGitStatus } from "../workspace/workspace-git-status";
 import { listWorkspaceFiles, readWorkspaceFile } from "../workspace/workspace-files";
 
 const createSessionSchema = z.object({
@@ -153,6 +154,41 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
         });
       }
       return reply.code(400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/git/status", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const status = await getWorkspaceGitStatus({ workspacePath: process.view.workspacePath });
+      const observedChanges = process.recordWorkspaceGitStatus(status.files);
+      return {
+        sessionId: params.sessionId,
+        ...status,
+        observedChanges
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "workspace git status failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 500).send({
+        error: { code: message === "SESSION_NOT_FOUND" ? message : "WORKSPACE_GIT_STATUS_FAILED", message }
+      });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/changes", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return {
+        sessionId: params.sessionId,
+        ...process.listWorkspaceChanges()
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "workspace observation failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 500).send({
+        error: { code: message === "SESSION_NOT_FOUND" ? message : "WORKSPACE_OBSERVATION_FAILED", message }
+      });
     }
   });
 

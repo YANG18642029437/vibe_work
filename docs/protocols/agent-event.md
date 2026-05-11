@@ -63,6 +63,11 @@ interface AgentEventEnvelope {
   - `approved`
   - `denied`
   - `approve_accept_edits`（通过后切换到 `acceptEdits`）
+- `file_changed.payload` 至少应包含：
+  - `path`
+  - 可选 `changeType`，缺省按 `updated` 处理
+  - 可选 `source`：`provider`、`observer`、`git_status`
+  - 可选 `gitStatus`：`modified`、`added`、`deleted`、`renamed`、`copied`、`untracked`、`unknown`
 
 ## 修改规则
 

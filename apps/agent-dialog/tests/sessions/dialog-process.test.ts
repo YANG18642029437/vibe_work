@@ -683,6 +683,74 @@ describe("DialogProcess", () => {
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });
+
+  it("persists provider file changes and restores them through process APIs", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-observe-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "fake",
+      runnerMode: "fake",
+      async *run(input) {
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "file_changed",
+          payload: {
+            path: "src/App.tsx",
+            changeType: "updated",
+            source: "provider"
+          }
+        });
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "assistant.message",
+          payload: {
+            text: "done"
+          }
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_observe",
+        projectId: "project_observe",
+        agentSessionId: "as_observe",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath,
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
+      },
+      provider,
+      {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    await process.queueMessage({
+      messageId: "msg_observe",
+      input: {
+        text: "change file"
+      }
+    });
+    await waitFor(() => process.snapshot().processState === "idle");
+
+    expect(process.listWorkspaceChanges().changes).toEqual([
+      expect.objectContaining({
+        path: "src/App.tsx",
+        changeType: "updated",
+        source: "provider"
+      })
+    ]);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
 });
 
 function readJsonFile(path: string): any {

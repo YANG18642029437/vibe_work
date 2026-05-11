@@ -427,4 +427,66 @@ describe("session routes", () => {
     await app.close();
     rmSync(sandboxDir, { recursive: true, force: true });
   });
+
+  it("returns workspace git status and changed files", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-workspace-observation-routes-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_observe",
+        agentSessionId: "as_observe",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot: join(sandboxDir, ".agent-state"),
+        defaults: {
+          model: "default",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
+      }
+    });
+    expect(createResponse.statusCode).toBe(200);
+    const sessionId = createResponse.json().agentDialogSessionId;
+
+    const gitResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${sessionId}/workspace/git/status`
+    });
+    expect(gitResponse.statusCode).toBe(200);
+    expect(gitResponse.json()).toMatchObject({
+      sessionId,
+      git: {
+        available: true,
+        isRepo: false,
+        clean: true
+      },
+      files: []
+    });
+
+    const changesResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${sessionId}/workspace/changes`
+    });
+    expect(changesResponse.statusCode).toBe(200);
+    expect(changesResponse.json()).toMatchObject({
+      sessionId,
+      changes: []
+    });
+
+    const missingResponse = await app.inject({
+      method: "GET",
+      url: "/v1/sessions/missing/workspace/changes"
+    });
+    expect(missingResponse.statusCode).toBe(404);
+    expect(missingResponse.json().error.code).toBe("SESSION_NOT_FOUND");
+
+    await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
 });

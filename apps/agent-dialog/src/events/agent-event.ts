@@ -29,6 +29,15 @@ export interface AgentEventEnvelope {
   payload: unknown;
 }
 
+export interface FileChangedPayload {
+  path: string;
+  changeType?: "created" | "updated" | "deleted";
+  source?: "provider" | "observer" | "git_status";
+  gitStatus?: "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "unknown";
+  sizeBytes?: number;
+  modifiedAt?: string;
+}
+
 export function createEvent(input: Omit<AgentEventEnvelope, "seq" | "timestamp">): Omit<AgentEventEnvelope, "seq"> {
   return {
     ...input,

@@ -53,6 +53,8 @@ Web ProjectWorkspacePage
 - `GET /v1/sessions/:sessionId/transcript`
 - `GET /v1/sessions/:sessionId/workspace/files`
 - `GET /v1/sessions/:sessionId/workspace/files/read`
+- `GET /v1/sessions/:sessionId/workspace/git/status`
+- `GET /v1/sessions/:sessionId/workspace/changes`
 
 ## 权限模式语义（当前实现）
 

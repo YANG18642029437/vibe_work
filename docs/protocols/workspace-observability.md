@@ -1,7 +1,7 @@
 # Workspace Observability 协议
 
 日期：2026-05-11  
-状态：设计中
+状态：当前事实
 
 ## 作用
 
@@ -69,6 +69,7 @@ Workspace Observability 协议定义 Web 如何通过 `agent-dialog` 查看 AI �
     "clean": true
   },
   "files": [],
+  "observedChanges": [],
   "refreshedAt": "2026-05-11T12:00:00.000Z"
 }
 ```

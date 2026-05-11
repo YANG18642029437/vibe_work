@@ -1,5 +1,5 @@
 import { nanoid } from "nanoid";
-import { createEvent, type AgentEventEnvelope } from "../events/agent-event";
+import { createEvent, type AgentEventEnvelope, type FileChangedPayload } from "../events/agent-event";
 import type {
   PermissionMode,
   ProviderAdapter,
@@ -9,6 +9,8 @@ import type {
   RuntimeOverrides
 } from "../providers/provider-adapter";
 import { resolveUploadedFiles, type ResolvedUploadedFile, type UploadedFile } from "../uploads/uploaded-file";
+import { WorkspaceObservationStore, type WorkspaceChangedFile } from "../workspace/workspace-observation";
+import type { WorkspaceGitStatusFile } from "../workspace/workspace-git-status";
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
 import { ReplayBuffer } from "./replay-buffer";
@@ -71,6 +73,7 @@ export class DialogProcess {
   private interruptRequestedRunId: string | null = null;
   private pendingApprovals = new Map<string, PendingApprovalRecord>();
   private pendingApprovalResolvers = new Map<string, (decision: ProviderApprovalDecision) => void>();
+  private readonly workspaceObservation: WorkspaceObservationStore;
 
   constructor(
     readonly view: Omit<DialogProcessView, "processState" | "externalSessionId" | "defaults" | "modeVersion">,
@@ -83,6 +86,11 @@ export class DialogProcess {
     this.externalSessionId = initialExternalSessionId;
     this.modeVersion = initialModeVersion;
     this.stateStore = new RuntimeStateStore(this.view.stateRoot);
+    this.workspaceObservation = new WorkspaceObservationStore({
+      workspacePath: this.view.workspacePath,
+      stateRoot: this.view.stateRoot
+    });
+    this.workspaceObservation.refreshSnapshot();
     this.stateStore.initialize(this.toSessionRecord());
     const latestPersistedSeq = this.stateStore.loadTranscript({
       sessionId: this.view.agentDialogSessionId
@@ -120,6 +128,24 @@ export class DialogProcess {
       sessionId: this.view.agentDialogSessionId,
       ...transcript
     };
+  }
+
+  listWorkspaceChanges() {
+    return this.workspaceObservation.listChanges();
+  }
+
+  recordWorkspaceGitStatus(files: WorkspaceGitStatusFile[]): WorkspaceChangedFile[] {
+    const changes = this.workspaceObservation.recordGitStatus(files);
+    for (const change of changes) {
+      this.appendEvent(
+        createEvent({
+          sessionId: this.view.agentDialogSessionId,
+          type: "file_changed",
+          payload: toFileChangedPayload(change)
+        })
+      );
+    }
+    return changes;
   }
 
   resolveApproval(
@@ -326,7 +352,20 @@ export class DialogProcess {
           })
       })) {
         this.captureExternalSessionId(event);
+        if (event.type === "file_changed") {
+          this.recordProviderFileChange(event.payload);
+        }
         this.appendEvent(event);
+      }
+      for (const change of this.workspaceObservation.refreshSnapshot()) {
+        this.appendEvent(
+          createEvent({
+            sessionId: this.view.agentDialogSessionId,
+            runId: input.runId,
+            type: "file_changed",
+            payload: toFileChangedPayload(change)
+          })
+        );
       }
       if (this.hasPendingApprovalForRun(input.runId)) {
         this.setProcessState("waiting_approval");
@@ -369,6 +408,20 @@ export class DialogProcess {
         this.interruptRequestedRunId = null;
       }
     }
+  }
+
+  private recordProviderFileChange(payload: unknown): void {
+    if (!isFileChangedPayload(payload)) {
+      return;
+    }
+    this.workspaceObservation.recordFileChange({
+      path: payload.path,
+      changeType: payload.changeType ?? "updated",
+      source: payload.source ?? "provider",
+      gitStatus: payload.gitStatus,
+      sizeBytes: payload.sizeBytes,
+      modifiedAt: payload.modifiedAt
+    });
   }
 
   private async requestProviderApproval(input: {
@@ -518,6 +571,21 @@ function toUploadedFile(attachment: UploadedFile & { absolutePath?: string }): U
     storage: attachment.storage,
     createdAt: attachment.createdAt
   };
+}
+
+function toFileChangedPayload(change: WorkspaceChangedFile): FileChangedPayload {
+  return {
+    path: change.path,
+    changeType: change.changeType,
+    source: change.source,
+    gitStatus: change.gitStatus,
+    sizeBytes: change.sizeBytes,
+    modifiedAt: change.modifiedAt
+  };
+}
+
+function isFileChangedPayload(payload: unknown): payload is FileChangedPayload {
+  return typeof payload === "object" && payload !== null && typeof (payload as FileChangedPayload).path === "string";
 }
 
 function shouldAutoApprove(
