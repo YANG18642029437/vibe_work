@@ -494,12 +494,14 @@ Expected：
 2. 文档入口可访问；
 3. smoke 路径可执行。
 
-- [ ] **Step 4: 提交文档与收口**
+- [x] **Step 4: 提交文档与收口**
 
 ```bash
 git add README.md docs
 git commit -m "docs(permission-mode): add implementation and smoke guide"
 ```
+
+已完成：文档收口已包含在提交 `14c1f38`（`feat: align agent runtime UX and approval flow with yepanywhere`）中。
 
 ## 3. 用户可核验结果
 
