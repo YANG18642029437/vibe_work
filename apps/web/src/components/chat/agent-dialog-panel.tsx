@@ -389,8 +389,8 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                 <Alert key={approval.id} className="approval-card timeline-item">
                   <CircleStop className="size-4" />
                   <AlertTitle>{approval.title}</AlertTitle>
-                  {approval.body ? <AlertDescription>{approval.body}</AlertDescription> : null}
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {approval.body ? <AlertDescription className="col-start-2">{approval.body}</AlertDescription> : null}
+                  <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       size="sm"
@@ -498,7 +498,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting }: Agen
                       <SelectContent>
                         <SelectGroup>
                           <SelectItem value="default">修改前先询问</SelectItem>
-                          <SelectItem value="acceptEdits">Edit automatically</SelectItem>
+                          <SelectItem value="acceptEdits">自动编辑</SelectItem>
                           <SelectItem value="plan">计划模式</SelectItem>
                           <SelectItem value="bypassPermissions">绕过权限</SelectItem>
                         </SelectGroup>

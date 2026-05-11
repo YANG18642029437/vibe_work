@@ -632,6 +632,7 @@ function createClaudeCanUseToolCallback(
     if (decision === "approved") {
       return {
         behavior: "allow",
+        updatedInput: toolInput,
         toolUseID: options.toolUseID,
         decisionClassification: "user_temporary"
       };
