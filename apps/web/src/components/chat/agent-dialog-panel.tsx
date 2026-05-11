@@ -659,7 +659,6 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
               onCycleThinkingMode={onCycleThinkingMode}
               thinkingDisabled={!supportsThinking}
               thinkingLabel={thinkingLabel(thinkingMode)}
-              onVoiceClick={() => toast.message("语音输入将在下一步接入")}
               slashCommands={slashCommands}
               showSlashMenu={showSlashMenu}
               onToggleSlashMenu={() => {

@@ -1,4 +1,4 @@
-import { CircleStop, Clock3, Loader2, Mic, Paperclip, Send, Slash } from "lucide-react"
+import { CircleStop, Clock3, Loader2, Paperclip, Send, Slash } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
@@ -14,7 +14,6 @@ interface MessageInputToolbarProps {
   onCycleThinkingMode: () => void
   thinkingDisabled: boolean
   thinkingLabel: string
-  onVoiceClick: () => void
   slashCommands: string[]
   showSlashMenu: boolean
   onToggleSlashMenu: () => void
@@ -38,7 +37,6 @@ export function MessageInputToolbar({
   onCycleThinkingMode,
   thinkingDisabled,
   thinkingLabel,
-  onVoiceClick,
   slashCommands,
   showSlashMenu,
   onToggleSlashMenu,
@@ -72,9 +70,6 @@ export function MessageInputToolbar({
           disabled={thinkingDisabled}
         >
           <Clock3 />
-        </Button>
-        <Button type="button" variant="outline" size="icon-sm" aria-label="语音输入" onClick={onVoiceClick}>
-          <Mic />
         </Button>
         {slashCommands.length > 0 ? (
           <Button

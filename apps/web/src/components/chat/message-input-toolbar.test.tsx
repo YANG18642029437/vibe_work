@@ -26,7 +26,6 @@ describe("MessageInputToolbar", () => {
         showSlashMenu={false}
         onToggleSlashMenu={vi.fn()}
         onAttachmentClick={vi.fn()}
-        onVoiceClick={vi.fn()}
         contextUsage={{
           usedTokens: 1200,
           totalTokens: 8000,
@@ -47,6 +46,7 @@ describe("MessageInputToolbar", () => {
 
     expect(screen.getByRole("combobox", { name: "权限模式快捷切换" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "工具与 slash 命令" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "语音输入" })).not.toBeInTheDocument()
     expect(screen.getByText("85%")).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("combobox", { name: "权限模式快捷切换" }))
