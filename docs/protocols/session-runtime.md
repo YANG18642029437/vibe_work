@@ -50,6 +50,8 @@ Web ProjectWorkspacePage
 - `POST /v1/sessions/:sessionId/approvals/:approvalId`
 - `PUT /v1/sessions/:sessionId/mode`
 - `PUT /v1/sessions/:sessionId/model`
+- `GET /v1/sessions/:sessionId/queue`
+- `DELETE /v1/sessions/:sessionId/queue/:runId`
 - `GET /v1/sessions/:sessionId/transcript`
 - `GET /v1/sessions/:sessionId/workspace/files`
 - `GET /v1/sessions/:sessionId/workspace/files/read`

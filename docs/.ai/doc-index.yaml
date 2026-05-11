@@ -32,6 +32,7 @@ categories:
       - docs/protocols/upload-attachment.md
       - docs/protocols/workspace-observability.md
       - docs/protocols/session-metadata.md
+      - docs/protocols/process-queue.md
 
   - id: runbooks
     name: 运行验收类
@@ -42,6 +43,7 @@ categories:
       - docs/runbooks/permission-mode-smoke.md
       - docs/runbooks/workspace-observability-smoke.md
       - docs/runbooks/session-metadata-smoke.md
+      - docs/runbooks/process-queue-smoke.md
 
   - id: task-history
     name: 任务历史类
@@ -52,6 +54,8 @@ categories:
       - docs/modules/web/TASKS.md
       - docs/summaries
       - docs/handover
+      - docs/superpowers/specs/2026-05-11-agent-dialog-worker-process-governance-design.md
+      - docs/superpowers/plans/2026-05-11-agent-dialog-worker-process-governance-plan.md
       - docs/superpowers/specs
       - docs/superpowers/plans
 

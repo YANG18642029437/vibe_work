@@ -12,6 +12,7 @@
 | `permission-mode-smoke.md` | 当前可执行 | yepanywhere 权限模式对齐 smoke：mode 切换、SSE 同步、审批联动 |
 | `workspace-observability-smoke.md` | 当前可执行 | workspace observability 专项 smoke：git status、changed files 和 Web 最近变更面板 |
 | `session-metadata-smoke.md` | 当前可执行 | session metadata 专项 smoke：项目重启、sandbox 重建和最近会话恢复 |
+| `process-queue-smoke.md` | 当前可执行 | process queue 专项 smoke：queued run 查询、取消、active run timeout 和 Web 队列面板 |
 
 ## 维护规则
 

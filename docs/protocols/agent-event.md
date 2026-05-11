@@ -40,6 +40,7 @@ interface AgentEventEnvelope {
 | `file_changed` | workspace 文件变更 |
 | `approval.requested` | 请求用户批准 |
 | `approval.resolved` | 用户已批准或拒绝 |
+| `queue_changed` | session 内 active run、queued run 数量或 queue 更新时间变化 |
 | `deferred_queue_changed` | deferred queue 状态变化 |
 | `status` | model、permission、context、processState 等状态 |
 | `error` | 运行期错误事件 |
@@ -68,6 +69,12 @@ interface AgentEventEnvelope {
   - 可选 `changeType`，缺省按 `updated` 处理
   - 可选 `source`：`provider`、`observer`、`git_status`
   - 可选 `gitStatus`：`modified`、`added`、`deleted`、`renamed`、`copied`、`untracked`、`unknown`
+- `queue_changed.payload` 至少应包含：
+  - `processState`
+  - `activeRunId`，没有 active run 时为 `null`
+  - `queuedCount`
+  - `queuedRunIds`
+  - `updatedAt`
 
 ## 修改规则
 

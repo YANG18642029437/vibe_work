@@ -718,7 +718,7 @@ pnpm --dir apps/web lint
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add apps/web/src/components/chat/process-queue-panel.tsx apps/web/src/components/chat/process-queue-panel.test.tsx apps/web/src/lib/api/agent-dialog-client.ts apps/web/src/lib/agent-events/event-types.ts apps/web/src/lib/agent-events/event-reducer.ts apps/web/src/lib/agent-events/event-reducer.test.ts apps/web/src/components/chat/agent-dialog-panel.tsx apps/web/src/components/chat/agent-dialog-panel.test.tsx
@@ -737,11 +737,11 @@ git commit -m "feat: show process queue state"
 - Modify: `README.md`
 - Modify: `docs/.ai/doc-index.yaml`
 
-- [ ] **Step 1: Update protocol status**
+- [x] **Step 1: Update protocol status**
 
 Change `docs/protocols/process-queue.md` from `设计中，待实现` to `当前事实` after Tasks 1-4 pass.
 
-- [ ] **Step 2: Add smoke runbook**
+- [x] **Step 2: Add smoke runbook**
 
 Create `docs/runbooks/process-queue-smoke.md`:
 
@@ -766,7 +766,7 @@ Create `docs/runbooks/process-queue-smoke.md`:
 5. 后续新消息仍可发送。
 ```
 
-- [ ] **Step 3: Register docs**
+- [x] **Step 3: Register docs**
 
 Update:
 
@@ -775,7 +775,7 @@ Update:
 - `README.md` 增加 Phase 5 文档入口。
 - `docs/.ai/doc-index.yaml` 增加 spec、protocol、plan 和 runbook 记录。
 
-- [ ] **Step 4: Run full verification**
+- [x] **Step 4: Run full verification**
 
 ```bash
 pnpm --dir apps/agent-dialog test
@@ -789,7 +789,7 @@ git diff --check
 
 Expected: all commands pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/protocols/process-queue.md docs/protocols/agent-event.md docs/protocols/session-runtime.md docs/protocols/README.md docs/runbooks/process-queue-smoke.md docs/runbooks/README.md README.md docs/.ai/doc-index.yaml
