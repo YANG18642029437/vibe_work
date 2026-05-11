@@ -1,4 +1,5 @@
 import type { AgentEventEnvelope } from "../events/agent-event";
+import type { ResolvedUploadedFile } from "../uploads/uploaded-file";
 
 export type ProviderName = "codex" | "claude" | "fake";
 export type RunnerMode = "codex_app_server" | "claude_sdk" | "fake";
@@ -35,7 +36,7 @@ export interface ProviderUserMessage {
   model?: string;
   permissionMode?: PermissionMode;
   thinkingEnabled?: boolean;
-  attachments?: unknown[];
+  attachments?: ResolvedUploadedFile[];
   browserClientId?: string;
   abortSignal?: AbortSignal;
   requestApproval?: (input: ProviderApprovalRequest) => Promise<ProviderApprovalDecision>;
