@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useMutation } from "@tanstack/react-query"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Bot, Cloud, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
+import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
 import { fileTabId, RUNTIME_PREVIEW_TAB } from "@/components/preview/runtime-preview-tabs"
@@ -15,11 +17,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAgentSessionStream } from "@/hooks/use-agent-session-stream"
 import { useAgentProviderCatalog } from "@/hooks/use-agent-provider-catalog"
 import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-session"
+import { updateSessionMetadata, type UpdateSessionMetadataPatch } from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
-  const { projectQuery, sessionQuery, filesQuery, previewQuery, changesQuery } = useProjectWorkspaceSession(projectId)
+  const { projectQuery, sessionQuery, filesQuery, previewQuery, changesQuery, sessionHistoryQuery } =
+    useProjectWorkspaceSession(projectId)
   const runtimeState = useAgentSessionStream(sessionQuery.data)
   const providerCatalogQuery = useAgentProviderCatalog({
     agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
@@ -27,6 +31,7 @@ export function ProjectWorkspacePage() {
   })
   const [openedFiles, setOpenedFiles] = useState<OpenedPreviewFile[]>([])
   const [activePreviewTab, setActivePreviewTab] = useState(RUNTIME_PREVIEW_TAB)
+  const [updatingHistorySessionId, setUpdatingHistorySessionId] = useState<string | undefined>()
   const syncedWorkspaceChangeRef = useRef<{ sessionId?: string; changeKey: string }>({ changeKey: "" })
 
   const sessionView = sessionQuery.data
@@ -43,6 +48,24 @@ export function ProjectWorkspacePage() {
     () => workspaceChangeSyncKey(runtimeState.changedFiles),
     [runtimeState.changedFiles],
   )
+  const sessionMetadataMutation = useMutation({
+    mutationFn: async (input: { sessionId: string; patch: UpdateSessionMetadataPatch }) => {
+      if (!sessionView) {
+        throw new Error("session 尚未就绪")
+      }
+      setUpdatingHistorySessionId(input.sessionId)
+      return updateSessionMetadata({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: input.sessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+        patch: input.patch,
+      })
+    },
+    onSettled: () => {
+      setUpdatingHistorySessionId(undefined)
+      void sessionHistoryQuery.refetch()
+    },
+  })
 
   useEffect(() => {
     if (!agentDialogSessionId) {
@@ -139,12 +162,26 @@ export function ProjectWorkspacePage() {
       <section className="hidden min-h-0 flex-1 lg:block">
         <ResizablePanelGroup orientation="horizontal">
           <ResizablePanel defaultSize={34} minSize={26}>
-            <AgentDialogPanel
-              sessionView={sessionView}
-              runtimeState={runtimeState}
-              connecting={connecting}
-              providerCapabilities={providerCapabilities}
-            />
+            <div className="flex h-full min-h-0 flex-col">
+              <SessionHistoryPanel
+                sessions={sessionHistoryQuery.data?.sessions ?? []}
+                currentSessionId={sessionView?.session.agentDialogSessionId}
+                updatingSessionId={updatingHistorySessionId}
+                onRename={(sessionId, title) => sessionMetadataMutation.mutate({ sessionId, patch: { title } })}
+                onToggleStar={(sessionId, starred) =>
+                  sessionMetadataMutation.mutate({ sessionId, patch: { starred } })
+                }
+                onArchive={(sessionId) => sessionMetadataMutation.mutate({ sessionId, patch: { archived: true } })}
+              />
+              <div className="min-h-0 flex-1">
+                <AgentDialogPanel
+                  sessionView={sessionView}
+                  runtimeState={runtimeState}
+                  connecting={connecting}
+                  providerCapabilities={providerCapabilities}
+                />
+              </div>
+            </div>
           </ResizablePanel>
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={20} minSize={16}>
@@ -183,12 +220,26 @@ export function ProjectWorkspacePage() {
           </TabsList>
           <Separator className="mt-3" />
           <TabsContent value="dialog" className="min-h-0 flex-1">
-            <AgentDialogPanel
-              sessionView={sessionView}
-              runtimeState={runtimeState}
-              connecting={connecting}
-              providerCapabilities={providerCapabilities}
-            />
+            <div className="flex h-full min-h-0 flex-col">
+              <SessionHistoryPanel
+                sessions={sessionHistoryQuery.data?.sessions ?? []}
+                currentSessionId={sessionView?.session.agentDialogSessionId}
+                updatingSessionId={updatingHistorySessionId}
+                onRename={(sessionId, title) => sessionMetadataMutation.mutate({ sessionId, patch: { title } })}
+                onToggleStar={(sessionId, starred) =>
+                  sessionMetadataMutation.mutate({ sessionId, patch: { starred } })
+                }
+                onArchive={(sessionId) => sessionMetadataMutation.mutate({ sessionId, patch: { archived: true } })}
+              />
+              <div className="min-h-0 flex-1">
+                <AgentDialogPanel
+                  sessionView={sessionView}
+                  runtimeState={runtimeState}
+                  connecting={connecting}
+                  providerCapabilities={providerCapabilities}
+                />
+              </div>
+            </div>
           </TabsContent>
           <TabsContent value="files" className="min-h-0 flex-1">
             <WorkspaceFilesPanel

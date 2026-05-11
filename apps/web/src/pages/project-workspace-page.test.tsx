@@ -1,4 +1,5 @@
 import { render, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
@@ -63,6 +64,12 @@ vi.mock("@/hooks/use-project-workspace-session", () => ({
         changes: [],
       },
       refetch: mocks.changesRefetch,
+    },
+    sessionHistoryQuery: {
+      data: {
+        sessions: [],
+      },
+      refetch: vi.fn(),
     },
   }),
 }))
@@ -130,10 +137,12 @@ function renderWorkspacePage() {
 
 function workspacePageElement() {
   return (
-    <MemoryRouter initialEntries={["/projects/project_1"]}>
-      <Routes>
-        <Route path="/projects/:projectId" element={<ProjectWorkspacePage />} />
-      </Routes>
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/projects/project_1"]}>
+        <Routes>
+          <Route path="/projects/:projectId" element={<ProjectWorkspacePage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
   )
 }

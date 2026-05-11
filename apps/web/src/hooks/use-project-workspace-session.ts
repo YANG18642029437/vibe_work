@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { createProjectSession, getProject, getProjectPreview } from "@/lib/api/control-plane-client"
-import { listWorkspaceChanges, listWorkspaceFiles } from "@/lib/api/agent-dialog-client"
+import { listSessionMetadata, listWorkspaceChanges, listWorkspaceFiles } from "@/lib/api/agent-dialog-client"
 import { getBrowserClientId } from "@/lib/browser-client-id"
 
 export function useProjectWorkspaceSession(projectId: string) {
@@ -52,11 +52,24 @@ export function useProjectWorkspaceSession(projectId: string) {
     enabled: sessionQuery.isSuccess,
   })
 
+  const sessionHistoryQuery = useQuery({
+    queryKey: ["project-session-history", projectId, sessionQuery.data?.sandbox.agentDialogPublicBaseUrl],
+    queryFn: () =>
+      listSessionMetadata({
+        agentDialogBaseUrl: sessionQuery.data!.sandbox.agentDialogPublicBaseUrl,
+        projectId,
+        limit: 20,
+        accessToken: sessionQuery.data!.runtimeAccess.accessToken ?? undefined,
+      }),
+    enabled: sessionQuery.isSuccess,
+  })
+
   return {
     projectQuery,
     sessionQuery,
     filesQuery,
     previewQuery,
     changesQuery,
+    sessionHistoryQuery,
   }
 }

@@ -251,7 +251,7 @@ git commit -m "feat: expose session metadata routes"
 - Modify: `apps/web/src/hooks/use-project-workspace-session.ts`
 - Modify: `apps/web/src/pages/project-workspace-page.tsx`
 
-- [ ] **Step 1: Write failing Web tests**
+- [x] **Step 1: Write failing Web tests**
 
 Cover:
 
@@ -260,7 +260,7 @@ Cover:
 3. archive action hides a session after refetch.
 4. rename action sends `PATCH /metadata`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pnpm --dir apps/web test src/components/chat/session-history-panel.test.tsx src/pages/project-workspace-page.test.tsx
@@ -268,19 +268,19 @@ pnpm --dir apps/web test src/components/chat/session-history-panel.test.tsx src/
 
 Expected: FAIL because component and client methods do not exist.
 
-- [ ] **Step 3: Add API client methods**
+- [x] **Step 3: Add API client methods**
 
 Add `listSessionMetadata`, `getSessionMetadata`, and `updateSessionMetadata` to `agent-dialog-client.ts`, using the same token handling style as transcript and workspace APIs.
 
-- [ ] **Step 4: Add session history panel**
+- [x] **Step 4: Add session history panel**
 
 Use compact controls: title row, provider/runnerMode metadata, star icon button, archive icon button, and rename input in a small popover or inline edit state. Do not add a landing-style explanation panel.
 
-- [ ] **Step 5: Wire page query**
+- [x] **Step 5: Wire page query**
 
 `useProjectWorkspaceSession` should expose `sessionHistoryQuery`; `ProjectWorkspacePage` should render the panel near the chat header or workspace side rail without taking over the main workflow.
 
-- [ ] **Step 6: Run tests to verify they pass**
+- [x] **Step 6: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/web test src/components/chat/session-history-panel.test.tsx src/pages/project-workspace-page.test.tsx

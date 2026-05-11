@@ -84,6 +84,39 @@ export interface AgentTranscript {
   hasMore: boolean
 }
 
+export interface SessionMetadataSummary {
+  messageCount: number
+  lastMessageAt?: string
+  lastUserMessage?: string
+  lastAssistantMessage?: string
+}
+
+export interface SessionMetadata {
+  agentSessionId: string
+  agentDialogSessionId: string
+  externalSessionId: string | null
+  provider: string
+  runnerMode: string
+  title: string
+  titleSource: "first_user_message" | "manual" | "fallback"
+  starred: boolean
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+  lastSeenAt: string
+  summary: SessionMetadataSummary
+}
+
+export interface SessionMetadataList {
+  sessions: SessionMetadata[]
+}
+
+export interface UpdateSessionMetadataPatch {
+  title?: string
+  starred?: boolean
+  archived?: boolean
+}
+
 export interface UploadedFile {
   uploadId: string
   fileName: string
@@ -442,6 +475,72 @@ export async function loadAgentTranscript(input: {
     throw new Error(body?.error?.message ?? `transcript 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<AgentTranscript>
+}
+
+export async function listSessionMetadata(input: {
+  agentDialogBaseUrl: string
+  projectId?: string
+  includeArchived?: boolean
+  limit?: number
+  accessToken?: string
+}): Promise<SessionMetadataList> {
+  const url = new URL(`${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions`)
+  if (input.projectId) {
+    url.searchParams.set("projectId", input.projectId)
+  }
+  if (input.includeArchived !== undefined) {
+    url.searchParams.set("includeArchived", String(input.includeArchived))
+  }
+  if (input.limit !== undefined) {
+    url.searchParams.set("limit", String(input.limit))
+  }
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `session metadata 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<SessionMetadataList>
+}
+
+export async function getSessionMetadata(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+}): Promise<SessionMetadata> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/metadata`,
+    authInit(input.accessToken),
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `session metadata 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<SessionMetadata>
+}
+
+export async function updateSessionMetadata(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  patch: UpdateSessionMetadataPatch
+  accessToken?: string
+}): Promise<SessionMetadata> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/metadata`,
+    {
+      method: "PATCH",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(input.patch),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `session metadata 更新失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<SessionMetadata>
 }
 
 export async function listProviders(input: {
