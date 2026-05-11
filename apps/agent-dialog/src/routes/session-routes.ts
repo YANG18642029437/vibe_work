@@ -63,6 +63,15 @@ const sessionMetadataPatchSchema = z.object({
   archived: z.boolean().optional()
 });
 
+const sessionParamsSchema = z.object({
+  sessionId: z.string().min(1)
+});
+
+const queueRunParamsSchema = z.object({
+  sessionId: z.string().min(1),
+  runId: z.string().min(1)
+});
+
 export interface SessionRouteOptions {
   supervisor: SessionSupervisor;
   token?: string;
@@ -153,6 +162,46 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
       return options.supervisor.requireProcess(params.sessionId).setModel(body.model);
     } catch (error) {
       const message = error instanceof Error ? error.message : "set model failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/queue", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    try {
+      return {
+        sessionId: params.sessionId,
+        ...options.supervisor.getQueueStatus(params.sessionId)
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "queue status failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.delete("/v1/sessions/:sessionId/queue/:runId", async (request, reply) => {
+    const params = queueRunParamsSchema.parse(request.params);
+    try {
+      const result = options.supervisor.cancelQueuedRun(params.sessionId, params.runId);
+      if (!result.cancelled && result.reason === "RUN_NOT_FOUND") {
+        return reply.code(404).send({
+          error: {
+            code: "RUN_NOT_FOUND",
+            message: "run not found"
+          }
+        });
+      }
+      if (!result.cancelled && result.reason === "ACTIVE_RUN_REQUIRES_INTERRUPT") {
+        return reply.code(409).send({
+          error: {
+            code: "ACTIVE_RUN_REQUIRES_INTERRUPT",
+            message: "active run requires interrupt"
+          }
+        });
+      }
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "queue cancel failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
     }
   });

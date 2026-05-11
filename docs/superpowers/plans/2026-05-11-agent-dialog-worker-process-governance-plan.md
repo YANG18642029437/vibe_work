@@ -414,7 +414,7 @@ pnpm --dir apps/agent-dialog typecheck
 
 Expected: PASS.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add apps/agent-dialog/src/config.ts apps/agent-dialog/src/events/agent-event.ts apps/agent-dialog/src/sessions/runtime-state-store.ts apps/agent-dialog/src/sessions/dialog-process.ts apps/agent-dialog/tests/config.test.ts apps/agent-dialog/tests/sessions/dialog-process.test.ts
@@ -428,7 +428,7 @@ git commit -m "feat: govern dialog process queue"
 - Modify: `apps/agent-dialog/src/routes/session-routes.ts`
 - Modify: `apps/agent-dialog/tests/session-routes.test.ts`
 
-- [ ] **Step 1: Write failing route tests**
+- [x] **Step 1: Write failing route tests**
 
 Add tests in `apps/agent-dialog/tests/session-routes.test.ts`:
 
@@ -466,7 +466,7 @@ it("returns not found when cancelling a missing queued run", async () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
@@ -474,7 +474,7 @@ pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts
 
 Expected: FAIL because queue routes do not exist.
 
-- [ ] **Step 3: Add supervisor methods**
+- [x] **Step 3: Add supervisor methods**
 
 Add to `SessionSupervisor`:
 
@@ -488,7 +488,7 @@ cancelQueuedRun(sessionId: string, runId: string) {
 }
 ```
 
-- [ ] **Step 4: Add queue routes**
+- [x] **Step 4: Add queue routes**
 
 Add routes in `apps/agent-dialog/src/routes/session-routes.ts`:
 
@@ -516,7 +516,7 @@ app.delete("/v1/sessions/:sessionId/queue/:runId", async (request, reply) => {
 });
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 ```bash
 pnpm --dir apps/agent-dialog test -- tests/session-routes.test.ts

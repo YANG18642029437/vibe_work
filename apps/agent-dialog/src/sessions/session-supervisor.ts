@@ -121,6 +121,14 @@ export class SessionSupervisor {
     return this.requireProcess(sessionId).interruptActiveRun();
   }
 
+  getQueueStatus(sessionId: string) {
+    return this.requireProcess(sessionId).getQueueSnapshot();
+  }
+
+  cancelQueuedRun(sessionId: string, runId: string) {
+    return this.requireProcess(sessionId).cancelQueuedRun(runId);
+  }
+
   requireProcess(sessionId: string): DialogProcess {
     const process = this.processes.get(sessionId);
     if (!process) {

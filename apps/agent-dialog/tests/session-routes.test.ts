@@ -309,6 +309,56 @@ describe("session routes", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 
+  it("returns queue status for a session", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-queue-route-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    const created = await createTestSession(app, {
+      workspacePath: workspaceDir,
+      stateRoot: join(sandboxDir, ".agent-state")
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/queue`
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      sessionId: created.agentDialogSessionId,
+      queuedCount: 0,
+      queuedMessages: []
+    });
+
+    await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("returns not found when cancelling a missing queued run", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-queue-cancel-route-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    const created = await createTestSession(app, {
+      workspacePath: workspaceDir,
+      stateRoot: join(sandboxDir, ".agent-state")
+    });
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: `/v1/sessions/${created.agentDialogSessionId}/queue/run_missing`
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({
+      error: expect.objectContaining({ code: "RUN_NOT_FOUND" })
+    });
+
+    await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("exposes session metadata list, read, and patch routes", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-metadata-routes-"));
     const workspaceDir = join(sandboxDir, "workspace");
@@ -612,3 +662,31 @@ describe("session routes", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 });
+
+async function createTestSession(
+  app: Awaited<ReturnType<typeof buildServer>>,
+  input: {
+    workspacePath: string;
+    stateRoot: string;
+  }
+) {
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/sessions",
+    payload: {
+      projectId: "project_queue_route",
+      agentSessionId: "as_queue_route",
+      provider: "fake",
+      runnerMode: "fake",
+      workspacePath: input.workspacePath,
+      stateRoot: input.stateRoot,
+      defaults: {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    }
+  });
+  expect(response.statusCode).toBe(200);
+  return response.json();
+}
