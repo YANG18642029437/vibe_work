@@ -61,4 +61,47 @@ describe("WorkspaceFilesPanel", () => {
       truncated: false,
     })
   })
+
+  it("opens a changed file through the recent changes list", async () => {
+    mocks.readWorkspaceFile.mockResolvedValue({
+      path: "src/App.tsx",
+      content: "changed\n",
+      encoding: "utf-8",
+      truncated: false,
+      sizeBytes: 8,
+    })
+    const onFileOpen = vi.fn()
+
+    render(
+      <WorkspaceFilesPanel
+        files={{
+          sessionId: "adlg_1",
+          workspacePath: "/workspace/projects/project_1",
+          refreshedAt: "2026-05-08T00:00:00Z",
+          entries: [],
+        }}
+        agentDialogBaseUrl="http://127.0.0.1:8787"
+        agentDialogSessionId="adlg_1"
+        changedFiles={[{ path: "src/App.tsx", changeType: "updated", source: "git_status", gitStatus: "modified" }]}
+        onFileOpen={onFileOpen}
+        onRefresh={() => {}}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /src\/App.tsx/ }))
+
+    await waitFor(() => {
+      expect(mocks.readWorkspaceFile).toHaveBeenCalledWith({
+        agentDialogBaseUrl: "http://127.0.0.1:8787",
+        agentDialogSessionId: "adlg_1",
+        path: "src/App.tsx",
+        accessToken: undefined,
+      })
+    })
+    expect(onFileOpen).toHaveBeenCalledWith({
+      path: "src/App.tsx",
+      content: "changed\n",
+      truncated: false,
+    })
+  })
 })

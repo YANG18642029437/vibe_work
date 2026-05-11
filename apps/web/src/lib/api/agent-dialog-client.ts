@@ -35,6 +35,48 @@ export interface WorkspaceFileRead {
   sizeBytes: number
 }
 
+export type WorkspaceGitFileStatus = "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "unknown"
+
+export interface WorkspaceGitStatusFile {
+  path: string
+  status: WorkspaceGitFileStatus
+  staged: boolean
+  unstaged: boolean
+}
+
+export interface WorkspaceGitStatus {
+  sessionId: string
+  workspacePath: string
+  git: {
+    available: boolean
+    isRepo: boolean
+    branch: string | null
+    head: string | null
+    clean: boolean
+  }
+  files: WorkspaceGitStatusFile[]
+  observedChanges?: WorkspaceChangedFile[]
+  refreshedAt: string
+}
+
+export interface WorkspaceChangedFile {
+  path: string
+  changeType: "created" | "updated" | "deleted"
+  source: "provider" | "observer" | "git_status"
+  gitStatus?: WorkspaceGitFileStatus
+  sizeBytes?: number
+  modifiedAt?: string
+  firstSeenAt?: string
+  lastSeenAt?: string
+}
+
+export interface WorkspaceChanges {
+  sessionId: string
+  workspacePath: string
+  changes: WorkspaceChangedFile[]
+  refreshedAt: string
+}
+
 export interface AgentTranscript {
   sessionId: string
   events: AgentEventEnvelope[]
@@ -348,6 +390,38 @@ export async function readWorkspaceFile(input: {
     throw new Error(body?.error?.message ?? `文件读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<WorkspaceFileRead>
+}
+
+export async function getWorkspaceGitStatus(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+}): Promise<WorkspaceGitStatus> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/git/status`,
+    authInit(input.accessToken),
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `git status 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceGitStatus>
+}
+
+export async function listWorkspaceChanges(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+}): Promise<WorkspaceChanges> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/changes`,
+    authInit(input.accessToken),
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `workspace 变更读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceChanges>
 }
 
 export async function loadAgentTranscript(input: {

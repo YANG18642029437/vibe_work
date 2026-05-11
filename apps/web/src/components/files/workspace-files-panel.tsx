@@ -5,6 +5,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { readWorkspaceFile, type WorkspaceFileList, type WorkspaceFileRead } from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 import { cn } from "@/lib/utils"
+import { ChangedFilesList } from "./changed-files-list"
 
 interface WorkspaceFilesPanelProps {
   files?: WorkspaceFileList
@@ -109,17 +110,7 @@ export function WorkspaceFilesPanel({
             {reading ? (
               <div className="mt-2 rounded-md border px-3 py-2 text-xs text-muted-foreground">正在读取文件...</div>
             ) : null}
-            {!reading && changedFiles.length > 0 ? (
-              <div className="mt-2 space-y-2">
-                <div className="text-xs font-medium text-muted-foreground">最近变更</div>
-                {changedFiles.map((changedFile) => (
-                  <div key={changedFile.path} className="rounded-md border px-3 py-2 text-xs">
-                    <div className="font-medium">{changedFile.path}</div>
-                    <div className="mt-1 text-muted-foreground">{changedFile.changeType}</div>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            {!reading ? <ChangedFilesList changedFiles={changedFiles} onOpenFile={(path) => void onSelectFile(path)} /> : null}
           </div>
         </ScrollArea>
       </div>

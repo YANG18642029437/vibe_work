@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Bot, Cloud, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
@@ -15,10 +15,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAgentSessionStream } from "@/hooks/use-agent-session-stream"
 import { useAgentProviderCatalog } from "@/hooks/use-agent-provider-catalog"
 import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-session"
+import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
-  const { projectQuery, sessionQuery, filesQuery, previewQuery } = useProjectWorkspaceSession(projectId)
+  const { projectQuery, sessionQuery, filesQuery, previewQuery, changesQuery } = useProjectWorkspaceSession(projectId)
   const runtimeState = useAgentSessionStream(sessionQuery.data)
   const providerCatalogQuery = useAgentProviderCatalog({
     agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
@@ -33,6 +34,14 @@ export function ProjectWorkspacePage() {
   const providerCapabilities = providerCatalogQuery.data?.providers.find(
     (provider) => provider.id === sessionView?.session.provider,
   )?.capabilities
+  const changedFiles = mergeChangedFiles(changesQuery.data?.changes ?? [], runtimeState.changedFiles)
+
+  useEffect(() => {
+    if (runtimeState.changedFiles.length > 0) {
+      void filesQuery.refetch()
+      void changesQuery.refetch()
+    }
+  }, [changesQuery, filesQuery, runtimeState.changedFiles.length])
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {
@@ -123,7 +132,7 @@ export function ProjectWorkspacePage() {
               agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
               agentDialogSessionId={sessionView?.session.agentDialogSessionId}
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
-              changedFiles={runtimeState.changedFiles}
+              changedFiles={changedFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
               onFileOpen={onFileOpen}
@@ -166,7 +175,7 @@ export function ProjectWorkspacePage() {
               agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
               agentDialogSessionId={sessionView?.session.agentDialogSessionId}
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
-              changedFiles={runtimeState.changedFiles}
+              changedFiles={changedFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
               onFileOpen={onFileOpen}
@@ -187,4 +196,11 @@ export function ProjectWorkspacePage() {
       </section>
     </main>
   )
+}
+
+function mergeChangedFiles(apiChanges: ChangedFile[], streamChanges: ChangedFile[]) {
+  const byPath = new Map<string, ChangedFile>()
+  for (const change of apiChanges) byPath.set(change.path, change)
+  for (const change of streamChanges) byPath.set(change.path, change)
+  return [...byPath.values()].slice(0, 20)
 }

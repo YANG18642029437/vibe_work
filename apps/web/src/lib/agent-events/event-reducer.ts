@@ -53,6 +53,11 @@ export interface ReasoningBlock {
 export interface ChangedFile {
   path: string
   changeType: "created" | "updated" | "deleted"
+  source?: "provider" | "observer" | "git_status"
+  gitStatus?: "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "unknown"
+  sizeBytes?: number
+  modifiedAt?: string
+  lastSeenAt?: string
 }
 
 export interface SessionRuntimeState {
@@ -691,6 +696,11 @@ function appendChangedFile(changedFiles: ChangedFile[], event: AgentEventEnvelop
     {
       path: payload.path,
       changeType: payload.changeType ?? "updated",
+      source: payload.source,
+      gitStatus: payload.gitStatus,
+      sizeBytes: payload.sizeBytes,
+      modifiedAt: payload.modifiedAt,
+      lastSeenAt: event.timestamp,
     },
     ...changedFiles.filter((file) => file.path !== payload.path),
   ].slice(0, 20)

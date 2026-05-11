@@ -321,6 +321,43 @@ describe("reduceAgentEvent", () => {
       },
     })
   })
+
+  it("merges enhanced file_changed payloads and keeps latest state per path", () => {
+    const first = reduceAgentEvent(
+      initialSessionRuntimeState,
+      event(1, "file_changed", {
+        timestamp: "2026-05-11T12:00:00.000Z",
+        payload: {
+          path: "src/App.tsx",
+          changeType: "created",
+          source: "observer",
+          modifiedAt: "2026-05-11T12:00:00.000Z",
+        },
+      }),
+    )
+    const second = reduceAgentEvent(
+      first,
+      event(2, "file_changed", {
+        timestamp: "2026-05-11T12:00:01.000Z",
+        payload: {
+          path: "src/App.tsx",
+          changeType: "updated",
+          source: "git_status",
+          gitStatus: "modified",
+        },
+      }),
+    )
+
+    expect(second.changedFiles).toEqual([
+      {
+        path: "src/App.tsx",
+        changeType: "updated",
+        source: "git_status",
+        gitStatus: "modified",
+        lastSeenAt: "2026-05-11T12:00:01.000Z",
+      },
+    ])
+  })
 })
 
 function event(
