@@ -20,6 +20,7 @@ describe("ProcessQueuePanel", () => {
             {
               runId: "run_b",
               messageId: "msg_b",
+              textPreview: "继续创建 test 文件夹",
               status: "queued",
               queuedAt: "2026-05-11T12:01:00.000Z",
               position: 0,
@@ -35,6 +36,7 @@ describe("ProcessQueuePanel", () => {
 
     expect(screen.getByText("运行中")).toBeInTheDocument()
     expect(screen.getByText("排队 1")).toBeInTheDocument()
+    expect(screen.getByText("#1 继续创建 test 文件夹")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "取消排队 run_b" })).toBeInTheDocument()
   })
 
@@ -50,6 +52,7 @@ describe("ProcessQueuePanel", () => {
             {
               runId: "run_b",
               messageId: "msg_b",
+              textPreview: "继续创建 test 文件夹",
               status: "queued",
               queuedAt: "2026-05-11T12:01:00.000Z",
               position: 0,

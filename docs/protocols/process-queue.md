@@ -89,6 +89,7 @@ Process Queue 协议定义 `agent-dialog` 如何暴露单个 session 内的运�
     {
       "runId": "run_124",
       "messageId": "msg_124",
+      "textPreview": "继续创建 test 文件夹",
       "status": "queued",
       "queuedAt": "2026-05-11T12:00:30.000Z",
       "position": 0

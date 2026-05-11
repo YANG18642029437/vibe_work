@@ -12,6 +12,7 @@ export type RunStatus =
 export interface ProcessQueueItem {
   runId: string;
   messageId: string;
+  textPreview: string;
   status: Extract<RunStatus, "queued">;
   queuedAt: string;
   position: number;

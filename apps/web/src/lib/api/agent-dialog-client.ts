@@ -30,6 +30,7 @@ export interface ProcessQueueView {
   queuedMessages: Array<{
     runId: string
     messageId: string
+    textPreview?: string
     status: "queued"
     queuedAt: string
     position: number

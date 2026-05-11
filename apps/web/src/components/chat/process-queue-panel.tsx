@@ -23,8 +23,8 @@ export function ProcessQueuePanel({ queue, updatingRunId, onCancelQueuedRun }: P
       </div>
       {queue.queuedMessages.map((message) => (
         <div key={message.runId} className="mt-2 flex min-w-0 items-center justify-between gap-2">
-          <span className="truncate">
-            #{message.position + 1} {message.runId}
+          <span className="truncate" title={message.textPreview ?? message.runId}>
+            #{message.position + 1} {message.textPreview || message.runId}
           </span>
           <Button
             type="button"

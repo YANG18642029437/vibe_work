@@ -169,6 +169,7 @@ describe("AgentDialogPanel", () => {
         {
           runId: "run_b",
           messageId: "msg_b",
+          textPreview: "继续创建 test 文件夹",
           status: "queued",
           queuedAt: "2026-05-11T12:01:00.000Z",
           position: 0,
@@ -194,6 +195,7 @@ describe("AgentDialogPanel", () => {
     )
 
     expect(await screen.findByText("排队 1")).toBeInTheDocument()
+    expect(screen.getByText("#1 继续创建 test 文件夹")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "取消排队 run_b" }))
 
     await waitFor(() => {

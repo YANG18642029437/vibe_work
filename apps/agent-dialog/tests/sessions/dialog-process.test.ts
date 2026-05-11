@@ -252,7 +252,7 @@ describe("DialogProcess", () => {
     expect(process.getQueueSnapshot()).toMatchObject({
       processState: "running",
       queuedCount: 1,
-      queuedMessages: [{ messageId: "msg_b", position: 0 }]
+      queuedMessages: [{ messageId: "msg_b", textPreview: "second", position: 0 }]
     });
 
     process.interruptActiveRun();

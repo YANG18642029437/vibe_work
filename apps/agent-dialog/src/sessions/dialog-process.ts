@@ -781,10 +781,19 @@ function toQueueItem(message: QueuedMessage, position: number): ProcessQueueItem
   return {
     runId: message.runId,
     messageId: message.messageId,
+    textPreview: previewText(message.input.text),
     status: "queued",
     queuedAt: message.queuedAt,
     position
   };
+}
+
+function previewText(text: string): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (normalized.length <= 120) {
+    return normalized;
+  }
+  return `${normalized.slice(0, 117)}...`;
 }
 
 function toQueueProcessState(processState: string): ProcessQueueSnapshot["processState"] {

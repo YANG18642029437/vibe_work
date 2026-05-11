@@ -5,6 +5,7 @@ function item(runId: string, position: number): ProcessQueueItem {
   return {
     runId,
     messageId: `msg_${runId}`,
+    textPreview: `message ${runId}`,
     status: "queued",
     queuedAt: `2026-05-11T12:00:0${position}.000Z`,
     position
