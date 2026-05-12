@@ -1,10 +1,12 @@
 package com.vibework.controlplane.biz.impl;
 
 import com.vibework.controlplane.biz.ProjectBizService;
+import com.vibework.controlplane.domain.dto.UpdateGitRemoteRequest;
 import com.vibework.controlplane.domain.enums.Provider;
 import com.vibework.controlplane.service.ProjectService;
 import com.vibework.controlplane.domain.bo.CreateProjectCommand;
 import com.vibework.controlplane.domain.bo.CreateProjectSessionCommand;
+import com.vibework.controlplane.domain.vo.GitRemoteConfigView;
 import com.vibework.controlplane.domain.vo.ProjectCardView;
 import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
@@ -32,6 +34,16 @@ public class ProjectBizServiceImpl implements ProjectBizService {
   @Override
   public ProjectCardView getProject(String projectId) {
     return projectService.getProject(projectId);
+  }
+
+  @Override
+  public GitRemoteConfigView getGitRemoteConfig(String projectId) {
+    return projectService.getGitRemoteConfig(projectId);
+  }
+
+  @Override
+  public GitRemoteConfigView updateGitRemoteConfig(String projectId, UpdateGitRemoteRequest request) {
+    return projectService.updateGitRemoteConfig(projectId, request);
   }
 
   @Override

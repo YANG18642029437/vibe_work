@@ -8,19 +8,24 @@ import com.vibework.controlplane.domain.bo.CreateProjectCommand;
 import com.vibework.controlplane.domain.bo.CreateProjectSessionCommand;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.domain.dto.UpdateGitRemoteRequest;
 import com.vibework.controlplane.domain.entity.AgentSession;
+import com.vibework.controlplane.domain.entity.GitCredential;
 import com.vibework.controlplane.domain.entity.Project;
 import com.vibework.controlplane.domain.entity.SandboxBinding;
 import com.vibework.controlplane.domain.vo.FileListView;
 import com.vibework.controlplane.domain.vo.FileReadView;
+import com.vibework.controlplane.domain.vo.GitRemoteConfigView;
 import com.vibework.controlplane.domain.vo.ProjectCardView;
 import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
+import com.vibework.controlplane.mapper.GitCredentialMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
+import com.vibework.controlplane.security.SecretCipher;
 import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
 import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
 import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
@@ -40,10 +45,12 @@ public class ProjectServiceImpl implements ProjectService {
       new ProjectSessionView.CapabilitiesView(true, true, true, true, true);
 
   private final ProjectMapper projectMapper;
+  private final GitCredentialMapper gitCredentialMapper;
   private final AgentSessionMapper agentSessionMapper;
   private final SandboxBindingMapper sandboxBindingMapper;
   private final SandboxGateway sandboxGateway;
   private final AgentDialogClient agentDialogClient;
+  private final SecretCipher secretCipher;
   private final Clock clock;
   private final String defaultWorkspaceRoot;
   private final String defaultStateRoot;
@@ -61,10 +68,12 @@ public class ProjectServiceImpl implements ProjectService {
   ) {
     this(
         projectMapper,
+        null,
         agentSessionMapper,
         sandboxBindingMapper,
         sandboxGateway,
         agentDialogClient,
+        null,
         clock,
         AgentSessionDefaults.DEFAULT_WORKSPACE_ROOT,
         AgentSessionDefaults.DEFAULT_STATE_ROOT,
@@ -86,10 +95,12 @@ public class ProjectServiceImpl implements ProjectService {
   ) {
     this(
         projectMapper,
+        null,
         agentSessionMapper,
         sandboxBindingMapper,
         sandboxGateway,
         agentDialogClient,
+        null,
         clock,
         defaultWorkspaceRoot,
         defaultStateRoot,
@@ -101,10 +112,12 @@ public class ProjectServiceImpl implements ProjectService {
 
   public ProjectServiceImpl(
       ProjectMapper projectMapper,
+      GitCredentialMapper gitCredentialMapper,
       AgentSessionMapper agentSessionMapper,
       SandboxBindingMapper sandboxBindingMapper,
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
+      SecretCipher secretCipher,
       Clock clock,
       String defaultWorkspaceRoot,
       String defaultStateRoot,
@@ -113,10 +126,12 @@ public class ProjectServiceImpl implements ProjectService {
       boolean provisionWorkspaceBeforeSession
   ) {
     this.projectMapper = projectMapper;
+    this.gitCredentialMapper = gitCredentialMapper;
     this.agentSessionMapper = agentSessionMapper;
     this.sandboxBindingMapper = sandboxBindingMapper;
     this.sandboxGateway = sandboxGateway;
     this.agentDialogClient = agentDialogClient;
+    this.secretCipher = secretCipher;
     this.clock = clock;
     this.defaultWorkspaceRoot = normalizeWorkspaceRoot(defaultWorkspaceRoot);
     this.defaultStateRoot = normalizeStateRoot(defaultStateRoot);
@@ -138,6 +153,11 @@ public class ProjectServiceImpl implements ProjectService {
         command.provider().defaultRunnerMode(),
         workspaceKey,
         "active",
+        null,
+        "origin",
+        null,
+        "none",
+        null,
         now,
         now
     );
@@ -158,6 +178,47 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   public ProjectCardView getProject(String projectId) {
     return toProjectCard(requireProject(projectId));
+  }
+
+  @Override
+  public GitRemoteConfigView getGitRemoteConfig(String projectId) {
+    return toGitRemoteConfigView(requireProject(projectId));
+  }
+
+  @Override
+  public synchronized GitRemoteConfigView updateGitRemoteConfig(String projectId, UpdateGitRemoteRequest request) {
+    Project project = requireProject(projectId);
+    Instant now = clock.instant();
+    String credentialRef = project.getGitCredentialRef();
+    String credentialType = defaultString(request.credentialType(), "none");
+
+    if (request.credentialSecret() != null && !request.credentialSecret().isBlank()) {
+      ensureCredentialServices();
+      credentialRef = Ids.newId("gitcred");
+      SecretCipher.EncryptedSecret encrypted = secretCipher.encrypt(request.credentialSecret());
+      GitCredential credential = new GitCredential(
+          credentialRef,
+          projectId,
+          credentialType,
+          blankToNull(request.username()),
+          encrypted.ciphertext(),
+          encrypted.nonce(),
+          encrypted.keyId(),
+          toSecretHint(request.credentialSecret()),
+          now,
+          now
+      );
+      gitCredentialMapper.insert(credential);
+    }
+
+    project.setGitRemoteUrl(blankToNull(request.remoteUrl()));
+    project.setGitRemoteName(defaultString(request.remoteName(), "origin"));
+    project.setGitCredentialRef(credentialRef);
+    project.setGitCredentialType(credentialType);
+    project.setGitRemoteConfiguredAt(now);
+    project.setUpdatedAt(now);
+    upsertProject(project);
+    return toGitRemoteConfigView(project);
   }
 
   @Override
@@ -374,6 +435,19 @@ public class ProjectServiceImpl implements ProjectService {
     );
   }
 
+  private GitRemoteConfigView toGitRemoteConfigView(Project project) {
+    GitCredential credential = findGitCredential(project.getGitCredentialRef()).orElse(null);
+    return new GitRemoteConfigView(
+        project.getGitRemoteUrl(),
+        defaultString(project.getGitRemoteName(), "origin"),
+        defaultString(project.getGitCredentialType(), "none"),
+        project.getGitCredentialRef() != null && !project.getGitCredentialRef().isBlank(),
+        credential == null ? null : maskUsername(credential.getUsername()),
+        credential == null ? null : credential.getSecretHint(),
+        project.getGitRemoteConfiguredAt()
+    );
+  }
+
   private ProjectSessionView toProjectSessionView(
       Project project,
       AgentSession session,
@@ -420,6 +494,13 @@ public class ProjectServiceImpl implements ProjectService {
     return Optional.ofNullable(binding);
   }
 
+  private Optional<GitCredential> findGitCredential(String credentialRef) {
+    if (credentialRef == null || credentialRef.isBlank() || gitCredentialMapper == null) {
+      return Optional.empty();
+    }
+    return Optional.ofNullable(gitCredentialMapper.selectById(credentialRef));
+  }
+
   private void upsertProject(Project project) {
     if (projectMapper.updateById(project) == 0) {
       projectMapper.insert(project);
@@ -436,6 +517,39 @@ public class ProjectServiceImpl implements ProjectService {
     if (sandboxBindingMapper.updateById(binding) == 0) {
       sandboxBindingMapper.insert(binding);
     }
+  }
+
+  private void ensureCredentialServices() {
+    if (gitCredentialMapper == null || secretCipher == null) {
+      throw new IllegalStateException("GIT_CREDENTIAL_SERVICE_UNAVAILABLE");
+    }
+  }
+
+  private String toSecretHint(String secret) {
+    if (secret == null || secret.isBlank()) {
+      return null;
+    }
+    int suffixLength = Math.min(4, secret.length());
+    return "****" + secret.substring(secret.length() - suffixLength);
+  }
+
+  private String maskUsername(String username) {
+    if (username == null || username.isBlank()) {
+      return null;
+    }
+    String trimmed = username.trim();
+    if (trimmed.length() <= 2) {
+      return trimmed.charAt(0) + "*";
+    }
+    return trimmed.charAt(0) + "***" + trimmed.charAt(trimmed.length() - 1);
+  }
+
+  private String defaultString(String value, String fallback) {
+    return value == null || value.isBlank() ? fallback : value.trim();
+  }
+
+  private String blankToNull(String value) {
+    return value == null || value.isBlank() ? null : value.trim();
   }
 
   private String resolveWorkspacePath(Project project, String requestedWorkspacePath) {

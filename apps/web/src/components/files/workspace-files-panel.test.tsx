@@ -1,28 +1,39 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
-import type { WorkspaceFileRead } from "@/lib/api/agent-dialog-client"
+import type { WorkspaceFilePreview } from "@/lib/api/agent-dialog-client"
 import { WorkspaceFilesPanel } from "./workspace-files-panel"
 
 const mocks = vi.hoisted(() => ({
-  readWorkspaceFile: vi.fn<() => Promise<WorkspaceFileRead>>(),
+  previewWorkspaceFile: vi.fn<() => Promise<WorkspaceFilePreview>>(),
 }))
 
 vi.mock("@/lib/api/agent-dialog-client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/agent-dialog-client")>()
   return {
     ...original,
-    readWorkspaceFile: mocks.readWorkspaceFile,
+    previewWorkspaceFile: mocks.previewWorkspaceFile,
+    resolveWorkspaceRawFileUrl: vi.fn(({ agentDialogBaseUrl, rawPath }) => `${agentDialogBaseUrl}${rawPath}`),
   }
 })
 
 describe("WorkspaceFilesPanel", () => {
   it("renders entries and emits selected file content", async () => {
-    mocks.readWorkspaceFile.mockResolvedValue({
+    mocks.previewWorkspaceFile.mockResolvedValue({
       path: "src/App.tsx",
-      content: "export const App = () => null\n",
-      encoding: "utf-8",
-      truncated: false,
+      name: "App.tsx",
+      extension: ".tsx",
+      mimeType: "text/typescript",
       sizeBytes: 30,
+      modifiedAt: "2026-05-08T00:00:00Z",
+      kind: "code",
+      language: "tsx",
+      truncated: false,
+      preview: {
+        type: "code",
+        content: "export const App = () => null\n",
+        encoding: "utf-8",
+        maxBytes: 262144,
+      },
     })
     const onFileOpen = vi.fn()
 
@@ -48,7 +59,7 @@ describe("WorkspaceFilesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "App.tsx" }))
 
     await waitFor(() => {
-      expect(mocks.readWorkspaceFile).toHaveBeenCalledWith({
+      expect(mocks.previewWorkspaceFile).toHaveBeenCalledWith({
         agentDialogBaseUrl: "http://127.0.0.1:8787",
         agentDialogSessionId: "adlg_1",
         path: "src/App.tsx",
@@ -57,18 +68,31 @@ describe("WorkspaceFilesPanel", () => {
     })
     expect(onFileOpen).toHaveBeenCalledWith({
       path: "src/App.tsx",
-      content: "export const App = () => null\n",
-      truncated: false,
+      preview: expect.objectContaining({
+        path: "src/App.tsx",
+        kind: "code",
+      }),
+      rawUrl: undefined,
     })
   })
 
   it("opens a changed file through the recent changes list", async () => {
-    mocks.readWorkspaceFile.mockResolvedValue({
+    mocks.previewWorkspaceFile.mockResolvedValue({
       path: "src/App.tsx",
-      content: "changed\n",
-      encoding: "utf-8",
-      truncated: false,
+      name: "App.tsx",
+      extension: ".tsx",
+      mimeType: "text/typescript",
       sizeBytes: 8,
+      modifiedAt: "2026-05-08T00:00:00Z",
+      kind: "code",
+      language: "tsx",
+      truncated: false,
+      preview: {
+        type: "code",
+        content: "changed\n",
+        encoding: "utf-8",
+        maxBytes: 262144,
+      },
     })
     const onFileOpen = vi.fn()
 
@@ -91,7 +115,7 @@ describe("WorkspaceFilesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /src\/App.tsx/ }))
 
     await waitFor(() => {
-      expect(mocks.readWorkspaceFile).toHaveBeenCalledWith({
+      expect(mocks.previewWorkspaceFile).toHaveBeenCalledWith({
         agentDialogBaseUrl: "http://127.0.0.1:8787",
         agentDialogSessionId: "adlg_1",
         path: "src/App.tsx",
@@ -100,8 +124,11 @@ describe("WorkspaceFilesPanel", () => {
     })
     expect(onFileOpen).toHaveBeenCalledWith({
       path: "src/App.tsx",
-      content: "changed\n",
-      truncated: false,
+      preview: expect.objectContaining({
+        path: "src/App.tsx",
+        kind: "code",
+      }),
+      rawUrl: undefined,
     })
   })
 })

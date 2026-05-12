@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +29,7 @@ describe("session routes", () => {
     const workspaceDir = join(sandboxDir, "workspace");
     mkdirSync(join(workspaceDir, "src"), { recursive: true });
     writeFileSync(join(workspaceDir, "src", "App.tsx"), "export const App = () => null;\n", "utf8");
+    writeFileSync(join(workspaceDir, "report.pdf"), "%PDF-1.7\n", "utf8");
     const app = await buildServer();
 
     const createResponse = await app.inject({
@@ -136,6 +138,29 @@ describe("session routes", () => {
       path: "src/App.tsx"
     });
     expect(readResponse.json().content).toContain("export const App");
+
+    const previewResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/preview?path=report.pdf`
+    });
+    expect(previewResponse.statusCode).toBe(200);
+    expect(previewResponse.json()).toMatchObject({
+      path: "report.pdf",
+      kind: "pdf",
+      mimeType: "application/pdf",
+      preview: {
+        type: "pdf",
+        url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/raw?path=report.pdf`
+      }
+    });
+
+    const rawResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/raw?path=report.pdf`
+    });
+    expect(rawResponse.statusCode).toBe(200);
+    expect(rawResponse.headers["content-type"]).toContain("application/pdf");
+    expect(rawResponse.body).toContain("%PDF-1.7");
 
     const traversalResponse = await app.inject({
       method: "GET",
@@ -638,6 +663,41 @@ describe("session routes", () => {
       files: []
     });
 
+    const ensureResponse = await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${sessionId}/workspace/git/ensure`
+    });
+    expect(ensureResponse.statusCode).toBe(200);
+    expect(ensureResponse.json()).toMatchObject({
+      sessionId,
+      git: {
+        available: true,
+        isRepo: true
+      }
+    });
+    expect(readFileSync(join(workspaceDir, ".gitignore"), "utf8")).toContain(".agent-state/");
+
+    execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: workspaceDir });
+    execFileSync("git", ["config", "user.name", "Test User"], { cwd: workspaceDir });
+    writeFileSync(join(workspaceDir, "README.md"), "before\n", "utf8");
+    execFileSync("git", ["add", "README.md"], { cwd: workspaceDir });
+    execFileSync("git", ["commit", "-m", "init"], { cwd: workspaceDir });
+    writeFileSync(join(workspaceDir, "README.md"), "after\n", "utf8");
+
+    const diffResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${sessionId}/workspace/git/diff?path=README.md`
+    });
+    expect(diffResponse.statusCode).toBe(200);
+    expect(diffResponse.json().diff).toContain("+after");
+
+    const logResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${sessionId}/workspace/git/log`
+    });
+    expect(logResponse.statusCode).toBe(200);
+    expect(logResponse.json().commits[0].message).toBe("init");
+
     const changesResponse = await app.inject({
       method: "GET",
       url: `/v1/sessions/${sessionId}/workspace/changes`
@@ -645,7 +705,12 @@ describe("session routes", () => {
     expect(changesResponse.statusCode).toBe(200);
     expect(changesResponse.json()).toMatchObject({
       sessionId,
-      changes: []
+      changes: expect.arrayContaining([
+        expect.objectContaining({
+          path: ".gitignore",
+          source: "git_status"
+        })
+      ])
     });
 
     const missingResponse = await app.inject({

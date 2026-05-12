@@ -23,7 +23,7 @@
 - 统一 Codex/Claude/fake provider 输出为 `AgentEvent`。
 - 提供 runtime 级 `model` 与 `permission mode` 切换，并通过 `mode-change` / `status` 同步给 Web。
 - 维护 SSE subscribe、replay、live stream 和 browser takeover。
-- 读取 sandbox workspace 文件树和文件内容。
+- 读取 sandbox workspace 文件树，提供文件 preview/raw API，避免 PDF、Excel 等二进制文件被当作文本读取。
 - 执行 sandbox 内 Git ensure/status/diff/log，并维护 `.agent-state/git-remote.json` 的非敏感 remote 元数据。
 - 持久化 transcript、history inputs、process state 和 pending approvals。
 - 提供 approval 最小闭环 API（含 `approve_accept_edits` 联动切换）。
@@ -42,7 +42,7 @@
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
-- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`
+- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`、`../../protocols/workspace-file-preview.md`
 - 版本控制协议：`../../protocols/workspace-version-control.md`
 - 全局模块清单：`../../MODULES.md`
 

@@ -5,12 +5,15 @@ import com.vibework.controlplane.domain.enums.Provider;
 import com.vibework.controlplane.common.response.ResultData;
 import com.vibework.controlplane.domain.dto.CreateProjectRequest;
 import com.vibework.controlplane.domain.dto.CreateProjectSessionRequest;
+import com.vibework.controlplane.domain.dto.UpdateGitRemoteRequest;
+import com.vibework.controlplane.domain.vo.GitRemoteConfigView;
 import com.vibework.controlplane.domain.vo.ProjectCardView;
 import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -42,6 +45,19 @@ class ProjectController {
   @GetMapping("/projects/{projectId}")
   ResultData<ProjectCardView> getProject(@PathVariable String projectId) {
     return ResultData.success(projectBizService.getProject(projectId));
+  }
+
+  @GetMapping("/projects/{projectId}/git/remote")
+  ResultData<GitRemoteConfigView> getGitRemote(@PathVariable String projectId) {
+    return ResultData.success(projectBizService.getGitRemoteConfig(projectId));
+  }
+
+  @PatchMapping("/projects/{projectId}/git/remote")
+  ResultData<GitRemoteConfigView> updateGitRemote(
+      @PathVariable String projectId,
+      @RequestBody UpdateGitRemoteRequest request
+  ) {
+    return ResultData.success(projectBizService.updateGitRemoteConfig(projectId, request));
   }
 
   @PostMapping("/projects/{projectId}/session")

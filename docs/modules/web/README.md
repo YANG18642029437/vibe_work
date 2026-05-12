@@ -24,7 +24,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - 进入项目工作台时通过 control-plane 创建或恢复唯一 sandbox/session。
 - 通过 agent-dialog 浏览器 API 发送消息、中断 turn、解决 approval、切换 model/mode。
 - 连接 agent-dialog SSE，并在连接前预加载 transcript。
-- 展示 workspace 文件树和文件内容。
+- 展示 workspace 文件树，并按 agent-dialog preview/raw 协议渲染源码、Markdown、PDF、图片和表格摘要。
 - 展示 control-plane 返回的 preview descriptor。
 - 提供工具总览页和版本控制页，展示 Git 状态、diff、log 和 AI Git 任务入口。
 
@@ -42,7 +42,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
-- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`
+- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`、`../../protocols/workspace-file-preview.md`
 - 版本控制协议：`../../protocols/workspace-version-control.md`
 - 全局模块清单：`../../MODULES.md`
 

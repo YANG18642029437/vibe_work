@@ -99,13 +99,14 @@ Markdown tab 内提供两个模式：
 
 ### 4.4 PDF
 
-PDF 预览使用浏览器能力：
+PDF 预览使用 agent-dialog 读取内容、浏览器渲染的混合方式：
 
-- agent-dialog 返回可由浏览器访问的 raw endpoint URL。
-- Web 用 `<iframe>` 或 `<object>` 内嵌展示。
-- 如果浏览器无法渲染，展示“打开新窗口 / 下载”入口。
+- agent-dialog 在 sandbox 内读取 PDF 文件字节。
+- preview API 返回 base64 PDF 内容、MIME 类型和大小上限。
+- Web 使用 PDF.js 将返回内容渲染为工作台自己的 canvas 页面，不再调用浏览器内置 PDF viewer。
+- 超过大小上限时返回明确的 `too_large` 状态，不通过 raw URL 降级展示。
 
-第一版不做 PDF 文本抽取、分页导航或注释能力。
+第一版不做 PDF 文本抽取、服务端分页渲染或注释能力。
 
 ### 4.5 CSV / Excel
 
@@ -215,7 +216,10 @@ PDF / 图片：
 ```ts
 interface PdfPreview {
   type: "pdf";
-  url: string;
+  contentBase64: string;
+  encoding: "base64";
+  mimeType: "application/pdf";
+  maxBytes: number;
 }
 
 interface ImagePreview {

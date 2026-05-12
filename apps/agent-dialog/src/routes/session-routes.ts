@@ -7,8 +7,10 @@ import { assertInternalToken } from "../security/auth";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
 import { subscribeToProcess } from "../sessions/session-subscription";
 import { uploadedFileSchema } from "../uploads/uploaded-file";
+import { ensureWorkspaceGitRepository, getWorkspaceGitDiff, getWorkspaceGitLog } from "../workspace/workspace-git";
 import { getWorkspaceGitStatus } from "../workspace/workspace-git-status";
-import { listWorkspaceFiles, readWorkspaceFile } from "../workspace/workspace-files";
+import { listWorkspaceFiles, readWorkspaceFile, readWorkspaceRawFile } from "../workspace/workspace-files";
+import { previewWorkspaceFile } from "../workspace/workspace-file-preview";
 
 const createSessionSchema = z.object({
   projectId: z.string().min(1),
@@ -261,6 +263,71 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     }
   });
 
+  app.get("/v1/sessions/:sessionId/workspace/files/preview", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return await previewWorkspaceFile({
+        workspacePath: process.view.workspacePath,
+        sessionId: params.sessionId,
+        path: query.path
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "preview workspace file failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "INVALID_FILE_PATH") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        return reply.code(404).send({
+          error: {
+            code: "FILE_NOT_FOUND",
+            message: "FILE_NOT_FOUND"
+          }
+        });
+      }
+      return reply.code(400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/files/raw", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const file = readWorkspaceRawFile({
+        workspacePath: process.view.workspacePath,
+        path: query.path
+      });
+      const disposition = file.inline ? "inline" : "attachment";
+      return reply
+        .header("content-type", file.mimeType)
+        .header("content-length", String(file.sizeBytes))
+        .header("content-disposition", `${disposition}; filename="${encodeURIComponent(file.name)}"`)
+        .send(file.content);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "read raw workspace file failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "INVALID_FILE_PATH") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        return reply.code(404).send({
+          error: {
+            code: "FILE_NOT_FOUND",
+            message: "FILE_NOT_FOUND"
+          }
+        });
+      }
+      return reply.code(400).send({ error: { code: message, message } });
+    }
+  });
+
   app.get("/v1/sessions/:sessionId/workspace/git/status", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
     try {
@@ -276,6 +343,57 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
       const message = error instanceof Error ? error.message : "workspace git status failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 500).send({
         error: { code: message === "SESSION_NOT_FOUND" ? message : "WORKSPACE_GIT_STATUS_FAILED", message }
+      });
+    }
+  });
+
+  app.post("/v1/sessions/:sessionId/workspace/git/ensure", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const status = await ensureWorkspaceGitRepository({ workspacePath: process.view.workspacePath });
+      const observedChanges = process.recordWorkspaceGitStatus(status.files);
+      return {
+        sessionId: params.sessionId,
+        ...status,
+        observedChanges
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "workspace git ensure failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 500).send({
+        error: { code: message === "SESSION_NOT_FOUND" ? message : "WORKSPACE_GIT_ENSURE_FAILED", message }
+      });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/git/diff", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return await getWorkspaceGitDiff({ workspacePath: process.view.workspacePath, path: query.path });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "workspace git diff failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "INVALID_FILE_PATH") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      return reply.code(500).send({ error: { code: "WORKSPACE_GIT_DIFF_FAILED", message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/git/log", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return await getWorkspaceGitLog({ workspacePath: process.view.workspacePath, limit: query.limit });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "workspace git log failed";
+      return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 500).send({
+        error: { code: message === "SESSION_NOT_FOUND" ? message : "WORKSPACE_GIT_LOG_FAILED", message }
       });
     }
   });

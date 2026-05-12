@@ -2,7 +2,12 @@ import { useMemo, useState } from "react"
 import { File, Folder, RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { readWorkspaceFile, type WorkspaceFileList, type WorkspaceFileRead } from "@/lib/api/agent-dialog-client"
+import {
+  previewWorkspaceFile,
+  resolveWorkspaceRawFileUrl,
+  type WorkspaceFileList,
+  type WorkspaceFilePreview,
+} from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 import { cn } from "@/lib/utils"
 import { ChangedFilesList } from "./changed-files-list"
@@ -20,8 +25,8 @@ interface WorkspaceFilesPanelProps {
 
 export interface OpenedWorkspaceFile {
   path: string
-  content?: string
-  truncated?: boolean
+  preview?: WorkspaceFilePreview
+  rawUrl?: string
   error?: string
 }
 
@@ -54,13 +59,13 @@ export function WorkspaceFilesPanel({
 
     setReading(true)
     try {
-      const result = await readWorkspaceFile({
+      const result = await previewWorkspaceFile({
         agentDialogBaseUrl,
         agentDialogSessionId,
         path,
         accessToken: runtimeAccessToken,
       })
-      onFileOpen?.(toOpenedFile(result))
+      onFileOpen?.(toOpenedFile(result, agentDialogBaseUrl, runtimeAccessToken))
     } catch (error) {
       onFileOpen?.({
         path,
@@ -118,10 +123,15 @@ export function WorkspaceFilesPanel({
   )
 }
 
-function toOpenedFile(result: WorkspaceFileRead): OpenedWorkspaceFile {
+function toOpenedFile(
+  result: WorkspaceFilePreview,
+  agentDialogBaseUrl: string,
+  accessToken: string | undefined,
+): OpenedWorkspaceFile {
+  const rawPath = result.preview.type === "image" ? result.preview.url : undefined
   return {
     path: result.path,
-    content: result.content,
-    truncated: result.truncated,
+    preview: result,
+    rawUrl: rawPath ? resolveWorkspaceRawFileUrl({ agentDialogBaseUrl, rawPath, accessToken }) : undefined,
   }
 }
