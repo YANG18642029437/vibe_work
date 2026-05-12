@@ -7,6 +7,7 @@ export interface OpenedPreviewFile {
   path: string
   status: "loading" | "ready" | "failed"
   preview?: WorkspaceFilePreviewData
+  rawUrl?: string
   error?: string
 }
 
@@ -28,5 +29,5 @@ export function WorkspaceFilePreview({ file }: { file: OpenedPreviewFile }) {
   if (body.type === "markdown") {
     return <MarkdownFilePreview content={body.content} truncated={file.preview.truncated} />
   }
-  return <DocumentFilePreview preview={file.preview} />
+  return <DocumentFilePreview preview={file.preview} rawUrl={file.rawUrl} />
 }

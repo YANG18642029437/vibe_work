@@ -125,20 +125,15 @@ export async function previewWorkspaceFile(input: {
     const maxRows = input.spreadsheetLimits?.maxRows ?? DEFAULT_MAX_ROWS;
     const maxColumns = input.spreadsheetLimits?.maxColumns ?? DEFAULT_MAX_COLUMNS;
     try {
-      const workbook = XLSX.readFile(resolved.target, { cellDates: false });
-      const sheets = workbook.SheetNames.map((name) => {
-        const values = XLSX.utils.sheet_to_json<string[]>(workbook.Sheets[name], {
-          header: 1,
-          raw: false,
-          blankrows: false
-        });
-        const rows = values.slice(0, maxRows).map((row) => row.slice(0, maxColumns).map((cell) => String(cell ?? "")));
+      const workbook = readXlsxWorkbookWithFallback(resolved.target, maxRows, maxColumns);
+      const sheets = workbook.sheets.map((sheet) => {
+        const values = sheet.rows;
         return {
-          name,
-          rows,
-          rowCount: values.length,
-          columnCount: Math.max(0, ...values.map((row) => row.length)),
-          truncated: values.length > rows.length || values.some((row) => row.length > maxColumns)
+          name: sheet.name,
+          rows: values,
+          rowCount: sheet.rowCount,
+          columnCount: sheet.columnCount,
+          truncated: sheet.truncated
         };
       });
       return {
@@ -252,6 +247,83 @@ function parseCsv(content: string): string[][] {
     pushRow();
   }
   return rows;
+}
+
+function readXlsxWorkbookWithFallback(
+  workspaceFile: string,
+  maxRows: number,
+  maxColumns: number,
+): SpreadsheetPreview {
+  const errors: Array<string> = [];
+
+  const attempt = (read: () => XLSX.WorkBook): SpreadsheetPreview => {
+    const workbook = read();
+    const sheets = workbook.SheetNames.map((name) => {
+      const values = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name], {
+        header: 1,
+        raw: false,
+        blankrows: false
+      });
+      const rowCount = values.length;
+      const normalizedRows = values
+        .slice(0, maxRows)
+        .map((row) => normalizeRow(Array.isArray(row) ? row : [], maxColumns));
+      const columnCount = values.length === 0 ? 0 : Math.max(...values.map((row) => (Array.isArray(row) ? row.length : 0)));
+
+      return {
+        name,
+        rows: normalizedRows,
+        rowCount,
+        columnCount,
+        truncated: values.length > normalizedRows.length || values.some((row) => Array.isArray(row) && row.length > maxColumns)
+      };
+    });
+
+    return {
+      type: "spreadsheet",
+      sheets: sheets.map((sheet) => ({
+        name: sheet.name,
+        rows: sheet.rows,
+        rowCount: sheet.rowCount,
+        columnCount: sheet.columnCount,
+        truncated: sheet.truncated
+      })),
+      activeSheet: sheets[0]?.name ?? basenameFromPath(workspaceFile),
+      maxRows,
+      maxColumns
+    };
+  };
+
+  const strategies: Array<() => XLSX.WorkBook> = [
+    () => {
+      const bytes = readFileSync(workspaceFile);
+      return XLSX.read(bytes, { type: "buffer", cellDates: false });
+    },
+    () => {
+      const bytes = readFileSync(workspaceFile);
+      return XLSX.read(bytes.toString("binary"), { type: "binary", cellDates: false });
+    },
+    () => XLSX.readFile(workspaceFile, { cellDates: false })
+  ];
+
+  for (const strategy of strategies) {
+    try {
+      return attempt(strategy);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  throw new Error(`XLSX parsing failed: ${errors.join(", ")}`);
+}
+
+function normalizeRow(row: unknown[], maxColumns: number): string[] {
+  return row.slice(0, maxColumns).map((cell) => String(cell ?? ""));
+}
+
+function basenameFromPath(value: string): string {
+  const segments = value.split("/").filter((segment) => segment.length > 0);
+  return segments.at(-1) ?? value;
 }
 
 function unsupportedPreview(reason: UnsupportedPreview["reason"]): UnsupportedPreview {

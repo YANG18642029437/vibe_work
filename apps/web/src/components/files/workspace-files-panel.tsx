@@ -22,6 +22,7 @@ export interface OpenedWorkspaceFile {
   path: string
   status: "loading" | "ready" | "failed"
   preview?: WorkspaceFilePreview
+  rawUrl?: string
   error?: string
 }
 
@@ -62,10 +63,15 @@ export function WorkspaceFilesPanel({
         path,
         accessToken: runtimeAccessToken,
       })
+      const rawUrl =
+        result.preview.type === "pdf" || result.preview.type === "image"
+          ? new URL(result.preview.url, agentDialogBaseUrl).toString()
+          : undefined
       onFileOpen?.({
         path: result.path,
         status: "ready",
         preview: result,
+        rawUrl,
       })
     } catch (error) {
       onFileOpen?.({
