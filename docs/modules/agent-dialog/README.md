@@ -24,6 +24,7 @@
 - 提供 runtime 级 `model` 与 `permission mode` 切换，并通过 `mode-change` / `status` 同步给 Web。
 - 维护 SSE subscribe、replay、live stream 和 browser takeover。
 - 读取 sandbox workspace 文件树和文件内容。
+- 提供 workspace 文件 preview/raw API，负责文件类型识别、路径安全、PDF/图片 raw 读取和 Office 轻量摘要。
 - 持久化 transcript、history inputs、process state 和 pending approvals。
 - 提供 approval 最小闭环 API（含 `approve_accept_edits` 联动切换）。
 
@@ -41,7 +42,7 @@
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
-- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`
+- 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`、`../../protocols/workspace-file-preview.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands

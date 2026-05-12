@@ -31,6 +31,7 @@ categories:
       - docs/protocols/provider-capability.md
       - docs/protocols/upload-attachment.md
       - docs/protocols/workspace-observability.md
+      - docs/protocols/workspace-file-preview.md
       - docs/protocols/session-metadata.md
       - docs/protocols/process-queue.md
 

@@ -75,6 +75,7 @@ React Web 工作台
 - `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
 - `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
 - `docs/protocols/workspace-observability.md`：Workspace Observability 协议，记录 git status、changed files 和 `file_changed` payload。
+- `docs/protocols/workspace-file-preview.md`：Workspace File Preview 协议，记录文件类型识别、preview/raw API、资源限制和只读预览边界。
 - `docs/protocols/session-metadata.md`：Session Metadata 当前协议，记录 session index、metadata API、title/starred/archived 和 transcript 恢复关系。
 - `docs/protocols/process-queue.md`：Process Queue 当前协议，记录 session 内 queue 状态、queued run 取消、active run timeout 和 `queue_changed` 事件。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
