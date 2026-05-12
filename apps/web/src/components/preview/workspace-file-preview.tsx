@@ -232,7 +232,6 @@ function PdfCanvasPage({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const [rendered, setRendered] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -244,7 +243,6 @@ function PdfCanvasPage({
         return
       }
       setError(null)
-      setRendered(false)
       try {
         const page = await pdfDocument.getPage(pageNumber)
         const viewport = page.getViewport({ scale: 1.25 })
@@ -260,9 +258,6 @@ function PdfCanvasPage({
         context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
         renderTask = page.render({ canvas, canvasContext: context, viewport })
         await renderTask.promise
-        if (!cancelled) {
-          setRendered(true)
-        }
       } catch (renderError) {
         if (isPdfRenderCancelled(renderError)) {
           return
@@ -286,7 +281,6 @@ function PdfCanvasPage({
     <div className="overflow-hidden rounded border bg-background shadow-sm">
       <div className="flex items-center justify-between border-b px-3 py-1.5 text-xs text-muted-foreground">
         <span>第 {pageNumber} 页</span>
-        {!rendered && !error ? <span>渲染中...</span> : null}
         {error ? <span className="text-destructive">{error}</span> : null}
       </div>
       <canvas ref={canvasRef} role="img" aria-label={`${fileName} 第 ${pageNumber} 页`} className="block max-w-full" />
