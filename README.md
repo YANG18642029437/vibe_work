@@ -66,6 +66,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-11-agent-dialog-workspace-observability-plan.md`：agent-dialog workspace observability 实施计划，覆盖 git status、changed files、`file_changed` 和 Web 变更面板。
 - `docs/superpowers/plans/2026-05-11-agent-dialog-session-index-metadata-plan.md`：agent-dialog session index / metadata 实施计划，覆盖 sandbox 重建恢复、metadata store、API、Web 最近会话和 smoke。
 - `docs/superpowers/plans/2026-05-11-agent-dialog-worker-process-governance-plan.md`：agent-dialog worker / process governance 实施计划，覆盖 queue 状态模型、browser API、Web 队列面板和 smoke。
+- `docs/superpowers/plans/2026-05-12-workspace-file-preview-optimization-plan.md`：workspace 文件预览优化实施计划，覆盖 agent-dialog preview/raw 协议、Web 文件 tab 渲染和 Office 轻量预览。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
