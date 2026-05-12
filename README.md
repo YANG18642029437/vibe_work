@@ -50,6 +50,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-11-agent-dialog-workspace-observability-design.md`：agent-dialog workspace observability 设计，定义 git status、changed files、`file_changed` 事件和 Web 变更面板。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-session-index-metadata-design.md`：agent-dialog session index / metadata 设计，定义项目级会话索引、恢复策略、标题、收藏、归档和摘要字段。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-worker-process-governance-design.md`：agent-dialog worker / process governance 设计，定义 session 内 process queue、queued run 取消、active run timeout 和 Web 队列面板。
+- `docs/superpowers/specs/2026-05-12-workspace-file-preview-optimization-design.md`：workspace 文件预览优化设计，定义源码高亮、Markdown 预览、PDF 和 Office 轻量只读预览的前后端边界。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
