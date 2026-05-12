@@ -269,7 +269,7 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       const rawUrl = `/v1/sessions/${params.sessionId}/workspace/files/raw?path=${encodeURIComponent(query.path)}`;
-      return previewWorkspaceFile({
+      return await previewWorkspaceFile({
         workspacePath: process.view.workspacePath,
         path: query.path,
         rawUrl

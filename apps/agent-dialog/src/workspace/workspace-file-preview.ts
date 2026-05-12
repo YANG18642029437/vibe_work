@@ -1,5 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
+import mammoth from "mammoth";
 import { parse as parsePath } from "node:path";
+import * as XLSX from "xlsx";
 import { isWorkspaceObservablePath } from "./workspace-ignore";
 import { detectWorkspaceFileType, type WorkspacePreviewKind } from "./workspace-file-types";
 import { resolveWorkspacePath } from "./workspace-path";
@@ -49,13 +51,13 @@ export interface UnsupportedPreview {
   message: string;
 }
 
-export function previewWorkspaceFile(input: {
+export async function previewWorkspaceFile(input: {
   workspacePath: string;
   path: string;
   rawUrl?: string;
   maxTextBytes?: number;
   spreadsheetLimits?: { maxRows?: number; maxColumns?: number };
-}): WorkspaceFilePreview {
+}): Promise<WorkspaceFilePreview> {
   const resolved = resolveWorkspacePath(input.workspacePath, input.path);
   if (!isWorkspaceObservablePath(resolved.relativePath)) {
     throw new Error("INVALID_FILE_PATH");
@@ -117,6 +119,72 @@ export function previewWorkspaceFile(input: {
         maxColumns
       }
     };
+  }
+
+  if (detected.kind === "spreadsheet" && detected.extension === ".xlsx") {
+    const maxRows = input.spreadsheetLimits?.maxRows ?? DEFAULT_MAX_ROWS;
+    const maxColumns = input.spreadsheetLimits?.maxColumns ?? DEFAULT_MAX_COLUMNS;
+    try {
+      const workbook = XLSX.readFile(resolved.target, { cellDates: false });
+      const sheets = workbook.SheetNames.map((name) => {
+        const values = XLSX.utils.sheet_to_json<string[]>(workbook.Sheets[name], {
+          header: 1,
+          raw: false,
+          blankrows: false
+        });
+        const rows = values.slice(0, maxRows).map((row) => row.slice(0, maxColumns).map((cell) => String(cell ?? "")));
+        return {
+          name,
+          rows,
+          rowCount: values.length,
+          columnCount: Math.max(0, ...values.map((row) => row.length)),
+          truncated: values.length > rows.length || values.some((row) => row.length > maxColumns)
+        };
+      });
+      return {
+        ...base,
+        truncated: sheets.some((sheet) => sheet.truncated),
+        preview: {
+          type: "spreadsheet",
+          sheets,
+          activeSheet: sheets[0]?.name ?? detected.name,
+          maxRows,
+          maxColumns
+        }
+      };
+    } catch {
+      return {
+        ...base,
+        truncated: false,
+        preview: unsupportedPreview("parse_failed")
+      };
+    }
+  }
+
+  if (detected.kind === "document" && detected.extension === ".docx") {
+    const maxChars = 200 * 1024;
+    try {
+      const result = await mammoth.extractRawText({ path: resolved.target });
+      const extracted = result.value;
+      const content = extracted.slice(0, maxChars);
+      return {
+        ...base,
+        truncated: extracted.length > maxChars,
+        preview: {
+          type: "document",
+          content,
+          format: "docx",
+          truncated: extracted.length > maxChars,
+          maxChars
+        }
+      };
+    } catch {
+      return {
+        ...base,
+        truncated: false,
+        preview: unsupportedPreview("parse_failed")
+      };
+    }
   }
 
   if (detected.kind === "pdf" || detected.kind === "image") {

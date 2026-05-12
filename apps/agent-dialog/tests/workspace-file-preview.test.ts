@@ -41,11 +41,11 @@ describe("workspace file preview", () => {
     });
   });
 
-  it("previews Java code with language metadata", () => {
+  it("previews Java code with language metadata", async () => {
     const workspace = makeWorkspace();
     writeFileSync(join(workspace, "src", "Main.java"), "class Main {}\n", "utf8");
 
-    const preview = previewWorkspaceFile({ workspacePath: workspace, path: "src/Main.java" });
+    const preview = await previewWorkspaceFile({ workspacePath: workspace, path: "src/Main.java" });
 
     expect(preview).toMatchObject({
       path: "src/Main.java",
@@ -62,11 +62,11 @@ describe("workspace file preview", () => {
     });
   });
 
-  it("previews Markdown as markdown content", () => {
+  it("previews Markdown as markdown content", async () => {
     const workspace = makeWorkspace();
     writeFileSync(join(workspace, "README.md"), "# Hello\n\n```java\nclass Main {}\n```\n", "utf8");
 
-    const preview = previewWorkspaceFile({ workspacePath: workspace, path: "README.md" });
+    const preview = await previewWorkspaceFile({ workspacePath: workspace, path: "README.md" });
 
     expect(preview).toMatchObject({
       kind: "markdown",
@@ -78,11 +78,11 @@ describe("workspace file preview", () => {
     });
   });
 
-  it("previews CSV with row and column limits", () => {
+  it("previews CSV with row and column limits", async () => {
     const workspace = makeWorkspace();
     writeFileSync(join(workspace, "data.csv"), "name,score\nAlice,9\nBob,8\n", "utf8");
 
-    const preview = previewWorkspaceFile({
+    const preview = await previewWorkspaceFile({
       workspacePath: workspace,
       path: "data.csv",
       spreadsheetLimits: { maxRows: 2, maxColumns: 2 }
@@ -109,11 +109,11 @@ describe("workspace file preview", () => {
     });
   });
 
-  it("returns unsupported preview for unknown binary files", () => {
+  it("returns unsupported preview for unknown binary files", async () => {
     const workspace = makeWorkspace();
     writeFileSync(join(workspace, "archive.zip"), Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 
-    const preview = previewWorkspaceFile({ workspacePath: workspace, path: "archive.zip" });
+    const preview = await previewWorkspaceFile({ workspacePath: workspace, path: "archive.zip" });
 
     expect(preview).toMatchObject({
       kind: "binary",
@@ -124,8 +124,60 @@ describe("workspace file preview", () => {
     });
   });
 
-  it("rejects path traversal", () => {
+  it("rejects path traversal", async () => {
     const workspace = makeWorkspace();
-    expect(() => previewWorkspaceFile({ workspacePath: workspace, path: "../secret.txt" })).toThrow("INVALID_FILE_PATH");
+    await expect(previewWorkspaceFile({ workspacePath: workspace, path: "../secret.txt" })).rejects.toThrow("INVALID_FILE_PATH");
+  });
+
+  it("previews xlsx workbooks with bounded rows and columns", async () => {
+    const XLSX = await import("xlsx");
+    const workspace = makeWorkspace();
+    const workbook = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["name", "score"],
+      ["Alice", "9"],
+      ["Bob", "8"]
+    ]);
+    XLSX.utils.book_append_sheet(workbook, sheet, "Scores");
+    XLSX.writeFile(workbook, join(workspace, "scores.xlsx"));
+
+    const preview = await previewWorkspaceFile({
+      workspacePath: workspace,
+      path: "scores.xlsx",
+      spreadsheetLimits: { maxRows: 2, maxColumns: 2 }
+    });
+
+    expect(preview).toMatchObject({
+      kind: "spreadsheet",
+      preview: {
+        type: "spreadsheet",
+        activeSheet: "Scores",
+        sheets: [
+          {
+            name: "Scores",
+            rows: [
+              ["name", "score"],
+              ["Alice", "9"]
+            ],
+            truncated: true
+          }
+        ]
+      }
+    });
+  });
+
+  it("returns parse_failed for invalid docx documents", async () => {
+    const workspace = makeWorkspace();
+    writeFileSync(join(workspace, "notes.docx"), Buffer.from("not a real docx"));
+
+    const preview = await previewWorkspaceFile({ workspacePath: workspace, path: "notes.docx" });
+
+    expect(preview).toMatchObject({
+      kind: "document",
+      preview: {
+        type: "unsupported",
+        reason: "parse_failed"
+      }
+    });
   });
 });
