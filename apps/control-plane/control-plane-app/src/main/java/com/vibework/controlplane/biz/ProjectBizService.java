@@ -1,6 +1,8 @@
 package com.vibework.controlplane.biz;
 
 import com.vibework.controlplane.domain.enums.Provider;
+import com.vibework.controlplane.domain.dto.UpdateGitRemoteRequest;
+import com.vibework.controlplane.domain.vo.GitRemoteConfigView;
 import com.vibework.controlplane.domain.vo.ProjectCardView;
 import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
@@ -12,6 +14,10 @@ public interface ProjectBizService {
   ProjectListView listProjects();
 
   ProjectCardView getProject(String projectId);
+
+  GitRemoteConfigView getGitRemoteConfig(String projectId);
+
+  GitRemoteConfigView updateGitRemoteConfig(String projectId, UpdateGitRemoteRequest request);
 
   ProjectSessionView createOrGetSession(String projectId, String browserClientId, String workspacePath);
 

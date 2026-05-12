@@ -33,4 +33,48 @@ describe("RuntimePreviewPanel", () => {
     expect(screen.getByText("预览能力暂未配置")).toBeInTheDocument()
     expect(screen.getByText(/VIBE_WORK_PREVIEW_PORT/)).toBeInTheDocument()
   })
+
+  it("does not render a duplicate file header above workspace previews", () => {
+    render(
+      <RuntimePreviewPanel
+        loading={false}
+        onRefresh={() => {}}
+        activeTab="file:test-excel.xlsx"
+        openedFiles={[
+          {
+            path: "test-excel.xlsx",
+            preview: {
+              path: "test-excel.xlsx",
+              name: "test-excel.xlsx",
+              extension: ".xlsx",
+              mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              sizeBytes: 200,
+              modifiedAt: "2026-05-12T00:00:00Z",
+              kind: "spreadsheet",
+              truncated: false,
+              preview: {
+                type: "spreadsheet",
+                activeSheet: "测试表",
+                maxRows: 100,
+                maxColumns: 50,
+                sheets: [
+                  {
+                    name: "测试表",
+                    rows: [
+                      ["项目", "数量"],
+                      ["苹果", "3"],
+                    ],
+                    truncated: false,
+                  },
+                ],
+              },
+            },
+          },
+        ]}
+      />,
+    )
+
+    expect(screen.getAllByText("test-excel.xlsx")).toHaveLength(2)
+    expect(screen.getByText("测试表")).toBeInTheDocument()
+  })
 })

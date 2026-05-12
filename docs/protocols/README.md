@@ -16,6 +16,8 @@
 | Workspace File Preview | `workspace-file-preview.md` | `agent-dialog`, `web`（workspace 文件类型识别、preview/raw API 和只读预览） |
 | Session Metadata | `session-metadata.md` | `control-plane`, `agent-dialog`, `web`（项目级 session index、最近会话、标题、收藏、归档和 transcript 恢复） |
 | Process Queue | `process-queue.md` | `agent-dialog`, `web`（session 内 queue 状态、queued message 取消和 active run timeout） |
+| Workspace File Preview | `workspace-file-preview.md` | `agent-dialog`, `web`（preview/raw 文件预览、PDF/图片内嵌、表格摘要和二进制降级） |
+| Workspace Version Control | `workspace-version-control.md` | `control-plane`, `agent-dialog`, `web`（remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界） |
 
 ## 维护规则
 

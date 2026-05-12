@@ -6,6 +6,24 @@ create table if not exists vw_projects (
   runner_mode varchar(64) not null,
   workspace_key varchar(128) not null,
   status varchar(32) not null,
+  git_remote_url clob,
+  git_remote_name varchar(64),
+  git_credential_ref varchar(64),
+  git_credential_type varchar(32),
+  git_remote_configured_at timestamp with time zone,
+  created_at timestamp with time zone not null,
+  updated_at timestamp with time zone not null
+);
+
+create table if not exists vw_git_credentials (
+  credential_id varchar(64) primary key,
+  project_id varchar(64) not null,
+  credential_type varchar(32) not null,
+  username varchar(256),
+  secret_ciphertext clob not null,
+  secret_nonce varchar(64) not null,
+  key_id varchar(128) not null,
+  secret_hint varchar(128),
   created_at timestamp with time zone not null,
   updated_at timestamp with time zone not null
 );

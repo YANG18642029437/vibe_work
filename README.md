@@ -51,6 +51,8 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-11-agent-dialog-session-index-metadata-design.md`：agent-dialog session index / metadata 设计，定义项目级会话索引、恢复策略、标题、收藏、归档和摘要字段。
 - `docs/superpowers/specs/2026-05-11-agent-dialog-worker-process-governance-design.md`：agent-dialog worker / process governance 设计，定义 session 内 process queue、queued run 取消、active run timeout 和 Web 队列面板。
 - `docs/superpowers/specs/2026-05-12-workspace-file-preview-optimization-design.md`：workspace 文件预览优化设计，定义源码高亮、Markdown 预览、PDF 和 Office 轻量只读预览的前后端边界。
+- `docs/superpowers/specs/2026-05-12-workspace-tooling-overview-design.md`：workspace 工具体系总览设计，定义新标签页、开发工具、集成服务、托管分类，以及预览、编辑器、终端、版本控制、集成管理的总体能力边界。
+- `docs/superpowers/specs/2026-05-12-workspace-version-control-design.md`：workspace 版本管理设计，定义 Git 自动初始化、`.agent-state` ignore、status、diff、log 和版本控制页边界。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -67,6 +69,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-11-agent-dialog-session-index-metadata-plan.md`：agent-dialog session index / metadata 实施计划，覆盖 sandbox 重建恢复、metadata store、API、Web 最近会话和 smoke。
 - `docs/superpowers/plans/2026-05-11-agent-dialog-worker-process-governance-plan.md`：agent-dialog worker / process governance 实施计划，覆盖 queue 状态模型、browser API、Web 队列面板和 smoke。
 - `docs/superpowers/plans/2026-05-12-workspace-file-preview-optimization-plan.md`：workspace 文件预览优化实施计划，覆盖 agent-dialog preview/raw 协议、Web 文件 tab 渲染和 Office 轻量预览。
+- `docs/superpowers/plans/2026-05-12-workspace-version-control-plan.md`：workspace 版本管理实施计划，覆盖 Git 初始化、remote 配置、加密凭证、sandbox Git API、diff2html 和 AI Git 任务入口。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -78,6 +81,8 @@ React Web 工作台
 - `docs/protocols/workspace-file-preview.md`：Workspace File Preview 协议，记录文件类型识别、preview/raw API、资源限制和只读预览边界。
 - `docs/protocols/session-metadata.md`：Session Metadata 当前协议，记录 session index、metadata API、title/starred/archived 和 transcript 恢复关系。
 - `docs/protocols/process-queue.md`：Process Queue 当前协议，记录 session 内 queue 状态、queued run 取消、active run timeout 和 `queue_changed` 事件。
+- `docs/protocols/workspace-file-preview.md`：Workspace File Preview 当前协议，记录 preview/raw 文件预览、PDF/图片内嵌、表格摘要和二进制降级。
+- `docs/protocols/workspace-version-control.md`：Workspace Version Control 当前协议，记录 remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。

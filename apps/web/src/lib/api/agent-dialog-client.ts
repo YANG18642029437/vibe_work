@@ -147,6 +147,26 @@ export interface WorkspaceGitStatus {
   refreshedAt: string
 }
 
+export interface WorkspaceGitDiff {
+  path: string
+  status: WorkspaceGitFileStatus | "unknown"
+  diff: string
+  truncated: boolean
+  maxBytes: number
+}
+
+export interface WorkspaceGitCommit {
+  hash: string
+  message: string
+  authorName: string
+  authorEmail: string
+  committedAt: string
+}
+
+export interface WorkspaceGitLog {
+  commits: WorkspaceGitCommit[]
+}
+
 export interface WorkspaceChangedFile {
   path: string
   changeType: "created" | "updated" | "deleted"
@@ -564,6 +584,18 @@ export async function previewWorkspaceFile(input: {
   return response.json() as Promise<WorkspaceFilePreview>
 }
 
+export function resolveWorkspaceRawFileUrl(input: {
+  agentDialogBaseUrl: string
+  rawPath: string
+  accessToken?: string
+}): string {
+  const url = new URL(input.rawPath, trimTrailingSlash(input.agentDialogBaseUrl))
+  if (input.accessToken) {
+    url.searchParams.set("accessToken", input.accessToken)
+  }
+  return url.toString()
+}
+
 export async function getWorkspaceGitStatus(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
@@ -578,6 +610,63 @@ export async function getWorkspaceGitStatus(input: {
     throw new Error(body?.error?.message ?? `git status 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<WorkspaceGitStatus>
+}
+
+export async function ensureWorkspaceGitRepository(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+}): Promise<WorkspaceGitStatus> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/git/ensure`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `git ensure 执行失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceGitStatus>
+}
+
+export async function getWorkspaceGitDiff(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  path: string
+  accessToken?: string
+}): Promise<WorkspaceGitDiff> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/git/diff`,
+  )
+  url.searchParams.set("path", input.path)
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `git diff 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceGitDiff>
+}
+
+export async function getWorkspaceGitLog(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  limit?: number
+  accessToken?: string
+}): Promise<WorkspaceGitLog> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/git/log`,
+  )
+  if (input.limit !== undefined) {
+    url.searchParams.set("limit", String(input.limit))
+  }
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `git log 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceGitLog>
 }
 
 export async function listWorkspaceChanges(input: {

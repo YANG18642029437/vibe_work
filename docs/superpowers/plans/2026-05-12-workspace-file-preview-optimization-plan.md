@@ -8,6 +8,15 @@
 
 **Tech Stack:** TypeScript, Fastify, React, Vitest, Testing Library, `highlight.js`, `react-markdown`, `remark-gfm`, `rehype-highlight`, `xlsx`, `mammoth`.
 
+## 当前执行状态（2026-05-12）
+
+- [x] agent-dialog 已新增 `workspace-file-types.ts` 和 `workspace-file-preview.ts`，支持源码/Markdown/文本、PDF/图片 raw URL、CSV/XLSX 表格摘要、DOCX 文本摘要和 unsupported 状态。
+- [x] agent-dialog 已新增 `/workspace/files/preview` 和 `/workspace/files/raw` route，路径仍经过 workspace root 校验。
+- [x] Web 已从 `readWorkspaceFile` 切到 `previewWorkspaceFile`，文件 tab 改为按 preview 类型渲染。
+- [x] Web 已支持 PDF 内嵌预览、图片预览、源码行号展示、Markdown 预览/源码切换、表格摘要展示和二进制降级提示。
+- [x] 已新增 `docs/protocols/workspace-file-preview.md` 并登记到协议和模块文档。
+- [ ] 待用户本地页面 smoke：在 `claude-cliproxy-smoke` 项目中点击 `test-pdf.pdf` 和 `test-excel.xlsx`，确认 PDF 不再显示源码文本、Excel 不再出现乱码/解析失败。
+
 ---
 
 ## Source Spec

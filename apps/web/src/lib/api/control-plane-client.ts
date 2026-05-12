@@ -73,6 +73,24 @@ export interface ProjectPreviewView {
   message?: string | null
 }
 
+export interface GitRemoteConfig {
+  remoteUrl: string | null
+  remoteName: string
+  credentialType: "pat" | "password" | "ssh_key" | "none" | string
+  credentialConfigured: boolean
+  usernameHint?: string | null
+  secretHint?: string | null
+  configuredAt?: string | null
+}
+
+export interface UpdateGitRemoteConfigInput {
+  remoteUrl: string
+  remoteName: string
+  credentialType: string
+  username?: string
+  credentialSecret?: string
+}
+
 export interface AppError extends Error {
   status?: number
   code?: string
@@ -123,6 +141,20 @@ export async function getProjectSession(projectId: string): Promise<ProjectSessi
 export async function getProjectPreview(projectId: string, port?: number): Promise<ProjectPreviewView> {
   const query = Number.isFinite(port) && (port as number) > 0 ? `?port=${port}` : ""
   return request<ProjectPreviewView>(`/projects/${projectId}/preview${query}`)
+}
+
+export async function getProjectGitRemote(projectId: string): Promise<GitRemoteConfig> {
+  return request<GitRemoteConfig>(`/projects/${projectId}/git/remote`)
+}
+
+export async function updateProjectGitRemote(
+  projectId: string,
+  input: UpdateGitRemoteConfigInput,
+): Promise<GitRemoteConfig> {
+  return request<GitRemoteConfig>(`/projects/${projectId}/git/remote`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  })
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

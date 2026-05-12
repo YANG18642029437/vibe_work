@@ -1,12 +1,16 @@
 package com.vibework.controlplane.controller;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -133,6 +137,44 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data").isEmpty())
         .andExpect(jsonPath("$.expandData.errorCode").value("PROJECT_NOT_FOUND"))
         .andExpect(jsonPath("$.expandData.requestId").isNotEmpty());
+  }
+
+  @Test
+  void storesGitRemoteConfigWithoutReturningSecret() throws Exception {
+    String projectJson = mockMvc.perform(post("/projects")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Repo App\",\"description\":\"demo\",\"provider\":\"codex\"}"))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    String projectId = projectJson.replaceAll(".*\"projectId\":\"([^\"]+)\".*", "$1");
+
+    mockMvc.perform(patch("/projects/" + projectId + "/git/remote")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {
+                  "remoteUrl":"https://github.com/example/repo.git",
+                  "remoteName":"origin",
+                  "credentialType":"pat",
+                  "username":"octocat",
+                  "credentialSecret":"ghp_secret_value"
+                }
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.remoteUrl").value("https://github.com/example/repo.git"))
+        .andExpect(jsonPath("$.data.remoteName").value("origin"))
+        .andExpect(jsonPath("$.data.credentialType").value("pat"))
+        .andExpect(jsonPath("$.data.credentialConfigured").value(true))
+        .andExpect(jsonPath("$.data.usernameHint").value("o***t"))
+        .andExpect(jsonPath("$.data.secretHint").value("****alue"))
+        .andExpect(content().string(not(containsString("ghp_secret_value"))));
+
+    mockMvc.perform(get("/projects/" + projectId + "/git/remote"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.remoteUrl").value("https://github.com/example/repo.git"))
+        .andExpect(jsonPath("$.data.credentialConfigured").value(true))
+        .andExpect(content().string(not(containsString("ghp_secret_value"))));
   }
 
   @Test

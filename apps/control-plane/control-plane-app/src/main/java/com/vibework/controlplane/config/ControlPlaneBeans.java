@@ -9,8 +9,10 @@ import com.vibework.controlplane.sandbox.domain.enums.SandboxMode;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
 import com.vibework.controlplane.sandbox.interfaces.WorkspaceProvisioner;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
+import com.vibework.controlplane.mapper.GitCredentialMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
+import com.vibework.controlplane.security.SecretCipher;
 import com.vibework.controlplane.service.ProjectService;
 import com.vibework.controlplane.service.impl.ProjectServiceImpl;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
@@ -82,12 +84,22 @@ public class ControlPlaneBeans {
   }
 
   @Bean
+  SecretCipher gitSecretCipher(
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.git.secret-key-id:local-dev}") String keyId,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.git.secret-key-base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}") String base64Key
+  ) {
+    return new SecretCipher(keyId, base64Key);
+  }
+
+  @Bean
   ProjectService projectService(
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
       ProjectMapper projectMapper,
+      GitCredentialMapper gitCredentialMapper,
       AgentSessionMapper agentSessionMapper,
       SandboxBindingMapper sandboxBindingMapper,
+      SecretCipher gitSecretCipher,
       Clock clock,
       SandboxRuntimeProperties runtimeProperties,
       WorkspaceProvisioner workspaceProvisioner,
@@ -105,10 +117,12 @@ public class ControlPlaneBeans {
     String stateRoot = fakeSandbox ? localStateRoot : sandboxStateRoot;
     return new ProjectServiceImpl(
         projectMapper,
+        gitCredentialMapper,
         agentSessionMapper,
         sandboxBindingMapper,
         sandboxGateway,
         agentDialogClient,
+        gitSecretCipher,
         clock,
         workspaceRoot,
         stateRoot,
