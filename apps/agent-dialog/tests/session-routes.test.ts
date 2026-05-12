@@ -159,6 +159,41 @@ describe("session routes", () => {
       }
     });
 
+    writeFileSync(join(workspaceDir, "README.md"), "# Preview\n", "utf8");
+    writeFileSync(join(workspaceDir, "manual.pdf"), Buffer.from("%PDF-1.4\n"));
+
+    const previewResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/preview?path=README.md`
+    });
+    expect(previewResponse.statusCode).toBe(200);
+    expect(previewResponse.json()).toMatchObject({
+      path: "README.md",
+      kind: "markdown",
+      preview: {
+        type: "markdown",
+        content: "# Preview\n"
+      }
+    });
+
+    const rawResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/raw?path=manual.pdf`
+    });
+    expect(rawResponse.statusCode).toBe(200);
+    expect(rawResponse.headers["content-type"]).toContain("application/pdf");
+
+    const rawTraversalResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/raw?path=../secret.pdf`
+    });
+    expect(rawTraversalResponse.statusCode).toBe(400);
+    expect(rawTraversalResponse.json()).toMatchObject({
+      error: {
+        code: "INVALID_FILE_PATH"
+      }
+    });
+
     const transcriptResponse = await waitForTranscriptEvents(app, created.agentDialogSessionId, (events) =>
       events.some((event) => event.type === "turn.completed")
     );

@@ -7,8 +7,10 @@ import { assertInternalToken } from "../security/auth";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
 import { subscribeToProcess } from "../sessions/session-subscription";
 import { uploadedFileSchema } from "../uploads/uploaded-file";
+import { previewWorkspaceFile } from "../workspace/workspace-file-preview";
 import { getWorkspaceGitStatus } from "../workspace/workspace-git-status";
 import { listWorkspaceFiles, readWorkspaceFile } from "../workspace/workspace-files";
+import { readWorkspaceRawFile } from "../workspace/workspace-raw-files";
 
 const createSessionSchema = z.object({
   projectId: z.string().min(1),
@@ -258,6 +260,63 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
         });
       }
       return reply.code(400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/files/preview", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const rawUrl = `/v1/sessions/${params.sessionId}/workspace/files/raw?path=${encodeURIComponent(query.path)}`;
+      return previewWorkspaceFile({
+        workspacePath: process.view.workspacePath,
+        path: query.path,
+        rawUrl
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "preview workspace file failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "INVALID_FILE_PATH") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        return reply.code(404).send({ error: { code: "FILE_NOT_FOUND", message: "FILE_NOT_FOUND" } });
+      }
+      return reply.code(400).send({ error: { code: "WORKSPACE_FILE_PREVIEW_FAILED", message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/files/raw", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const raw = readWorkspaceRawFile({
+        workspacePath: process.view.workspacePath,
+        path: query.path
+      });
+      return reply
+        .header("content-type", raw.contentType)
+        .header("content-disposition", `inline; filename="${encodeURIComponent(raw.path.split("/").at(-1) ?? "file")}"`)
+        .send(raw.bytes);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "read workspace raw file failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "INVALID_FILE_PATH") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        return reply.code(404).send({ error: { code: "FILE_NOT_FOUND", message: "FILE_NOT_FOUND" } });
+      }
+      if (message === "UNSUPPORTED_RAW_FILE" || message === "PREVIEW_TOO_LARGE") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      return reply.code(400).send({ error: { code: "WORKSPACE_RAW_FILE_FAILED", message } });
     }
   });
 
