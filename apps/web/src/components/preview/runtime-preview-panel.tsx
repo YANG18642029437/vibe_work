@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
 import { fileTabId, RUNTIME_PREVIEW_TAB } from "./runtime-preview-tabs"
+import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
+
+export type { OpenedPreviewFile } from "./workspace-file-preview"
 
 interface RuntimePreviewPanelProps {
   preview?: ProjectPreviewView
@@ -14,13 +17,6 @@ interface RuntimePreviewPanelProps {
   activeTab?: string
   onTabChange?: (tabId: string) => void
   onCloseFile?: (path: string) => void
-}
-
-export interface OpenedPreviewFile {
-  path: string
-  content?: string
-  truncated?: boolean
-  error?: string
 }
 
 export function RuntimePreviewPanel({
@@ -134,7 +130,7 @@ export function RuntimePreviewPanel({
           </div>
         )
       ) : activeFile ? (
-        <FilePreview file={activeFile} />
+        <WorkspaceFilePreview file={activeFile} />
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
           文件标签不存在或已关闭
@@ -170,22 +166,6 @@ function TabButton({
       <span className="max-w-40 truncate">{label}</span>
       {trailing}
     </button>
-  )
-}
-
-function FilePreview({ file }: { file: OpenedPreviewFile }) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between border-b px-3 py-2 text-xs">
-        <span className="truncate">{file.path}</span>
-        {file.truncated ? <Badge variant="outline">已截断</Badge> : null}
-      </div>
-      {file.error ? (
-        <div className="m-3 rounded-md border border-destructive/40 px-3 py-2 text-xs text-destructive">{file.error}</div>
-      ) : (
-        <pre className="min-h-0 flex-1 overflow-auto p-3 text-xs leading-5">{file.content ?? ""}</pre>
-      )}
-    </div>
   )
 }
 

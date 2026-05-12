@@ -75,6 +75,54 @@ export interface WorkspaceFileRead {
   sizeBytes: number
 }
 
+export type WorkspaceFilePreviewKind =
+  | "code"
+  | "markdown"
+  | "text"
+  | "image"
+  | "pdf"
+  | "spreadsheet"
+  | "document"
+  | "binary"
+  | "unsupported"
+
+export interface WorkspaceFilePreview {
+  path: string
+  name: string
+  extension: string
+  mimeType?: string
+  sizeBytes: number
+  modifiedAt: string
+  kind: WorkspaceFilePreviewKind
+  language?: string
+  truncated: boolean
+  preview:
+    | { type: "code"; content: string; encoding: "utf-8"; maxBytes: number }
+    | { type: "markdown"; content: string; encoding: "utf-8"; maxBytes: number }
+    | { type: "text"; content: string; encoding: "utf-8"; maxBytes: number }
+    | { type: "pdf"; url: string }
+    | { type: "image"; url: string; width?: number; height?: number }
+    | {
+        type: "spreadsheet"
+        sheets: Array<{
+          name: string
+          rows: string[][]
+          rowCount?: number
+          columnCount?: number
+          truncated: boolean
+        }>
+        activeSheet: string
+        maxRows: number
+        maxColumns: number
+      }
+    | { type: "document"; content: string; format: "docx" | "doc" | "unknown"; truncated: boolean; maxChars: number }
+    | {
+        type: "unsupported"
+        reason: "binary" | "too_large" | "unsupported_extension" | "parser_unavailable" | "parse_failed"
+        message: string
+      }
+}
+
 export type WorkspaceGitFileStatus = "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "unknown"
 
 export interface WorkspaceGitStatusFile {
@@ -496,6 +544,24 @@ export async function readWorkspaceFile(input: {
     throw new Error(body?.error?.message ?? `文件读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<WorkspaceFileRead>
+}
+
+export async function previewWorkspaceFile(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  path: string
+  accessToken?: string
+}): Promise<WorkspaceFilePreview> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files/preview`,
+  )
+  url.searchParams.set("path", input.path)
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `文件预览失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceFilePreview>
 }
 
 export async function getWorkspaceGitStatus(input: {

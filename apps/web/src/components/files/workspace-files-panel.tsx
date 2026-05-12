@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { File, Folder, RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { readWorkspaceFile, type WorkspaceFileList, type WorkspaceFileRead } from "@/lib/api/agent-dialog-client"
+import { previewWorkspaceFile, type WorkspaceFileList, type WorkspaceFilePreview } from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 import { cn } from "@/lib/utils"
 import { ChangedFilesList } from "./changed-files-list"
@@ -20,8 +20,8 @@ interface WorkspaceFilesPanelProps {
 
 export interface OpenedWorkspaceFile {
   path: string
-  content?: string
-  truncated?: boolean
+  status: "loading" | "ready" | "failed"
+  preview?: WorkspaceFilePreview
   error?: string
 }
 
@@ -44,9 +44,11 @@ export function WorkspaceFilesPanel({
 
   async function onSelectFile(path: string) {
     setSelectedPath(path)
+    onFileOpen?.({ path, status: "loading" })
     if (!agentDialogBaseUrl || !agentDialogSessionId) {
       onFileOpen?.({
         path,
+        status: "failed",
         error: "当前会话未准备好，暂时无法读取文件",
       })
       return
@@ -54,17 +56,22 @@ export function WorkspaceFilesPanel({
 
     setReading(true)
     try {
-      const result = await readWorkspaceFile({
+      const result = await previewWorkspaceFile({
         agentDialogBaseUrl,
         agentDialogSessionId,
         path,
         accessToken: runtimeAccessToken,
       })
-      onFileOpen?.(toOpenedFile(result))
+      onFileOpen?.({
+        path: result.path,
+        status: "ready",
+        preview: result,
+      })
     } catch (error) {
       onFileOpen?.({
         path,
-        error: error instanceof Error ? error.message : "文件读取失败",
+        status: "failed",
+        error: error instanceof Error ? error.message : "文件预览失败",
       })
     } finally {
       setReading(false)
@@ -116,12 +123,4 @@ export function WorkspaceFilesPanel({
       </div>
     </section>
   )
-}
-
-function toOpenedFile(result: WorkspaceFileRead): OpenedWorkspaceFile {
-  return {
-    path: result.path,
-    content: result.content,
-    truncated: result.truncated,
-  }
 }
