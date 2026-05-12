@@ -64,7 +64,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const [permissionModeOverride, setPermissionModeOverride] = useState<PermissionModeValue | undefined>(undefined)
   const [selectedModelOverride, setSelectedModelOverride] = useState<string | undefined>(undefined)
   const [runtimeHintIndex, setRuntimeHintIndex] = useState(0)
-  const contextUsage = runtimeState.contextUsage ?? estimateContextUsage(runtimeState)
+  const contextUsage = runtimeState.contextUsage
   const permissionMode =
     permissionModeOverride ?? normalizePermissionMode(runtimeState.permissionMode ?? sessionView?.runtimeDefaults.permissionMode)
   const modelValue = selectedModelOverride ?? runtimeState.model ?? sessionView?.runtimeDefaults.model ?? modelFallback(sessionView)
@@ -752,10 +752,6 @@ function toRuntimeErrorMessage(error: unknown, fallback: string) {
   return raw
 }
 
-function clampPercent(value: number) {
-  return Math.min(100, Math.max(0, Math.round(value)))
-}
-
 function getScrollViewport(host: HTMLDivElement | null): HTMLDivElement | null {
   if (!host) {
     return null
@@ -770,59 +766,4 @@ function getScrollViewport(host: HTMLDivElement | null): HTMLDivElement | null {
 function isNearBottom(viewport: HTMLDivElement) {
   const gap = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
   return gap <= 64
-}
-
-function estimateContextUsage(runtimeState: SessionRuntimeState): SessionRuntimeState["contextUsage"] {
-  const content = runtimeState.renderItems
-    .map((item) => {
-      if (item.type === "text" || item.type === "thinking" || item.type === "system") {
-        return item.text
-      }
-      if (item.type === "tool_result") {
-        return item.output ?? ""
-      }
-      if (item.type === "tool_call") {
-        return `${item.name}\n${safeJson(item.input)}`
-      }
-      return ""
-    })
-    .join("\n")
-
-  const usedTokens = Math.max(0, Math.ceil(content.length / 2))
-  const totalTokens = inferContextWindow(runtimeState.model)
-  const remainingTokens = Math.max(0, totalTokens - usedTokens)
-  const remainingPercent = clampPercent((remainingTokens / totalTokens) * 100)
-
-  return {
-    usedTokens,
-    totalTokens,
-    remainingTokens,
-    remainingPercent,
-    source: "estimated",
-  }
-}
-
-function inferContextWindow(model: string | undefined) {
-  if (!model) {
-    return 128_000
-  }
-  const normalized = model.toLowerCase()
-  if (normalized.includes("claude")) {
-    return 200_000
-  }
-  if (normalized.includes("gpt")) {
-    return 128_000
-  }
-  return 128_000
-}
-
-function safeJson(value: unknown) {
-  if (value === undefined) {
-    return ""
-  }
-  try {
-    return JSON.stringify(value)
-  } catch {
-    return ""
-  }
 }

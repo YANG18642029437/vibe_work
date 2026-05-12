@@ -18,6 +18,7 @@ export interface ProviderContextUsagePayload {
   usedTokens: number;
   totalTokens: number;
   remainingTokens: number;
+  usedPercent: number;
   remainingPercent: number;
   source: "provider";
 }
@@ -74,12 +75,14 @@ export function buildProviderContextUsage(
   const safeUsedTokens = Math.max(0, Math.round(usedTokens));
   const safeTotalTokens = Math.max(1, Math.round(totalTokens));
   const remainingTokens = Math.max(0, safeTotalTokens - safeUsedTokens);
+  const usedPercent = Math.max(0, Math.min(100, Math.round((safeUsedTokens / safeTotalTokens) * 100)));
   const remainingPercent = Math.max(0, Math.min(100, Math.round((remainingTokens / safeTotalTokens) * 100)));
 
   return {
     usedTokens: safeUsedTokens,
     totalTokens: safeTotalTokens,
     remainingTokens,
+    usedPercent,
     remainingPercent,
     source: "provider",
   };

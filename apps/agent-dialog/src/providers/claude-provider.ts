@@ -537,17 +537,27 @@ function extractClaudeStatusPayload(
   requestedModel?: string
 ): { model?: string; context?: ReturnType<typeof buildProviderContextUsage> } | null {
   const record = message as Record<string, unknown>;
-  if (record.type !== "assistant") {
+  let model = requestedModel;
+  let usage: Record<string, unknown> | null = null;
+  let contextWindow: number | undefined;
+
+  if (record.type === "assistant") {
+    const messageRecord = asRecord(record.message);
+    model =
+      stringFromUnknown(messageRecord?.model) ??
+      stringFromUnknown(record.model) ??
+      requestedModel;
+    usage = asRecord(messageRecord?.usage);
+  } else if (record.type === "result") {
+    const modelUsage = asRecord(record.modelUsage ?? record.model_usage);
+    model = requestedModel ?? inferModelFromModelUsage(modelUsage);
+    usage = asRecord(record.usage);
+    contextWindow = resolveContextWindowFromModelUsage(modelUsage, model);
+  } else {
     return null;
   }
-  const messageRecord = asRecord(record.message);
-  const model =
-    stringFromUnknown(messageRecord?.model) ??
-    stringFromUnknown(record.model) ??
-    requestedModel;
 
-  const usage = asRecord(messageRecord?.usage);
-  const context = usage ? extractClaudeContextUsage(usage, model) : undefined;
+  const context = usage ? extractClaudeContextUsage(usage, model, contextWindow) : undefined;
   if (!model && !context) {
     return null;
   }
@@ -559,14 +569,42 @@ function extractClaudeStatusPayload(
 
 function extractClaudeContextUsage(
   usage: Record<string, unknown>,
-  model?: string
+  model?: string,
+  contextWindow?: number
 ): ReturnType<typeof buildProviderContextUsage> | undefined {
-  const inputTokens = numberFromUnknown(usage.input_tokens) ?? 0;
-  const cacheReadTokens = numberFromUnknown(usage.cache_read_input_tokens) ?? 0;
-  const cacheCreationTokens = numberFromUnknown(usage.cache_creation_input_tokens) ?? 0;
+  const inputTokens = numberFromUnknown(usage.input_tokens ?? usage.inputTokens) ?? 0;
+  const cacheReadTokens = numberFromUnknown(usage.cache_read_input_tokens ?? usage.cacheReadInputTokens) ?? 0;
+  const cacheCreationTokens = numberFromUnknown(usage.cache_creation_input_tokens ?? usage.cacheCreationInputTokens) ?? 0;
   const usedTokens = inputTokens + cacheReadTokens + cacheCreationTokens;
-  const totalTokens = resolveModelContextWindow(model, "claude");
+  const totalTokens = contextWindow ?? resolveModelContextWindow(model, "claude");
   return buildProviderContextUsage(usedTokens, totalTokens);
+}
+
+function inferModelFromModelUsage(modelUsage: Record<string, unknown> | null): string | undefined {
+  if (!modelUsage) {
+    return undefined;
+  }
+  return Object.keys(modelUsage).find((key) => key.length > 0);
+}
+
+function resolveContextWindowFromModelUsage(
+  modelUsage: Record<string, unknown> | null,
+  model?: string
+): number | undefined {
+  if (!modelUsage) {
+    return undefined;
+  }
+  const candidates = [
+    ...(model ? [asRecord(modelUsage[model])] : []),
+    ...Object.values(modelUsage).map(asRecord)
+  ];
+  for (const candidate of candidates) {
+    const contextWindow = numberFromUnknown(candidate?.contextWindow ?? candidate?.context_window);
+    if (contextWindow && contextWindow > 0) {
+      return contextWindow;
+    }
+  }
+  return undefined;
 }
 
 function sessionIdFromMessage(message: SDKMessage): string | null {

@@ -1,7 +1,7 @@
 # Agent Dialog 对齐 yepanywhere 能力路线设计
 
 日期：2026-05-11  
-状态：设计草案，待评审  
+状态：已完成，Phase 1-5 已平齐落地
 关联文档：
 - `docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`
 - `docs/superpowers/specs/2026-05-11-agent-dialog-cliproxy-gateway-design.md`
@@ -153,12 +153,26 @@
 
 专题文档不需要一次性全部写满。每个专题进入实施前，先补齐对应 design、plan、protocol 和 runbook。
 
-## 6. 当前推进状态
+## 6. 完成状态
 
-Provider Catalog、Upload / Attachments、Workspace Observability 和 Session Index / Metadata 已进入专题设计与实施闭环。当前路线进入 Phase 5 Worker / Process Governance，优先解决长任务、排队消息、provider 卡死和取消语义不清的问题。
+截至 2026-05-12，路线中的 Phase 1-5 已完成首版闭环：
 
-下一轮优先 Worker / Process Governance，原因：
+| Phase | 状态 | 当前事实 |
+|---|---|---|
+| Phase 1 Provider Catalog | 已完成 | `agent-dialog` 提供 `GET /v1/providers`，Web 可读取 provider、模型、默认值和 capability，并据此控制 provider / model 相关入口。 |
+| Phase 2 Upload / Attachments | 已完成 | Web 支持附件选择和上传；`agent-dialog` 将文件落盘到 `.agent-state/uploads`，并把附件作为标准 message 输入传给 provider。 |
+| Phase 3 Workspace Observability | 已完成 | `agent-dialog` 提供 workspace files、git status、changes API；Web 展示 changed files，支持刷新后继续查看工作区变更。 |
+| Phase 4 Session Index / Metadata | 已完成 | `.agent-state/session-metadata.json` 记录最近会话、标题、收藏、归档和摘要；Web 支持最近会话恢复、重命名、收藏和归档。 |
+| Phase 5 Worker / Process Governance | 已完成 | `agent-dialog` 收敛 process / queue 状态，提供 queue status、cancel queued run、active run timeout 和运行状态事件；Web 展示 active run、排队消息和取消入口。 |
 
-1. 当前 Web 只能看到粗粒度 `processState`，无法稳定区分 active run、queued message 和 provider 卡死。
-2. 用户只能中断 active run，无法取消尚未开始的 queued message。
-3. Phase 5 会补齐 queue status、active run timeout 和运行诊断，为后续更复杂的多 session / 多 provider 治理打基础。
+补充完成项：
+
+1. 真实上下文百分比已对齐 yepanywhere 的“已使用百分比”语义，Web 不再展示剩余百分比。
+2. `agent-dialog` 的 provider context payload 增加 `usedPercent`，保留 `remainingPercent` 兼容旧事件。
+3. Codex 从 `thread/tokenUsage/updated` 提取 provider 真值；Claude 同时支持从 `assistant.message.usage` 和 `result.usage` 提取真值，并优先使用 `result.modelUsage[*].contextWindow` 作为上下文窗口分母。
+4. 当 provider 暂未返回 usage 时，Web 显示 `--%` 占位，不再使用前端估算制造伪百分比。
+
+剩余注意事项：
+
+1. 已有历史 transcript 如果没有保存 `payload.context`，不会自动补出历史上下文百分比；新消息会按当前 provider 事件写入。
+2. 当前路线完成的是 OpenSandbox 本地实验项目的最小 yepanywhere 能力平齐，不包含 yepanywhere 的完整账号系统、跨 sandbox 调度、全局搜索或完整 worker pool 抢占策略。

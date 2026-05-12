@@ -405,6 +405,7 @@ describe("CodexAppServerProvider", () => {
           usedTokens: 64000,
           totalTokens: 258000,
           remainingTokens: 194000,
+          usedPercent: 25,
           remainingPercent: 75,
           source: "provider"
         }

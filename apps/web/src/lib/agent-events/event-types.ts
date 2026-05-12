@@ -95,6 +95,7 @@ export interface ContextUsagePayload {
   usedTokens?: number
   totalTokens?: number
   remainingTokens?: number
+  usedPercent?: number
   remainingPercent?: number
   source: "provider" | "estimated" | "unknown"
 }

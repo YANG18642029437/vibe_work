@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { buildClaudeGatewayEnv, ClaudeProvider, type ClaudeQueryFactory } from "../../src/providers/claude-provider";
 
 function messages(values: unknown[]): AsyncIterable<never> {
@@ -556,7 +557,75 @@ describe("ClaudeProvider", () => {
           usedTokens: 60000,
           totalTokens: 200000,
           remainingTokens: 140000,
+          usedPercent: 30,
           remainingPercent: 70,
+          source: "provider"
+        }
+      }
+    });
+  });
+
+  it("emits provider-backed context usage status from claude result usage", async () => {
+    const queryFactory: ClaudeQueryFactory = () =>
+      messages([
+        {
+          type: "result",
+          subtype: "success",
+          session_id: "claude_session_result_usage_1",
+          duration_ms: 1000,
+          duration_api_ms: 800,
+          is_error: false,
+          num_turns: 1,
+          result: "OK",
+          stop_reason: null,
+          total_cost_usd: 0.01,
+          usage: {
+            input_tokens: 50000,
+            cache_read_input_tokens: 10000,
+            cache_creation_input_tokens: 5000,
+            output_tokens: 1200,
+          },
+          modelUsage: {
+            sonnet: {
+              inputTokens: 50000,
+              outputTokens: 1200,
+              cacheReadInputTokens: 10000,
+              cacheCreationInputTokens: 5000,
+              webSearchRequests: 0,
+              costUSD: 0.01,
+              contextWindow: 200000,
+              maxOutputTokens: 8192,
+            },
+          },
+          permission_denials: [],
+          uuid: "result_usage_uuid",
+        } as unknown as SDKMessage,
+      ]);
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const events = [];
+    for await (const event of provider.run({
+      messageId: "msg_5",
+      runId: "run_5",
+      sessionId: "adlg_5",
+      text: "只回复 OK",
+      model: "sonnet",
+      workspacePath: "/tmp/project"
+    })) {
+      events.push(event);
+    }
+
+    const status = events.find((event) => event.type === "status");
+    expect(status).toMatchObject({
+      type: "status",
+      payload: {
+        model: "sonnet",
+        context: {
+          usedTokens: 65000,
+          totalTokens: 200000,
+          remainingTokens: 135000,
+          usedPercent: 33,
+          remainingPercent: 68,
           source: "provider"
         }
       }

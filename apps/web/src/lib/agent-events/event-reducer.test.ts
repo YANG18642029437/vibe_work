@@ -63,6 +63,7 @@ describe("reduceAgentEvent", () => {
           usedTokens: 1200,
           totalTokens: 8000,
           remainingTokens: 6800,
+          usedPercent: 15,
           remainingPercent: 85,
           source: "provider",
         },
@@ -82,6 +83,7 @@ describe("reduceAgentEvent", () => {
     expect(state.contextUsage).toMatchObject({
       usedTokens: 1200,
       totalTokens: 8000,
+      usedPercent: 15,
       remainingPercent: 85,
       source: "provider",
     })

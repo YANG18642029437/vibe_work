@@ -110,20 +110,25 @@ export function MessageInputToolbar({
 }
 
 function ContextUsageInline({ contextUsage }: { contextUsage: SessionRuntimeState["contextUsage"] }) {
-  const remainingPercent = resolveRemainingPercent(contextUsage)
-  const usedPercent = clampPercent(100 - remainingPercent)
+  const usedPercent = resolveUsedPercent(contextUsage)
+  const hasUsage = usedPercent !== null
+  const displayPercent = usedPercent ?? 0
   const radius = 7
   const circumference = 2 * Math.PI * radius
-  const dash = (usedPercent / 100) * circumference
+  const dash = (displayPercent / 100) * circumference
   return (
     <div
       className="context-usage-inline"
-      title={contextUsage?.source === "estimated" ? "estimated context remaining" : "context remaining"}
+      title={hasUsage ? "provider context used" : "context usage unavailable"}
     >
       <svg
         className={cn(
           "context-usage-ring",
-          usedPercent >= 90 ? "text-destructive" : usedPercent >= 75 ? "text-primary/70" : "text-muted-foreground",
+          hasUsage && displayPercent >= 90
+            ? "text-destructive"
+            : hasUsage && displayPercent >= 75
+              ? "text-primary/70"
+              : "text-muted-foreground",
         )}
         viewBox="0 0 20 20"
         aria-hidden="true"
@@ -138,16 +143,31 @@ function ContextUsageInline({ contextUsage }: { contextUsage: SessionRuntimeStat
           transform="rotate(-90 10 10)"
         />
       </svg>
-      <span className="context-usage-text">{`${remainingPercent}%`}</span>
+      <span className="context-usage-text">{hasUsage ? `${displayPercent}%` : "--%"}</span>
     </div>
   )
 }
 
-function resolveRemainingPercent(contextUsage: SessionRuntimeState["contextUsage"]) {
-  if (contextUsage && typeof contextUsage.remainingPercent === "number" && !Number.isNaN(contextUsage.remainingPercent)) {
-    return clampPercent(contextUsage.remainingPercent)
+function resolveUsedPercent(contextUsage: SessionRuntimeState["contextUsage"]) {
+  if (!contextUsage) {
+    return null
   }
-  return 100
+  if (typeof contextUsage.usedPercent === "number" && !Number.isNaN(contextUsage.usedPercent)) {
+    return clampPercent(contextUsage.usedPercent)
+  }
+  if (
+    typeof contextUsage.usedTokens === "number" &&
+    typeof contextUsage.totalTokens === "number" &&
+    Number.isFinite(contextUsage.usedTokens) &&
+    Number.isFinite(contextUsage.totalTokens) &&
+    contextUsage.totalTokens > 0
+  ) {
+    return clampPercent((contextUsage.usedTokens / contextUsage.totalTokens) * 100)
+  }
+  if (typeof contextUsage.remainingPercent === "number" && !Number.isNaN(contextUsage.remainingPercent)) {
+    return clampPercent(100 - contextUsage.remainingPercent)
+  }
+  return null
 }
 
 function clampPercent(value: number) {

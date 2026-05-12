@@ -116,6 +116,7 @@ describe("AgentDialogPanel", () => {
             usedTokens: 1200,
             totalTokens: 8000,
             remainingTokens: 6800,
+            usedPercent: 15,
             remainingPercent: 85,
             source: "provider",
           },
@@ -130,7 +131,7 @@ describe("AgentDialogPanel", () => {
     expect(screen.getByText("exec_command")).toBeInTheDocument()
     expect(screen.getAllByText("README.md").length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText("未知事件：vendor.custom")).toBeInTheDocument()
-    expect(screen.getByText("85%")).toBeInTheDocument()
+    expect(screen.getByText("15%")).toBeInTheDocument()
   })
 
   it("shows queue button while running with input, and stop button when input is empty", () => {
