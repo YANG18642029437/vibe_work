@@ -77,6 +77,7 @@ React Web 工作台
 - `docs/protocols/workspace-observability.md`：Workspace Observability 协议，记录 git status、changed files 和 `file_changed` payload。
 - `docs/protocols/session-metadata.md`：Session Metadata 当前协议，记录 session index、metadata API、title/starred/archived 和 transcript 恢复关系。
 - `docs/protocols/process-queue.md`：Process Queue 当前协议，记录 session 内 queue 状态、queued run 取消、active run timeout 和 `queue_changed` 事件。
+- `docs/protocols/workspace-version-control.md`：Workspace Version Control 当前协议，记录 remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界。
 - `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。

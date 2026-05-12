@@ -22,6 +22,7 @@ Java 后台控制面，负责项目、session、sandbox 生命周期，并向 We
 - 通过 `AgentDialogClient` 创建或恢复容器内 `agent-dialog` session。
 - 返回 `runtimeDefaults`、`capabilities`、`runtimeAccess` 和 `browserLease`。
 - 通过 `SandboxGateway` 查询 preview descriptor。
+- 保存项目级 Git remote 元数据和加密凭证引用，不保存 transient Git 状态。
 
 ## Entry Points
 
@@ -39,6 +40,7 @@ Java 后台控制面，负责项目、session、sandbox 生命周期，并向 We
 - 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
 - 跨模块协议：`../../protocols/session-runtime.md`
+- 版本控制协议：`../../protocols/workspace-version-control.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands

@@ -15,6 +15,7 @@
 | Workspace Observability | `workspace-observability.md` | `agent-dialog`, `web`（git status、changed files 和 `file_changed` 事件） |
 | Session Metadata | `session-metadata.md` | `control-plane`, `agent-dialog`, `web`（项目级 session index、最近会话、标题、收藏、归档和 transcript 恢复） |
 | Process Queue | `process-queue.md` | `agent-dialog`, `web`（session 内 queue 状态、queued message 取消和 active run timeout） |
+| Workspace Version Control | `workspace-version-control.md` | `control-plane`, `agent-dialog`, `web`（remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界） |
 
 ## 维护规则
 

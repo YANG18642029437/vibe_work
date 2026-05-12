@@ -24,6 +24,7 @@
 - 提供 runtime 级 `model` 与 `permission mode` 切换，并通过 `mode-change` / `status` 同步给 Web。
 - 维护 SSE subscribe、replay、live stream 和 browser takeover。
 - 读取 sandbox workspace 文件树和文件内容。
+- 执行 sandbox 内 Git ensure/status/diff/log，并维护 `.agent-state/git-remote.json` 的非敏感 remote 元数据。
 - 持久化 transcript、history inputs、process state 和 pending approvals。
 - 提供 approval 最小闭环 API（含 `approve_accept_edits` 联动切换）。
 
@@ -42,6 +43,7 @@
 - 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
 - 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`
+- 版本控制协议：`../../protocols/workspace-version-control.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands

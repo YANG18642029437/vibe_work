@@ -26,6 +26,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - 连接 agent-dialog SSE，并在连接前预加载 transcript。
 - 展示 workspace 文件树和文件内容。
 - 展示 control-plane 返回的 preview descriptor。
+- 提供工具总览页和版本控制页，展示 Git 状态、diff、log 和 AI Git 任务入口。
 
 ## Entry Points
 
@@ -42,6 +43,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
 - 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`
+- 版本控制协议：`../../protocols/workspace-version-control.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands
