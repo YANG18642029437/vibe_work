@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
-import { MessageInputToolbar } from "./message-input-toolbar"
+import { MessageInputToolbar } from "@/components/chat/message-input-toolbar"
 
 describe("MessageInputToolbar", () => {
   beforeAll(() => {

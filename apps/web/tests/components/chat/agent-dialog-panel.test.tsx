@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ReactElement } from "react"
 import { initialSessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
-import { AgentDialogPanel } from "./agent-dialog-panel"
+import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 
 const {
   sendAgentMessageMock,

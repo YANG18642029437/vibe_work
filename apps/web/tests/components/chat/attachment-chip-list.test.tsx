@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
-import { AttachmentChipList } from "./attachment-chip-list"
+import { AttachmentChipList } from "@/components/chat/attachment-chip-list"
 
 describe("AttachmentChipList", () => {
   it("renders uploaded attachments and removes by upload id", () => {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
-import { ChangedFilesList } from "./changed-files-list"
+import { ChangedFilesList } from "@/components/files/changed-files-list"
 
 describe("ChangedFilesList", () => {
   it("renders changed files and opens the selected path", () => {

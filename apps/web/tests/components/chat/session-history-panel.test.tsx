@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import { updateSessionMetadata, type SessionMetadata } from "@/lib/api/agent-dialog-client"
-import { SessionHistoryPanel } from "./session-history-panel"
+import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 
 describe("SessionHistoryPanel", () => {
   beforeAll(() => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { AgentEventEnvelope } from "./event-types"
-import { initialSessionRuntimeState, reduceAgentEvent } from "./event-reducer"
+import type { AgentEventEnvelope } from "@/lib/agent-events/event-types"
+import { initialSessionRuntimeState, reduceAgentEvent } from "@/lib/agent-events/event-reducer"
 
 describe("reduceAgentEvent", () => {
   it("streams assistant deltas into one assistant message and completes the turn", () => {

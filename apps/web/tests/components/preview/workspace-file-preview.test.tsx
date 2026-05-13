@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 import type { WorkspaceFilePreview as WorkspaceFilePreviewData } from "@/lib/api/agent-dialog-client"
-import { WorkspaceFilePreview } from "./workspace-file-preview"
+import { WorkspaceFilePreview } from "@/components/preview/workspace-file-preview"
 
 const codePreview: WorkspaceFilePreviewData = {
   path: "src/Main.java",

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
-import { ProcessQueuePanel } from "./process-queue-panel"
+import { ProcessQueuePanel } from "@/components/chat/process-queue-panel"
 
 describe("ProcessQueuePanel", () => {
   it("shows active and queued runs", () => {

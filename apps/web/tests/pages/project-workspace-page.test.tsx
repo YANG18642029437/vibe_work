@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
-import { ProjectWorkspacePage } from "./project-workspace-page"
+import { ProjectWorkspacePage } from "@/pages/project-workspace-page"
 
 const mocks = vi.hoisted(() => ({
   filesRefetch: vi.fn(() => Promise.resolve()),

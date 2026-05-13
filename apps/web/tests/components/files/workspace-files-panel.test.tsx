@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import type { WorkspaceFilePreview } from "@/lib/api/agent-dialog-client"
-import { WorkspaceFilesPanel } from "./workspace-files-panel"
+import { WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 
 const mocks = vi.hoisted(() => ({
   previewWorkspaceFile: vi.fn<() => Promise<WorkspaceFilePreview>>(),
