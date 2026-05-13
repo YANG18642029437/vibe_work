@@ -43,15 +43,20 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
   const attachedElementRef = useRef<HTMLDivElement | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const terminalIdRef = useRef<string | undefined>()
+  const manualCloseRef = useRef(false)
+  const reconnectTimerRef = useRef<number | undefined>()
+  const restartTerminalRef = useRef<() => void>(() => undefined)
 
   useEffect(() => {
     terminalIdRef.current = terminalId
   }, [terminalId])
 
   useEffect(() => {
+    window.clearTimeout(reconnectTimerRef.current)
     socketRef.current?.close()
     socketRef.current = null
     terminalIdRef.current = undefined
+    manualCloseRef.current = false
     setTerminalId(undefined)
     setCwd(undefined)
     setProcessStatus("idle")
@@ -60,6 +65,13 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
     setErrorMessage(undefined)
     xtermRef.current?.clear()
   }, [sessionView?.session.agentDialogSessionId])
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(reconnectTimerRef.current)
+      socketRef.current?.close()
+    }
+  }, [])
 
   const getTerminal = useCallback(() => {
     if (!xtermRef.current) {
@@ -113,6 +125,24 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
     }
   }, [])
 
+  const scheduleTerminalRestart = useCallback((message?: string) => {
+    window.clearTimeout(reconnectTimerRef.current)
+    terminalIdRef.current = undefined
+    creatingRef.current = null
+    setTerminalId(undefined)
+    setProcessStatus("idle")
+    setConnectionStatus("reconnecting")
+    if (message) {
+      setErrorMessage(message)
+    }
+    const socket = socketRef.current
+    socketRef.current = null
+    socket?.close()
+    reconnectTimerRef.current = window.setTimeout(() => {
+      restartTerminalRef.current()
+    }, 250)
+  }, [])
+
   const connectSocket = useCallback(
     (webSocketUrl: string) => {
       if (!sessionView) {
@@ -156,6 +186,10 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
           return
         }
         if (frame.type === "error") {
+          if (frame.message === "TERMINAL_NOT_FOUND") {
+            scheduleTerminalRestart("终端已失效，正在重新创建...")
+            return
+          }
           setErrorMessage(frame.message)
           setConnectionStatus("failed")
           return
@@ -165,7 +199,20 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
         }
       })
       socket.addEventListener("close", () => {
-        setConnectionStatus((current) => (current === "closed" || current === "failed" ? current : "reconnecting"))
+        if (socketRef.current === socket) {
+          socketRef.current = null
+        }
+        if (manualCloseRef.current) {
+          manualCloseRef.current = false
+          return
+        }
+        setConnectionStatus((current) => {
+          if (current === "closed" || current === "failed") {
+            return current
+          }
+          scheduleTerminalRestart()
+          return "reconnecting"
+        })
       })
       socket.addEventListener("error", () => {
         setConnectionStatus("failed")
@@ -176,7 +223,11 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
   )
 
   const ensureStarted = useCallback(async () => {
-    if (!sessionView || terminalIdRef.current) {
+    if (!sessionView) {
+      return
+    }
+    const socket = socketRef.current
+    if (terminalIdRef.current && socket && socket.readyState !== WebSocket.CLOSED && socket.readyState !== WebSocket.CLOSING) {
       return
     }
     if (creatingRef.current) {
@@ -210,16 +261,34 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
     return task
   }, [connectSocket, sessionView])
 
+  useEffect(() => {
+    restartTerminalRef.current = () => {
+      void ensureStarted()
+    }
+  }, [ensureStarted])
+
   const attach = useCallback(
     (element: HTMLDivElement, variant: TerminalPanelVariant) => {
       const terminal = getTerminal()
       attachedElementRef.current = element
       element.replaceChildren()
-      terminal.open(element)
+      if (terminal.element) {
+        element.appendChild(terminal.element)
+        terminal.refresh(0, Math.max(0, terminal.rows - 1))
+      } else {
+        terminal.open(element)
+      }
       resizeObserverRef.current?.disconnect()
       resizeObserverRef.current = new ResizeObserver(() => sendResize())
       resizeObserverRef.current.observe(element)
-      window.setTimeout(sendResize, variant === "expanded" ? 30 : 80)
+      window.requestAnimationFrame(() => {
+        sendResize()
+        terminal.refresh(0, Math.max(0, terminal.rows - 1))
+      })
+      window.setTimeout(() => {
+        sendResize()
+        terminal.refresh(0, Math.max(0, terminal.rows - 1))
+      }, variant === "expanded" ? 80 : 120)
       void ensureStarted()
       return () => {
         resizeObserverRef.current?.disconnect()
@@ -243,6 +312,8 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
   const closeTerminal = useCallback(async () => {
     const currentTerminalId = terminalIdRef.current
     const socket = socketRef.current
+    manualCloseRef.current = true
+    window.clearTimeout(reconnectTimerRef.current)
     if (socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: "close" }))
     }
