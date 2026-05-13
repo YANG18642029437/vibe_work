@@ -2,6 +2,7 @@ package com.vibework.controlplane.sandbox.impl;
 
 import com.vibework.controlplane.sandbox.config.SandboxCoreDefaults;
 import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
+import com.vibework.controlplane.sandbox.domain.bo.SandboxPersistentStorage;
 import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
 import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
 import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
@@ -32,6 +33,7 @@ public class FakeSandboxGateway implements SandboxGateway {
         "ready",
         agentDialogBaseUrl,
         request.workspacePath(),
+        new SandboxPersistentStorage("local_path", request.workspacePath()),
         clock.instant().plus(SandboxCoreDefaults.DEFAULT_SANDBOX_TTL)
     );
     instances.put(instance.sandboxId(), instance);
@@ -44,7 +46,7 @@ public class FakeSandboxGateway implements SandboxGateway {
     if (instance != null) {
       return instance;
     }
-    return new SandboxInstance(sandboxId, "deleted", agentDialogBaseUrl, null, clock.instant());
+    return new SandboxInstance(sandboxId, "deleted", agentDialogBaseUrl, null, null, clock.instant());
   }
 
   @Override
@@ -67,6 +69,7 @@ public class FakeSandboxGateway implements SandboxGateway {
         current.status(),
         current.agentDialogBaseUrl(),
         current.workspacePath(),
+        current.persistentStorage(),
         Instant.now(clock).plus(effectiveTtl)
     ));
   }

@@ -34,6 +34,8 @@ public record ProjectSessionView(
       String opensandboxId,
       String sandboxStatus,
       String workspacePath,
+      String persistentStorageKind,
+      String persistentStorageKey,
       String agentDialogPublicBaseUrl,
       Instant expiresAt
   ) {}

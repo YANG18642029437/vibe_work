@@ -481,21 +481,7 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
       client.notify("initialized");
 
       const approvalPolicy = resolveApprovalPolicyForRun(input.permissionMode, this.approvalPolicy);
-      const threadResult = input.resumeSessionId
-        ? await client.request<Record<string, unknown>>("thread/resume", {
-            threadId: input.resumeSessionId,
-            cwd: input.cwd,
-            model: input.model ?? null,
-            approvalPolicy,
-            sandbox: this.sandboxMode
-          })
-        : await client.request<Record<string, unknown>>("thread/start", {
-            cwd: input.cwd,
-            model: input.model ?? null,
-            approvalPolicy,
-            sandbox: this.sandboxMode,
-            experimentalRawEvents: false
-          });
+      const threadResult = await this.startOrResumeThread(client, input, approvalPolicy);
 
       const threadId = extractThreadId(threadResult) ?? input.resumeSessionId;
       if (!threadId) {
@@ -599,6 +585,36 @@ export class SpawnCodexAppServerRunner implements CodexAppServerRunner {
     });
     return env;
   }
+
+  private async startOrResumeThread(
+    client: CodexAppServerClient,
+    input: CodexAppServerRunInput,
+    approvalPolicy: "never" | "on-failure"
+  ): Promise<Record<string, unknown>> {
+    if (input.resumeSessionId) {
+      try {
+        return await client.request<Record<string, unknown>>("thread/resume", {
+          threadId: input.resumeSessionId,
+          cwd: input.cwd,
+          model: input.model ?? null,
+          approvalPolicy,
+          sandbox: this.sandboxMode
+        });
+      } catch (error) {
+        if (!isStaleCodexThreadError(error)) {
+          throw error;
+        }
+      }
+    }
+
+    return await client.request<Record<string, unknown>>("thread/start", {
+      cwd: input.cwd,
+      model: input.model ?? null,
+      approvalPolicy,
+      sandbox: this.sandboxMode,
+      experimentalRawEvents: false
+    });
+  }
 }
 
 export class CodexAppServerProvider implements ProviderAdapter {
@@ -656,7 +672,10 @@ export class CodexAppServerProvider implements ProviderAdapter {
         break;
       }
 
-      externalSessionId = externalSessionId ?? extractExternalSessionId(event);
+      const nextExternalSessionId = extractExternalSessionId(event);
+      if (nextExternalSessionId) {
+        externalSessionId = nextExternalSessionId;
+      }
 
       const status = extractStatusPayload(event, input.model);
       if (status) {
@@ -890,6 +909,16 @@ function extractErrorMessage(params: unknown): string | null {
     return message;
   }
   return null;
+}
+
+function isStaleCodexThreadError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes("no rollout found for thread id") ||
+    normalized.includes("no thread found") ||
+    normalized.includes("thread not found")
+  );
 }
 
 function extractExternalSessionId(event: Record<string, unknown>): string | null {

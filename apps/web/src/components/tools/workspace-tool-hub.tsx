@@ -10,7 +10,7 @@ interface WorkspaceToolHubProps {
 const developmentTools = [
   { id: "preview", title: "预览", description: "查看运行结果、端口和 preview URL", icon: Eye, status: "available" },
   { id: "editor", title: "编辑器", description: "回到文件树与文件预览工作区", icon: Code2, status: "available" },
-  { id: "terminal", title: "终端", description: "进入 sandbox 命令行，后续接入", icon: SquareTerminal, status: "coming_soon" },
+  { id: "terminal", title: "终端", description: "放大底部 sandbox 命令行", icon: SquareTerminal, status: "available" },
   { id: "version-control", title: "版本控制", description: "查看 Git 状态、diff 和提交历史", icon: GitBranch, status: "available" },
 ] as const
 

@@ -6,6 +6,8 @@ import { writeSseEvent, writeSseHeaders } from "../events/sse-writer";
 import { assertInternalToken } from "../security/auth";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
 import { subscribeToProcess } from "../sessions/session-subscription";
+import type { TerminalClientFrame, TerminalServerFrame } from "../terminal/terminal-types";
+import { TerminalManager } from "../terminal/terminal-manager";
 import { uploadedFileSchema } from "../uploads/uploaded-file";
 import { previewWorkspaceFile } from "../workspace/workspace-file-preview";
 import {
@@ -80,13 +82,28 @@ const queueRunParamsSchema = z.object({
   runId: z.string().min(1)
 });
 
+const createTerminalSchema = z.object({
+  cwd: z.string().optional(),
+  cols: z.coerce.number().int().min(20).max(300).optional(),
+  rows: z.coerce.number().int().min(8).max(120).optional(),
+  shell: z.literal("default").optional()
+});
+
+const terminalParamsSchema = z.object({
+  sessionId: z.string().min(1),
+  terminalId: z.string().min(1)
+});
+
 export interface SessionRouteOptions {
   supervisor: SessionSupervisor;
+  terminalManager?: TerminalManager;
   token?: string;
   gateway?: AgentDialogGatewayConfig;
 }
 
 export async function registerSessionRoutes(app: FastifyInstance, options: SessionRouteOptions) {
+  const terminalManager = options.terminalManager ?? new TerminalManager();
+
   app.post("/v1/sessions", async (request, reply) => {
     try {
       assertInternalToken(request, options.token);
@@ -427,6 +444,92 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 500).send({
         error: { code: message === "SESSION_NOT_FOUND" ? message : "WORKSPACE_OBSERVATION_FAILED", message }
       });
+    }
+  });
+
+  app.post("/v1/sessions/:sessionId/terminals", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    try {
+      const body = createTerminalSchema.parse(request.body ?? {});
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const terminal = await terminalManager.createTerminal({
+        sessionId: params.sessionId,
+        workspacePath: process.view.workspacePath,
+        cwd: body.cwd,
+        cols: body.cols,
+        rows: body.rows
+      });
+      const snapshot = terminal.snapshot();
+      return {
+        terminalId: snapshot.terminalId,
+        cwd: snapshot.cwd,
+        status: snapshot.status,
+        webSocketUrl: `/v1/sessions/${params.sessionId}/terminals/${snapshot.terminalId}/ws`
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "terminal create failed";
+      const statusCode =
+        message === "SESSION_NOT_FOUND" || message === "TERMINAL_NOT_FOUND"
+          ? 404
+          : message === "INVALID_TERMINAL_CWD"
+            ? 400
+            : 500;
+      return reply.code(statusCode).send({ error: { code: message, message } });
+    }
+  });
+
+  app.delete("/v1/sessions/:sessionId/terminals/:terminalId", async (request, reply) => {
+    const params = terminalParamsSchema.parse(request.params);
+    try {
+      terminalManager.deleteTerminal(params.sessionId, params.terminalId);
+      return { deleted: true, terminalId: params.terminalId };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "terminal delete failed";
+      return reply.code(message === "TERMINAL_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/terminals/:terminalId/ws", { websocket: true }, (socket, request) => {
+    const sendFrame = (frame: TerminalServerFrame) => {
+      if (socket.readyState === 1) {
+        socket.send(JSON.stringify(frame));
+      }
+    };
+
+    try {
+      const params = terminalParamsSchema.parse(request.params);
+      const terminal = terminalManager.getTerminal(params.sessionId, params.terminalId);
+      const snapshot = terminal.snapshot();
+      const onFrame = (frame: TerminalServerFrame) => sendFrame(frame);
+
+      sendFrame(terminal.readyFrame());
+      if (snapshot.buffer) {
+        sendFrame({ type: "data", data: snapshot.buffer });
+      }
+
+      terminal.on("frame", onFrame);
+      socket.on("message", (raw: Buffer) => {
+        try {
+          const frame = JSON.parse(raw.toString()) as TerminalClientFrame;
+          if (frame.type === "input") {
+            terminal.write(frame.data);
+          } else if (frame.type === "resize") {
+            terminal.resize(frame.cols, frame.rows);
+          } else if (frame.type === "clear") {
+            terminal.clearBuffer();
+          } else if (frame.type === "close") {
+            terminal.close();
+          }
+        } catch (error) {
+          sendFrame({ type: "error", message: error instanceof Error ? error.message : "invalid terminal frame" });
+        }
+      });
+      socket.on("close", () => {
+        terminal.off("frame", onFrame);
+      });
+    } catch (error) {
+      sendFrame({ type: "error", message: error instanceof Error ? error.message : "terminal websocket failed" });
+      socket.close();
     }
   });
 

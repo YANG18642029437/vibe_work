@@ -97,73 +97,88 @@ export class ClaudeProvider implements ProviderAdapter {
       }
     }
 
-    const messages = this.createQuery(input, abortController);
-
     try {
-      for await (const message of messages) {
-        externalSessionId = externalSessionId ?? sessionIdFromMessage(message);
+      let resumeSessionId = input.externalSessionId ?? null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const messages = this.createQuery(input, abortController, resumeSessionId);
+          for await (const message of messages) {
+            const nextExternalSessionId = sessionIdFromMessage(message);
+            if (nextExternalSessionId) {
+              externalSessionId = nextExternalSessionId;
+            }
 
-        const status = extractClaudeStatusPayload(message, input.model);
-        if (status) {
-          yield createEvent({
-            sessionId: input.sessionId,
-            runId: input.runId,
-            type: "status",
-            payload: status
-          });
-        }
+            const status = extractClaudeStatusPayload(message, input.model);
+            if (status) {
+              yield createEvent({
+                sessionId: input.sessionId,
+                runId: input.runId,
+                type: "status",
+                payload: status
+              });
+            }
 
-        for (const reasoning of extractClaudeReasoningEvents(message, reasoningSnapshots)) {
-          yield createEvent({
-            sessionId: input.sessionId,
-            runId: input.runId,
-            type: "reasoning.delta",
-            payload: reasoning
-          });
-        }
+            for (const reasoning of extractClaudeReasoningEvents(message, reasoningSnapshots)) {
+              yield createEvent({
+                sessionId: input.sessionId,
+                runId: input.runId,
+                type: "reasoning.delta",
+                payload: reasoning
+              });
+            }
 
-        for (const toolStart of extractClaudeToolStartedEvents(message)) {
-          const previous = startedToolCalls.get(toolStart.toolCallId);
-          if (sameToolCallStart(previous, toolStart)) {
+            for (const toolStart of extractClaudeToolStartedEvents(message)) {
+              const previous = startedToolCalls.get(toolStart.toolCallId);
+              if (sameToolCallStart(previous, toolStart)) {
+                continue;
+              }
+              startedToolCalls.set(toolStart.toolCallId, {
+                name: toolStart.name,
+                ...(toolStart.input !== undefined ? { input: toolStart.input } : {}),
+              });
+              yield createEvent({
+                sessionId: input.sessionId,
+                runId: input.runId,
+                type: "tool.started",
+                payload: toolStart
+              });
+            }
+
+            for (const toolOutput of extractClaudeToolOutputEvents(message, toolOutputSnapshots, startedToolCalls)) {
+              yield createEvent({
+                sessionId: input.sessionId,
+                runId: input.runId,
+                type: "tool.output",
+                payload: toolOutput
+              });
+            }
+
+            const delta = extractClaudeDelta(message);
+            if (delta) {
+              streamedText += delta;
+              yield createEvent({
+                sessionId: input.sessionId,
+                runId: input.runId,
+                type: "assistant.delta",
+                payload: {
+                  text: delta
+                }
+              });
+            }
+
+            const assistantMessage = extractClaudeAssistantMessage(message);
+            if (assistantMessage) {
+              assistantText = assistantMessage;
+            }
+          }
+          break;
+        } catch (error) {
+          if (attempt === 0 && resumeSessionId && isStaleClaudeConversationError(error)) {
+            resumeSessionId = null;
+            externalSessionId = null;
             continue;
           }
-          startedToolCalls.set(toolStart.toolCallId, {
-            name: toolStart.name,
-            ...(toolStart.input !== undefined ? { input: toolStart.input } : {}),
-          });
-          yield createEvent({
-            sessionId: input.sessionId,
-            runId: input.runId,
-            type: "tool.started",
-            payload: toolStart
-          });
-        }
-
-        for (const toolOutput of extractClaudeToolOutputEvents(message, toolOutputSnapshots, startedToolCalls)) {
-          yield createEvent({
-            sessionId: input.sessionId,
-            runId: input.runId,
-            type: "tool.output",
-            payload: toolOutput
-          });
-        }
-
-        const delta = extractClaudeDelta(message);
-        if (delta) {
-          streamedText += delta;
-          yield createEvent({
-            sessionId: input.sessionId,
-            runId: input.runId,
-            type: "assistant.delta",
-            payload: {
-              text: delta
-            }
-          });
-        }
-
-        const assistantMessage = extractClaudeAssistantMessage(message);
-        if (assistantMessage) {
-          assistantText = assistantMessage;
+          throw error;
         }
       }
     } catch (error) {
@@ -215,7 +230,11 @@ export class ClaudeProvider implements ProviderAdapter {
     });
   }
 
-  private createQuery(input: ProviderUserMessage, abortController: AbortController): AsyncIterable<SDKMessage> {
+  private createQuery(
+    input: ProviderUserMessage,
+    abortController: AbortController,
+    resumeSessionId = input.externalSessionId ?? null
+  ): AsyncIterable<SDKMessage> {
     const permissionMode = resolveClaudePermissionModeForRun(
       input.permissionMode,
       process.env.CLAUDE_PERMISSION_MODE
@@ -229,7 +248,7 @@ export class ClaudeProvider implements ProviderAdapter {
         model,
         abortController,
         permissionMode,
-        resumeSessionId: input.externalSessionId ?? null,
+        resumeSessionId,
         requestApproval: input.requestApproval
       });
     }
@@ -240,7 +259,7 @@ export class ClaudeProvider implements ProviderAdapter {
       options: {
         cwd: input.workspacePath,
         ...(model ? { model } : {}),
-        resume: input.externalSessionId ?? undefined,
+        resume: resumeSessionId ?? undefined,
         abortController,
         includePartialMessages: true,
         permissionMode,
@@ -342,6 +361,12 @@ function resolveClaudePermissionModeForRun(
     return permissionMode;
   }
   return resolveClaudePermissionMode(envValue);
+}
+
+function isStaleClaudeConversationError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const normalized = message.toLowerCase();
+  return normalized.includes("no conversation found with session id");
 }
 
 async function fileExists(filePath: string): Promise<boolean> {

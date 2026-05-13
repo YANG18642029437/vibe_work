@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -70,15 +71,17 @@ public class HttpAgentDialogClient implements AgentDialogClient {
     if (input.restorePolicy() != null && !input.restorePolicy().isBlank()) {
       body.put("restorePolicy", input.restorePolicy());
     }
+    String requestBody = objectMapper.writeValueAsString(body);
     HttpRequest request = HttpRequest.newBuilder()
         .uri(URI.create(input.agentDialogBaseUrl() + "/v1/sessions"))
+        .version(HttpClient.Version.HTTP_1_1)
         .timeout(Duration.ofSeconds(5))
-        .header("content-type", "application/json")
-        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+        .header("Content-Type", "application/json; charset=utf-8")
+        .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8))
         .build();
     HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     if (response.statusCode() < 200 || response.statusCode() >= 300) {
-      throw new IllegalStateException("AGENT_DIALOG_SESSION_CREATE_FAILED:" + response.statusCode());
+      throw new IllegalStateException("AGENT_DIALOG_SESSION_CREATE_FAILED:" + response.statusCode() + ":" + response.body());
     }
     JsonNode json = objectMapper.readTree(response.body());
     String agentDialogSessionId = json.path("agentDialogSessionId").asText(null);

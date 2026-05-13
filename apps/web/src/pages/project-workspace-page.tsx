@@ -6,8 +6,10 @@ import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
-import { fileTabId, RUNTIME_PREVIEW_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
+import { fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
+import { TerminalPanel } from "@/components/terminal/terminal-panel"
+import { TerminalSessionProvider } from "@/components/terminal/terminal-session-provider"
 import { type WorkspaceToolId, WorkspaceToolHub } from "@/components/tools/workspace-tool-hub"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -35,7 +37,7 @@ import {
 } from "@/lib/api/control-plane-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 
-type WorkspaceToolTab = "tool-hub" | "version-control" | null
+type WorkspaceToolTab = "tool-hub" | "version-control" | "terminal" | null
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
@@ -51,6 +53,7 @@ export function ProjectWorkspacePage() {
   const [activeToolTab, setActiveToolTab] = useState<WorkspaceToolTab>(null)
   const [toolHubTabOpen, setToolHubTabOpen] = useState(false)
   const [versionControlTabOpen, setVersionControlTabOpen] = useState(false)
+  const [terminalTabOpen, setTerminalTabOpen] = useState(false)
   const [gitStatus, setGitStatus] = useState<WorkspaceGitStatus | null>(null)
   const [gitLog, setGitLog] = useState<WorkspaceGitLog | null>(null)
   const [gitRemote, setGitRemote] = useState<GitRemoteConfig | null>(null)
@@ -132,6 +135,11 @@ export function ProjectWorkspacePage() {
       setActiveToolTab("version-control")
       return
     }
+    if (toolId === "terminal") {
+      setTerminalTabOpen(true)
+      setActiveToolTab("terminal")
+      return
+    }
     setActiveToolTab(null)
     if (toolId === "preview" || toolId === "editor") {
       setActivePreviewTab(RUNTIME_PREVIEW_TAB)
@@ -155,6 +163,12 @@ export function ProjectWorkspacePage() {
     setActivePreviewTab(RUNTIME_PREVIEW_TAB)
   }
 
+  function closeTerminalTab() {
+    setTerminalTabOpen(false)
+    setActiveToolTab((previous) => (previous === "terminal" ? null : previous))
+    setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+  }
+
   function changePreviewTab(tabId: string) {
     if (tabId === WORKSPACE_TOOL_HUB_TAB) {
       setToolHubTabOpen(true)
@@ -164,6 +178,11 @@ export function ProjectWorkspacePage() {
     if (tabId === VERSION_CONTROL_TAB) {
       setVersionControlTabOpen(true)
       setActiveToolTab("version-control")
+      return
+    }
+    if (tabId === TERMINAL_TAB) {
+      setTerminalTabOpen(true)
+      setActiveToolTab("terminal")
       return
     }
     setActiveToolTab(null)
@@ -261,6 +280,7 @@ export function ProjectWorkspacePage() {
         </div>
       ) : null}
 
+      <TerminalSessionProvider sessionView={sessionView}>
       <section className="hidden min-h-0 flex-1 lg:block">
         <ResizablePanelGroup orientation="horizontal">
           <ResizablePanel defaultSize={30} minSize={24}>
@@ -309,7 +329,9 @@ export function ProjectWorkspacePage() {
                     ? WORKSPACE_TOOL_HUB_TAB
                     : activeToolTab === "version-control"
                       ? VERSION_CONTROL_TAB
-                      : activePreviewTab
+                      : activeToolTab === "terminal"
+                        ? TERMINAL_TAB
+                        : activePreviewTab
                 }
                 onTabChange={changePreviewTab}
                 onCloseFile={onCloseFile}
@@ -319,6 +341,10 @@ export function ProjectWorkspacePage() {
                 toolHub={<WorkspaceToolHub onOpenTool={openTool} />}
                 versionControlOpen={versionControlTabOpen}
                 onCloseVersionControl={closeVersionControlTab}
+                terminalOpen={terminalTabOpen}
+                onCloseTerminalTab={closeTerminalTab}
+                terminal={<TerminalPanel variant="expanded" />}
+                bottomTerminal={<TerminalPanel variant="compact" />}
                 versionControl={
                   <VersionControlPanel
                     projectId={projectId}
@@ -389,7 +415,9 @@ export function ProjectWorkspacePage() {
                   ? WORKSPACE_TOOL_HUB_TAB
                   : activeToolTab === "version-control"
                     ? VERSION_CONTROL_TAB
-                    : activePreviewTab
+                    : activeToolTab === "terminal"
+                      ? TERMINAL_TAB
+                      : activePreviewTab
               }
               onTabChange={changePreviewTab}
               onCloseFile={onCloseFile}
@@ -399,6 +427,8 @@ export function ProjectWorkspacePage() {
               toolHub={<WorkspaceToolHub onOpenTool={openTool} />}
               versionControlOpen={versionControlTabOpen}
               onCloseVersionControl={closeVersionControlTab}
+              terminalOpen={terminalTabOpen}
+              onCloseTerminalTab={closeTerminalTab}
               versionControl={
                 <VersionControlPanel
                   projectId={projectId}
@@ -416,6 +446,7 @@ export function ProjectWorkspacePage() {
           </TabsContent>
         </Tabs>
       </section>
+      </TerminalSessionProvider>
     </main>
   )
 }

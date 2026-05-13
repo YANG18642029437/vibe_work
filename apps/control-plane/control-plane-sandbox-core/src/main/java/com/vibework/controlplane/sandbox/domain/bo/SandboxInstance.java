@@ -7,5 +7,6 @@ public record SandboxInstance(
     String status,
     String agentDialogBaseUrl,
     String workspacePath,
+    SandboxPersistentStorage persistentStorage,
     Instant expiresAt
 ) {}

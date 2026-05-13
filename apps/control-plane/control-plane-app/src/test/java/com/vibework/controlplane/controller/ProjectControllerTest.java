@@ -99,6 +99,7 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data.session.agentDialogSessionId").value("adlg_test"))
         .andExpect(jsonPath("$.data.sandbox.sandboxStatus").value("ready"))
         .andExpect(jsonPath("$.data.sandbox.agentDialogPublicBaseUrl").value("http://127.0.0.1:8787"))
+        .andExpect(jsonPath("$.data.sandbox.persistentStorageKind").value("local_path"))
         .andExpect(jsonPath("$.data.runtimeDefaults.model").value("gpt-5.5"))
         .andExpect(jsonPath("$.data.runtimeDefaults.permissionMode").value("acceptEdits"))
         .andExpect(jsonPath("$.data.runtimeDefaults.thinkingEnabled").value(true))
@@ -116,6 +117,9 @@ class ProjectControllerTest {
     String workspacePath = sessionJson.replaceAll(".*\"workspacePath\":\"([^\"]+)\".*", "$1");
     assertTrue(Files.exists(Path.of(workspacePath)));
     assertTrue(Files.exists(Path.of(workspacePath, "README.md")));
+    mockMvc.perform(get("/projects/" + projectId + "/session"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.sandbox.persistentStorageKey").value(workspacePath));
 
     mockMvc.perform(get("/projects/" + projectId + "/preview"))
         .andExpect(status().isOk())

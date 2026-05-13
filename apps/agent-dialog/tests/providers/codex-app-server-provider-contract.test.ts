@@ -219,6 +219,53 @@ describe("CodexAppServerProvider", () => {
     });
   });
 
+  it("replaces stale external session id when app-server starts a new thread", async () => {
+    const runner: CodexAppServerRunner = {
+      run: () =>
+        events([
+          { type: "thread.started", thread_id: "thread_fresh" },
+          {
+            type: "item/completed",
+            params: {
+              item: {
+                type: "agent_message",
+                text: "已恢复"
+              }
+            }
+          },
+          { type: "turn/completed", params: { turn: { id: "turn_1" } } }
+        ])
+    };
+    const provider = new CodexAppServerProvider({ runner });
+
+    const normalized = [];
+    for await (const event of provider.run({
+      messageId: "msg_stale",
+      runId: "run_stale",
+      sessionId: "adlg_stale",
+      externalSessionId: "thread_stale",
+      text: "继续",
+      workspacePath: "/workspace/projects/project_1"
+    })) {
+      normalized.push(event);
+    }
+
+    expect(normalized.find((event) => event.type === "assistant.message")).toMatchObject({
+      type: "assistant.message",
+      payload: {
+        text: "已恢复",
+        externalSessionId: "thread_fresh"
+      }
+    });
+    expect(normalized.find((event) => event.type === "turn.completed")).toMatchObject({
+      type: "turn.completed",
+      payload: {
+        status: "completed",
+        externalSessionId: "thread_fresh"
+      }
+    });
+  });
+
   it("passes uploaded file paths in the codex prompt", async () => {
     const calls: Array<{ prompt: string }> = [];
     const provider = new CodexAppServerProvider({

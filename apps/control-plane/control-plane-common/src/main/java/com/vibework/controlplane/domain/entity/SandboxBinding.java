@@ -29,6 +29,12 @@ public class SandboxBinding {
   private String agentDialogBaseUrl;
   @TableField("workspace_path")
   private String workspacePath;
+  /** 持久化存储类型，fake 为 local_path，OpenSandbox/K8s 为 pvc。 */
+  @TableField("persistent_storage_kind")
+  private String persistentStorageKind;
+  /** 持久化存储 key，fake 保存本地路径，OpenSandbox/K8s 保存 PVC/volume claim name。 */
+  @TableField("persistent_storage_key")
+  private String persistentStorageKey;
   @TableField("sandbox_status")
   private String sandboxStatus;
   @TableField("expires_at")

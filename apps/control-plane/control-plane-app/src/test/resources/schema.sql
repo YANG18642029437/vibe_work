@@ -51,6 +51,8 @@ create table if not exists vw_sandbox_bindings (
   opensandbox_id varchar(128),
   agent_dialog_base_url clob,
   workspace_path clob not null,
+  persistent_storage_kind varchar(32),
+  persistent_storage_key clob,
   sandbox_status varchar(32) not null,
   expires_at timestamp with time zone,
   last_error clob,

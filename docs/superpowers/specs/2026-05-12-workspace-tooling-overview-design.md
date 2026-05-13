@@ -138,13 +138,15 @@ interface WorkspaceToolDefinition {
 
 需要实现：
 
-1. 打开 terminal tab。
-2. 在 workspace 根目录启动 shell。
-3. 支持 stdout / stderr 流式输出。
-4. 支持输入命令、终止进程、清屏和重连。
-5. 展示当前工作目录、进程状态和退出码。
-6. 命令执行受 runtime token 保护。
-7. 后续支持多终端、命令历史和常用脚本快捷运行。
+1. 底部 `终端 / 控制台 / 输出` 面板提供常驻 terminal 入口。
+2. 点击工具总览里的终端入口时，打开 terminal tab，把底部终端放大展示。
+3. 底部终端和 terminal tab 共享同一个 terminal session，不创建第二个 shell。
+4. 在 workspace 根目录启动 shell。
+5. 支持 stdout / stderr 流式输出。
+6. 支持输入命令、终止进程、清屏和重连。
+7. 展示当前工作目录、进程状态和退出码。
+8. 命令执行受 runtime token 保护。
+9. 后续支持多终端、命令历史和常用脚本快捷运行。
 
 模块边界：
 

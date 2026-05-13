@@ -1,9 +1,9 @@
-import { Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, TriangleAlert, X } from "lucide-react"
+import { Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, SquareTerminal, TriangleAlert, X } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
-import { fileTabId, RUNTIME_PREVIEW_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
+import { fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
 import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
 
 export type { OpenedPreviewFile } from "./workspace-file-preview"
@@ -23,6 +23,10 @@ interface RuntimePreviewPanelProps {
   versionControlOpen?: boolean
   versionControl?: ReactNode
   onCloseVersionControl?: () => void
+  terminalOpen?: boolean
+  terminal?: ReactNode
+  bottomTerminal?: ReactNode
+  onCloseTerminalTab?: () => void
 }
 
 export function RuntimePreviewPanel({
@@ -40,6 +44,10 @@ export function RuntimePreviewPanel({
   versionControlOpen = false,
   versionControl,
   onCloseVersionControl,
+  terminalOpen = false,
+  terminal,
+  bottomTerminal,
+  onCloseTerminalTab,
 }: RuntimePreviewPanelProps) {
   const status = preview?.status ?? "not_configured"
   const ready = status === "ready" && !!preview?.url
@@ -127,6 +135,27 @@ export function RuntimePreviewPanel({
                 }
               />
             ) : null}
+            {terminalOpen ? (
+              <TabButton
+                active={activeTab === TERMINAL_TAB}
+                label="终端"
+                icon={<SquareTerminal className="size-3.5" />}
+                onClick={() => onTabChange?.(TERMINAL_TAB)}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseTerminalTab?.()
+                    }}
+                    aria-label="关闭终端标签"
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button type="button" size="icon" variant="ghost" aria-label="刷新预览" onClick={onRefresh} disabled={loading}>
@@ -140,9 +169,11 @@ export function RuntimePreviewPanel({
         </div>
       </div>
 
-      {activeTab === RUNTIME_PREVIEW_TAB ? (
-        ready ? (
-          <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1">
+          {activeTab === RUNTIME_PREVIEW_TAB ? (
+            ready ? (
+              <div className="flex h-full min-h-0 flex-col">
             <div className="flex items-center gap-2 border-b px-3 py-2">
               <div className="min-w-0 flex-1 truncate rounded-md border bg-muted px-3 py-1.5 text-xs text-muted-foreground">
                 {preview.url}
@@ -163,7 +194,7 @@ export function RuntimePreviewPanel({
             />
           </div>
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+          <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
             <div className="flex size-16 items-center justify-center rounded-lg border bg-muted">
               {status === "starting" ? (
                 <Loader2 className="size-7 animate-spin text-muted-foreground" />
@@ -185,18 +216,22 @@ export function RuntimePreviewPanel({
               </p>
             </div>
           </div>
-        )
-      ) : activeFile ? (
-        <WorkspaceFilePreview file={activeFile} />
-      ) : activeTab === WORKSPACE_TOOL_HUB_TAB && toolHub ? (
-        toolHub
-      ) : activeTab === VERSION_CONTROL_TAB && versionControl ? (
-        versionControl
-      ) : (
-        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          文件标签不存在或已关闭
+        )) : activeFile ? (
+          <WorkspaceFilePreview file={activeFile} />
+        ) : activeTab === WORKSPACE_TOOL_HUB_TAB && toolHub ? (
+          toolHub
+        ) : activeTab === VERSION_CONTROL_TAB && versionControl ? (
+          versionControl
+        ) : activeTab === TERMINAL_TAB && terminal ? (
+          terminal
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+            文件标签不存在或已关闭
+          </div>
+        )}
         </div>
-      )}
+        {activeTab !== TERMINAL_TAB ? bottomTerminal : null}
+      </div>
     </section>
   )
 }

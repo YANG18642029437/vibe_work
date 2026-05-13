@@ -37,6 +37,8 @@ export interface ProjectSessionView {
     opensandboxId: string
     sandboxStatus: string
     workspacePath: string
+    persistentStorageKind?: string | null
+    persistentStorageKey?: string | null
     agentDialogPublicBaseUrl: string
     expiresAt: string
   }

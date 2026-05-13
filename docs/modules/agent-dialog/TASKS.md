@@ -9,6 +9,7 @@
 | 2026-05-09 | message block backfill | 补齐 thinking、tool、status、queue 等消息块数据链路 | `apps/agent-dialog/`, `apps/web/` | `docs/superpowers/specs/2026-05-09-agent-dialog-web-yepanywhere-message-block-backfill-design.md` |
 | 2026-05-11 | yepanywhere capability roadmap | 对照 yepanywhere dependency graph，拆分 provider catalog、附件、workspace 观测、session 元数据和进程治理 5 个后续方向 | `docs/superpowers/specs/2026-05-11-agent-dialog-yepanywhere-capability-roadmap-design.md` | `docs/superpowers/specs/2026-05-11-agent-dialog-provider-catalog-design.md` |
 | 2026-05-11 | provider catalog implementation | 增加 `/v1/providers`、Web catalog client/hook 和 capability 控件消费 | `apps/agent-dialog/`, `apps/web/`, `docs/protocols/provider-capability.md` | `pnpm --dir apps/agent-dialog test -- provider-routes`; `pnpm --dir apps/web test -- project-management-page` |
+| 2026-05-13 | workspace terminal implementation | 增加 terminal session、PTY/WebSocket 管理和 workspace terminal 协议 | `apps/agent-dialog/src/terminal/`, `apps/agent-dialog/src/routes/session-routes.ts`, `docs/protocols/workspace-terminal.md` | 未运行 |
 
 ## 维护规则
 

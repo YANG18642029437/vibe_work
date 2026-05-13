@@ -196,6 +196,28 @@ export interface WorkspaceChanges {
   refreshedAt: string
 }
 
+export type TerminalProcessStatus = "running" | "exited" | "killed" | "failed"
+
+export interface CreateTerminalResponse {
+  terminalId: string
+  cwd: string
+  status: TerminalProcessStatus
+  webSocketUrl: string
+}
+
+export type TerminalClientFrame =
+  | { type: "input"; data: string }
+  | { type: "resize"; cols: number; rows: number }
+  | { type: "clear" }
+  | { type: "close" }
+
+export type TerminalServerFrame =
+  | { type: "ready"; terminalId: string; cwd: string; cols: number; rows: number }
+  | { type: "data"; data: string }
+  | { type: "status"; status: TerminalProcessStatus; exitCode?: number; signal?: string }
+  | { type: "error"; message: string }
+  | { type: "closed" }
+
 export interface AgentTranscript {
   sessionId: string
   events: AgentEventEnvelope[]
@@ -712,6 +734,70 @@ export async function listWorkspaceChanges(input: {
     throw new Error(body?.error?.message ?? `workspace 变更读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<WorkspaceChanges>
+}
+
+export async function createWorkspaceTerminal(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+  cwd?: string
+  cols?: number
+  rows?: number
+}): Promise<CreateTerminalResponse> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/terminals`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        cwd: input.cwd,
+        cols: input.cols,
+        rows: input.rows,
+        shell: "default",
+      }),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `终端创建失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<CreateTerminalResponse>
+}
+
+export async function deleteWorkspaceTerminal(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  terminalId: string
+  accessToken?: string
+}): Promise<void> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/terminals/${input.terminalId}`,
+    {
+      method: "DELETE",
+      ...authInit(input.accessToken),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `终端关闭失败：HTTP ${response.status}`)
+  }
+}
+
+export function buildWorkspaceTerminalWebSocketUrl(input: {
+  agentDialogBaseUrl: string
+  webSocketUrl: string
+  accessToken?: string
+}): string {
+  const url = new URL(input.webSocketUrl, trimTrailingSlash(input.agentDialogBaseUrl))
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
+  if (input.accessToken) {
+    url.searchParams.set("accessToken", input.accessToken)
+  }
+  return url.toString()
 }
 
 export async function loadAgentTranscript(input: {

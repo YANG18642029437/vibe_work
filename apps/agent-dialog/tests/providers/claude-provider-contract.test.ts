@@ -152,6 +152,68 @@ describe("ClaudeProvider", () => {
     ]);
   });
 
+  it("starts a new claude conversation when resume id is stale", async () => {
+    const calls: Array<{ resumeSessionId?: string | null }> = [];
+    const queryFactory: ClaudeQueryFactory = (input) => {
+      calls.push({ resumeSessionId: input.resumeSessionId });
+      if (input.resumeSessionId === "claude_stale_session") {
+        throw new Error("Claude Code returned an error result: No conversation found with session ID: claude_stale_session");
+      }
+      return messages([
+        {
+          type: "assistant",
+          session_id: "claude_fresh_session",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "text",
+                text: "新会话已创建"
+              }
+            ]
+          }
+        },
+        {
+          type: "result",
+          subtype: "success",
+          session_id: "claude_fresh_session"
+        }
+      ]);
+    };
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const events = [];
+    for await (const event of provider.run({
+      messageId: "msg_stale",
+      runId: "run_stale",
+      sessionId: "adlg_stale",
+      externalSessionId: "claude_stale_session",
+      text: "继续",
+      workspacePath: "/tmp/vibe-work-agent-dialog-test/project_1"
+    })) {
+      events.push(event);
+    }
+
+    expect(calls).toEqual([
+      { resumeSessionId: "claude_stale_session" },
+      { resumeSessionId: null }
+    ]);
+    expect(events.find((event) => event.type === "assistant.message")).toMatchObject({
+      type: "assistant.message",
+      payload: {
+        text: "新会话已创建",
+        externalSessionId: "claude_fresh_session"
+      }
+    });
+    expect(events.find((event) => event.type === "turn.completed")).toMatchObject({
+      type: "turn.completed",
+      payload: {
+        status: "completed",
+        externalSessionId: "claude_fresh_session"
+      }
+    });
+  });
+
   it("passes uploaded file paths in the claude prompt", async () => {
     const calls: Array<{ prompt: string }> = [];
     const queryFactory: ClaudeQueryFactory = (input) => {

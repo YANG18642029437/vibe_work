@@ -8,6 +8,7 @@ import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.PVC;
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.Volume;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
 import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
+import com.vibework.controlplane.sandbox.domain.bo.SandboxPersistentStorage;
 import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
 import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
 import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
@@ -67,6 +68,7 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
           normalizeStatus(info),
           normalizeEndpoint(endpoint.getEndpoint()),
           request.workspacePath(),
+          persistentStorageFor(request),
           expiresAt
       );
     } catch (SandboxException exception) {
@@ -92,6 +94,7 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
           sandboxId,
           normalizeStatus(info),
           normalizeEndpoint(endpoint.getEndpoint()),
+          null,
           null,
           expiresAt
       );
@@ -212,6 +215,16 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
         .readOnly(false)
         .build();
     return List.of(volume);
+  }
+
+  private SandboxPersistentStorage persistentStorageFor(CreateSandboxRequest request) {
+    if (!properties.workspacePersistenceEnabled()) {
+      return null;
+    }
+    if (request.workspacePath() == null || request.workspacePath().isBlank()) {
+      return null;
+    }
+    return new SandboxPersistentStorage("pvc", claimNameFor(request.projectId()));
   }
 
   private String claimNameFor(String projectId) {

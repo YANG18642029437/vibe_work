@@ -187,12 +187,12 @@ describe("session routes", () => {
     writeFileSync(join(workspaceDir, "README.md"), "# Preview\n", "utf8");
     writeFileSync(join(workspaceDir, "manual.pdf"), Buffer.from("%PDF-1.4\n"));
 
-    const previewResponse = await app.inject({
+    const markdownPreviewResponse = await app.inject({
       method: "GET",
       url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/preview?path=README.md`
     });
-    expect(previewResponse.statusCode).toBe(200);
-    expect(previewResponse.json()).toMatchObject({
+    expect(markdownPreviewResponse.statusCode).toBe(200);
+    expect(markdownPreviewResponse.json()).toMatchObject({
       path: "README.md",
       kind: "markdown",
       preview: {
@@ -201,12 +201,12 @@ describe("session routes", () => {
       }
     });
 
-    const rawResponse = await app.inject({
+    const manualRawResponse = await app.inject({
       method: "GET",
       url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/raw?path=manual.pdf`
     });
-    expect(rawResponse.statusCode).toBe(200);
-    expect(rawResponse.headers["content-type"]).toContain("application/pdf");
+    expect(manualRawResponse.statusCode).toBe(200);
+    expect(manualRawResponse.headers["content-type"]).toContain("application/pdf");
 
     const rawTraversalResponse = await app.inject({
       method: "GET",

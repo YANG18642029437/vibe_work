@@ -294,6 +294,8 @@ public class ProjectServiceImpl implements ProjectService {
             sandbox.sandboxId(),
             sandbox.agentDialogBaseUrl(),
             sandbox.workspacePath(),
+            sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().kind(),
+            sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().key(),
             sandbox.status(),
             sandbox.expiresAt(),
             null,
@@ -308,6 +310,8 @@ public class ProjectServiceImpl implements ProjectService {
         binding.setOpensandboxId(sandbox.sandboxId());
         binding.setAgentDialogBaseUrl(sandbox.agentDialogBaseUrl());
         binding.setWorkspacePath(sandbox.workspacePath());
+        binding.setPersistentStorageKind(sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().kind());
+        binding.setPersistentStorageKey(sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().key());
         binding.setSandboxStatus(sandbox.status());
         binding.setExpiresAt(sandbox.expiresAt());
         binding.setLastError(null);
@@ -470,6 +474,8 @@ public class ProjectServiceImpl implements ProjectService {
             binding.getOpensandboxId(),
             binding.getSandboxStatus(),
             binding.getWorkspacePath(),
+            binding.getPersistentStorageKind(),
+            binding.getPersistentStorageKey(),
             binding.getAgentDialogBaseUrl(),
             binding.getExpiresAt()
         ),

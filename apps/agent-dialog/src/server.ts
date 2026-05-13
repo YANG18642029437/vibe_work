@@ -1,12 +1,14 @@
 import type { AgentDialogGatewayConfig } from "./config";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
+import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import { registerHealthRoutes } from "./routes/health-routes";
 import { registerProviderRoutes } from "./routes/provider-routes";
 import { registerSessionRoutes } from "./routes/session-routes";
 import { registerUploadRoutes } from "./routes/upload-routes";
 import { SessionSupervisor } from "./sessions/session-supervisor";
+import { TerminalManager } from "./terminal/terminal-manager";
 import { MAX_UPLOAD_FILE_BYTES } from "./uploads/uploaded-file";
 
 export interface BuildServerOptions {
@@ -24,6 +26,7 @@ export async function buildServer(options: BuildServerOptions = {}) {
     gateway: options.gateway,
     activeRunTimeoutMs: options.activeRunTimeoutMs
   });
+  const terminalManager = new TerminalManager();
 
   await app.register(cors, {
     origin: true
@@ -34,6 +37,7 @@ export async function buildServer(options: BuildServerOptions = {}) {
       files: 5
     }
   });
+  await app.register(websocket);
   await registerHealthRoutes(app);
   await registerProviderRoutes(app, {
     gateway: options.gateway
@@ -43,6 +47,7 @@ export async function buildServer(options: BuildServerOptions = {}) {
   });
   await registerSessionRoutes(app, {
     supervisor,
+    terminalManager,
     token: options.token,
     gateway: options.gateway
   });

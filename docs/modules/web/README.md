@@ -3,7 +3,7 @@
 ## Summary
 
 React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台、Agent Dialog 对话区、workspace 文件树和 runtime preview UI。
-文件预览支持源码高亮、Markdown 渲染、PDF/图片内嵌、CSV/XLSX 表格摘要和 DOCX 文本摘要。
+文件预览支持源码高亮、Markdown 渲染、PDF/图片内嵌、CSV/XLSX 表格摘要和 DOCX 文本摘要；终端支持底部 compact dock 和放大 terminal tab 共享同一个 sandbox shell。
 
 ## Path
 
@@ -27,6 +27,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - 连接 agent-dialog SSE，并在连接前预加载 transcript。
 - 展示 workspace 文件树，并按 agent-dialog preview/raw 协议渲染源码、Markdown、PDF、图片、表格摘要和文档摘要。
 - 展示 control-plane 返回的 preview descriptor。
+- 展示共享 workspace terminal，底部终端是主入口，工具标签里的终端只是同一终端的放大视图。
 - 提供工具总览页和版本控制页，展示 Git 状态、diff、log 和 AI Git 任务入口。
 
 ## Entry Points
@@ -35,6 +36,8 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - `apps/web/src/app.tsx`
 - `apps/web/src/pages/project-management-page.tsx`
 - `apps/web/src/pages/project-workspace-page.tsx`
+- `apps/web/src/components/terminal/terminal-session-provider.tsx`
+- `apps/web/src/components/terminal/terminal-panel.tsx`
 - `apps/web/src/hooks/use-project-workspace-session.ts`
 - `apps/web/src/hooks/use-agent-session-stream.ts`
 
@@ -45,6 +48,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - 修改历史：`TASKS.md`
 - 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`、`../../protocols/workspace-file-preview.md`
 - 版本控制协议：`../../protocols/workspace-version-control.md`
+- 终端协议：`../../protocols/workspace-terminal.md`
 - 全局模块清单：`../../MODULES.md`
 
 ## Commands
