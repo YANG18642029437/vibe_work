@@ -165,7 +165,7 @@ function ToolCallRow({
   const statusClass = item.status === "running" ? "status-pending" : "status-complete"
   const canExpand = hasOutput || item.input !== undefined
   const statusText = item.status === "running" ? "running" : "done"
-  const headerSummary = summary
+  const headerSummary = truncateSingleLine(summary, 72)
 
   return (
     <div className={`tool-row timeline-item ${expanded ? "expanded" : "collapsed"} ${statusClass}`}>
@@ -217,7 +217,7 @@ function ToolCallRow({
           {hasOutput ? (
             <div>
               <div className="mb-1 text-[11px] uppercase text-muted-foreground">Output</div>
-              <MarkdownContent text={item.output ?? ""} />
+              <pre className="tool-output">{item.output ?? ""}</pre>
             </div>
           ) : (
             <div className="text-xs text-muted-foreground">暂无输出</div>
@@ -402,4 +402,12 @@ function truncateOutput(output: string, max: number) {
     return output
   }
   return `${output.slice(0, max)}\n...`
+}
+
+function truncateSingleLine(value: string, max: number) {
+  const compact = value.replace(/\s+/g, " ").trim()
+  if (compact.length <= max) {
+    return compact
+  }
+  return `${compact.slice(0, max)}...`
 }

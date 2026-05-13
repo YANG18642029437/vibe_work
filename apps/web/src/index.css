@@ -137,6 +137,11 @@
 @layer components {
   .agent-message-list {
     @apply flex min-w-0 flex-col gap-3;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    padding-right: 1.25rem;
   }
 
   .message-user-prompt {
@@ -144,7 +149,10 @@
   }
 
   .assistant-turn {
-    @apply relative min-w-0 space-y-2 pl-6;
+    @apply relative min-w-0 space-y-2;
+    margin-left: 1.5rem;
+    width: calc(100% - 2.5rem);
+    max-width: calc(100% - 2.5rem);
   }
 
   .timeline-item {
@@ -277,7 +285,7 @@
   }
 
   .tool-row-header {
-    @apply flex min-h-8 min-w-0 flex-wrap items-start gap-2 rounded-md px-2 py-1 text-xs;
+    @apply flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs;
   }
 
   .tool-row-header:not(.non-expandable) {
@@ -293,7 +301,7 @@
   }
 
   .tool-summary {
-    @apply min-w-0 flex-1 whitespace-normal break-words text-muted-foreground [overflow-wrap:anywhere];
+    @apply min-w-0 flex-1 truncate text-muted-foreground;
     max-width: 100%;
   }
 
@@ -315,11 +323,22 @@
   }
 
   .tool-row-content {
-    @apply ml-6 min-w-0 border-l border-border/60 px-3 py-2 text-xs;
+    @apply ml-6 min-w-0 overflow-auto border-l border-border/60 px-3 py-2 text-xs;
+    width: calc(100% - 1.5rem);
+    max-width: calc(100% - 1.5rem);
+    max-height: min(28rem, 60vh);
   }
 
   .tool-json {
     @apply overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/50 bg-muted/30 p-2 text-[11px];
+    max-height: 18rem;
+  }
+
+  .tool-output {
+    @apply overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/50 bg-muted/30 p-2 font-mono text-[11px] leading-5 text-muted-foreground;
+    max-height: 18rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .text-block p,
@@ -391,7 +410,8 @@
   .tool-row-content,
   .tool-row-collapsed-preview,
   .agent-markdown-pre,
-  .tool-json {
+  .tool-json,
+  .tool-output {
     box-sizing: border-box;
     min-width: 0;
     max-width: 100%;
@@ -403,9 +423,19 @@
     width: 100%;
   }
 
+  .message-user-prompt {
+    width: calc(100% - 2rem);
+    max-width: calc(100% - 2rem);
+  }
+
+  .tool-row-collapsed-preview {
+    max-width: calc(100% - 1.5rem);
+  }
+
   .agent-markdown-pre,
   .agent-markdown-pre code,
   .tool-json,
+  .tool-output,
   .tool-row-collapsed-preview pre,
   .collapsible__content .text-content {
     white-space: pre-wrap;
