@@ -7,4 +7,6 @@ if [[ ! -f "${ROOT_DIR}/.env" ]]; then
   echo "[start-agent-dialog] .env not found; running with process environment only." >&2
 fi
 
+"${ROOT_DIR}/scripts/dev/fix-node-pty-permissions.sh" apps/agent-dialog
+
 exec bash "${ROOT_DIR}/scripts/with-env.sh" pnpm --dir apps/agent-dialog dev "$@"
