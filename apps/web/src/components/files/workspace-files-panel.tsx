@@ -3,16 +3,13 @@ import { File, Folder, RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { previewWorkspaceFile, type WorkspaceFileList, type WorkspaceFilePreview } from "@/lib/api/agent-dialog-client"
-import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 import { cn } from "@/lib/utils"
-import { ChangedFilesList } from "./changed-files-list"
 
 interface WorkspaceFilesPanelProps {
   files?: WorkspaceFileList
   agentDialogBaseUrl?: string
   agentDialogSessionId?: string
   runtimeAccessToken?: string
-  changedFiles: ChangedFile[]
   loading?: boolean
   onRefresh: () => void
   onFileOpen?: (file: OpenedWorkspaceFile) => void
@@ -31,7 +28,6 @@ export function WorkspaceFilesPanel({
   agentDialogBaseUrl,
   agentDialogSessionId,
   runtimeAccessToken,
-  changedFiles,
   loading,
   onRefresh,
   onFileOpen,
@@ -123,7 +119,6 @@ export function WorkspaceFilesPanel({
             {reading ? (
               <div className="mt-2 rounded-md border px-3 py-2 text-xs text-muted-foreground">正在读取文件...</div>
             ) : null}
-            {!reading ? <ChangedFilesList changedFiles={changedFiles} onOpenFile={(path) => void onSelectFile(path)} /> : null}
           </div>
         </ScrollArea>
       </div>

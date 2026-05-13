@@ -51,8 +51,8 @@ export function MessageInputToolbar({
   onInterrupt,
 }: MessageInputToolbarProps) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         <ModeSelector value={permissionMode} disabled={updatingPermissionMode} onModeChange={onPermissionModeChange} />
 
         {showAttachmentButton ? (
@@ -85,7 +85,7 @@ export function MessageInputToolbar({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <ContextUsageInline contextUsage={contextUsage} />
         {showStopButton ? (
           <Button type="button" variant="destructive" size="icon-lg" aria-label="中断运行" onClick={onInterrupt} disabled={interrupting}>

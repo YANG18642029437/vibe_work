@@ -136,15 +136,15 @@
 
 @layer components {
   .agent-message-list {
-    @apply flex flex-col gap-3;
+    @apply flex min-w-0 flex-col gap-3;
   }
 
   .message-user-prompt {
-    @apply ml-8 rounded-xl bg-primary/10 px-4 py-3 text-sm text-foreground;
+    @apply ml-8 min-w-0 break-words rounded-xl bg-primary/10 px-4 py-3 text-sm text-foreground;
   }
 
   .assistant-turn {
-    @apply relative space-y-2 pl-6;
+    @apply relative min-w-0 space-y-2 pl-6;
   }
 
   .timeline-item {
@@ -167,7 +167,7 @@
   }
 
   .text-block.timeline-item {
-    @apply rounded-lg border border-border/60 bg-background/70 px-4 py-3 text-sm leading-7;
+    @apply w-full min-w-0 max-w-full overflow-hidden break-words rounded-lg border border-border/60 bg-background/70 px-4 py-3 text-sm leading-7;
   }
 
   .text-block.streaming > :last-child::after {
@@ -184,7 +184,7 @@
   }
 
   .collapsible__summary {
-    @apply flex cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground;
+    @apply flex min-w-0 cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground;
   }
 
   .collapsible__summary::-webkit-details-marker {
@@ -204,7 +204,7 @@
   }
 
   .collapsible__content .text-content {
-    @apply whitespace-pre-wrap text-sm text-muted-foreground;
+    @apply whitespace-pre-wrap break-words text-sm text-muted-foreground;
   }
 
   .session-setup-block {
@@ -216,7 +216,7 @@
   }
 
   .system-message {
-    @apply rounded-md border-l-2 border-l-muted-foreground/50 bg-muted/40 px-3 py-2 text-xs text-muted-foreground;
+    @apply min-w-0 break-words rounded-md border-l-2 border-l-muted-foreground/50 bg-muted/40 px-3 py-2 text-xs text-muted-foreground;
   }
 
   .system-message-warning {
@@ -260,7 +260,7 @@
   }
 
   .tool-row.timeline-item {
-    @apply rounded-md border border-border/50 bg-card/40;
+    @apply w-full min-w-0 max-w-full overflow-hidden rounded-md border border-border/50 bg-card/40;
   }
 
   .approval-card.timeline-item {
@@ -277,7 +277,7 @@
   }
 
   .tool-row-header {
-    @apply flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-xs;
+    @apply flex min-h-8 min-w-0 flex-wrap items-start gap-2 rounded-md px-2 py-1 text-xs;
   }
 
   .tool-row-header:not(.non-expandable) {
@@ -285,40 +285,41 @@
   }
 
   .tool-status-chip {
-    @apply rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground;
+    @apply shrink-0 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground;
   }
 
   .tool-name {
-    @apply shrink-0 font-semibold text-foreground;
+    @apply min-w-0 shrink truncate font-semibold text-foreground;
   }
 
   .tool-summary {
-    @apply min-w-0 flex-1 truncate text-muted-foreground;
-    max-width: min(56vw, 720px);
+    @apply min-w-0 flex-1 whitespace-normal break-words text-muted-foreground [overflow-wrap:anywhere];
+    max-width: 100%;
   }
 
   .tool-spinner {
-    @apply text-muted-foreground;
+    @apply shrink-0 text-muted-foreground;
   }
 
   .expand-chevron {
-    @apply text-[10px] text-muted-foreground;
+    @apply ml-auto shrink-0 text-[10px] text-muted-foreground;
   }
 
   .tool-row-collapsed-preview {
-    @apply ml-6 mt-1 w-[calc(100%-1.5rem)] rounded-md border border-border/40 bg-muted/20 px-2 py-1 text-left;
+    @apply ml-6 mt-1 min-w-0 max-w-full rounded-md border border-border/40 bg-muted/20 px-2 py-1 text-left;
+    width: calc(100% - 1.5rem);
   }
 
   .tool-row-collapsed-preview pre {
-    @apply overflow-hidden whitespace-pre-wrap text-[11px] text-muted-foreground;
+    @apply min-w-0 overflow-hidden whitespace-pre-wrap break-words text-[11px] text-muted-foreground [overflow-wrap:anywhere];
   }
 
   .tool-row-content {
-    @apply ml-6 border-l border-border/60 px-3 py-2 text-xs;
+    @apply ml-6 min-w-0 border-l border-border/60 px-3 py-2 text-xs;
   }
 
   .tool-json {
-    @apply overflow-auto rounded-md border border-border/50 bg-muted/30 p-2 text-[11px];
+    @apply overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/50 bg-muted/30 p-2 text-[11px];
   }
 
   .text-block p,
@@ -370,15 +371,50 @@
   }
 
   .agent-markdown-pre {
-    @apply my-2 overflow-auto rounded-lg border border-border/70 bg-muted/30 p-3;
+    @apply my-2 w-full min-w-0 max-w-full overflow-hidden whitespace-pre-wrap break-words rounded-lg border border-border/70 bg-muted/30 p-3 [overflow-wrap:anywhere];
   }
 
   .agent-markdown-pre code {
-    @apply bg-transparent p-0 font-mono text-xs;
+    @apply block min-w-0 max-w-full whitespace-pre-wrap break-words bg-transparent p-0 font-mono text-xs [overflow-wrap:anywhere];
   }
 
   .hljs {
     @apply rounded-md bg-transparent;
+  }
+
+  .agent-message-list,
+  .assistant-turn,
+  .message-user-prompt,
+  .text-block.timeline-item,
+  .thinking-block.collapsible,
+  .tool-row.timeline-item,
+  .tool-row-content,
+  .tool-row-collapsed-preview,
+  .agent-markdown-pre,
+  .tool-json {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .text-block.timeline-item,
+  .thinking-block.collapsible,
+  .tool-row.timeline-item {
+    width: 100%;
+  }
+
+  .agent-markdown-pre,
+  .agent-markdown-pre code,
+  .tool-json,
+  .tool-row-collapsed-preview pre,
+  .collapsible__content .text-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .agent-markdown-pre code {
+    display: block;
   }
 }
 

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Check,
   CircleStop,
@@ -10,8 +9,6 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import {
-  cancelQueuedRun,
-  getProcessQueue,
   interruptAgentRun,
   resolveApproval,
   sendAgentMessage,
@@ -25,12 +22,10 @@ import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AttachmentChipList } from "@/components/chat/attachment-chip-list"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { AgentMessageList } from "@/components/chat/message-list"
 import { MessageInputToolbar } from "@/components/chat/message-input-toolbar"
 import { normalizePermissionMode, permissionShortLabel, type PermissionModeValue } from "@/components/chat/permission-mode"
-import { ProcessQueuePanel } from "@/components/chat/process-queue-panel"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -50,7 +45,6 @@ const RUMINATING_HINTS = [
 ]
 
 export function AgentDialogPanel({ sessionView, runtimeState, connecting, providerCapabilities }: AgentDialogPanelProps) {
-  const queryClient = useQueryClient()
   const [text, setText] = useState("")
   const [attachments, setAttachments] = useState<UploadedFile[]>([])
   const [sending, setSending] = useState(false)
@@ -79,43 +73,6 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const toolbarRef = useRef<HTMLDivElement>(null)
   const scrollHostRef = useRef<HTMLDivElement>(null)
   const shouldStickToBottomRef = useRef(true)
-  const queueQueryKey = [
-    "agent-dialog-queue",
-    sessionView?.sandbox.agentDialogPublicBaseUrl ?? "missing",
-    sessionView?.session.agentDialogSessionId ?? "missing",
-  ] as const
-  const {
-    data: processQueue,
-    refetch: refetchProcessQueue,
-  } = useQuery({
-    queryKey: queueQueryKey,
-    enabled: Boolean(sessionView && runtimeState.connectionState === "connected"),
-    queryFn: () =>
-      getProcessQueue({
-        agentDialogBaseUrl: sessionView!.sandbox.agentDialogPublicBaseUrl,
-        agentDialogSessionId: sessionView!.session.agentDialogSessionId,
-        accessToken: sessionView!.runtimeAccess.accessToken ?? undefined,
-      }),
-  })
-  const cancelQueuedRunMutation = useMutation({
-    mutationFn: (runId: string) => {
-      if (!sessionView) {
-        throw new Error("缺少会话")
-      }
-      return cancelQueuedRun({
-        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
-        agentDialogSessionId: sessionView.session.agentDialogSessionId,
-        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
-        runId,
-      })
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queueQueryKey })
-    },
-    onError: (error) => {
-      toast.error(toRuntimeErrorMessage(error, "取消排队失败"))
-    },
-  })
 
   const slashCommands = useMemo(() => {
     if (runtimeState.slashCommands.length > 0) {
@@ -158,13 +115,6 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
     }, 2200)
     return () => window.clearInterval(timer)
   }, [runtimeState.processState])
-
-  useEffect(() => {
-    if (!sessionView || !runtimeState.queue.updatedAt) {
-      return
-    }
-    void refetchProcessQueue()
-  }, [refetchProcessQueue, runtimeState.queue.updatedAt, sessionView])
 
   useEffect(() => {
     const viewport = getScrollViewport(scrollHostRef.current)
@@ -341,10 +291,6 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
     }
   }
 
-  function onCancelQueuedRun(runId: string) {
-    cancelQueuedRunMutation.mutate(runId)
-  }
-
   function onKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) {
       return
@@ -434,21 +380,18 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   }
 
   return (
-    <section className="flex h-full min-h-0 flex-col border-r bg-card">
-      <div className="flex h-14 items-center justify-between gap-3 border-b px-4">
-        <div className="flex items-center justify-between gap-3">
+    <section className="flex h-full min-h-0 min-w-0 flex-col border-r bg-card">
+      <div className="flex h-14 min-w-0 shrink-0 items-center justify-between gap-3 border-b px-4">
+        <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">Agent Dialog</div>
             <div className="text-xs text-muted-foreground">{connectionText(runtimeState.connectionState)}</div>
           </div>
         </div>
-        <Badge variant={runtimeState.connectionState === "connected" ? "secondary" : "outline"}>
-          {processText(runtimeState.processState)}
-        </Badge>
       </div>
 
       {runtimeState.takeoverMessage ? (
-        <Alert variant="destructive" className="m-4">
+        <Alert variant="destructive" className="m-4 min-w-0 break-words">
           <TriangleAlert className="size-4" />
           <AlertTitle>浏览器连接已中断</AlertTitle>
           <AlertDescription>{runtimeState.takeoverMessage}</AlertDescription>
@@ -456,25 +399,25 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
       ) : null}
 
       {runtimeState.errorMessage ? (
-        <Alert className="m-4">
+        <Alert className="m-4 min-w-0 break-words">
           <Terminal className="size-4" />
           <AlertTitle>运行事件提示</AlertTitle>
           <AlertDescription>{runtimeState.errorMessage}</AlertDescription>
         </Alert>
       ) : null}
 
-      <div ref={scrollHostRef} className="min-h-0 flex-1">
+      <div ref={scrollHostRef} className="min-h-0 min-w-0 flex-1">
         <ScrollArea className="min-h-0 h-full">
-          <div className="flex flex-col gap-3 p-4">
+          <div className="flex min-w-0 flex-col gap-3 p-4">
           {connecting ? (
-            <div className="flex items-center gap-2 rounded-lg border bg-muted p-3 text-sm text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted p-3 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
               正在创建或恢复项目运行环境
             </div>
           ) : null}
 
           {runtimeState.renderItems.length === 0 && !connecting ? (
-            <div className="rounded-lg border border-dashed bg-muted p-4 text-sm text-muted-foreground">
+            <div className="min-w-0 rounded-lg border border-dashed bg-muted p-4 text-sm text-muted-foreground">
               连接成功后，在下方输入需求。消息会直接发送到 sandbox 内的 agent-dialog。
             </div>
           ) : null}
@@ -551,14 +494,8 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
         </ScrollArea>
       </div>
 
-      <ProcessQueuePanel
-        queue={processQueue ?? null}
-        updatingRunId={cancelQueuedRunMutation.isPending ? (cancelQueuedRunMutation.variables ?? null) : null}
-        onCancelQueuedRun={onCancelQueuedRun}
-      />
-
-      <form onSubmit={onSubmit} className="border-t p-3">
-        <div className="flex flex-col gap-2">
+      <form onSubmit={onSubmit} className="min-w-0 border-t p-3">
+        <div className="flex min-w-0 flex-col gap-2">
           <input
             ref={fileInputRef}
             className="sr-only"
@@ -582,10 +519,10 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
             className="max-h-40 min-h-24 resize-none"
           />
 
-          <div ref={toolbarRef} className="relative">
+          <div ref={toolbarRef} className="relative min-w-0">
             <AttachmentChipList attachments={attachments} onRemove={removeAttachment} />
             {showSlashMenu ? (
-              <div className="absolute bottom-full left-0 z-30 mb-2 w-80 rounded-lg border bg-popover p-3 shadow-lg">
+              <div className="absolute bottom-full left-0 z-30 mb-2 w-[min(20rem,calc(100vw-2rem))] max-w-full rounded-lg border bg-popover p-3 shadow-lg">
                 <div className="text-xs font-medium text-muted-foreground">工具与运行配置</div>
                 <div className="mt-2 grid grid-cols-1 gap-2">
                   <div className="space-y-1">
@@ -687,20 +624,6 @@ function connectionText(state: SessionRuntimeState["connectionState"]) {
     connected: "已连接",
     reconnecting: "重连中",
     closed: "已关闭",
-  }
-  return mapping[state]
-}
-
-function processText(state: SessionRuntimeState["processState"]) {
-  const mapping: Record<SessionRuntimeState["processState"], string> = {
-    idle: "idle",
-    queued: "queued",
-    running: "running",
-    waiting_approval: "approval",
-    interrupting: "interrupting",
-    cancelling: "cancelling",
-    failed: "failed",
-    terminated: "terminated",
   }
   return mapping[state]
 }

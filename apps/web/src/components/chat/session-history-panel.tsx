@@ -46,18 +46,18 @@ export function SessionHistoryPanel({
   }
 
   return (
-    <section className={cn("flex max-h-64 min-h-0 flex-col border-b bg-card", className)} aria-label="最近会话">
+    <section className={cn("flex max-h-64 min-h-0 min-w-0 flex-col border-b bg-card", className)} aria-label="最近会话">
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 px-3">
         <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
-          <History className="size-3.5" />
-          <span>最近会话</span>
+          <History className="size-3.5 shrink-0" />
+          <span className="truncate">最近会话</span>
         </div>
-        <Badge variant="outline" className="h-5">
+        <Badge variant="outline" className="h-5 shrink-0">
           {visibleSessions.length}
         </Badge>
       </div>
-      <ScrollArea className="min-h-0">
-        <ul className="flex flex-col gap-1 px-2 pb-2">
+      <ScrollArea className="min-h-0 min-w-0">
+        <ul className="flex min-w-0 flex-col gap-1 px-2 pb-2">
           {visibleSessions.map((session) => {
             const editing = editingSessionId === session.agentDialogSessionId
             const busy = updatingSessionId === session.agentDialogSessionId
@@ -66,12 +66,12 @@ export function SessionHistoryPanel({
                 key={session.agentDialogSessionId}
                 aria-label={session.title}
                 className={cn(
-                  "rounded-lg border px-2.5 py-2 text-xs transition-colors",
+                  "min-w-0 rounded-lg border px-2.5 py-2 text-xs transition-colors",
                   session.agentDialogSessionId === currentSessionId ? "border-primary/40 bg-primary/5" : "bg-background",
                 )}
               >
                 {editing ? (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <Input
                       aria-label="会话标题"
                       value={draftTitle}
@@ -80,7 +80,7 @@ export function SessionHistoryPanel({
                         if (event.key === "Enter") saveRename(session)
                         if (event.key === "Escape") setEditingSessionId(null)
                       }}
-                      className="h-7"
+                      className="h-7 min-w-0 flex-1"
                       autoFocus
                     />
                     <Button
@@ -103,8 +103,8 @@ export function SessionHistoryPanel({
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{session.title}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-muted-foreground">
                         <span>{session.provider}</span>

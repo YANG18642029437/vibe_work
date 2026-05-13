@@ -29,6 +29,17 @@ export interface WorkspaceGitLog {
   }>;
 }
 
+export interface WorkspaceGitCommitDiff {
+  hash: string;
+  files: Array<{
+    path: string;
+    status: string;
+  }>;
+  diff: string;
+  truncated: boolean;
+  maxBytes: number;
+}
+
 export async function ensureWorkspaceGitRepository(input: {
   workspacePath: string;
   timeoutMs?: number;
@@ -92,6 +103,42 @@ export async function getWorkspaceGitLog(input: {
   };
 }
 
+export async function getWorkspaceGitCommitDiff(input: {
+  workspacePath: string;
+  hash: string;
+  timeoutMs?: number;
+  maxBytes?: number;
+}): Promise<WorkspaceGitCommitDiff> {
+  const root = resolveWorkspacePath(input.workspacePath).workspaceRoot;
+  const hash = normalizeCommitHash(input.hash);
+  const maxBytes = input.maxBytes ?? MAX_DIFF_BYTES;
+  const [nameStatus, patch] = await Promise.all([
+    execFileAsync("git", ["show", "--format=", "--name-status", hash], {
+      cwd: root,
+      timeout: input.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    }).catch(() => ({ stdout: "" })),
+    execFileAsync("git", ["show", "--format=", "--patch", "--find-renames", hash], {
+      cwd: root,
+      timeout: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      maxBuffer: maxBytes + 4096
+    })
+  ]);
+  const diff = patch.stdout.length > maxBytes ? patch.stdout.slice(0, maxBytes) : patch.stdout;
+  return {
+    hash,
+    files: nameStatus.stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [status, path, renamedPath] = line.split(/\t+/);
+        return { status, path: renamedPath ?? path };
+      }),
+    diff,
+    truncated: patch.stdout.length > maxBytes,
+    maxBytes
+  };
+}
+
 export async function writeGitRemoteState(input: {
   workspacePath: string;
   remoteName: string;
@@ -137,4 +184,11 @@ async function ensureGitignore(root: string) {
 async function execGit(cwd: string, args: string[], timeoutMs: number): Promise<string> {
   const { stdout } = await execFileAsync("git", args, { cwd, timeout: timeoutMs });
   return stdout;
+}
+
+function normalizeCommitHash(hash: string) {
+  if (!/^[0-9a-fA-F]{4,40}$/.test(hash)) {
+    throw new Error("INVALID_GIT_COMMIT_HASH");
+  }
+  return hash;
 }

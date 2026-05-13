@@ -22,14 +22,6 @@ export function WorkspaceToolHub({ onOpenTool }: WorkspaceToolHubProps) {
   return (
     <div className="h-full overflow-auto bg-muted/20 p-6">
       <section className="mx-auto max-w-5xl space-y-8">
-        <header className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-[0.22em] text-muted-foreground">Workspace tools</p>
-          <h2 className="mt-2 text-2xl font-semibold">新标签页</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            把预览、文件、终端、版本控制和集成管理收束到稳定入口，让 AI 开发闭环不再散落在临时按钮里。
-          </p>
-        </header>
-
         <ToolSection title="开发工具" description="写代码、看结果、跑命令和管理变更。">
           {developmentTools.map((tool) => (
             <ToolCard key={tool.id} tool={tool} onOpenTool={onOpenTool} />

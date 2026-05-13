@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { Link, useParams } from "react-router-dom"
-import { ArrowLeft, Bot, Cloud, Loader2, Plus, RotateCcw, TriangleAlert } from "lucide-react"
+import { ArrowLeft, Bot, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
-import { fileTabId, RUNTIME_PREVIEW_TAB } from "@/components/preview/runtime-preview-tabs"
+import { fileTabId, RUNTIME_PREVIEW_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
 import { type WorkspaceToolId, WorkspaceToolHub } from "@/components/tools/workspace-tool-hub"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { Separator } from "@/components/ui/separator"
@@ -21,9 +20,8 @@ import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-sessio
 import { VersionControlPanel } from "@/components/version-control/version-control-panel"
 import {
   ensureWorkspaceGitRepository,
-  getWorkspaceGitDiff,
+  getWorkspaceGitCommitDiff,
   getWorkspaceGitLog,
-  sendAgentMessage,
   updateSessionMetadata,
   type UpdateSessionMetadataPatch,
   type WorkspaceGitLog,
@@ -41,7 +39,7 @@ type WorkspaceToolTab = "tool-hub" | "version-control" | null
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
-  const { projectQuery, sessionQuery, filesQuery, previewQuery, changesQuery, sessionHistoryQuery } =
+  const { projectQuery, sessionQuery, filesQuery, previewQuery, sessionHistoryQuery } =
     useProjectWorkspaceSession(projectId)
   const runtimeState = useAgentSessionStream(sessionQuery.data)
   const providerCatalogQuery = useAgentProviderCatalog({
@@ -51,6 +49,8 @@ export function ProjectWorkspacePage() {
   const [openedFiles, setOpenedFiles] = useState<OpenedPreviewFile[]>([])
   const [activePreviewTab, setActivePreviewTab] = useState(RUNTIME_PREVIEW_TAB)
   const [activeToolTab, setActiveToolTab] = useState<WorkspaceToolTab>(null)
+  const [toolHubTabOpen, setToolHubTabOpen] = useState(false)
+  const [versionControlTabOpen, setVersionControlTabOpen] = useState(false)
   const [gitStatus, setGitStatus] = useState<WorkspaceGitStatus | null>(null)
   const [gitLog, setGitLog] = useState<WorkspaceGitLog | null>(null)
   const [gitRemote, setGitRemote] = useState<GitRemoteConfig | null>(null)
@@ -64,11 +64,9 @@ export function ProjectWorkspacePage() {
   const connecting = sessionQuery.isPending || projectQuery.isLoading
   const agentDialogSessionId = sessionView?.session.agentDialogSessionId
   const refetchWorkspaceFiles = filesQuery.refetch
-  const refetchWorkspaceChanges = changesQuery.refetch
   const providerCapabilities = providerCatalogQuery.data?.providers.find(
     (provider) => provider.id === sessionView?.session.provider,
   )?.capabilities
-  const changedFiles = mergeChangedFiles(changesQuery.data?.changes ?? [], runtimeState.changedFiles)
   const runtimeChangedFilesKey = useMemo(
     () => workspaceChangeSyncKey(runtimeState.changedFiles),
     [runtimeState.changedFiles],
@@ -109,8 +107,7 @@ export function ProjectWorkspacePage() {
 
     syncedWorkspaceChangeRef.current = { sessionId: agentDialogSessionId, changeKey: runtimeChangedFilesKey }
     void refetchWorkspaceFiles()
-    void refetchWorkspaceChanges()
-  }, [agentDialogSessionId, refetchWorkspaceChanges, refetchWorkspaceFiles, runtimeChangedFilesKey])
+  }, [agentDialogSessionId, refetchWorkspaceFiles, runtimeChangedFilesKey])
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {
@@ -120,6 +117,7 @@ export function ProjectWorkspacePage() {
       }
       return previous.map((item, current) => (current === index ? { ...item, ...file } : item))
     })
+    setActiveToolTab(null)
     setActivePreviewTab(fileTabId(file.path))
   }
 
@@ -130,6 +128,7 @@ export function ProjectWorkspacePage() {
 
   function openTool(toolId: WorkspaceToolId) {
     if (toolId === "version-control") {
+      setVersionControlTabOpen(true)
       setActiveToolTab("version-control")
       return
     }
@@ -137,6 +136,38 @@ export function ProjectWorkspacePage() {
     if (toolId === "preview" || toolId === "editor") {
       setActivePreviewTab(RUNTIME_PREVIEW_TAB)
     }
+  }
+
+  function openNewToolTab() {
+    setToolHubTabOpen(true)
+    setActiveToolTab("tool-hub")
+  }
+
+  function closeToolHubTab() {
+    setToolHubTabOpen(false)
+    setActiveToolTab((previous) => (previous === "tool-hub" ? null : previous))
+    setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+  }
+
+  function closeVersionControlTab() {
+    setVersionControlTabOpen(false)
+    setActiveToolTab((previous) => (previous === "version-control" ? null : previous))
+    setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+  }
+
+  function changePreviewTab(tabId: string) {
+    if (tabId === WORKSPACE_TOOL_HUB_TAB) {
+      setToolHubTabOpen(true)
+      setActiveToolTab("tool-hub")
+      return
+    }
+    if (tabId === VERSION_CONTROL_TAB) {
+      setVersionControlTabOpen(true)
+      setActiveToolTab("version-control")
+      return
+    }
+    setActiveToolTab(null)
+    setActivePreviewTab(tabId)
   }
 
   const loadVersionControl = useCallback(async () => {
@@ -166,47 +197,21 @@ export function ProjectWorkspacePage() {
     }
   }, [projectId, sessionView])
 
-  async function loadGitDiff(path: string) {
+  async function loadGitCommitDiff(hash: string) {
     if (!sessionView) {
       throw new Error("session 尚未就绪")
     }
-    return getWorkspaceGitDiff({
+    return getWorkspaceGitCommitDiff({
       agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
       agentDialogSessionId: sessionView.session.agentDialogSessionId,
       accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
-      path,
+      hash,
     })
   }
 
   async function saveGitRemote(input: UpdateGitRemoteConfigInput) {
     const remote = await updateProjectGitRemote(projectId, input)
     setGitRemote(remote)
-  }
-
-  function sendGitAiTask(text: string) {
-    if (!sessionView) {
-      setGitError("session 尚未就绪，无法发送 AI Git 任务")
-      return
-    }
-    void sendAgentMessage({
-      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
-      agentDialogSessionId: sessionView.session.agentDialogSessionId,
-      accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
-      message: {
-        messageId: crypto.randomUUID(),
-        input: { text },
-        overrides: {
-          model: sessionView.runtimeDefaults.model,
-          permissionMode: sessionView.runtimeDefaults.permissionMode as "default",
-          thinkingEnabled: sessionView.runtimeDefaults.thinkingEnabled,
-        },
-        client: {
-          browserClientId: sessionView.browserLease.browserClientId,
-        },
-      },
-    }).catch((error: unknown) => {
-      setGitError(error instanceof Error ? error.message : "AI Git 任务发送失败")
-    })
   }
 
   return (
@@ -228,19 +233,6 @@ export function ProjectWorkspacePage() {
               <span>{sessionView?.session.runnerMode ?? projectQuery.data?.runnerMode ?? "runner"}</span>
             </div>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={sessionView?.sandbox.sandboxStatus === "ready" ? "secondary" : "outline"}>
-            {sessionView?.sandbox.sandboxStatus ?? "connecting"}
-          </Badge>
-          <Button variant="outline" onClick={() => setActiveToolTab("tool-hub")}>
-            <Plus data-icon="inline-start" />
-            新标签页
-          </Button>
-          <Button variant="outline" disabled>
-            <Cloud data-icon="inline-start" />
-            部署
-          </Button>
         </div>
       </header>
 
@@ -271,8 +263,8 @@ export function ProjectWorkspacePage() {
 
       <section className="hidden min-h-0 flex-1 lg:block">
         <ResizablePanelGroup orientation="horizontal">
-          <ResizablePanel defaultSize={34} minSize={26}>
-            <div className="flex h-full min-h-0 flex-col">
+          <ResizablePanel defaultSize={30} minSize={24}>
+            <div className="flex h-full min-h-0 min-w-0 flex-col">
               <SessionHistoryPanel
                 sessions={sessionHistoryQuery.data?.sessions ?? []}
                 currentSessionId={sessionView?.session.agentDialogSessionId}
@@ -283,7 +275,7 @@ export function ProjectWorkspacePage() {
                 }
                 onArchive={(sessionId) => sessionMetadataMutation.mutate({ sessionId, patch: { archived: true } })}
               />
-              <div className="min-h-0 flex-1">
+              <div className="min-h-0 min-w-0 flex-1">
                 <AgentDialogPanel
                   sessionView={sessionView}
                   runtimeState={runtimeState}
@@ -300,40 +292,47 @@ export function ProjectWorkspacePage() {
               agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
               agentDialogSessionId={sessionView?.session.agentDialogSessionId}
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
-              changedFiles={changedFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
               onFileOpen={onFileOpen}
             />
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={48} minSize={26}>
-            {activeToolTab === "tool-hub" ? (
-              <WorkspaceToolHub onOpenTool={openTool} />
-            ) : activeToolTab === "version-control" ? (
-              <VersionControlPanel
-                projectId={projectId}
-                gitStatus={gitStatus}
-                gitLog={gitLog}
-                gitRemote={gitRemote}
-                loading={gitLoading}
-                error={gitError}
-                loadStatus={loadVersionControl}
-                loadDiff={loadGitDiff}
-                saveRemote={saveGitRemote}
-                sendAiTask={sendGitAiTask}
-              />
-            ) : (
+          <ResizablePanel defaultSize={50} minSize={30}>
               <RuntimePreviewPanel
                 preview={previewQuery.data}
                 loading={previewQuery.isFetching}
                 onRefresh={() => previewQuery.refetch()}
                 openedFiles={openedFiles}
-                activeTab={activePreviewTab}
-                onTabChange={setActivePreviewTab}
+                activeTab={
+                  activeToolTab === "tool-hub"
+                    ? WORKSPACE_TOOL_HUB_TAB
+                    : activeToolTab === "version-control"
+                      ? VERSION_CONTROL_TAB
+                      : activePreviewTab
+                }
+                onTabChange={changePreviewTab}
                 onCloseFile={onCloseFile}
+                onOpenNewTab={openNewToolTab}
+                toolHubOpen={toolHubTabOpen}
+                onCloseToolHub={closeToolHubTab}
+                toolHub={<WorkspaceToolHub onOpenTool={openTool} />}
+                versionControlOpen={versionControlTabOpen}
+                onCloseVersionControl={closeVersionControlTab}
+                versionControl={
+                  <VersionControlPanel
+                    projectId={projectId}
+                    gitStatus={gitStatus}
+                    gitLog={gitLog}
+                    gitRemote={gitRemote}
+                    loading={gitLoading}
+                    error={gitError}
+                    loadStatus={loadVersionControl}
+                    loadCommitDiff={loadGitCommitDiff}
+                    saveRemote={saveGitRemote}
+                  />
+                }
               />
-            )}
           </ResizablePanel>
         </ResizablePanelGroup>
       </section>
@@ -374,7 +373,6 @@ export function ProjectWorkspacePage() {
               agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
               agentDialogSessionId={sessionView?.session.agentDialogSessionId}
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
-              changedFiles={changedFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
               onFileOpen={onFileOpen}
@@ -386,22 +384,40 @@ export function ProjectWorkspacePage() {
               loading={previewQuery.isFetching}
               onRefresh={() => previewQuery.refetch()}
               openedFiles={openedFiles}
-              activeTab={activePreviewTab}
-              onTabChange={setActivePreviewTab}
+              activeTab={
+                activeToolTab === "tool-hub"
+                  ? WORKSPACE_TOOL_HUB_TAB
+                  : activeToolTab === "version-control"
+                    ? VERSION_CONTROL_TAB
+                    : activePreviewTab
+              }
+              onTabChange={changePreviewTab}
               onCloseFile={onCloseFile}
+              onOpenNewTab={openNewToolTab}
+              toolHubOpen={toolHubTabOpen}
+              onCloseToolHub={closeToolHubTab}
+              toolHub={<WorkspaceToolHub onOpenTool={openTool} />}
+              versionControlOpen={versionControlTabOpen}
+              onCloseVersionControl={closeVersionControlTab}
+              versionControl={
+                <VersionControlPanel
+                  projectId={projectId}
+                  gitStatus={gitStatus}
+                  gitLog={gitLog}
+                  gitRemote={gitRemote}
+                  loading={gitLoading}
+                  error={gitError}
+                  loadStatus={loadVersionControl}
+                  loadCommitDiff={loadGitCommitDiff}
+                  saveRemote={saveGitRemote}
+                />
+              }
             />
           </TabsContent>
         </Tabs>
       </section>
     </main>
   )
-}
-
-function mergeChangedFiles(apiChanges: ChangedFile[], streamChanges: ChangedFile[]) {
-  const byPath = new Map<string, ChangedFile>()
-  for (const change of apiChanges) byPath.set(change.path, change)
-  for (const change of streamChanges) byPath.set(change.path, change)
-  return [...byPath.values()].slice(0, 20)
 }
 
 function workspaceChangeSyncKey(changedFiles: ChangedFile[]) {

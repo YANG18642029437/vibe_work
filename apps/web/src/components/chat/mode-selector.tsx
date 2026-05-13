@@ -10,7 +10,7 @@ interface ModeSelectorProps {
 export function ModeSelector({ value, disabled = false, onModeChange }: ModeSelectorProps) {
   return (
     <Select value={value} onValueChange={(next) => onModeChange(normalizePermissionMode(next))} disabled={disabled}>
-      <SelectTrigger aria-label="权限模式快捷切换" size="sm" className="max-w-44">
+      <SelectTrigger aria-label="权限模式快捷切换" size="sm" className="min-w-0 max-w-36">
         <SelectValue>{permissionShortLabel(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent>

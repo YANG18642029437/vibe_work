@@ -167,6 +167,17 @@ export interface WorkspaceGitLog {
   commits: WorkspaceGitCommit[]
 }
 
+export interface WorkspaceGitCommitDiff {
+  hash: string
+  files: Array<{
+    path: string
+    status: string
+  }>
+  diff: string
+  truncated: boolean
+  maxBytes: number
+}
+
 export interface WorkspaceChangedFile {
   path: string
   changeType: "created" | "updated" | "deleted"
@@ -667,6 +678,24 @@ export async function getWorkspaceGitLog(input: {
     throw new Error(body?.error?.message ?? `git log 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<WorkspaceGitLog>
+}
+
+export async function getWorkspaceGitCommitDiff(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  hash: string
+  accessToken?: string
+}): Promise<WorkspaceGitCommitDiff> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/git/commit`,
+  )
+  url.searchParams.set("hash", input.hash)
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `git commit diff 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<WorkspaceGitCommitDiff>
 }
 
 export async function listWorkspaceChanges(input: {

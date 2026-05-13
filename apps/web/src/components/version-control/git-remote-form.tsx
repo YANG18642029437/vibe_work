@@ -4,9 +4,10 @@ import type { GitRemoteConfig, UpdateGitRemoteConfigInput } from "@/lib/api/cont
 interface GitRemoteFormProps {
   config?: GitRemoteConfig | null
   onSave: (input: UpdateGitRemoteConfigInput) => Promise<void>
+  onCancel?: () => void
 }
 
-export function GitRemoteForm({ config, onSave }: GitRemoteFormProps) {
+export function GitRemoteForm({ config, onSave, onCancel }: GitRemoteFormProps) {
   const [remoteUrl, setRemoteUrl] = useState(config?.remoteUrl ?? "")
   const [remoteName, setRemoteName] = useState(config?.remoteName ?? "origin")
   const [credentialType, setCredentialType] = useState(config?.credentialType ?? "pat")
@@ -37,7 +38,7 @@ export function GitRemoteForm({ config, onSave }: GitRemoteFormProps) {
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-card p-3">
+    <div className="space-y-3 rounded-xl border border-border bg-card p-4">
       <div>
         <h3 className="text-sm font-semibold">远程仓库</h3>
         <p className="text-xs text-muted-foreground">
@@ -95,14 +96,26 @@ export function GitRemoteForm({ config, onSave }: GitRemoteFormProps) {
           placeholder={config?.secretHint ? `已配置：${config.secretHint}` : "未配置"}
         />
       </label>
-      <button
-        className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50"
-        type="button"
-        disabled={saving || !remoteUrl}
-        onClick={() => void submit()}
-      >
-        {saving ? "保存中..." : "保存 remote"}
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50"
+          type="button"
+          disabled={saving || !remoteUrl}
+          onClick={() => void submit()}
+        >
+          {saving ? "保存中..." : "绑定仓库"}
+        </button>
+        {onCancel ? (
+          <button
+            className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent"
+            type="button"
+            disabled={saving}
+            onClick={onCancel}
+          >
+            取消
+          </button>
+        ) : null}
+      </div>
     </div>
   )
 }

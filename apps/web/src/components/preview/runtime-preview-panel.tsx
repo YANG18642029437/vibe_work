@@ -1,10 +1,9 @@
-import { ExternalLink, FileText, Loader2, MonitorPlay, RefreshCw, TriangleAlert, X } from "lucide-react"
+import { Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, TriangleAlert, X } from "lucide-react"
 import type { ReactNode } from "react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
-import { fileTabId, RUNTIME_PREVIEW_TAB } from "./runtime-preview-tabs"
+import { fileTabId, RUNTIME_PREVIEW_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
 import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
 
 export type { OpenedPreviewFile } from "./workspace-file-preview"
@@ -17,6 +16,13 @@ interface RuntimePreviewPanelProps {
   activeTab?: string
   onTabChange?: (tabId: string) => void
   onCloseFile?: (path: string) => void
+  onOpenNewTab?: () => void
+  toolHubOpen?: boolean
+  toolHub?: ReactNode
+  onCloseToolHub?: () => void
+  versionControlOpen?: boolean
+  versionControl?: ReactNode
+  onCloseVersionControl?: () => void
 }
 
 export function RuntimePreviewPanel({
@@ -27,6 +33,13 @@ export function RuntimePreviewPanel({
   activeTab = RUNTIME_PREVIEW_TAB,
   onTabChange,
   onCloseFile,
+  onOpenNewTab,
+  toolHubOpen = false,
+  toolHub,
+  onCloseToolHub,
+  versionControlOpen = false,
+  versionControl,
+  onCloseVersionControl,
 }: RuntimePreviewPanelProps) {
   const status = preview?.status ?? "not_configured"
   const ready = status === "ready" && !!preview?.url
@@ -34,52 +47,96 @@ export function RuntimePreviewPanel({
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-card">
-      <div className="flex h-14 items-center justify-between gap-3 border-b px-4">
-        <div>
-          <div className="text-sm font-semibold">运行预览</div>
-          <div className="text-xs text-muted-foreground">
-            {ready ? "已连接运行预览 URL" : "后续接入端口发现和预览 URL"}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button type="button" size="icon" variant="ghost" aria-label="刷新预览" onClick={onRefresh} disabled={loading}>
-            <RefreshCw className={loading ? "animate-spin" : undefined} />
-          </Button>
-          <Badge variant={status === "ready" ? "secondary" : status === "failed" ? "destructive" : "outline"}>
-            {status}
-          </Badge>
-        </div>
-      </div>
-
       <div className="border-b px-2 py-1">
-        <div className="flex items-center gap-1 overflow-auto">
-          <TabButton
-            active={activeTab === RUNTIME_PREVIEW_TAB}
-            label="预览"
-            onClick={() => onTabChange?.(RUNTIME_PREVIEW_TAB)}
-          />
-          {openedFiles.map((file) => (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1 overflow-auto">
             <TabButton
-              key={file.path}
-              active={activeTab === fileTabId(file.path)}
-              label={file.path.split("/").at(-1) ?? file.path}
-              icon={<FileText className="size-3.5" />}
-              onClick={() => onTabChange?.(fileTabId(file.path))}
-              trailing={
-                <button
-                  type="button"
-                  className="rounded p-0.5 hover:bg-muted"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onCloseFile?.(file.path)
-                  }}
-                  aria-label={`关闭 ${file.path}`}
-                >
-                  <X className="size-3" />
-                </button>
-              }
+              active={activeTab === RUNTIME_PREVIEW_TAB}
+              label="预览"
+              onClick={() => onTabChange?.(RUNTIME_PREVIEW_TAB)}
             />
-          ))}
+            {openedFiles.map((file) => (
+              <TabButton
+                key={file.path}
+                active={activeTab === fileTabId(file.path)}
+                label={file.path.split("/").at(-1) ?? file.path}
+                icon={<FileText className="size-3.5" />}
+                onClick={() => onTabChange?.(fileTabId(file.path))}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseFile?.(file.path)
+                    }}
+                    aria-label={`关闭 ${file.path}`}
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
+            ))}
+            {toolHubOpen ? (
+              <TabButton
+                active={activeTab === WORKSPACE_TOOL_HUB_TAB}
+                label="新标签页"
+                icon={<Plus className="size-3.5" />}
+                onClick={() => onTabChange?.(WORKSPACE_TOOL_HUB_TAB)}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseToolHub?.()
+                    }}
+                    aria-label="关闭新标签页"
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
+            ) : onOpenNewTab ? (
+              <button
+                type="button"
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                onClick={onOpenNewTab}
+              >
+                <Plus className="size-3.5" />
+                新标签页
+              </button>
+            ) : null}
+            {versionControlOpen ? (
+              <TabButton
+                active={activeTab === VERSION_CONTROL_TAB}
+                label="版本控制"
+                onClick={() => onTabChange?.(VERSION_CONTROL_TAB)}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseVersionControl?.()
+                    }}
+                    aria-label="关闭版本控制"
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button type="button" size="icon" variant="ghost" aria-label="刷新预览" onClick={onRefresh} disabled={loading}>
+              <RefreshCw className={loading ? "animate-spin" : undefined} />
+            </Button>
+            <Button type="button" size="sm" variant="secondary" disabled>
+              <Cloud data-icon="inline-start" />
+              部署
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -131,6 +188,10 @@ export function RuntimePreviewPanel({
         )
       ) : activeFile ? (
         <WorkspaceFilePreview file={activeFile} />
+      ) : activeTab === WORKSPACE_TOOL_HUB_TAB && toolHub ? (
+        toolHub
+      ) : activeTab === VERSION_CONTROL_TAB && versionControl ? (
+        versionControl
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
           文件标签不存在或已关闭

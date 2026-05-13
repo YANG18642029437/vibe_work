@@ -8,7 +8,12 @@ import type { SessionSupervisor } from "../sessions/session-supervisor";
 import { subscribeToProcess } from "../sessions/session-subscription";
 import { uploadedFileSchema } from "../uploads/uploaded-file";
 import { previewWorkspaceFile } from "../workspace/workspace-file-preview";
-import { ensureWorkspaceGitRepository, getWorkspaceGitDiff, getWorkspaceGitLog } from "../workspace/workspace-git";
+import {
+  ensureWorkspaceGitRepository,
+  getWorkspaceGitCommitDiff,
+  getWorkspaceGitDiff,
+  getWorkspaceGitLog
+} from "../workspace/workspace-git";
 import { getWorkspaceGitStatus } from "../workspace/workspace-git-status";
 import { listWorkspaceFiles, readWorkspaceFile } from "../workspace/workspace-files";
 import { readWorkspaceRawFile } from "../workspace/workspace-raw-files";
@@ -388,6 +393,24 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 500).send({
         error: { code: message === "SESSION_NOT_FOUND" ? message : "WORKSPACE_GIT_LOG_FAILED", message }
       });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/workspace/git/commit", async (request, reply) => {
+    const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = z.object({ hash: z.string().min(4).max(40) }).parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      return await getWorkspaceGitCommitDiff({ workspacePath: process.view.workspacePath, hash: query.hash });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "workspace git commit diff failed";
+      if (message === "SESSION_NOT_FOUND") {
+        return reply.code(404).send({ error: { code: message, message } });
+      }
+      if (message === "INVALID_GIT_COMMIT_HASH") {
+        return reply.code(400).send({ error: { code: message, message } });
+      }
+      return reply.code(500).send({ error: { code: "WORKSPACE_GIT_COMMIT_DIFF_FAILED", message } });
     }
   });
 
