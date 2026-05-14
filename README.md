@@ -130,7 +130,7 @@ cp .env.web.example .env.web
 bash scripts/dev/check-env.sh
 ```
 
-脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。后续实现阶段的启动命令统一通过 `scripts/with-env.sh` 加载仓库根目录 `.env.<service>`，兼容回退到旧 `.env`。
+脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。启动命令统一通过 `scripts/with-env.sh <service> ...` 加载仓库根目录 `.env.<service>`，不再读取根 `.env`。
 
 Java 控制面固定使用 JDK 21。本地默认优先使用：
 
@@ -345,7 +345,7 @@ OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED=true \
 OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX=vibe-work \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
 真实 OpenSandbox 模式默认开启 workspace 持久化。`OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX` 会和项目 ID 组合成 OpenSandbox `pvc.claimName`；Docker runtime 下对应 Docker named volume，Kubernetes runtime 下对应 PVC。`.agent-state` 位于 `<workspacePath>/.agent-state`，会随 workspace 一起保留。
@@ -360,7 +360,7 @@ AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
+bash ./scripts/with-env.sh control-plane ./examples/smoke-opensandbox.sh --require-agent-dialog
 ```
 
 预期返回真实 `opensandboxId`、direct `agentDialogPublicBaseUrl`，并通过 `agent-dialog /healthz`。

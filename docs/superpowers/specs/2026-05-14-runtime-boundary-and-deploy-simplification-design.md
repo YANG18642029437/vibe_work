@@ -499,7 +499,7 @@ VIBE_WORK_ANTHROPIC_*
 ```env
 WEB_HOST=127.0.0.1
 WEB_PORT=5173
-VITE_CONTROL_PLANE_BASE_URL=http://127.0.0.1:8080
+VITE_CONTROL_PLANE_BASE_URL=/api
 VITE_AGENT_DIALOG_BASE_URL=http://127.0.0.1:8787
 ```
 
@@ -531,7 +531,7 @@ agent-dialog  -> .env.agent-dialog
 web           -> .env.web
 ```
 
-短期可以 fallback 到根 `.env`，但新文档和新命令都使用三份 env。
+不再 fallback 到根 `.env`。根 `.env` 视为废弃文件，服务启动只读取对应的 `.env.<service>`；没有显式 service 参数时，`scripts/with-env.sh` 只负责 JDK 默认值和兼容开关归一化，不加载业务配置。
 
 ## 11. Runbook
 

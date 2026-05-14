@@ -9,15 +9,12 @@ if [[ "${1:-}" == "control-plane" || "${1:-}" == "agent-dialog" || "${1:-}" == "
   shift
 fi
 
-ENV_FILE="${ROOT_DIR}/.env"
+ENV_FILE=""
 if [[ -n "${SERVICE_NAME}" ]]; then
   ENV_FILE="${ROOT_DIR}/.env.${SERVICE_NAME}"
 fi
-if [[ ! -f "${ENV_FILE}" && -n "${SERVICE_NAME}" && -f "${ROOT_DIR}/.env" ]]; then
-  ENV_FILE="${ROOT_DIR}/.env"
-fi
 
-if [[ -f "${ENV_FILE}" ]]; then
+if [[ -n "${ENV_FILE}" && -f "${ENV_FILE}" ]]; then
   DOTENV_KEYS_FILE="$(mktemp "${TMPDIR:-/tmp}/vibe-work-dotenv-keys.XXXXXX")"
   grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "${ENV_FILE}" | sed 's/=.*$//' > "${DOTENV_KEYS_FILE}"
   while IFS= read -r key; do

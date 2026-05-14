@@ -158,7 +158,7 @@ SDK 类型与能力：
 本项目使用方式：
 
 - 从 `vibe-work.opensandbox.*` 配置构建 `ConnectionConfig`。
-- 本地开发默认 `protocol=http`、`domain=127.0.0.1:8081` 或 `.env` 中定义的 `OPEN_SANDBOX_BASE_URL`。
+- 本地开发默认 `protocol=http`、`domain=127.0.0.1:8081` 或 `.env.control-plane` 中定义的 `OPEN_SANDBOX_BASE_URL`。
 - 多 sandbox 场景共享 SDK connection pool。
 - `useServerProxy=false` 为本地 Docker runtime 默认值，endpoint 直接返回 sandbox 暴露的宿主端口，便于 Web 直接连接 sandbox 内 `agent-dialog`。
 - `useServerProxy=true` 时，endpoint、execd 和文件/命令访问优先走 OpenSandbox server proxy；第一版本地 smoke 不使用该模式。
@@ -1023,7 +1023,7 @@ HTTP 状态：
 
 ## 配置与密钥
 
-本地开发通过仓库根目录 `.env`，脚本必须经由 `scripts/with-env.sh` 加载。
+本地开发通过仓库根目录 `.env.control-plane`，脚本必须经由 `scripts/with-env.sh control-plane ...` 加载。
 
 必需配置：
 

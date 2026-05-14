@@ -8,7 +8,7 @@
 
 - 已安装 JDK 21、Maven、Node.js、pnpm。
 - 仓库根目录存在三份本地配置：`.env.control-plane`、`.env.agent-dialog`、`.env.web`。
-- `VIBE_WORK_JAVA_HOME` 不写入 `.env`。如本机不使用默认 JDK 21 路径，在 shell 中临时导出。
+- `VIBE_WORK_JAVA_HOME` 不写入 `.env.<service>`。如本机不使用默认 JDK 21 路径，在 shell 中临时导出。
 
 首次准备：
 
@@ -47,9 +47,11 @@ VIBE_WORK_LLM_GATEWAY_MODELS_JSON='[{"id":"gpt-5.5","label":"GPT-5.5","provider"
 `.env.web` 保持：
 
 ```env
-VITE_CONTROL_PLANE_BASE_URL=http://127.0.0.1:8080
+VITE_CONTROL_PLANE_BASE_URL=/api
 VITE_AGENT_DIALOG_BASE_URL=http://127.0.0.1:8787
 ```
+
+本地浏览器推荐使用 `/api` 走 Vite proxy，避免 `127.0.0.1:5173` 直接跨域请求 `127.0.0.1:8080` 时触发 CORS。
 
 ## 启动顺序
 

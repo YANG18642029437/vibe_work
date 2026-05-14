@@ -71,9 +71,9 @@ Web (模型/模式切换)
 
 ---
 
-## 5. 配置设计（`.env`）
+## 5. 配置设计（`.env.<service>`）
 
-新增（建议）配置键：
+用户侧只维护统一 gateway 配置。fake 本地单独启动 `agent-dialog` 时写入 `.env.agent-dialog`；OpenSandbox/准生产由 `.env.control-plane` 传给 control-plane，再由 control-plane 注入 sandbox。
 
 ```env
 # 是否开启网关总开关
@@ -88,11 +88,6 @@ VIBE_WORK_LLM_GATEWAY_API_KEY=***REDACTED***
 # 网关请求超时
 VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS=60000
 
-# Claude 走 CLIProxy（Anthropic 协议）时使用
-VIBE_WORK_ANTHROPIC_BASE_URL=http://61.184.12.127:31317
-VIBE_WORK_ANTHROPIC_AUTH_TOKEN=***REDACTED***
-VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
-
 # 网关模型目录（JSON，供 UI/运行态使用）
 VIBE_WORK_LLM_GATEWAY_MODELS_JSON=[
   {"id":"gpt-5.5","label":"GPT-5.5","provider":"codex","runnerMode":"codex_app_server"},
@@ -106,12 +101,13 @@ VIBE_WORK_LLM_GATEWAY_MODELS_JSON=[
 
 1. 当 `VIBE_WORK_LLM_GATEWAY_ENABLED=false` 时，`agent-dialog` 忽略网关键，沿用原配置。
 2. 当 `MODELS_JSON` 缺失时，继续返回 provider 默认模型清单。
-3. API key 仅从环境变量读取，不写入日志，不下发到前端。
+3. `OPENAI_*`、`ANTHROPIC_*` 和 `VIBE_WORK_ANTHROPIC_*` 由 agent-dialog 根据统一 gateway 配置派生，不作为用户侧必填配置维护。
+4. API key 仅从环境变量读取，不写入日志，不下发到前端。
 
 安全说明：
 
 1. 任何已暴露在聊天记录的 key 都应视为已泄露，建议立刻轮换。
-2. 仓库内仅允许 `*.env.example` 放占位符。
+2. 仓库内仅允许 `.env.<service>.example` 放占位符。
 
 ---
 
@@ -269,4 +265,4 @@ VIBE_WORK_LLM_GATEWAY_MODELS_JSON=[
 3. `claude` provider 支持网关注入：自动注入 `ANTHROPIC_BASE_URL/ANTHROPIC_AUTH_TOKEN`，并支持 `VIBE_WORK_ANTHROPIC_DEFAULT_MODEL`。
 4. session snapshot 与 connected 事件补齐 `availableModels`、`gateway` 摘要字段。
 5. `apps/web` 优先使用 runtime 下发模型列表，并补齐网关错误提示（401、unknown provider、timeout）。
-6. `.env.example`、`README.md`、`docs/runbooks/smoke-tests.md` 已补齐 CLIProxy 接入说明与 smoke 步骤。
+6. `.env.agent-dialog.example`、`.env.control-plane.example`、`README.md`、`docs/runbooks/smoke-tests.md` 已补齐 CLIProxy 接入说明与 smoke 步骤。

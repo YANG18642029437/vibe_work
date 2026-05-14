@@ -204,7 +204,7 @@ interface WorkspaceToolDefinition {
 第一版注意事项：
 
 1. Secret 不写入仓库，不写入 `.agent-state` 明文。
-2. 本地开发可以从 `.env` 读取，但文档必须强调不可提交。
+2. 本地开发只从 `.env.<service>` 读取，不再使用根 `.env`；文档必须强调不可提交。
 3. 集成管理先解决“项目知道自己接了什么”，再解决完整连接测试和资源创建。
 
 ## 6. Tab 与路由模型

@@ -70,7 +70,7 @@ bash ./scripts/with-env.sh control-plane ./examples/smoke-opensandbox.sh --requi
 
 ## CLIProxy 网关 smoke
 
-当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，用户侧只维护统一 gateway 配置。fake 本地可写入 `.env.control-plane` 后由 sandbox 创建链路注入，或临时写入 `.env.agent-dialog` 便于直接启动 agent-dialog 调试：
+当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，用户侧只维护统一 gateway 配置。fake 本地如果是单独启动本机 `agent-dialog`，需要写入 `.env.agent-dialog`；OpenSandbox/准生产则写入 `.env.control-plane`，由 control-plane 创建 sandbox 时注入：
 
 ```bash
 VIBE_WORK_LLM_GATEWAY_ENABLED=true
