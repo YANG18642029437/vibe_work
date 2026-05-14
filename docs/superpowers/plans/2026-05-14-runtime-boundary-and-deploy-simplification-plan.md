@@ -35,7 +35,6 @@ Agent-dialog runtime config and callback:
 
 - Create `apps/agent-dialog/src/runtime-config/runtime-config-types.ts`
 - Create `apps/agent-dialog/src/runtime-config/runtime-config-store.ts`
-- Create `apps/agent-dialog/src/runtime-config/sandbox-local-secret.ts`
 - Create `apps/agent-dialog/src/control-plane/control-plane-callback-client.ts`
 - Create `apps/agent-dialog/src/routes/runtime-config-routes.ts`
 - Modify `apps/agent-dialog/src/config.ts`
@@ -43,7 +42,7 @@ Agent-dialog runtime config and callback:
 - Modify `apps/agent-dialog/src/routes/session-routes.ts`
 - Modify `apps/agent-dialog/src/providers/codex-app-server-provider.ts`
 - Modify `apps/agent-dialog/src/providers/claude-provider.ts`
-- Create tests under `apps/agent-dialog/tests/runtime-config-store.test.ts`, `apps/agent-dialog/tests/sandbox-local-secret.test.ts`, `apps/agent-dialog/tests/runtime-config-routes.test.ts`, and update `apps/agent-dialog/tests/config.test.ts`.
+- Create tests under `apps/agent-dialog/tests/runtime-config-store.test.ts`, `apps/agent-dialog/tests/runtime-config-routes.test.ts`, and update `apps/agent-dialog/tests/config.test.ts`.
 
 Web:
 
@@ -140,9 +139,6 @@ CREATE TABLE IF NOT EXISTS vw_sandbox_runtime_configs (
   project_id VARCHAR(64) NOT NULL,
   config_type VARCHAR(64) NOT NULL,
   config_data JSONB NOT NULL,
-  secret_ciphertext TEXT,
-  secret_nonce VARCHAR(128),
-  key_id VARCHAR(128),
   restore_policy VARCHAR(64) NOT NULL,
   source VARCHAR(32) NOT NULL,
   status VARCHAR(32) NOT NULL,
@@ -205,17 +201,6 @@ public class SandboxRuntimeConfig {
   @TableField("config_data")
   private String configData;
 
-  /** 可选的加密 secret 密文。 */
-  @TableField("secret_ciphertext")
-  private String secretCiphertext;
-
-  /** 可选的 secret 加密 nonce。 */
-  @TableField("secret_nonce")
-  private String secretNonce;
-
-  /** 可选的加密 key 标识。 */
-  @TableField("key_id")
-  private String keyId;
 
   /** sandbox 重建时的恢复策略。 */
   @TableField("restore_policy")
@@ -478,15 +463,13 @@ git commit -m "feat: launch project runtime without session ownership"
 
 ---
 
-### Task 3: Add Agent-Dialog Bootstrap And Runtime Config Store
+### Task 3: Add Agent-Dialog Runtime Config Store
 
 **Files:**
 - Create: `apps/agent-dialog/src/runtime-config/runtime-config-types.ts`
 - Create: `apps/agent-dialog/src/runtime-config/runtime-config-store.ts`
-- Create: `apps/agent-dialog/src/runtime-config/sandbox-local-secret.ts`
 - Modify: `apps/agent-dialog/src/routes/session-routes.ts`
 - Test: `apps/agent-dialog/tests/runtime-config-store.test.ts`
-- Test: `apps/agent-dialog/tests/sandbox-local-secret.test.ts`
 
 - [ ] **Step 1: Add failing tests for local runtime config persistence**
 
@@ -526,41 +509,15 @@ describe("RuntimeConfigStore", () => {
 });
 ```
 
-- [ ] **Step 2: Add failing tests for sandbox-local encryption**
-
-Create `sandbox-local-secret.test.ts`:
-
-```ts
-import { mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { describe, expect, it } from "vitest";
-import { decryptSecret, encryptSecret } from "../src/runtime-config/sandbox-local-secret";
-
-describe("sandbox-local secret", () => {
-  it("encrypts and decrypts with local key material", async () => {
-    const root = await mkdtemp(join(tmpdir(), "runtime-secret-"));
-    try {
-      const encrypted = await encryptSecret(join(root, ".agent-state"), "ghp_secret");
-      expect(encrypted.secretCiphertext).not.toContain("ghp_secret");
-      const plaintext = await decryptSecret(join(root, ".agent-state"), encrypted);
-      expect(plaintext).toBe("ghp_secret");
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-});
-```
-
-- [ ] **Step 3: Run tests and verify they fail**
+- [ ] **Step 2: Run tests and verify they fail**
 
 ```bash
-pnpm --dir apps/agent-dialog test runtime-config-store.test.ts sandbox-local-secret.test.ts
+pnpm --dir apps/agent-dialog test runtime-config-store.test.ts
 ```
 
 Expected: FAIL because modules do not exist.
 
-- [ ] **Step 4: Add runtime config types**
+- [ ] **Step 3: Add runtime config types**
 
 Create `runtime-config-types.ts`:
 
@@ -572,7 +529,6 @@ export interface RuntimeConfigRecord {
   configType: string;
   configData: Record<string, unknown> & { configKey: string };
   restorePolicy: "sandbox_local" | "inject_on_sandbox_create" | "disabled";
-  secret?: SandboxLocalSecret;
   sync: {
     status: RuntimeConfigSyncStatus;
     lastSyncedAt?: string;
@@ -581,72 +537,9 @@ export interface RuntimeConfigRecord {
   updatedAt?: string;
 }
 
-export interface SandboxLocalSecret {
-  secretEncoding: "sandbox-local-v1";
-  secretCiphertext: string;
-  secretNonce: string;
-  keyId: "sandbox-local";
-  secretHint?: string;
-}
 ```
 
-- [ ] **Step 5: Add encryption helper**
-
-Create `sandbox-local-secret.ts` using Node `crypto` AES-256-GCM:
-
-```ts
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
-import { join } from "node:path";
-import type { SandboxLocalSecret } from "./runtime-config-types";
-
-const KEY_FILE = "runtime-config.local.key";
-
-export async function encryptSecret(stateRoot: string, plaintext: string): Promise<SandboxLocalSecret> {
-  const key = await readOrCreateKey(stateRoot);
-  const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, nonce);
-  const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return {
-    secretEncoding: "sandbox-local-v1",
-    secretCiphertext: Buffer.concat([ciphertext, tag]).toString("base64"),
-    secretNonce: nonce.toString("base64"),
-    keyId: "sandbox-local",
-    secretHint: toSecretHint(plaintext)
-  };
-}
-
-export async function decryptSecret(stateRoot: string, secret: SandboxLocalSecret): Promise<string> {
-  const key = await readOrCreateKey(stateRoot);
-  const payload = Buffer.from(secret.secretCiphertext, "base64");
-  const nonce = Buffer.from(secret.secretNonce, "base64");
-  const ciphertext = payload.subarray(0, payload.length - 16);
-  const tag = payload.subarray(payload.length - 16);
-  const decipher = createDecipheriv("aes-256-gcm", key, nonce);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
-}
-
-async function readOrCreateKey(stateRoot: string): Promise<Buffer> {
-  const keysDir = join(stateRoot, "runtime-configs", "keys");
-  const keyPath = join(keysDir, KEY_FILE);
-  try {
-    return Buffer.from(await readFile(keyPath, "utf8"), "base64");
-  } catch {
-    await mkdir(keysDir, { recursive: true });
-    const key = randomBytes(32);
-    await writeFile(keyPath, key.toString("base64"), { mode: 0o600 });
-    return key;
-  }
-}
-
-function toSecretHint(secret: string): string {
-  return `****${secret.slice(-4)}`;
-}
-```
-
-- [ ] **Step 6: Add runtime config store**
+- [ ] **Step 4: Add runtime config store**
 
 Create `runtime-config-store.ts`:
 
@@ -689,10 +582,10 @@ export class RuntimeConfigStore {
   }
 
   private async writeRecord(record: RuntimeConfigRecord) {
-    const sensitive = !!record.secret;
+    const sensitive = typeof record.configData.secret === "string";
     const dir = join(this.baseDir(), sensitive ? "secrets" : "safe");
     await mkdir(dir, { recursive: true });
-    const name = `${record.configType}.${record.configData.configKey}.${sensitive ? "secret" : "json"}`;
+    const name = `${record.configType}.${record.configData.configKey}.json`;
     await atomicWrite(join(dir, name), JSON.stringify(record, null, 2));
   }
 
@@ -712,18 +605,18 @@ async function atomicWrite(path: string, content: string) {
 }
 ```
 
-- [ ] **Step 7: Run agent-dialog tests**
+- [ ] **Step 5: Run agent-dialog tests**
 
 ```bash
-pnpm --dir apps/agent-dialog test runtime-config-store.test.ts sandbox-local-secret.test.ts
+pnpm --dir apps/agent-dialog test runtime-config-store.test.ts
 ```
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add apps/agent-dialog/src/runtime-config apps/agent-dialog/tests/runtime-config-store.test.ts apps/agent-dialog/tests/sandbox-local-secret.test.ts
+git add apps/agent-dialog/src/runtime-config apps/agent-dialog/tests/runtime-config-store.test.ts
 git commit -m "feat: add agent dialog runtime config store"
 ```
 
@@ -1137,7 +1030,7 @@ bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl c
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add apps/control-plane/control-plane-opensandbox/src/main/java/com/vibework/controlplane/opensandbox/AbstractOpenSandboxGateway.java \
@@ -1280,7 +1173,7 @@ pnpm --dir apps/web typecheck
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add apps/web/src/lib/api/control-plane-client.ts \
@@ -1613,7 +1506,7 @@ Spec coverage:
 - control-plane exits agent session ownership: Task 2.
 - `/runtime` launch API: Task 2 and Task 6.
 - `vw_sandbox_runtime_configs`: Task 1 and Task 4.
-- `.agent-state/runtime-configs` with sandbox-local encryption: Task 3.
+- `.agent-state/runtime-configs` with plaintext MVP secret storage: Task 3.
 - batch callback and manual sync base: Task 4.
 - LLM gateway env boundary: Task 5.
 - env split: Task 7.

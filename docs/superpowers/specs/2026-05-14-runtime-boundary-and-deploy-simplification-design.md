@@ -25,7 +25,7 @@
 2. 进入工作台时使用 runtime 启动语义，替代 session 管理语义。
 3. 工作台运行期能力收敛到 agent-dialog，preview 保留 control-plane 例外。
 4. 使用统一 `vw_sandbox_runtime_configs` 表保存项目级 sandbox 恢复配置。
-5. agent-dialog 在 `.agent-state/runtime-configs` 保存当前 sandbox 本地配置，secret 使用 sandbox-local 加密。
+5. agent-dialog 在 `.agent-state/runtime-configs` 保存当前 sandbox 本地配置，第一阶段 secret 明文保存。
 6. 设计 agent-dialog 到 control-plane 的统一批量事件回调接口，失败不阻断本地使用。
 7. 第一版不做自动重试，只支持用户手动同步失败配置。
 8. 将 `.env` 拆成 `.env.control-plane`、`.env.agent-dialog`、`.env.web`。
@@ -66,7 +66,7 @@ agent-dialog 负责：
 2. transcript、session metadata、process queue、permission mode、model。
 3. 消息、SSE、approval、interrupt。
 4. workspace 文件、terminal、Git status/diff/log。
-5. runtime config 本地保存、sandbox-local secret 加密、本地生效。
+5. runtime config 本地保存、secret 明文保存、本地生效。
 6. 统一批量事件回调 control-plane。
 7. 从统一 LLM gateway 配置派生 Codex / Claude provider 兼容环境变量。
 
@@ -178,9 +178,6 @@ vw_sandbox_runtime_configs
 | `project_id` | 所属项目 |
 | `config_type` | 配置类型，例如 `git.remote`、`git.credential`、`env.var` |
 | `config_data` | 配置正文 JSON，包含 `configKey`、非敏感配置、脱敏提示等展示与恢复元数据 |
-| `secret_ciphertext` | 可选，加密后的 secret |
-| `secret_nonce` | 可选，secret 解密 nonce |
-| `key_id` | 可选，加密主密钥 id |
 | `restore_policy` | `sandbox_local`、`inject_on_sandbox_create`、`disabled` |
 | `source` | `agent_dialog`、`web`、`control_plane` |
 | `status` | `active`、`disabled`、`deleted` |
@@ -198,8 +195,8 @@ vw_sandbox_runtime_configs
 实体命名规则：
 
 1. control-plane 持久化实体使用 Java camelCase，但字段语义必须和数据库列保持一致。
-2. 新实体建议命名为 `SandboxRuntimeConfig`，字段使用 `configId`、`projectId`、`configType`、`configData`、`secretCiphertext`、`secretNonce`、`keyId`、`restorePolicy`、`source`、`status`、`createdAt`、`updatedAt`。
-3. 数据库列使用对应 snake_case：`config_id`、`project_id`、`config_type`、`config_data`、`secret_ciphertext`、`secret_nonce`、`key_id`、`restore_policy`、`source`、`status`、`created_at`、`updated_at`。
+2. 新实体建议命名为 `SandboxRuntimeConfig`，字段使用 `configId`、`projectId`、`configType`、`configData`、`restorePolicy`、`source`、`status`、`createdAt`、`updatedAt`。
+3. 数据库列使用对应 snake_case：`config_id`、`project_id`、`config_type`、`config_data`、`restore_policy`、`source`、`status`、`created_at`、`updated_at`。
 4. 禁止出现语义漂移命名，例如实体字段 `configData` 对应数据库列 `config_data`，不要额外追加用途后缀。
 
 示例：Git remote
@@ -226,7 +223,8 @@ vw_sandbox_runtime_configs
     "configKey": "origin",
     "credentialType": "pat",
     "usernameHint": "y***g",
-    "secretHint": "****abcd"
+    "secret": "ghp_example_plaintext",
+    "secretHint": "****text"
   },
   "restorePolicy": "sandbox_local"
 }
@@ -243,12 +241,10 @@ agent-dialog 使用 `.agent-state/runtime-configs` 记录当前 sandbox 可用�
     safe/
       git.remote.origin.json
     secrets/
-      git.credential.origin.secret.json
-    keys/
-      runtime-config.local.key
+      git.credential.origin.json
 ```
 
-`safe/` 保存非敏感配置。`secrets/` 保存 sandbox-local 加密 secret。`keys/runtime-config.local.key` 是当前 sandbox/PVC 的本地加密 key。
+`safe/` 保存非敏感配置。`secrets/` 第一阶段保存明文 secret 配置。该目录必须位于 `.agent-state/` 下，并依赖 `.agent-state/` 不进入 Git。
 
 secret 文件示例：
 
@@ -257,9 +253,7 @@ secret 文件示例：
   "schemaVersion": 1,
   "configType": "git.credential",
   "configKey": "origin",
-  "secretEncoding": "sandbox-local-v1",
-  "secretCiphertext": "base64-ciphertext",
-  "secretNonce": "base64-nonce",
+  "secret": "ghp_example_plaintext",
   "secretHint": "****abcd",
   "restorePolicy": "sandbox_local",
   "sync": {
@@ -272,11 +266,11 @@ secret 文件示例：
 
 安全边界：
 
-1. `sandbox-local-v1` 不是生产级 secret vault。
-2. 它适用于本地实验和可信 sandbox 环境。
-3. 如果持久卷整体泄露，key 与 ciphertext 同在卷中，不能抵御卷级泄露。
-4. `.agent-state/` 必须继续被 `.gitignore` 忽略。
-5. 后续生产多租户应升级为 control-plane、Kubernetes Secret 或外部 Vault 注入。
+1. 第一阶段明文 secret 只适用于本地实验和可信 sandbox / server01 准生产环境。
+2. 持久卷泄露会直接泄露 secret。
+3. `.agent-state/` 必须继续被 `.gitignore` 忽略。
+4. 日志、错误信息和 API 读取响应不能回显 `secret` 明文，只能展示 `secretHint`。
+5. 后续生产多租户必须升级为统一加密工具、Kubernetes Secret 或外部 Vault 注入。
 
 ## 8. 统一批量事件回调
 
@@ -628,7 +622,7 @@ AGENT_DIALOG_IMAGE=crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yan
 1. control-plane `/runtime` controller/service 测试。
 2. `vw_sandbox_runtime_configs` migration 与 mapper/service 测试。
 3. `/internal/agent-dialog/events` 批量存储、部分失败、鉴权测试。
-4. agent-dialog runtime config 文件读写、sandbox-local 加密/解密测试。
+4. agent-dialog runtime config 文件读写测试，确认读取响应不回显明文 secret。
 5. agent-dialog 手动 sync API 测试。
 6. LLM gateway provider env 派生测试。
 7. Web hook 从 `/session` 切到 `/runtime` 的组件测试。
@@ -637,7 +631,7 @@ AGENT_DIALOG_IMAGE=crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yan
 
 ## 13. 风险与后续
 
-1. `sandbox-local-v1` 不能抵御卷级泄露，后续生产多租户需要外部 vault。
+1. 第一阶段 secret 明文保存在数据库和 `.agent-state`，不能用于不可信环境；后续生产多租户需要统一加密工具或外部 vault。
 2. `/session` 到 `/runtime` 的兼容过渡需要避免 Web 和 Java DTO 大面积同时破坏。
 3. `vw_agent_sessions` 停用后，历史数据查询和旧 smoke 脚本需要同步更新。
 4. runtime config 类型需要保持白名单，避免任意 JSON 成为不可控注入面。
