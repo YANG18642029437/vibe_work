@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   Check,
   CircleStop,
@@ -10,6 +11,8 @@ import {
 import { toast } from "sonner"
 import {
   interruptAgentRun,
+  cancelQueuedRun,
+  getProcessQueue,
   resolveApproval,
   sendAgentMessage,
   setAgentModel,
@@ -26,6 +29,7 @@ import { Button } from "@/components/ui/button"
 import { AgentMessageList } from "@/components/chat/message-list"
 import { MessageInputToolbar } from "@/components/chat/message-input-toolbar"
 import { normalizePermissionMode, permissionShortLabel, type PermissionModeValue } from "@/components/chat/permission-mode"
+import { ProcessQueuePanel } from "@/components/chat/process-queue-panel"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -53,6 +57,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const [updatingPermissionMode, setUpdatingPermissionMode] = useState(false)
   const [updatingModel, setUpdatingModel] = useState(false)
   const [resolvingApprovalId, setResolvingApprovalId] = useState<string | null>(null)
+  const [updatingQueuedRunId, setUpdatingQueuedRunId] = useState<string | null>(null)
   const [showSlashMenu, setShowSlashMenu] = useState(false)
   const [thinkingMode, setThinkingMode] = useState<"off" | "auto" | "on">("auto")
   const [permissionModeOverride, setPermissionModeOverride] = useState<PermissionModeValue | undefined>(undefined)
@@ -166,6 +171,40 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const canQueue = isRunning && hasMessageToSend && !sendDisabled
   const showStopButton = canInterrupt && !hasMessageToSend
   const showSendButton = !showStopButton && !canQueue
+  const processQueueQuery = useQuery({
+    queryKey: ["agent-dialog-process-queue", sessionView?.session.agentDialogSessionId, runtimeState.processState],
+    queryFn: () =>
+      getProcessQueue({
+        agentDialogBaseUrl: sessionView!.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView!.session.agentDialogSessionId,
+        accessToken: sessionView!.runtimeAccess.accessToken ?? undefined,
+      }),
+    enabled: !!sessionView && runtimeState.connectionState === "connected" && runtimeState.processState !== "idle",
+    refetchInterval: runtimeState.processState === "idle" ? false : 1500,
+  })
+  const cancelQueuedRunMutation = useMutation({
+    mutationFn: async (runId: string) => {
+      if (!sessionView) {
+        throw new Error("session 尚未就绪")
+      }
+      setUpdatingQueuedRunId(runId)
+      return cancelQueuedRun({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        runId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      })
+    },
+    onSuccess: () => {
+      void processQueueQuery.refetch()
+    },
+    onError: (error) => {
+      toast.error(toRuntimeErrorMessage(error, "取消排队失败"))
+    },
+    onSettled: () => {
+      setUpdatingQueuedRunId(null)
+    },
+  })
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -475,6 +514,12 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
               已排队 {runtimeState.deferredMessages.length} 条后续消息
             </div>
           ) : null}
+
+          <ProcessQueuePanel
+            queue={processQueueQuery.data ?? null}
+            updatingRunId={updatingQueuedRunId}
+            onCancelQueuedRun={(runId) => cancelQueuedRunMutation.mutate(runId)}
+          />
 
           {runtimeState.connectionState === "connected" && runtimeState.processState !== "idle" ? (
             <div className="agent-runtime-hint" aria-live="polite">

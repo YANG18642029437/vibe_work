@@ -249,19 +249,29 @@ function TabButton({
   trailing?: ReactNode
   onClick: () => void
 }) {
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return
+    }
+    event.preventDefault()
+    onClick()
+  }
+
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={onKeyDown}
       className={cn(
-        "inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs",
+        "inline-flex h-8 cursor-default items-center gap-1 rounded-md border px-2 text-xs",
         active ? "bg-muted text-foreground" : "bg-background text-muted-foreground hover:bg-muted/60",
       )}
     >
       {icon}
       <span className="max-w-40 truncate">{label}</span>
       {trailing}
-    </button>
+    </div>
   )
 }
 

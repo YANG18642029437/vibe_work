@@ -75,7 +75,8 @@ describe("RuntimePreviewPanel", () => {
       />,
     )
 
-    expect(screen.getAllByText("test-excel.xlsx")).toHaveLength(2)
-    expect(screen.getByText("测试表")).toBeInTheDocument()
+    expect(screen.getAllByText("test-excel.xlsx")).toHaveLength(1)
+    expect(screen.getByText("项目")).toBeInTheDocument()
+    expect(screen.getByText("苹果")).toBeInTheDocument()
   })
 })

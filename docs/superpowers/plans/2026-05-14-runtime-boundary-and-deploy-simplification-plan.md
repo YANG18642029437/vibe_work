@@ -75,7 +75,7 @@ Env and docs:
 - Modify: `apps/control-plane/control-plane-app/src/test/resources/schema.sql`
 - Compile check: `apps/control-plane/pom.xml`
 
-- [ ] **Step 1: Add Flyway migration**
+- [x] **Step 1: Add Flyway migration**
 
 Create `V7__sandbox_runtime_configs.sql`:
 
@@ -103,11 +103,11 @@ CREATE INDEX IF NOT EXISTS idx_vw_sandbox_runtime_configs_project_status
   ON vw_sandbox_runtime_configs(project_id, status);
 ```
 
-- [ ] **Step 2: Mirror schema in test resources**
+- [x] **Step 2: Mirror schema in test resources**
 
 Append the same `CREATE TABLE` and normal indexes to `apps/control-plane/control-plane-app/src/test/resources/schema.sql`. Keep the PostgreSQL JSONB expression unique index only in the Flyway migration; H2 test schema does not support the `config_data->>'configKey'` expression index.
 
-- [ ] **Step 3: Add entity with class and field comments**
+- [x] **Step 3: Add entity with class and field comments**
 
 Create `SandboxRuntimeConfig.java`:
 
@@ -170,7 +170,7 @@ public class SandboxRuntimeConfig {
 }
 ```
 
-- [ ] **Step 4: Add mapper**
+- [x] **Step 4: Add mapper**
 
 Create `SandboxRuntimeConfigMapper.java`:
 
@@ -186,7 +186,7 @@ public interface SandboxRuntimeConfigMapper extends BaseMapper<SandboxRuntimeCon
 }
 ```
 
-- [ ] **Step 5: Run compilation check**
+- [x] **Step 5: Run compilation check**
 
 Run:
 
@@ -196,7 +196,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 
 Expected: BUILD SUCCESS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/control-plane/control-plane-app/src/main/resources/db/migration/V7__sandbox_runtime_configs.sql \
@@ -219,7 +219,7 @@ git commit -m "feat: add sandbox runtime config persistence"
 - Modify: `apps/control-plane/control-plane-opensandbox/src/main/java/com/vibework/controlplane/opensandbox/AbstractOpenSandboxGateway.java`
 - Test: `apps/control-plane/control-plane-app/src/test/java/com/vibework/controlplane/controller/ProjectControllerTest.java`
 
-- [ ] **Step 1: Add failing test for `/projects/{projectId}/runtime`**
+- [x] **Step 1: Add failing test for `/projects/{projectId}/runtime`**
 
 Add:
 
@@ -241,7 +241,7 @@ void createsProjectRuntimeWithoutPersistingControlPlaneSessionFact() throws Exce
 }
 ```
 
-- [ ] **Step 2: Run test and verify it fails**
+- [x] **Step 2: Run test and verify it fails**
 
 ```bash
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am -Dtest=ProjectControllerTest#createsProjectRuntimeWithoutPersistingControlPlaneSessionFact -Dsurefire.failIfNoSpecifiedTests=false test
@@ -249,7 +249,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 
 Expected: FAIL with no handler for `/runtime`.
 
-- [ ] **Step 3: Create runtime view**
+- [x] **Step 3: Create runtime view**
 
 Create `ProjectRuntimeView.java`:
 
@@ -283,7 +283,7 @@ public record ProjectRuntimeView(
 }
 ```
 
-- [ ] **Step 4: Add service method**
+- [x] **Step 4: Add service method**
 
 In `ProjectService.java`, add:
 
@@ -293,7 +293,7 @@ ProjectRuntimeView createOrGetRuntime(String projectId, CreateProjectSessionComm
 
 Keep `createOrGetSession(...)` for alias compatibility during this phase.
 
-- [ ] **Step 5: Implement `createOrGetRuntime` by extracting sandbox ensure logic**
+- [x] **Step 5: Implement `createOrGetRuntime` by extracting sandbox ensure logic**
 
 In `ProjectServiceImpl`, extract sandbox ensure from `createOrGetSession` into:
 
@@ -340,7 +340,7 @@ private ProjectRuntimeView toProjectRuntimeView(Project project, SandboxBinding 
 }
 ```
 
-- [ ] **Step 6: Add controller endpoint and alias**
+- [x] **Step 6: Add controller endpoint and alias**
 
 In `ProjectController`:
 
@@ -361,7 +361,7 @@ ResultData<ProjectRuntimeView> createRuntime(
 
 Keep `/session` endpoint but delegate to existing compatibility method until Web migration is complete.
 
-- [ ] **Step 7: Remove agent session metadata from OpenSandbox metadata**
+- [x] **Step 7: Remove agent session metadata from OpenSandbox metadata**
 
 Update `CreateSandboxRequest` to remove `agentSessionId` or allow it to be null. Update `metadataFor` in `AbstractOpenSandboxGateway`:
 
@@ -375,7 +375,7 @@ private Map<String, String> metadataFor(CreateSandboxRequest request) {
 }
 ```
 
-- [ ] **Step 8: Run control-plane tests**
+- [x] **Step 8: Run control-plane tests**
 
 ```bash
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app,control-plane-opensandbox -am -Dtest=ProjectControllerTest,AbstractOpenSandboxGatewayTest -Dsurefire.failIfNoSpecifiedTests=false test
@@ -383,7 +383,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 
 Expected: PASS.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/domain/vo/ProjectRuntimeView.java \
@@ -406,7 +406,7 @@ git commit -m "feat: launch project runtime without session ownership"
 - Modify: `apps/agent-dialog/src/routes/session-routes.ts`
 - Test: `apps/agent-dialog/tests/runtime-config-store.test.ts`
 
-- [ ] **Step 1: Add failing tests for local runtime config persistence**
+- [x] **Step 1: Add failing tests for local runtime config persistence**
 
 Create `runtime-config-store.test.ts`:
 
@@ -444,7 +444,7 @@ describe("RuntimeConfigStore", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests and verify they fail**
+- [x] **Step 2: Run tests and verify they fail**
 
 ```bash
 pnpm --dir apps/agent-dialog test runtime-config-store.test.ts
@@ -452,7 +452,7 @@ pnpm --dir apps/agent-dialog test runtime-config-store.test.ts
 
 Expected: FAIL because modules do not exist.
 
-- [ ] **Step 3: Add runtime config types**
+- [x] **Step 3: Add runtime config types**
 
 Create `runtime-config-types.ts`:
 
@@ -474,7 +474,7 @@ export interface RuntimeConfigRecord {
 
 ```
 
-- [ ] **Step 4: Add runtime config store**
+- [x] **Step 4: Add runtime config store**
 
 Create `runtime-config-store.ts`:
 
@@ -540,7 +540,7 @@ async function atomicWrite(path: string, content: string) {
 }
 ```
 
-- [ ] **Step 5: Run agent-dialog tests**
+- [x] **Step 5: Run agent-dialog tests**
 
 ```bash
 pnpm --dir apps/agent-dialog test runtime-config-store.test.ts
@@ -548,7 +548,7 @@ pnpm --dir apps/agent-dialog test runtime-config-store.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/agent-dialog/src/runtime-config apps/agent-dialog/tests/runtime-config-store.test.ts
@@ -568,7 +568,7 @@ git commit -m "feat: add agent dialog runtime config store"
 - Modify: `apps/agent-dialog/src/server.ts`
 - Test: `apps/agent-dialog/tests/runtime-config-routes.test.ts`
 
-- [ ] **Step 1: Add control-plane DTO**
+- [x] **Step 1: Add control-plane DTO**
 
 Create `AgentDialogEventBatchRequest.java`:
 
@@ -595,7 +595,7 @@ public record AgentDialogEventBatchRequest(
 }
 ```
 
-- [ ] **Step 2: Add callback controller method**
+- [x] **Step 2: Add callback controller method**
 
 In `ProjectController`, add:
 
@@ -611,7 +611,7 @@ ResultData<Map<String, Object>> receiveAgentDialogEvents(
 
 Add imports for `RequestHeader`, `Map`, and DTO.
 
-- [ ] **Step 3: Add service method that upserts runtime configs**
+- [x] **Step 3: Add service method that upserts runtime configs**
 
 In `ProjectService`, add:
 
@@ -678,7 +678,7 @@ private String toJson(Object value) {
 }
 ```
 
-- [ ] **Step 4: Add failing agent-dialog route test**
+- [x] **Step 4: Add failing agent-dialog route test**
 
 Create `runtime-config-routes.test.ts`:
 
@@ -699,7 +699,7 @@ describe("runtime config routes", () => {
 });
 ```
 
-- [ ] **Step 5: Add callback client**
+- [x] **Step 5: Add callback client**
 
 Create `control-plane-callback-client.ts`:
 
@@ -744,7 +744,7 @@ export class ControlPlaneCallbackClient {
 }
 ```
 
-- [ ] **Step 6: Add runtime config routes**
+- [x] **Step 6: Add runtime config routes**
 
 Create `runtime-config-routes.ts`:
 
@@ -771,7 +771,7 @@ export async function registerRuntimeConfigRoutes(app: FastifyInstance, options:
 }
 ```
 
-- [ ] **Step 7: Register routes**
+- [x] **Step 7: Register routes**
 
 In `server.ts`:
 
@@ -785,7 +785,7 @@ Then after session routes:
 await registerRuntimeConfigRoutes(app, { supervisor });
 ```
 
-- [ ] **Step 8: Run tests**
+- [x] **Step 8: Run tests**
 
 ```bash
 pnpm --dir apps/agent-dialog test runtime-config-routes.test.ts
@@ -794,7 +794,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-a
 
 Expected: PASS.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/domain/dto/AgentDialogEventBatchRequest.java \
@@ -820,7 +820,7 @@ git commit -m "feat: sync runtime configs through callback events"
 - Modify: `apps/agent-dialog/src/providers/claude-provider.ts`
 - Test: `apps/agent-dialog/tests/config.test.ts`
 
-- [ ] **Step 1: Add failing control-plane test for env boundary**
+- [x] **Step 1: Add failing control-plane test for env boundary**
 
 In `AbstractOpenSandboxGatewayTest`, assert sandbox env does not include provider private variables and does include `VIBE_WORK_LLM_GATEWAY_*`.
 
@@ -833,7 +833,7 @@ assertFalse(env.containsKey("VIBE_WORK_ANTHROPIC_BASE_URL"));
 assertEquals("true", env.get("VIBE_WORK_LLM_GATEWAY_ENABLED"));
 ```
 
-- [ ] **Step 2: Run test and verify it fails**
+- [x] **Step 2: Run test and verify it fails**
 
 ```bash
 bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -am -Dtest=AbstractOpenSandboxGatewayTest -Dsurefire.failIfNoSpecifiedTests=false test
@@ -841,7 +841,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-o
 
 Expected: FAIL because current gateway injects provider private env.
 
-- [ ] **Step 3: Update OpenSandbox env injection**
+- [x] **Step 3: Update OpenSandbox env injection**
 
 In `agentDialogEnv()` remove:
 
@@ -865,7 +865,7 @@ if (openaiBaseUrl != null && !openaiBaseUrl.isBlank()
 }
 ```
 
-- [ ] **Step 4: Add agent-dialog config helper**
+- [x] **Step 4: Add agent-dialog config helper**
 
 In `config.ts`, add:
 
@@ -903,7 +903,7 @@ function resolveCodexBaseUrl(value: string) {
 }
 ```
 
-- [ ] **Step 5: Use derived env in providers**
+- [x] **Step 5: Use derived env in providers**
 
 Update `provider-registry.ts` to derive provider env once:
 
@@ -936,7 +936,7 @@ env: {
 }
 ```
 
-- [ ] **Step 6: Add config tests**
+- [x] **Step 6: Add config tests**
 
 In `config.test.ts`:
 
@@ -956,7 +956,7 @@ it("derives provider env from unified gateway config", () => {
 });
 ```
 
-- [ ] **Step 7: Run tests**
+- [x] **Step 7: Run tests**
 
 ```bash
 pnpm --dir apps/agent-dialog test config.test.ts
@@ -965,7 +965,7 @@ bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-o
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/control-plane/control-plane-opensandbox/src/main/java/com/vibework/controlplane/opensandbox/AbstractOpenSandboxGateway.java \
@@ -988,13 +988,13 @@ git commit -m "feat: derive provider env inside agent dialog"
 - Modify: `apps/web/src/components/version-control/version-control-panel.tsx`
 - Test: `apps/web/tests/pages/project-workspace-page.test.tsx`
 
-- [ ] **Step 1: Add failing Web test expectation**
+- [x] **Step 1: Add failing Web test expectation**
 
 In `project-workspace-page.test.tsx`, change mocked hook/data names from `sessionQuery` to `runtimeQuery` only after the hook API is updated. Add an assertion that preview still refreshes through the preview query.
 
 Expected failing condition before implementation: TypeScript cannot find `runtimeQuery`.
 
-- [ ] **Step 2: Add ProjectRuntimeView client**
+- [x] **Step 2: Add ProjectRuntimeView client**
 
 In `control-plane-client.ts`, add:
 
@@ -1028,7 +1028,7 @@ export async function createProjectRuntime(
 
 Keep `createProjectSession` for compatibility until callers are removed.
 
-- [ ] **Step 3: Rename hook query to runtimeQuery**
+- [x] **Step 3: Rename hook query to runtimeQuery**
 
 In `use-project-workspace-session.ts`, import `createProjectRuntime` and replace:
 
@@ -1049,7 +1049,7 @@ agentDialogBaseUrl: runtimeQuery.data!.sandbox.agentDialogPublicBaseUrl
 
 Use `runtimeQuery.isSuccess` for enabling file/preview/change/history queries.
 
-- [ ] **Step 4: Adapt page state**
+- [x] **Step 4: Adapt page state**
 
 In `project-workspace-page.tsx`, replace `sessionQuery` with `runtimeQuery` for bootstrap state. Keep `runtimeState = useAgentSessionStream(...)` by passing a compatibility object:
 
@@ -1068,7 +1068,7 @@ const agentDialogRuntime = runtimeQuery.data
 
 If `useAgentSessionStream` still requires `ProjectSessionView`, update that hook in this task to accept `{ sandbox, runtimeAccess, project }` and resolve the current agent-dialog session from agent-dialog metadata.
 
-- [ ] **Step 5: Add runtime config client methods**
+- [x] **Step 5: Add runtime config client methods**
 
 In `agent-dialog-client.ts`:
 
@@ -1089,7 +1089,7 @@ export async function listRuntimeConfigs(input: AgentDialogSessionRequest): Prom
 }
 ```
 
-- [ ] **Step 6: Keep preview through control-plane**
+- [x] **Step 6: Keep preview through control-plane**
 
 Do not change:
 
@@ -1099,7 +1099,7 @@ getProjectPreview(projectId)
 
 The preview query remains enabled after `runtimeQuery.isSuccess`.
 
-- [ ] **Step 7: Run Web tests**
+- [x] **Step 7: Run Web tests**
 
 ```bash
 pnpm --dir apps/web test project-workspace-page.test.tsx
@@ -1108,7 +1108,7 @@ pnpm --dir apps/web typecheck
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/web/src/lib/api/control-plane-client.ts \
@@ -1133,7 +1133,7 @@ git commit -m "feat: launch web workspace through runtime api"
 - Create: `.env.agent-dialog.example`
 - Create: `.env.web.example`
 
-- [ ] **Step 1: Add env example files**
+- [x] **Step 1: Add env example files**
 
 Create `.env.control-plane.example`:
 
@@ -1190,7 +1190,7 @@ VITE_AGENT_DIALOG_BASE_URL=http://127.0.0.1:8787
 VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects
 ```
 
-- [ ] **Step 2: Update with-env service selector**
+- [x] **Step 2: Update with-env service selector**
 
 At the top of `scripts/with-env.sh`, parse optional service:
 
@@ -1216,7 +1216,7 @@ fi
 
 Then source `${ENV_FILE}` instead of `${ROOT_DIR}/.env`.
 
-- [ ] **Step 3: Add control-plane start script**
+- [x] **Step 3: Add control-plane start script**
 
 Create `scripts/dev/start-control-plane.sh`:
 
@@ -1230,7 +1230,7 @@ exec bash "${ROOT_DIR}/scripts/with-env.sh" control-plane \
   mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run "$@"
 ```
 
-- [ ] **Step 4: Update existing start scripts**
+- [x] **Step 4: Update existing start scripts**
 
 In `start-agent-dialog.sh`:
 
@@ -1247,13 +1247,13 @@ exec bash "${ROOT_DIR}/scripts/with-env.sh" web bash -lc '
 ' start-web "$@"
 ```
 
-- [ ] **Step 5: Make script executable**
+- [x] **Step 5: Make script executable**
 
 ```bash
 chmod +x scripts/dev/start-control-plane.sh
 ```
 
-- [ ] **Step 6: Smoke env loading**
+- [x] **Step 6: Smoke env loading**
 
 ```bash
 bash ./scripts/with-env.sh control-plane bash -lc 'echo "$CONTROL_PLANE_PORT"'
@@ -1263,7 +1263,7 @@ bash ./scripts/with-env.sh web bash -lc 'echo "$WEB_PORT"'
 
 Expected: each command prints the value from its service env file when present, or root `.env` fallback during transition.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add scripts/with-env.sh scripts/dev/start-control-plane.sh scripts/dev/start-agent-dialog.sh scripts/dev/start-web.sh \
@@ -1281,7 +1281,7 @@ git commit -m "chore: split env loading by service"
 - Modify: `docs/runbooks/README.md`
 - Modify: `README.md`
 
-- [ ] **Step 1: Add fake local dev runbook**
+- [x] **Step 1: Add fake local dev runbook**
 
 Create `docs/runbooks/fake-local-dev.md`:
 
@@ -1330,7 +1330,7 @@ Create `docs/runbooks/fake-local-dev.md`:
 7. 如果 callback 不可用，确认 Web 显示未同步提示但当前 sandbox 继续可用。
 ```
 
-- [ ] **Step 2: Add server01 preprod runbook**
+- [x] **Step 2: Add server01 preprod runbook**
 
 Create `docs/runbooks/sandbox-preprod-deploy.md`:
 
@@ -1399,7 +1399,7 @@ AGENT_DIALOG_PORT=8787
 8. preview 仍由 control-plane 查询 OpenSandbox endpoint。
 ```
 
-- [ ] **Step 3: Update runbook index**
+- [x] **Step 3: Update runbook index**
 
 In `docs/runbooks/README.md`, add rows:
 
@@ -1408,11 +1408,11 @@ In `docs/runbooks/README.md`, add rows:
 | `sandbox-preprod-deploy.md` | 当前可执行 | server01 K8s/OpenSandbox 准生产部署入口 |
 ```
 
-- [ ] **Step 4: Update README**
+- [x] **Step 4: Update README**
 
 Add both runbooks and the new plan to the current content list near existing runbook entries.
 
-- [ ] **Step 5: Run full verification**
+- [x] **Step 5: Run full verification**
 
 ```bash
 bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml test
@@ -1425,7 +1425,7 @@ pnpm --dir apps/web lint
 
 Expected: all commands pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add docs/runbooks/fake-local-dev.md docs/runbooks/sandbox-preprod-deploy.md docs/runbooks/README.md README.md
@@ -1454,3 +1454,9 @@ Plan constraints checked:
 - `VIBE_WORK_FAKE_SANDBOX` remains legacy and is not in new env examples.
 - `VIBE_WORK_JAVA_HOME` is not added to service env examples.
 - `configData` maps to database `config_data`; no `config_data_json` column is introduced.
+
+Completion update:
+
+- 2026-05-14: 全部计划步骤已复核并勾选完成。
+- 已验证：`bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml test`、`pnpm --dir apps/agent-dialog test`、`pnpm --dir apps/agent-dialog typecheck`、`pnpm --dir apps/web test`、`pnpm --dir apps/web typecheck`、`pnpm --dir apps/web lint`、`git diff --check`。
+- 执行过程中的实际偏差：根目录 `.env` 已按后续确认彻底移除 fallback；Web 刷新恢复 session 与历史 session 元数据归档问题已作为计划外验收修复。
