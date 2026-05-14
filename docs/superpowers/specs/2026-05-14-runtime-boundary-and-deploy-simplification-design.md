@@ -177,7 +177,7 @@ vw_sandbox_runtime_configs
 | `config_id` | 主键 |
 | `project_id` | 所属项目 |
 | `config_type` | 配置类型，例如 `git.remote`、`git.credential`、`env.var` |
-| `config_data_json` | 配置正文 JSON，包含 `configKey`、非敏感配置、脱敏提示等展示与恢复元数据 |
+| `config_data` | 配置正文 JSON，包含 `configKey`、非敏感配置、脱敏提示等展示与恢复元数据 |
 | `secret_ciphertext` | 可选，加密后的 secret |
 | `secret_nonce` | 可选，secret 解密 nonce |
 | `key_id` | 可选，加密主密钥 id |
@@ -190,10 +190,17 @@ vw_sandbox_runtime_configs
 唯一约束通过 JSON 表达式索引表达：
 
 ```text
-(project_id, config_type, config_data_json->>'configKey')
+(project_id, config_type, config_data->>'configKey')
 ```
 
-`configKey` 必须存在于 `config_data_json`，用于区分同类型配置，例如 `origin`、`NPM_TOKEN`。
+`configKey` 必须存在于 `config_data`，用于区分同类型配置，例如 `origin`、`NPM_TOKEN`。
+
+实体命名规则：
+
+1. control-plane 持久化实体使用 Java camelCase，但字段语义必须和数据库列保持一致。
+2. 新实体建议命名为 `SandboxRuntimeConfig`，字段使用 `configId`、`projectId`、`configType`、`configData`、`secretCiphertext`、`secretNonce`、`keyId`、`restorePolicy`、`source`、`status`、`createdAt`、`updatedAt`。
+3. 数据库列使用对应 snake_case：`config_id`、`project_id`、`config_type`、`config_data`、`secret_ciphertext`、`secret_nonce`、`key_id`、`restore_policy`、`source`、`status`、`created_at`、`updated_at`。
+4. 禁止出现语义漂移命名，例如实体字段 `configData` 对应数据库列 `config_data`，不要额外追加用途后缀。
 
 示例：Git remote
 
