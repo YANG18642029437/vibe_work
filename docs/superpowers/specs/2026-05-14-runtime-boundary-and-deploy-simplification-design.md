@@ -177,31 +177,31 @@ vw_sandbox_runtime_configs
 | `config_id` | 主键 |
 | `project_id` | 所属项目 |
 | `config_type` | 配置类型，例如 `git.remote`、`git.credential`、`env.var` |
-| `config_key` | 同类型下唯一 key，例如 `origin`、`NPM_TOKEN` |
-| `safe_value_json` | 非敏感配置 JSON |
+| `config_data_json` | 配置正文 JSON，包含 `configKey`、非敏感配置、脱敏提示等展示与恢复元数据 |
 | `secret_ciphertext` | 可选，加密后的 secret |
 | `secret_nonce` | 可选，secret 解密 nonce |
 | `key_id` | 可选，加密主密钥 id |
-| `secret_hint` | 可选，脱敏提示 |
 | `restore_policy` | `sandbox_local`、`inject_on_sandbox_create`、`disabled` |
 | `source` | `agent_dialog`、`web`、`control_plane` |
 | `status` | `active`、`disabled`、`deleted` |
 | `created_at` | 创建时间 |
 | `updated_at` | 更新时间 |
 
-唯一约束：
+唯一约束通过 JSON 表达式索引表达：
 
 ```text
-(project_id, config_type, config_key)
+(project_id, config_type, config_data_json->>'configKey')
 ```
+
+`configKey` 必须存在于 `config_data_json`，用于区分同类型配置，例如 `origin`、`NPM_TOKEN`。
 
 示例：Git remote
 
 ```json
 {
   "configType": "git.remote",
-  "configKey": "origin",
-  "safeValue": {
+  "configData": {
+    "configKey": "origin",
     "remoteName": "origin",
     "remoteUrl": "https://github.com/example/repo.git",
     "credentialConfigKey": "origin"
@@ -215,12 +215,12 @@ vw_sandbox_runtime_configs
 ```json
 {
   "configType": "git.credential",
-  "configKey": "origin",
-  "safeValue": {
+  "configData": {
+    "configKey": "origin",
     "credentialType": "pat",
-    "usernameHint": "y***g"
+    "usernameHint": "y***g",
+    "secretHint": "****abcd"
   },
-  "secretHint": "****abcd",
   "restorePolicy": "sandbox_local"
 }
 ```
@@ -296,8 +296,8 @@ POST /internal/agent-dialog/events
       "occurredAt": "2026-05-14T10:00:00.000Z",
       "payload": {
         "configType": "git.remote",
-        "configKey": "origin",
-        "safeValue": {
+        "configData": {
+          "configKey": "origin",
           "remoteName": "origin",
           "remoteUrl": "https://github.com/example/repo.git",
           "credentialConfigKey": "origin"
