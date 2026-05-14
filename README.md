@@ -55,6 +55,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-12-workspace-version-control-design.md`：workspace 版本管理设计，定义 Git 自动初始化、`.agent-state` ignore、status、diff、log 和版本控制页边界。
 - `docs/superpowers/specs/2026-05-13-workspace-terminal-design.md`：workspace 终端工具设计，定义 xterm.js + node-pty + WebSocket 的交互式 sandbox terminal、进程生命周期、鉴权、输出控制和后续优化方向。
 - `docs/superpowers/specs/2026-05-13-sandbox-persistent-storage-key-design.md`：sandbox 持久化存储 Key 落库设计，定义 fake 本地路径和 OpenSandbox PVC/claim key 的数据库记录方式。
+- `docs/superpowers/specs/2026-05-14-runtime-boundary-and-deploy-simplification-design.md`：Runtime 边界与部署简化设计，定义 control-plane 退出 agent session 管理、统一 sandbox runtime config、agent-dialog 回调、三服务 env 拆分和 fake/server01 准生产启动手册方向。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
