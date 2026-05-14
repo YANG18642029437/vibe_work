@@ -105,7 +105,7 @@ CREATE INDEX IF NOT EXISTS idx_vw_sandbox_runtime_configs_project_status
 
 - [ ] **Step 2: Mirror schema in test resources**
 
-Append the same `CREATE TABLE` and `CREATE INDEX` statements to `apps/control-plane/control-plane-app/src/test/resources/schema.sql`.
+Append the same `CREATE TABLE` and normal indexes to `apps/control-plane/control-plane-app/src/test/resources/schema.sql`. Keep the PostgreSQL JSONB expression unique index only in the Flyway migration; H2 test schema does not support the `config_data->>'configKey'` expression index.
 
 - [ ] **Step 3: Add entity with class and field comments**
 

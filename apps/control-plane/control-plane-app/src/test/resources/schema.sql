@@ -28,6 +28,24 @@ create table if not exists vw_git_credentials (
   updated_at timestamp with time zone not null
 );
 
+create table if not exists vw_sandbox_runtime_configs (
+  config_id varchar(64) primary key,
+  project_id varchar(64) not null,
+  config_type varchar(64) not null,
+  config_data jsonb not null,
+  restore_policy varchar(64) not null,
+  source varchar(32) not null,
+  status varchar(32) not null,
+  created_at timestamp with time zone not null,
+  updated_at timestamp with time zone not null
+);
+
+create index if not exists idx_vw_sandbox_runtime_configs_project_id
+  on vw_sandbox_runtime_configs(project_id);
+
+create index if not exists idx_vw_sandbox_runtime_configs_project_status
+  on vw_sandbox_runtime_configs(project_id, status);
+
 create table if not exists vw_agent_sessions (
   agent_session_id varchar(64) primary key,
   project_id varchar(64) not null unique,
