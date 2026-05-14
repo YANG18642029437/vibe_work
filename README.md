@@ -75,6 +75,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-12-workspace-version-control-plan.md`：workspace 版本管理实施计划，覆盖 Git 初始化、remote 配置、加密凭证、sandbox Git API、diff2html 和 AI Git 任务入口。
 - `docs/superpowers/plans/2026-05-13-workspace-terminal-plan.md`：workspace 终端工具实施计划，覆盖 xterm.js、node-pty、WebSocket、TerminalTab、进程生命周期和协议文档。
 - `docs/superpowers/plans/2026-05-13-sandbox-persistent-storage-key-plan.md`：sandbox 持久化存储 Key 落库实施计划，覆盖 schema、gateway 返回值、binding 落库和 API 验收。
+- `docs/superpowers/plans/2026-05-14-runtime-boundary-and-deploy-simplification-plan.md`：Runtime 边界与部署简化实施计划，覆盖 `/runtime` 启动接口、sandbox runtime config、agent-dialog 回调、LLM 网关注入边界、三服务 env 和 runbook。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
