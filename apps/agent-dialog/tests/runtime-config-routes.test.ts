@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildServer } from "../src/server";
 
 describe("runtime config routes", () => {
@@ -20,4 +23,128 @@ describe("runtime config routes", () => {
       await app.close();
     }
   });
+
+  it("upserts runtime configs in the active session state root", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "runtime-config-routes-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+
+      const response = await app.inject({
+        method: "PUT",
+        url: `/v1/sessions/${sessionId}/runtime-configs`,
+        payload: {
+          configType: "git.remote",
+          configData: {
+            configKey: "origin",
+            remoteName: "origin",
+            remoteUrl: "https://github.com/example/repo.git"
+          }
+        }
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        sessionId,
+        config: {
+          configType: "git.remote",
+          configData: {
+            configKey: "origin",
+            remoteName: "origin",
+            remoteUrl: "https://github.com/example/repo.git"
+          },
+          restorePolicy: "sandbox_local",
+          sync: { status: "unsynced" }
+        }
+      });
+
+      const listResponse = await app.inject({
+        method: "GET",
+        url: `/v1/sessions/${sessionId}/runtime-configs`
+      });
+      expect(listResponse.statusCode).toBe(200);
+      expect(listResponse.json().configs).toHaveLength(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("keeps manual sync non-blocking when callback config is absent", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "runtime-config-sync-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      await app.inject({
+        method: "PUT",
+        url: `/v1/sessions/${sessionId}/runtime-configs`,
+        payload: {
+          configType: "git.remote",
+          configData: {
+            configKey: "origin",
+            remoteName: "origin",
+            remoteUrl: "https://github.com/example/repo.git"
+          }
+        }
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/v1/sessions/${sessionId}/runtime-configs/sync`,
+        payload: {
+          configs: [{ configType: "git.remote", configKey: "origin" }]
+        }
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        sessionId,
+        attemptedCount: 1,
+        callback: {
+          accepted: false,
+          disabled: true
+        }
+      });
+
+      const listResponse = await app.inject({
+        method: "GET",
+        url: `/v1/sessions/${sessionId}/runtime-configs`
+      });
+      expect(listResponse.json().configs[0].sync).toMatchObject({
+        status: "disabled",
+        lastSyncError: "callback disabled"
+      });
+    } finally {
+      await app.close();
+    }
+  });
 });
+
+async function createFakeSession(
+  app: Awaited<ReturnType<typeof buildServer>>,
+  workspacePath: string,
+  stateRoot: string
+): Promise<string> {
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/sessions",
+    payload: {
+      projectId: "project_runtime_config",
+      agentSessionId: "as_runtime_config",
+      provider: "fake",
+      runnerMode: "fake",
+      workspacePath,
+      stateRoot,
+      defaults: {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    }
+  });
+  expect(response.statusCode).toBe(200);
+  return response.json().agentDialogSessionId;
+}

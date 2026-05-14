@@ -6,7 +6,8 @@
 
 - 项目管理首页。
 - 新建项目并固定选择 `codex` / `claude` provider。
-- 进入项目工作台时调用 control-plane `POST /projects/{projectId}/session` 创建或恢复唯一运行态。
+- 进入项目工作台时调用 control-plane `POST /projects/{projectId}/runtime` 创建或恢复 sandbox runtime。
+- runtime 就绪后由 Web 直接调用 agent-dialog 创建或恢复 agent session。
 - 三栏工作台：左侧 agent-dialog 对话，中间 sandbox workspace 文件占位，右侧预览占位。
 - Web 运行期消息和 SSE 直连 agent-dialog。
 
@@ -16,7 +17,7 @@
 
 ```bash
 ./scripts/dev/start-agent-dialog.sh
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+./scripts/dev/start-control-plane.sh
 ```
 
 再启动 Web：

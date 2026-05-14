@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import websocket from "@fastify/websocket";
 import Fastify from "fastify";
+import type { ControlPlaneCallbackConfig } from "./control-plane/control-plane-callback-client";
 import { registerHealthRoutes } from "./routes/health-routes";
 import { registerProviderRoutes } from "./routes/provider-routes";
 import { registerRuntimeConfigRoutes } from "./routes/runtime-config-routes";
@@ -16,6 +17,7 @@ export interface BuildServerOptions {
   token?: string;
   supervisor?: SessionSupervisor;
   gateway?: AgentDialogGatewayConfig;
+  callback?: ControlPlaneCallbackConfig;
   activeRunTimeoutMs?: number;
 }
 
@@ -53,7 +55,8 @@ export async function buildServer(options: BuildServerOptions = {}) {
     gateway: options.gateway
   });
   await registerRuntimeConfigRoutes(app, {
-    supervisor
+    supervisor,
+    callback: options.callback
   });
 
   return app;

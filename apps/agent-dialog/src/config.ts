@@ -23,6 +23,11 @@ export interface AgentDialogConfig {
   port: number;
   token?: string;
   gateway: AgentDialogGatewayConfig;
+  callback: {
+    callbackUrl?: string;
+    callbackToken?: string;
+    timeoutMs: number;
+  };
   activeRunTimeoutMs: number;
 }
 
@@ -54,6 +59,11 @@ export function loadConfig(): AgentDialogConfig {
     port: Number(process.env.AGENT_DIALOG_PORT ?? "8787"),
     token: process.env.AGENT_DIALOG_TOKEN || undefined,
     activeRunTimeoutMs: parseNonNegativeNumber(process.env.AGENT_DIALOG_ACTIVE_RUN_TIMEOUT_MS, 0),
+    callback: {
+      ...(optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_URL) ? { callbackUrl: optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_URL) } : {}),
+      ...(optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_TOKEN) ? { callbackToken: optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_TOKEN) } : {}),
+      timeoutMs: parsePositiveNumber(process.env.CONTROL_PLANE_CALLBACK_TIMEOUT_MS, 3000)
+    },
     gateway: {
       enabled: gatewayEnabled,
       ...(gatewayBaseUrl ? { baseUrl: gatewayBaseUrl } : {}),

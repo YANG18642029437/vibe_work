@@ -8,6 +8,8 @@
 
 | 文档 | 状态 | 用途 |
 |---|---|---|
+| `fake-local-dev.md` | 当前可执行 | 三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收 |
+| `sandbox-preprod-deploy.md` | 当前可执行 | server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke |
 | `smoke-tests.md` | 当前可执行 | fake runtime、workbench runtime、OpenSandbox runtime 的 smoke 验收入口 |
 | `permission-mode-smoke.md` | 当前可执行 | yepanywhere 权限模式对齐 smoke：mode 切换、SSE 同步、审批联动 |
 | `workspace-observability-smoke.md` | 当前可执行 | workspace observability 专项 smoke：git status、changed files 和 Web 最近变更面板 |

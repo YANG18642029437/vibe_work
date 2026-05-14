@@ -1,49 +1,72 @@
 # Workspace Version Control Protocol
 
-日期：2026-05-12
+日期：2026-05-14
 
 ## 边界
 
-- `control-plane` 保存项目级 remote URL、remote name、credentialRef 和加密后的 Git 凭证。
-- `agent-dialog` 读取 sandbox workspace 内 `.git` 的实时状态，并提供 ensure、status、diff 和 log API。
+- `control-plane` 不再作为工作台 Git remote 的主写入面，只保留旧 API 兼容。
+- `agent-dialog` 读取 sandbox workspace 内 `.git` 的实时状态，并提供 ensure、status、diff、log 和 runtime config API。
 - `web` 展示版本控制页、remote 表单和 diff2html 渲染结果。
 - 数据库不保存当前 branch、HEAD、dirty 状态、push 结果或最后一次观察到的 Git 状态。
-- `.agent-state/git-remote.json` 只保存 remote 元数据、credentialRef 和注入状态，不保存账号密码、PAT 或 SSH 私钥明文。
+- `.agent-state/runtime-configs/` 保存 remote 和 credential runtime config。初期 secret 明文保存，后续再引入统一加密工具。
 - commit、push、pull、branch、merge、rebase 和 conflict resolution 由用户发起 AI 任务完成，Web 不直接实现复杂 Git 客户端。
 
-## Control-plane API
+## Agent-dialog Runtime Config API
 
-### `GET /projects/{projectId}/git/remote`
+### `GET /v1/sessions/{sessionId}/runtime-configs`
 
-返回当前项目的安全 remote 配置视图。
-
-```json
-{
-  "remoteUrl": "https://github.com/example/project.git",
-  "remoteName": "origin",
-  "credentialType": "pat",
-  "credentialConfigured": true,
-  "usernameHint": "octocat",
-  "secretHint": "****abcd",
-  "configuredAt": "2026-05-12T10:00:00Z"
-}
-```
-
-### `PATCH /projects/{projectId}/git/remote`
-
-写入 remote 配置和可选凭证 secret。`credentialSecret` 是 write-only 字段，任何读取接口都不能回显。
+返回当前 sandbox 已保存的 runtime config。Git remote 示例：
 
 ```json
 {
-  "remoteUrl": "https://github.com/example/project.git",
-  "remoteName": "origin",
-  "credentialType": "pat",
-  "username": "octocat",
-  "credentialSecret": "<write-only-secret>"
+  "sessionId": "adlg_xxx",
+  "configs": [{
+    "configType": "git.remote",
+    "configData": {
+      "configKey": "origin",
+      "remoteName": "origin",
+      "remoteUrl": "https://github.com/example/project.git"
+    },
+    "restorePolicy": "sandbox_local",
+    "sync": { "status": "unsynced" }
+  }]
 }
 ```
 
-## Agent-dialog API
+### `PUT /v1/sessions/{sessionId}/runtime-configs`
+
+写入单条 runtime config。Git credential 初期允许明文 secret：
+
+```json
+{
+  "configType": "git.credential",
+  "configData": {
+    "configKey": "origin",
+    "credentialType": "pat",
+    "username": "octocat",
+    "secret": "<plaintext-secret>",
+    "secretHint": "****abcd"
+  },
+  "restorePolicy": "sandbox_local"
+}
+```
+
+### `POST /v1/sessions/{sessionId}/runtime-configs/sync`
+
+用户手动点击同步时批量回调 control-plane：
+
+```json
+{
+  "configs": [
+    { "configType": "git.remote", "configKey": "origin" },
+    { "configType": "git.credential", "configKey": "origin" }
+  ]
+}
+```
+
+callback 缺失或失败不影响 sandbox 内 runtime config 使用。
+
+## Agent-dialog Git API
 
 ### `POST /v1/sessions/{sessionId}/workspace/git/ensure`
 
@@ -64,6 +87,7 @@
 ## Web 行为
 
 - “新标签页”打开工具总览页。
-- “版本控制”工具页打开后调用 ensure/status/log 和 remote config。
+- “版本控制”工具页打开后调用 ensure/status/log 和 runtime config。
 - 用户选择 changed file 后，Web 请求单文件 diff，并使用 `diff2html` 渲染。
+- 用户保存 remote 后，Web 直接写入 agent-dialog runtime config；用户点击“同步配置”后才批量回调 control-plane。
 - “提交当前变更”和“推送到远端”只发送 Agent Dialog 消息，不直接执行 Git 写操作。

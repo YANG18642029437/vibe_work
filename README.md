@@ -90,7 +90,9 @@ React Web 工作台
 - `docs/protocols/workspace-file-preview.md`：Workspace File Preview 当前协议，记录 preview/raw 文件预览、PDF/图片内嵌、表格摘要和二进制降级。
 - `docs/protocols/workspace-version-control.md`：Workspace Version Control 当前协议，记录 remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界。
 - `docs/protocols/workspace-terminal.md`：Workspace Terminal 当前协议，记录底部终端、放大 terminal tab、PTY/WebSocket、输入输出和生命周期边界。
-- `docs/runbooks/`：运行验收文档，首版覆盖 smoke tests。
+- `docs/runbooks/`：运行验收文档，覆盖 fake 本地调试、server01 准生产部署和 smoke tests。
+- `docs/runbooks/fake-local-dev.md`：三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收。
+- `docs/runbooks/sandbox-preprod-deploy.md`：server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。
 - `docs/runbooks/session-metadata-smoke.md`：session metadata 专项 smoke，覆盖项目重启、sandbox 重建和最近会话恢复。
@@ -122,11 +124,13 @@ React Web 工作台
 第一阶段先提供本地环境检查脚本：
 
 ```bash
-cp .env.example .env
+cp .env.control-plane.example .env.control-plane
+cp .env.agent-dialog.example .env.agent-dialog
+cp .env.web.example .env.web
 bash scripts/dev/check-env.sh
 ```
 
-脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。后续实现阶段的启动命令统一通过 `scripts/with-env.sh` 加载仓库根目录 `.env`。
+脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。后续实现阶段的启动命令统一通过 `scripts/with-env.sh` 加载仓库根目录 `.env.<service>`，兼容回退到旧 `.env`。
 
 Java 控制面固定使用 JDK 21。本地默认优先使用：
 
@@ -134,7 +138,7 @@ Java 控制面固定使用 JDK 21。本地默认优先使用：
 /Users/yangyongxiang/Desktop/dev/zulu21.50.19-ca-jdk21.0.11-macosx_aarch64/Contents/Home
 ```
 
-如果 `.env` 没有配置 `VIBE_WORK_JAVA_HOME`，`scripts/with-env.sh` 和 `scripts/dev/check-env.sh` 会在该路径存在时自动切换到 JDK 21，并覆盖当前 shell 里已有的 Java 17 `JAVA_HOME`。
+`VIBE_WORK_JAVA_HOME` 不写入 `.env.<service>`。如果当前 shell 没有配置 `VIBE_WORK_JAVA_HOME`，`scripts/with-env.sh` 和 `scripts/dev/check-env.sh` 会在该路径存在时自动切换到 JDK 21，并覆盖当前 shell 里已有的 Java 17 `JAVA_HOME`。
 
 `control-plane` 数据库表结构由 Flyway 管理。默认开启 Flyway（`CONTROL_PLANE_FLYWAY_ENABLED=true`），历史库接管场景默认允许忽略缺失的旧 migration 记录（`CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS=*:missing`）。
 
@@ -149,7 +153,7 @@ Java 控制面固定使用 JDK 21。本地默认优先使用：
 终端 B：
 
 ```bash
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+./scripts/dev/start-control-plane.sh
 ```
 
 终端 C：
@@ -164,12 +168,12 @@ curl -s -X POST http://127.0.0.1:8080/projects \
 创建项目只返回 `sandboxStatus=not_started`。进入项目工作台时再调用：
 
 ```bash
-curl -s -X POST http://127.0.0.1:8080/projects/<projectId>/session \
+curl -s -X POST http://127.0.0.1:8080/projects/<projectId>/runtime \
   -H 'content-type: application/json' \
   -d '{"browserClientId":"browser_demo"}'
 ```
 
-预期返回 `sandboxStatus=ready`、`agentDialogPublicBaseUrl=http://127.0.0.1:8787`、`runtimeAccess.authMode=none`。
+预期返回 `sandboxStatus=ready`、`agentDialogPublicBaseUrl=http://127.0.0.1:8787`、`runtimeAccess.authMode=none`。`POST /projects/{projectId}/session` 仅作为兼容接口保留，工作台新链路使用 `/runtime`。
 
 ## Web 本地验收
 
@@ -207,7 +211,7 @@ http://127.0.0.1:5173
 1. 在项目管理首页点击“新建项目”。
 2. 填写项目名称和描述，选择 `Codex` 或 `Claude`。
 3. 创建成功后，项目卡片应显示 `未启动`。
-4. 点击“打开”进入项目工作台，Web 会调用 `POST /projects/{projectId}/session`。
+4. 点击“打开”进入项目工作台，Web 会先调用 `POST /projects/{projectId}/runtime`，再直接调用 `agent-dialog` 创建会话。
 5. 工作台左栏连接 `agent-dialog` SSE，中栏展示 workspace 文件树，右栏展示 preview 状态和可打开 URL。
 6. 在左栏输入消息，fake provider 会回传流式 assistant 消息。
 
@@ -225,7 +229,7 @@ pnpm --dir apps/web build
 ## CLIProxy 网关接入（Codex + Claude）
 
 `agent-dialog` 现在支持把 `codex` 与 `claude` provider 统一接到 CLIProxy 网关。
-推荐先在 `.env` 中配置（密钥只写本地，不提交仓库）：
+准生产中统一 LLM gateway 由 control-plane 创建 sandbox 时注入给 agent-dialog。用户侧只维护统一 gateway 配置：
 
 ```env
 VIBE_WORK_LLM_GATEWAY_ENABLED=true
@@ -233,14 +237,18 @@ VIBE_WORK_LLM_GATEWAY_BASE_URL=http://127.0.0.1:31317
 VIBE_WORK_LLM_GATEWAY_API_KEY=<your-key>
 VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS=60000
 VIBE_WORK_LLM_GATEWAY_MODELS_JSON=[{"id":"gpt-5.5","provider":"codex","runnerMode":"codex_app_server"},{"id":"deepseek-chat","provider":"codex","runnerMode":"codex_app_server"},{"id":"kimi-k2","provider":"codex","runnerMode":"codex_app_server"},{"id":"gpt-5.5","provider":"claude","runnerMode":"claude_sdk"}]
-VIBE_WORK_ANTHROPIC_BASE_URL=http://127.0.0.1:31317
-VIBE_WORK_ANTHROPIC_AUTH_TOKEN=<your-key>
-VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
 ```
+
+`OPENAI_*`、`ANTHROPIC_*` 和 `VIBE_WORK_ANTHROPIC_*` 是 provider 兼容层变量，由 agent-dialog 在容器内根据统一 gateway 配置派生，不建议手工维护。
+
+更多启动和部署步骤见：
+
+- `docs/runbooks/fake-local-dev.md`
+- `docs/runbooks/sandbox-preprod-deploy.md`
 
 说明：
 
-1. 本地启动 `agent-dialog` 必须使用 `./scripts/dev/start-agent-dialog.sh` 或 `bash ./scripts/with-env.sh pnpm --dir apps/agent-dialog dev`，否则 `.env` 不会加载，Codex 会回落到 OpenAI 官方链路。
+1. 本地启动 `agent-dialog` 必须使用 `./scripts/dev/start-agent-dialog.sh` 或 `bash ./scripts/with-env.sh agent-dialog pnpm --dir apps/agent-dialog dev`，否则 `.env.agent-dialog` 不会加载。
 2. `codex` provider 使用 OpenAI-compatible 网关路径。
 3. `claude` provider 使用 Claude-compatible `/v1/messages` 路径。
 4. Claude 通道不强制 `claude-*` 模型名，只要网关模型映射已配置即可。
@@ -273,7 +281,7 @@ bash ./examples/smoke-session-runtime.sh
 
 该脚本会自动验证：
 
-1. 创建项目与 session（唯一 session）。
+1. 创建项目与兼容 session（历史 smoke，工作台主链路已切到 `/runtime`）。
 2. browser A 建立 SSE 并发送消息。
 3. 用 `Last-Event-ID` 做断线重连与 replay 验证。
 4. browser B 打开同项目后触发 `browser.takeover`。
@@ -300,11 +308,11 @@ bash ./examples/smoke-workbench-runtime.sh
 
 该脚本会按顺序校验：
 
-1. 创建项目与 session。
+1. 创建项目并通过兼容 session 接口启动 runtime。
 2. 通过 `agent-dialog` 读取 workspace 文件树与文件内容。
 3. 拉取 `control-plane` preview descriptor。
 4. 建立 SSE，发送 `/approve-demo`，并在事件存在时调用 approval resolve。
-5. 拉取 transcript，并再次通过 `POST /projects/{projectId}/session` 验证 session restore（同一 `agentDialogSessionId`）。
+5. 拉取 transcript，并再次通过兼容 `POST /projects/{projectId}/session` 验证 session restore（同一 `agentDialogSessionId`）。
 
 说明：当前 `codex/claude` provider 路径下未强制产出 `/approve-demo` 的 `approval.requested`，脚本默认会给出 WARN 并继续；若需要把 approval 作为强校验，可加 `REQUIRE_APPROVAL=true`。
 

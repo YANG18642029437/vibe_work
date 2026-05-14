@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react"
-import type { GitRemoteConfig, UpdateGitRemoteConfigInput } from "@/lib/api/control-plane-client"
+import { useState } from "react"
+import type { GitRemoteConfig, UpdateGitRemoteConfigInput } from "@/lib/api/agent-dialog-client"
 
 interface GitRemoteFormProps {
   config?: GitRemoteConfig | null
@@ -14,12 +14,6 @@ export function GitRemoteForm({ config, onSave, onCancel }: GitRemoteFormProps) 
   const [username, setUsername] = useState("")
   const [credentialSecret, setCredentialSecret] = useState("")
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    setRemoteUrl(config?.remoteUrl ?? "")
-    setRemoteName(config?.remoteName ?? "origin")
-    setCredentialType(config?.credentialType ?? "pat")
-  }, [config])
 
   async function submit() {
     setSaving(true)
@@ -42,7 +36,7 @@ export function GitRemoteForm({ config, onSave, onCancel }: GitRemoteFormProps) 
       <div>
         <h3 className="text-sm font-semibold">远程仓库</h3>
         <p className="text-xs text-muted-foreground">
-          Secret 只写入 control-plane，不会在 Web 或 `.agent-state` 明文回显。
+          初期 Secret 会跟随 sandbox runtime config 写入 `.agent-state`，重建 sandbox 时用于恢复。
         </p>
       </div>
       <label className="block space-y-1 text-xs text-muted-foreground">

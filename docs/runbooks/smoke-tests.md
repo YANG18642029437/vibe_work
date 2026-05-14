@@ -10,7 +10,7 @@ fake runtime 常用前置：
 
 ```bash
 ./scripts/dev/start-agent-dialog.sh
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+./scripts/dev/start-control-plane.sh
 ```
 
 Web 本地查看：
@@ -58,30 +58,29 @@ bash ./examples/smoke-workbench-runtime.sh
 docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
   -t vibe-work/agent-dialog-code-interpreter:local .
 
-VIBE_WORK_FAKE_SANDBOX=false \
+VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
 AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
+bash ./scripts/with-env.sh control-plane ./examples/smoke-opensandbox.sh --require-agent-dialog
 ```
 
 ## CLIProxy 网关 smoke
 
-当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，先在 `.env` 设置：
+当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，用户侧只维护统一 gateway 配置。fake 本地可写入 `.env.control-plane` 后由 sandbox 创建链路注入，或临时写入 `.env.agent-dialog` 便于直接启动 agent-dialog 调试：
 
 ```bash
 VIBE_WORK_LLM_GATEWAY_ENABLED=true
 VIBE_WORK_LLM_GATEWAY_BASE_URL=http://127.0.0.1:31317
 VIBE_WORK_LLM_GATEWAY_API_KEY=<your-key>
-VIBE_WORK_ANTHROPIC_BASE_URL=http://127.0.0.1:31317
-VIBE_WORK_ANTHROPIC_AUTH_TOKEN=<your-key>
-VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
+VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS=60000
+VIBE_WORK_LLM_GATEWAY_MODELS_JSON='[{"id":"gpt-5.5","provider":"codex","runnerMode":"codex_app_server"},{"id":"gpt-5.5","provider":"claude","runnerMode":"claude_sdk"}]'
 ```
 
-然后必须通过 `./scripts/dev/start-agent-dialog.sh` 启动，避免绕过 `.env` 后回落到 OpenAI 官方链路。
+`OPENAI_*`、`ANTHROPIC_*` 和 `VIBE_WORK_ANTHROPIC_*` 由 agent-dialog 内部派生，不作为用户侧必填项维护。
 
 验收步骤：
 
@@ -96,6 +95,6 @@ VIBE_WORK_ANTHROPIC_DEFAULT_MODEL=gpt-5.5
 - control-plane 没有通过 `scripts/with-env.sh` 加载 JDK 21 和环境变量。
 - OpenSandbox server 未启动或镜像未构建。
 - 真实 Codex/Claude provider 缺少必要 API key 环境变量。
-- CLIProxy 返回 `401 invalid api key`：先确认 `agent-dialog` 启动日志里 `gateway config loaded.enabled=true`，再检查 `VIBE_WORK_LLM_GATEWAY_API_KEY` 与 `VIBE_WORK_ANTHROPIC_AUTH_TOKEN`。
+- CLIProxy 返回 `401 invalid api key`：先确认 `agent-dialog` 启动日志里 `gateway config loaded.enabled=true`，再检查 `VIBE_WORK_LLM_GATEWAY_API_KEY`。
 - CLIProxy 返回 `unknown provider for model`：该模型未在网关配置路由，先改用已映射模型。
 - CLIProxy 返回超时或 `504`：网关上游不可达，先检查 CLIProxy 和上游模型供应商状态。

@@ -58,22 +58,22 @@ create_response="$(
 project_id="$(printf '%s' "${create_response}" | json_get "data.projectId")"
 echo "projectId=${project_id}"
 
-echo "[2/4] 创建/恢复 session 与 sandbox"
-session_response_with_status="$(
-  curl -sS -w '\nHTTP_STATUS:%{http_code}\n' -X POST "${CONTROL_PLANE_BASE_URL}/projects/${project_id}/session" \
+echo "[2/4] 创建/恢复 runtime 与 sandbox"
+runtime_response_with_status="$(
+  curl -sS -w '\nHTTP_STATUS:%{http_code}\n' -X POST "${CONTROL_PLANE_BASE_URL}/projects/${project_id}/runtime" \
     -H 'content-type: application/json' \
     -d "{\"browserClientId\":\"${BROWSER_CLIENT_ID}\"}"
 )"
-session_status_code="$(printf '%s' "${session_response_with_status}" | awk -F: '/^HTTP_STATUS:/{print $2}' | tail -n 1)"
-session_response="$(printf '%s' "${session_response_with_status}" | sed '/^HTTP_STATUS:/d')"
-if [[ "${session_status_code}" != "200" ]]; then
-  echo "ERROR: create session failed (HTTP ${session_status_code})"
-  echo "${session_response}"
+runtime_status_code="$(printf '%s' "${runtime_response_with_status}" | awk -F: '/^HTTP_STATUS:/{print $2}' | tail -n 1)"
+runtime_response="$(printf '%s' "${runtime_response_with_status}" | sed '/^HTTP_STATUS:/d')"
+if [[ "${runtime_status_code}" != "200" ]]; then
+  echo "ERROR: create runtime failed (HTTP ${runtime_status_code})"
+  echo "${runtime_response}"
   exit 1
 fi
-sandbox_id="$(printf '%s' "${session_response}" | json_get "data.sandbox.opensandboxId")"
-agent_dialog_base_url="$(printf '%s' "${session_response}" | json_get "data.sandbox.agentDialogPublicBaseUrl")"
-sandbox_status="$(printf '%s' "${session_response}" | json_get "data.sandbox.sandboxStatus")"
+sandbox_id="$(printf '%s' "${runtime_response}" | json_get "data.sandbox.opensandboxId")"
+agent_dialog_base_url="$(printf '%s' "${runtime_response}" | json_get "data.sandbox.agentDialogPublicBaseUrl")"
+sandbox_status="$(printf '%s' "${runtime_response}" | json_get "data.sandbox.sandboxStatus")"
 
 if [[ "${sandbox_id}" == fake-sandbox-* ]]; then
   echo "ERROR: 仍返回 fake sandbox id: ${sandbox_id}"
@@ -101,4 +101,4 @@ else
 fi
 
 echo "[4/4] Smoke 通过"
-echo "session API 已返回真实 opensandboxId 与 sandbox endpoint。"
+echo "runtime API 已返回真实 opensandboxId 与 sandbox endpoint。"

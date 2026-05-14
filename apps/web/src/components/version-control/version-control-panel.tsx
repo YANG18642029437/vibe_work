@@ -2,8 +2,13 @@ import { useEffect, useMemo, useState } from "react"
 import { CheckCircle2, ChevronDown, ChevronUp, GitBranch, RefreshCcw, Search, Unlink } from "lucide-react"
 import { DiffViewer } from "./diff-viewer"
 import { GitRemoteForm } from "./git-remote-form"
-import type { GitRemoteConfig, UpdateGitRemoteConfigInput } from "@/lib/api/control-plane-client"
-import type { WorkspaceGitCommitDiff, WorkspaceGitLog, WorkspaceGitStatus } from "@/lib/api/agent-dialog-client"
+import type {
+  GitRemoteConfig,
+  UpdateGitRemoteConfigInput,
+  WorkspaceGitCommitDiff,
+  WorkspaceGitLog,
+  WorkspaceGitStatus,
+} from "@/lib/api/agent-dialog-client"
 
 interface VersionControlPanelProps {
   projectId: string
@@ -11,10 +16,12 @@ interface VersionControlPanelProps {
   gitLog?: WorkspaceGitLog | null
   gitRemote?: GitRemoteConfig | null
   loading?: boolean
+  syncing?: boolean
   error?: string | null
   loadStatus: () => Promise<void>
   loadCommitDiff: (hash: string) => Promise<WorkspaceGitCommitDiff>
   saveRemote: (input: UpdateGitRemoteConfigInput) => Promise<void>
+  syncRemote: () => Promise<void>
 }
 
 export function VersionControlPanel({
@@ -23,10 +30,12 @@ export function VersionControlPanel({
   gitLog,
   gitRemote,
   loading,
+  syncing,
   error,
   loadStatus,
   loadCommitDiff,
   saveRemote,
+  syncRemote,
 }: VersionControlPanelProps) {
   const [selectedCommitDiff, setSelectedCommitDiff] = useState<WorkspaceGitCommitDiff | null>(null)
   const [selectedCommitHash, setSelectedCommitHash] = useState<string | null>(null)
@@ -122,15 +131,26 @@ export function VersionControlPanel({
             </div>
           </div>
           {remoteBound ? (
-            <button
-              className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
-              type="button"
-              disabled={remoteSaving}
-              onClick={() => void unbindRemote()}
-            >
-              <Unlink className="mr-1 inline size-4" />
-              {remoteSaving ? "解绑中..." : "解绑"}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
+                type="button"
+                disabled={syncing}
+                onClick={() => void syncRemote()}
+              >
+                <RefreshCcw className="mr-1 inline size-4" />
+                {syncing ? "同步中..." : "同步配置"}
+              </button>
+              <button
+                className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
+                type="button"
+                disabled={remoteSaving}
+                onClick={() => void unbindRemote()}
+              >
+                <Unlink className="mr-1 inline size-4" />
+                {remoteSaving ? "解绑中..." : "解绑"}
+              </button>
+            </div>
           ) : (
             <button
               className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"

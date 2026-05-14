@@ -57,12 +57,14 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
     socketRef.current = null
     terminalIdRef.current = undefined
     manualCloseRef.current = false
-    setTerminalId(undefined)
-    setCwd(undefined)
-    setProcessStatus("idle")
-    setConnectionStatus("idle")
-    setExitCode(undefined)
-    setErrorMessage(undefined)
+    window.queueMicrotask(() => {
+      setTerminalId(undefined)
+      setCwd(undefined)
+      setProcessStatus("idle")
+      setConnectionStatus("idle")
+      setExitCode(undefined)
+      setErrorMessage(undefined)
+    })
     xtermRef.current?.clear()
   }, [sessionView?.session.agentDialogSessionId])
 
@@ -219,7 +221,7 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
         setErrorMessage("终端连接失败")
       })
     },
-    [getTerminal, sendResize, sessionView],
+    [getTerminal, scheduleTerminalRestart, sendResize, sessionView],
   )
 
   const ensureStarted = useCallback(async () => {
@@ -352,6 +354,7 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
   return <WorkspaceTerminalContext.Provider value={value}>{children}</WorkspaceTerminalContext.Provider>
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useWorkspaceTerminal() {
   const value = useContext(WorkspaceTerminalContext)
   if (!value) {

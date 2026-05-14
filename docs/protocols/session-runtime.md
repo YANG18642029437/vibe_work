@@ -2,27 +2,41 @@
 
 ## 作用
 
-Session runtime 协议描述 Web 打开项目工作台时，`control-plane`、sandbox 内 `agent-dialog` 和 Web 如何协作创建或恢复唯一运行期 session。
+Session runtime 协议描述 Web 打开项目工作台时，`control-plane`、sandbox 内 `agent-dialog` 和 Web 如何协作创建或恢复 sandbox runtime 与 agent-dialog session。
 
 ## 当前事实来源
 
 - Control-plane Web DTO：`apps/web/src/lib/api/control-plane-client.ts`
 - Agent-dialog client：`apps/web/src/lib/api/agent-dialog-client.ts`
 - Agent-dialog session routes：`apps/agent-dialog/src/routes/session-routes.ts`
-- Control-plane session controller：`apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java`
+- Control-plane runtime controller：`apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/controller/ProjectController.java`
 
 ## 主链路
 
 ```text
 Web ProjectWorkspacePage
-  -> control-plane POST /projects/{projectId}/session
+  -> control-plane POST /projects/{projectId}/runtime
     -> ensure sandbox
-    -> agent-dialog POST /v1/sessions
-  -> Web receives ProjectSessionView
+  -> Web receives ProjectRuntimeView
+  -> agent-dialog POST /v1/sessions
+  -> Web composes workspace session view
   -> Web directly calls agent-dialog browser API
 ```
 
+`POST /projects/{projectId}/session` 短期作为兼容接口保留，但不再是工作台主链路。
+
+## `ProjectRuntimeView` 关键字段
+
+| 字段 | 用途 |
+|---|---|
+| `project` | 项目 id、name、provider、runnerMode、status |
+| `sandbox` | sandbox id、status、workspacePath、agentDialogPublicBaseUrl |
+| `runtimeAccess` | 浏览器访问 runtime 的认证模式和可选 token |
+| `restoreConfigSync` | runtime config 恢复同步状态 |
+
 ## `ProjectSessionView` 关键字段
+
+兼容接口仍返回 `ProjectSessionView`：
 
 | 字段 | 用途 |
 |---|---|
@@ -36,8 +50,8 @@ Web ProjectWorkspacePage
 
 ## Web 访问边界
 
-- 项目列表、项目创建、session 创建/恢复、preview descriptor 走 `control-plane`。
-- 消息、SSE、workspace 文件、transcript、approval、中断、权限模式切换、模型切换走 `agent-dialog`。
+- 项目列表、项目创建、sandbox runtime 创建/恢复、preview descriptor 走 `control-plane`。
+- agent session 创建/恢复、消息、SSE、workspace 文件、transcript、approval、中断、权限模式切换、模型切换、runtime config 走 `agent-dialog`。
 - `control-plane` 不代理 Web 运行期消息和 SSE。
 
 ## agent-dialog 运行期直连接口
@@ -57,6 +71,9 @@ Web ProjectWorkspacePage
 - `GET /v1/sessions/:sessionId/workspace/files/read`
 - `GET /v1/sessions/:sessionId/workspace/git/status`
 - `GET /v1/sessions/:sessionId/workspace/changes`
+- `GET /v1/sessions/:sessionId/runtime-configs`
+- `PUT /v1/sessions/:sessionId/runtime-configs`
+- `POST /v1/sessions/:sessionId/runtime-configs/sync`
 
 ## 权限模式语义（当前实现）
 
@@ -69,7 +86,7 @@ Web ProjectWorkspacePage
 
 ## 修改规则
 
-1. 改 `ProjectSessionView` 字段时，同步 Java DTO、Web `control-plane-client.ts`、页面/hook 和测试。
+1. 改 `ProjectRuntimeView` 或兼容 `ProjectSessionView` 字段时，同步 Java DTO、Web `control-plane-client.ts`、页面/hook 和测试。
 2. 改 `agent-dialog` browser API 路径时，同步 `agent-dialog-client.ts`、route 测试和本文档。
 3. 改认证模式时，同步 `runtimeAccess`、fetch header、SSE query 参数和安全文档。
 4. OpenSandbox 生命周期仍只能通过官方 JVM SDK 管理。

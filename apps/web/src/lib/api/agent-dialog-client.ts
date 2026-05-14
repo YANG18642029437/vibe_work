@@ -280,6 +280,7 @@ export interface RuntimeConfigItem {
   configType: string
   configData: Record<string, unknown> & { configKey: string }
   restorePolicy: string
+  updatedAt?: string
   sync: {
     status: "synced" | "unsynced" | "failed" | "disabled" | string
     lastSyncedAt?: string
@@ -290,6 +291,35 @@ export interface RuntimeConfigItem {
 export interface RuntimeConfigList {
   sessionId: string
   configs: RuntimeConfigItem[]
+}
+
+export interface GitRemoteConfig {
+  remoteUrl: string | null
+  remoteName: string
+  credentialType: "pat" | "password" | "ssh_key" | "none" | string
+  credentialConfigured: boolean
+  usernameHint?: string | null
+  secretHint?: string | null
+  configuredAt?: string | null
+}
+
+export interface UpdateGitRemoteConfigInput {
+  remoteUrl: string
+  remoteName: string
+  credentialType: string
+  username?: string
+  credentialSecret?: string
+}
+
+export interface RuntimeConfigSyncResult {
+  sessionId: string
+  attemptedCount: number
+  callback: {
+    accepted?: boolean
+    disabled?: boolean
+    status?: number
+    message?: string
+  }
 }
 
 export interface UpdateSessionMetadataPatch {
@@ -942,6 +972,60 @@ export async function listRuntimeConfigs(input: AgentDialogSessionRequest): Prom
     throw new Error(body?.error?.message ?? `runtime config 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<RuntimeConfigList>
+}
+
+export async function upsertRuntimeConfig(
+  input: AgentDialogSessionRequest & {
+    configType: string
+    configData: Record<string, unknown> & { configKey: string }
+    restorePolicy?: "sandbox_local" | "inject_on_sandbox_create" | "disabled"
+  },
+): Promise<{ sessionId: string; config: RuntimeConfigItem }> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/runtime-configs`,
+    {
+      method: "PUT",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        configType: input.configType,
+        configData: input.configData,
+        restorePolicy: input.restorePolicy ?? "sandbox_local",
+      }),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `runtime config 保存失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<{ sessionId: string; config: RuntimeConfigItem }>
+}
+
+export async function syncRuntimeConfigs(
+  input: AgentDialogSessionRequest & {
+    configs?: Array<{ configType: string; configKey: string }>
+  },
+): Promise<RuntimeConfigSyncResult> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/runtime-configs/sync`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ configs: input.configs }),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `runtime config 同步失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<RuntimeConfigSyncResult>
 }
 
 export async function getSessionMetadata(input: {

@@ -22,19 +22,19 @@ import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-sessio
 import { VersionControlPanel } from "@/components/version-control/version-control-panel"
 import {
   ensureWorkspaceGitRepository,
+  listRuntimeConfigs,
   getWorkspaceGitCommitDiff,
   getWorkspaceGitLog,
+  syncRuntimeConfigs,
+  upsertRuntimeConfig,
   updateSessionMetadata,
+  type GitRemoteConfig,
+  type RuntimeConfigItem,
   type UpdateSessionMetadataPatch,
+  type UpdateGitRemoteConfigInput,
   type WorkspaceGitLog,
   type WorkspaceGitStatus,
 } from "@/lib/api/agent-dialog-client"
-import {
-  getProjectGitRemote,
-  updateProjectGitRemote,
-  type GitRemoteConfig,
-  type UpdateGitRemoteConfigInput,
-} from "@/lib/api/control-plane-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 
 type WorkspaceToolTab = "tool-hub" | "version-control" | "terminal" | null
@@ -59,6 +59,7 @@ export function ProjectWorkspacePage() {
   const [gitRemote, setGitRemote] = useState<GitRemoteConfig | null>(null)
   const [gitLoading, setGitLoading] = useState(false)
   const [gitError, setGitError] = useState<string | null>(null)
+  const [gitSyncing, setGitSyncing] = useState(false)
   const [updatingHistorySessionId, setUpdatingHistorySessionId] = useState<string | undefined>()
   const syncedWorkspaceChangeRef = useRef<{ sessionId?: string; changeKey: string }>({ changeKey: "" })
 
@@ -207,7 +208,7 @@ export function ProjectWorkspacePage() {
       const [status, log, remote] = await Promise.all([
         ensureWorkspaceGitRepository(request),
         getWorkspaceGitLog({ ...request, limit: 20 }),
-        getProjectGitRemote(projectId),
+        listRuntimeConfigs(request).then((result) => toGitRemoteConfig(result.configs)),
       ])
       setGitStatus(status)
       setGitLog(log)
@@ -217,7 +218,7 @@ export function ProjectWorkspacePage() {
     } finally {
       setGitLoading(false)
     }
-  }, [projectId, sessionView])
+  }, [sessionView])
 
   async function loadGitCommitDiff(hash: string) {
     if (!sessionView) {
@@ -232,8 +233,66 @@ export function ProjectWorkspacePage() {
   }
 
   async function saveGitRemote(input: UpdateGitRemoteConfigInput) {
-    const remote = await updateProjectGitRemote(projectId, input)
-    setGitRemote(remote)
+    if (!sessionView) {
+      throw new Error("session 尚未就绪")
+    }
+    const remoteName = input.remoteName || "origin"
+    const request = {
+      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+      agentDialogSessionId: sessionView.session.agentDialogSessionId,
+      accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+    }
+    await upsertRuntimeConfig({
+      ...request,
+      configType: "git.remote",
+      configData: {
+        configKey: remoteName,
+        remoteName,
+        remoteUrl: input.remoteUrl,
+      },
+    })
+    await upsertRuntimeConfig({
+      ...request,
+      configType: "git.credential",
+      configData: {
+        configKey: remoteName,
+        credentialType: input.credentialType,
+        username: input.username,
+        secret: input.credentialSecret,
+        secretHint: input.credentialSecret ? maskSecret(input.credentialSecret) : gitRemote?.secretHint,
+      },
+    })
+    setGitRemote({
+      remoteUrl: input.remoteUrl || null,
+      remoteName,
+      credentialType: input.credentialType,
+      credentialConfigured: input.credentialType !== "none" && Boolean(input.remoteUrl) && Boolean(input.credentialSecret || gitRemote?.credentialConfigured),
+      usernameHint: input.username ? maskUsername(input.username) : gitRemote?.usernameHint ?? null,
+      secretHint: input.credentialType === "none" ? null : input.credentialSecret ? maskSecret(input.credentialSecret) : gitRemote?.secretHint ?? null,
+      configuredAt: new Date().toISOString(),
+    })
+  }
+
+  async function syncGitRemote() {
+    if (!sessionView) {
+      throw new Error("session 尚未就绪")
+    }
+    const remoteName = gitRemote?.remoteName ?? "origin"
+    setGitSyncing(true)
+    try {
+      await syncRuntimeConfigs({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+        configs: [
+          { configType: "git.remote", configKey: remoteName },
+          { configType: "git.credential", configKey: remoteName },
+        ],
+      })
+      await loadVersionControl()
+    } finally {
+      setGitSyncing(false)
+    }
   }
 
   return (
@@ -358,10 +417,12 @@ export function ProjectWorkspacePage() {
                     gitLog={gitLog}
                     gitRemote={gitRemote}
                     loading={gitLoading}
+                    syncing={gitSyncing}
                     error={gitError}
                     loadStatus={loadVersionControl}
                     loadCommitDiff={loadGitCommitDiff}
                     saveRemote={saveGitRemote}
+                    syncRemote={syncGitRemote}
                   />
                 }
               />
@@ -442,10 +503,12 @@ export function ProjectWorkspacePage() {
                   gitLog={gitLog}
                   gitRemote={gitRemote}
                   loading={gitLoading}
+                  syncing={gitSyncing}
                   error={gitError}
                   loadStatus={loadVersionControl}
                   loadCommitDiff={loadGitCommitDiff}
                   saveRemote={saveGitRemote}
+                  syncRemote={syncGitRemote}
                 />
               }
             />
@@ -472,4 +535,48 @@ function workspaceChangeSyncKey(changedFiles: ChangedFile[]) {
     )
     .sort()
     .join("\n")
+}
+
+function toGitRemoteConfig(configs: RuntimeConfigItem[]): GitRemoteConfig {
+  const remoteConfig = configs.find((item) => item.configType === "git.remote")
+  const remoteName = toStringValue(remoteConfig?.configData.remoteName) ?? remoteConfig?.configData.configKey ?? "origin"
+  const credentialConfig =
+    configs.find((item) => item.configType === "git.credential" && item.configData.configKey === remoteName) ??
+    configs.find((item) => item.configType === "git.credential")
+  const credentialType = toStringValue(credentialConfig?.configData.credentialType) ?? "none"
+  return {
+    remoteUrl: toStringValue(remoteConfig?.configData.remoteUrl) ?? null,
+    remoteName,
+    credentialType,
+    credentialConfigured: Boolean(
+      toStringValue(credentialConfig?.configData.secret) ?? toStringValue(credentialConfig?.configData.secretHint),
+    ),
+    usernameHint: toStringValue(credentialConfig?.configData.usernameHint) ?? maskUsername(toStringValue(credentialConfig?.configData.username)),
+    secretHint: toStringValue(credentialConfig?.configData.secretHint) ?? maskSecret(toStringValue(credentialConfig?.configData.secret)),
+    configuredAt: toStringValue(remoteConfig?.updatedAt) ?? null,
+  }
+}
+
+function toStringValue(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined
+}
+
+function maskUsername(value: string | undefined): string | null {
+  if (!value) {
+    return null
+  }
+  if (value.length <= 3) {
+    return "***"
+  }
+  return `${value.slice(0, 2)}***${value.slice(-1)}`
+}
+
+function maskSecret(value: string | undefined): string | null {
+  if (!value) {
+    return null
+  }
+  if (value.length <= 4) {
+    return "****"
+  }
+  return `****${value.slice(-4)}`
 }
