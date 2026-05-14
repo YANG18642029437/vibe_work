@@ -296,6 +296,18 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
     putIfPresent(env, "OPENAI_BASE_URL", openaiBaseUrl);
     putIfPresent(env, "OPENAI_API_BASE_URL", openaiBaseUrl);
     putIfPresent(env, "CODEX_OPENAI_BASE_URL", resolveCodexBaseUrl(openaiBaseUrl));
+    if (openaiBaseUrl != null && !openaiBaseUrl.isBlank()
+        && properties.openaiApiKey() != null && !properties.openaiApiKey().isBlank()) {
+      // agent-dialog providers read the gateway namespace. Keep OPENAI_* for
+      // bootstrap compatibility, but pass VIBE_WORK_* so Codex/Claude child
+      // processes receive fresh credentials after the entrypoint unsets
+      // OPENAI_API_KEY for Codex login.
+      env.put("VIBE_WORK_LLM_GATEWAY_ENABLED", "true");
+      env.put("VIBE_WORK_LLM_GATEWAY_BASE_URL", openaiBaseUrl);
+      env.put("VIBE_WORK_LLM_GATEWAY_API_KEY", properties.openaiApiKey());
+      env.put("VIBE_WORK_ANTHROPIC_BASE_URL", stripTrailingOpenAiVersion(openaiBaseUrl));
+      env.put("VIBE_WORK_ANTHROPIC_AUTH_TOKEN", properties.openaiApiKey());
+    }
     return Map.copyOf(env);
   }
 
@@ -347,6 +359,14 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
       return value;
     }
     return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+  }
+
+  private String stripTrailingOpenAiVersion(String value) {
+    String trimmed = trimTrailingSlash(value);
+    if (trimmed == null || trimmed.isBlank()) {
+      return trimmed;
+    }
+    return trimmed.endsWith("/v1") ? trimmed.substring(0, trimmed.length() - 3) : trimmed;
   }
 
   private String resolveCodexBaseUrl(String baseUrl) {

@@ -19,6 +19,7 @@
 
 - 修改代码前先查看本文档、`README.md` 和 `docs/superpowers/specs/` 下的设计文档。
 - 实现前必须先完成设计文档和实施计划，避免边写边扩散范围。
+- 使用 Chrome 插件查看或验证页面时，默认不得关闭用户的 Google Chrome、用户已有标签页或为验收打开的现场标签页；除非用户明确要求清理，否则只释放控制权并保留页面现场，方便用户继续查看。
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
 - 当文档与代码不一致时，以当前代码为准，并同步修正文档；历史 spec/plan 仅作为背景，不覆盖当前源码事实。
 - 当需要创建、整理或维护 AI 友好的项目/模块文档时，先读取并使用 `skills/ai-project-docs/SKILL.md`；该 skill 规定了 `docs/modules/<module-id>/` 模块文档包、`docs/.ai/module-index.yaml` 机器索引和任务历史文档的写法。

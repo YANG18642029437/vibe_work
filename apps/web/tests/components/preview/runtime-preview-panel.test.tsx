@@ -43,6 +43,7 @@ describe("RuntimePreviewPanel", () => {
         openedFiles={[
           {
             path: "test-excel.xlsx",
+            status: "ready",
             preview: {
               path: "test-excel.xlsx",
               name: "test-excel.xlsx",

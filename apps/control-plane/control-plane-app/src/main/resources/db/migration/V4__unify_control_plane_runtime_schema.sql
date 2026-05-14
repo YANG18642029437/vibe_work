@@ -88,15 +88,20 @@ ALTER TABLE vw_agent_sessions ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPT
 ALTER TABLE vw_agent_sessions ADD COLUMN IF NOT EXISTS active_browser_client_id VARCHAR(128);
 ALTER TABLE vw_agent_sessions ADD COLUMN IF NOT EXISTS browser_connected_at TIMESTAMPTZ;
 
-UPDATE vw_agent_sessions
-SET agent_dialog_session_id = bridge_session_id
-WHERE agent_dialog_session_id IS NULL
-  AND EXISTS (
+DO $$
+BEGIN
+  IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public'
       AND table_name = 'vw_agent_sessions'
       AND column_name = 'bridge_session_id'
-  );
+  ) THEN
+    EXECUTE 'UPDATE vw_agent_sessions
+             SET agent_dialog_session_id = bridge_session_id
+             WHERE agent_dialog_session_id IS NULL';
+  END IF;
+END
+$$;
 
 UPDATE vw_agent_sessions
 SET session_status = 'creating'

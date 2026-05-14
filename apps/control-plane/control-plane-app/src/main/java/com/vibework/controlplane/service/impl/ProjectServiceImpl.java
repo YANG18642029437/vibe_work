@@ -253,7 +253,7 @@ public class ProjectServiceImpl implements ProjectService {
     upsertAgentSession(session);
 
     SandboxBinding binding = findSandboxBindingByProjectId(projectId).orElse(null);
-    if (binding != null && "ready".equals(binding.getSandboxStatus())) {
+    if (binding != null && binding.getOpensandboxId() != null && !binding.getOpensandboxId().isBlank()) {
       try {
         SandboxInstance inspected = sandboxGateway.inspect(binding.getOpensandboxId());
         String inspectedStatus = inspected.status() == null ? "creating" : inspected.status();
@@ -268,13 +268,17 @@ public class ProjectServiceImpl implements ProjectService {
         binding.setUpdatedAt(now);
         upsertSandboxBinding(binding);
       } catch (RuntimeException exception) {
+        // OpenSandbox instances can expire or be deleted independently from the
+        // control-plane database row. Clear the stale runtime id so this request
+        // can recreate the sandbox against the existing project/PVC binding.
+        binding.setOpensandboxId(null);
         binding.setSandboxStatus("creating");
         binding.setLastError("SANDBOX_INSPECT_FAILED:" + exception.getMessage());
         binding.setUpdatedAt(now);
         upsertSandboxBinding(binding);
       }
     }
-    if (binding == null || !"ready".equals(binding.getSandboxStatus())) {
+    if (binding == null || binding.getOpensandboxId() == null || binding.getOpensandboxId().isBlank()) {
       String workspacePath = resolveWorkspacePath(project, command.workspacePath());
       if (provisionWorkspaceBeforeSession) {
         workspaceProvisioner.ensureWorkspaceReady(workspacePath, resolveStateRoot(project, workspacePath));
@@ -326,27 +330,39 @@ public class ProjectServiceImpl implements ProjectService {
     String requestedSessionId = session.getAgentDialogSessionId();
     String restorePolicy = requestedSessionId == null ? "create" : "restore_or_create";
     String stateRoot = resolveStateRoot(project, binding.getWorkspacePath());
-    AgentDialogSessionResult agentDialogSession = agentDialogClient.createSession(
-        new CreateAgentDialogSessionRequest(
-            binding.getAgentDialogBaseUrl(),
-            project.getProjectId(),
-            session.getAgentSessionId(),
-            project.getProvider(),
-            project.getRunnerMode(),
-            binding.getWorkspacePath(),
-            stateRoot,
-            new CreateAgentDialogSessionRequest.RuntimeDefaults(
-                DEFAULT_RUNTIME_DEFAULTS.model(),
-                DEFAULT_RUNTIME_DEFAULTS.permissionMode(),
-                DEFAULT_RUNTIME_DEFAULTS.thinkingEnabled()
-            ),
-            requestedSessionId,
-            session.getExternalSessionId(),
-            restorePolicy
-        )
-    );
+    AgentDialogSessionResult agentDialogSession;
+    try {
+      agentDialogSession = agentDialogClient.createSession(
+          new CreateAgentDialogSessionRequest(
+              binding.getAgentDialogBaseUrl(),
+              project.getProjectId(),
+              session.getAgentSessionId(),
+              project.getProvider(),
+              project.getRunnerMode(),
+              binding.getWorkspacePath(),
+              stateRoot,
+              new CreateAgentDialogSessionRequest.RuntimeDefaults(
+                  DEFAULT_RUNTIME_DEFAULTS.model(),
+                  DEFAULT_RUNTIME_DEFAULTS.permissionMode(),
+                  DEFAULT_RUNTIME_DEFAULTS.thinkingEnabled()
+              ),
+              requestedSessionId,
+              session.getExternalSessionId(),
+              restorePolicy
+          )
+      );
+    } catch (RuntimeException exception) {
+      binding.setLastError("AGENT_DIALOG_UNAVAILABLE:" + exception.getMessage());
+      binding.setUpdatedAt(now);
+      upsertSandboxBinding(binding);
+      return toProjectSessionView(project, session, binding, command.browserClientId(), replacedPrevious);
+    }
     session = session.ready(agentDialogSession.agentDialogSessionId(), agentDialogSession.externalSessionId(), now);
     upsertAgentSession(session);
+    binding.setSandboxStatus("ready");
+    binding.setLastError(null);
+    binding.setUpdatedAt(now);
+    upsertSandboxBinding(binding);
 
     return toProjectSessionView(project, session, binding, command.browserClientId(), replacedPrevious);
   }

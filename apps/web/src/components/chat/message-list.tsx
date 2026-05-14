@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown"
 import rehypeHighlight from "rehype-highlight"
 import remarkGfm from "remark-gfm"
 import type { RenderItem } from "@/lib/agent-events/event-types"
+import { createRandomId } from "@/lib/random-id"
 
 interface MessageListProps {
   items: RenderItem[]
@@ -358,7 +359,7 @@ function groupItems(items: DisplayItem[]): DisplayGroup[] {
     }
     groups.push({
       kind: "assistant_turn",
-      id: `assistant-turn-${assistantItems[0]?.id ?? crypto.randomUUID()}`,
+      id: `assistant-turn-${assistantItems[0]?.id ?? createRandomId()}`,
       items: assistantItems,
     })
     assistantItems = []

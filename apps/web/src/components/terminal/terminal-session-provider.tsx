@@ -42,9 +42,9 @@ export function TerminalSessionProvider({ sessionView, children }: { sessionView
   const creatingRef = useRef<Promise<void> | null>(null)
   const attachedElementRef = useRef<HTMLDivElement | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
-  const terminalIdRef = useRef<string | undefined>()
+  const terminalIdRef = useRef<string | undefined>(undefined)
   const manualCloseRef = useRef(false)
-  const reconnectTimerRef = useRef<number | undefined>()
+  const reconnectTimerRef = useRef<number | undefined>(undefined)
   const restartTerminalRef = useRef<() => void>(() => undefined)
 
   useEffect(() => {

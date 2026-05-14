@@ -556,7 +556,7 @@ export function createAgentEventSource(input: {
   accessToken?: string
 }) {
   const url = new URL(
-    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/events/stream`,
+    joinAgentDialogUrl(input.agentDialogBaseUrl, `/v1/sessions/${input.agentDialogSessionId}/events/stream`),
   )
   url.searchParams.set("browserClientId", input.browserClientId)
   if (input.accessToken) {
@@ -622,7 +622,7 @@ export function resolveWorkspaceRawFileUrl(input: {
   rawPath: string
   accessToken?: string
 }): string {
-  const url = new URL(input.rawPath, trimTrailingSlash(input.agentDialogBaseUrl))
+  const url = new URL(joinAgentDialogUrl(input.agentDialogBaseUrl, input.rawPath))
   if (input.accessToken) {
     url.searchParams.set("accessToken", input.accessToken)
   }
@@ -792,7 +792,7 @@ export function buildWorkspaceTerminalWebSocketUrl(input: {
   webSocketUrl: string
   accessToken?: string
 }): string {
-  const url = new URL(input.webSocketUrl, trimTrailingSlash(input.agentDialogBaseUrl))
+  const url = new URL(joinAgentDialogUrl(input.agentDialogBaseUrl, input.webSocketUrl))
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
   if (input.accessToken) {
     url.searchParams.set("accessToken", input.accessToken)
@@ -903,7 +903,35 @@ export function parseAgentEvent(raw: MessageEvent<string>): AgentEventEnvelope {
 }
 
 function trimTrailingSlash(value: string) {
-  return value.replace(/\/$/, "")
+  return resolveBrowserReachableAgentDialogBaseUrl(value).replace(/\/$/, "")
+}
+
+function joinAgentDialogUrl(agentDialogBaseUrl: string, path: string) {
+  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("ws://") || path.startsWith("wss://")) {
+    return path
+  }
+  const baseUrl = trimTrailingSlash(agentDialogBaseUrl)
+  return path.startsWith("/") ? `${baseUrl}${path}` : `${baseUrl}/${path}`
+}
+
+function resolveBrowserReachableAgentDialogBaseUrl(value: string) {
+  const trimmed = value.replace(/\/$/, "")
+  if (typeof window === "undefined") {
+    return trimmed
+  }
+  try {
+    const url = new URL(trimmed)
+    // OpenSandbox SDK endpoints are often generated from the cluster-internal
+    // service URL. Browser clients cannot resolve `*.svc.cluster.local`, so the
+    // deployed Web app routes them through the same-origin nginx proxy.
+    if (url.hostname.endsWith(".svc.cluster.local") && url.pathname.startsWith("/sandboxes/")) {
+      return `${window.location.origin}/opensandbox${url.pathname}`
+    }
+  } catch {
+    // Keep the original value for relative URLs or malformed values; fetch will
+    // surface a normal request error to the UI.
+  }
+  return trimmed
 }
 
 function authInit(accessToken?: string): Pick<RequestInit, "headers"> {
