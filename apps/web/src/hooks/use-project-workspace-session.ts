@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { createProjectSession, getProject, getProjectPreview } from "@/lib/api/control-plane-client"
-import { listSessionMetadata, listWorkspaceChanges, listWorkspaceFiles } from "@/lib/api/agent-dialog-client"
+import { createProjectRuntime, getProject, getProjectPreview, type ProjectSessionView } from "@/lib/api/control-plane-client"
+import { createAgentDialogSession, listSessionMetadata, listWorkspaceChanges, listWorkspaceFiles } from "@/lib/api/agent-dialog-client"
 import { getBrowserClientId } from "@/lib/browser-client-id"
 
 export function useProjectWorkspaceSession(projectId: string) {
@@ -13,13 +13,38 @@ export function useProjectWorkspaceSession(projectId: string) {
     enabled: projectId.length > 0,
   })
 
-  const sessionQuery = useQuery({
-    queryKey: ["project-session", projectId, browserClientId],
+  const runtimeQuery = useQuery({
+    queryKey: ["project-runtime", projectId, browserClientId],
     queryFn: () =>
-      createProjectSession(projectId, {
+      createProjectRuntime(projectId, {
         browserClientId,
       }),
     enabled: projectId.length > 0,
+    retry: false,
+  })
+
+  const sessionQuery = useQuery({
+    queryKey: ["agent-dialog-session", projectId, browserClientId, runtimeQuery.data?.sandbox.agentDialogPublicBaseUrl],
+    queryFn: async () => {
+      const runtime = runtimeQuery.data!
+      const session = await createAgentDialogSession({
+        agentDialogBaseUrl: runtime.sandbox.agentDialogPublicBaseUrl,
+        projectId,
+        agentSessionId: `web_${browserClientId}`,
+        provider: runtime.project.provider,
+        runnerMode: runtime.project.runnerMode,
+        workspacePath: runtime.sandbox.workspacePath,
+        stateRoot: `${runtime.sandbox.workspacePath}/.agent-state`,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true,
+        },
+        accessToken: runtime.runtimeAccess.accessToken ?? undefined,
+      })
+      return toProjectSessionView(runtime, session, browserClientId)
+    },
+    enabled: runtimeQuery.isSuccess,
     retry: false,
   })
 
@@ -37,7 +62,7 @@ export function useProjectWorkspaceSession(projectId: string) {
   const previewQuery = useQuery({
     queryKey: ["project-preview", projectId],
     queryFn: () => getProjectPreview(projectId),
-    enabled: sessionQuery.isSuccess,
+    enabled: runtimeQuery.isSuccess,
     retry: false,
   })
 
@@ -66,10 +91,48 @@ export function useProjectWorkspaceSession(projectId: string) {
 
   return {
     projectQuery,
+    runtimeQuery,
     sessionQuery,
     filesQuery,
     previewQuery,
     changesQuery,
     sessionHistoryQuery,
+  }
+}
+
+function toProjectSessionView(
+  runtime: Awaited<ReturnType<typeof createProjectRuntime>>,
+  session: Awaited<ReturnType<typeof createAgentDialogSession>>,
+  browserClientId: string,
+): ProjectSessionView {
+  return {
+    project: runtime.project,
+    session: {
+      agentSessionId: session.agentSessionId,
+      agentDialogSessionId: session.agentDialogSessionId,
+      provider: runtime.project.provider,
+      runnerMode: runtime.project.runnerMode,
+      sessionStatus: "ready",
+      externalSessionId: session.externalSessionId ?? null,
+      lastActiveAt: new Date().toISOString(),
+    },
+    sandbox: runtime.sandbox,
+    runtimeDefaults: {
+      model: session.defaults.model,
+      permissionMode: session.defaults.permissionMode,
+      thinkingEnabled: session.defaults.thinkingEnabled,
+    },
+    capabilities: {
+      supportsInterrupt: true,
+      supportsApproval: true,
+      supportsReasoning: true,
+      supportsAttachments: true,
+      supportsSlashTools: true,
+    },
+    runtimeAccess: runtime.runtimeAccess,
+    browserLease: {
+      browserClientId,
+      replacedPrevious: false,
+    },
   }
 }

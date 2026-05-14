@@ -41,7 +41,7 @@ type WorkspaceToolTab = "tool-hub" | "version-control" | "terminal" | null
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
-  const { projectQuery, sessionQuery, filesQuery, previewQuery, sessionHistoryQuery } =
+  const { projectQuery, runtimeQuery, sessionQuery, filesQuery, previewQuery, changesQuery, sessionHistoryQuery } =
     useProjectWorkspaceSession(projectId)
   const runtimeState = useAgentSessionStream(sessionQuery.data)
   const providerCatalogQuery = useAgentProviderCatalog({
@@ -64,9 +64,11 @@ export function ProjectWorkspacePage() {
 
   const sessionView = sessionQuery.data
   const project = sessionView?.project ?? projectQuery.data
-  const connecting = sessionQuery.isPending || projectQuery.isLoading
+  const connecting = runtimeQuery.isPending || sessionQuery.isPending || projectQuery.isLoading
+  const workspaceError = runtimeQuery.error ?? sessionQuery.error
   const agentDialogSessionId = sessionView?.session.agentDialogSessionId
   const refetchWorkspaceFiles = filesQuery.refetch
+  const refetchWorkspaceChanges = changesQuery.refetch
   const providerCapabilities = providerCatalogQuery.data?.providers.find(
     (provider) => provider.id === sessionView?.session.provider,
   )?.capabilities
@@ -110,7 +112,8 @@ export function ProjectWorkspacePage() {
 
     syncedWorkspaceChangeRef.current = { sessionId: agentDialogSessionId, changeKey: runtimeChangedFilesKey }
     void refetchWorkspaceFiles()
-  }, [agentDialogSessionId, refetchWorkspaceFiles, runtimeChangedFilesKey])
+    void refetchWorkspaceChanges()
+  }, [agentDialogSessionId, refetchWorkspaceChanges, refetchWorkspaceFiles, runtimeChangedFilesKey])
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {
@@ -255,16 +258,19 @@ export function ProjectWorkspacePage() {
         </div>
       </header>
 
-      {sessionQuery.isError ? (
+      {runtimeQuery.isError || sessionQuery.isError ? (
         <Alert variant="destructive" className="m-4">
           <TriangleAlert className="size-4" />
           <AlertTitle>运行环境创建失败</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
-            <span>{sessionQuery.error.message}</span>
+            <span>{workspaceError?.message}</span>
             <Button
               variant="secondary"
               className="w-fit"
-              onClick={() => sessionQuery.refetch()}
+              onClick={() => {
+                void runtimeQuery.refetch()
+                void sessionQuery.refetch()
+              }}
             >
               <RotateCcw data-icon="inline-start" />
               重试连接
@@ -276,7 +282,7 @@ export function ProjectWorkspacePage() {
       {connecting ? (
         <div className="flex items-center gap-2 border-b bg-muted px-4 py-2 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          正在进入项目工作台，control-plane 会在这里创建或恢复唯一 sandbox/session。
+          正在进入项目工作台，control-plane 会创建或恢复 sandbox，Web 随后连接 agent-dialog。
         </div>
       ) : null}
 

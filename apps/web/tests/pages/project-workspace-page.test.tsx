@@ -21,6 +21,27 @@ vi.mock("@/hooks/use-project-workspace-session", () => ({
       },
       isLoading: false,
     },
+    runtimeQuery: {
+      data: {
+        project: {
+          projectId: "project_1",
+          name: "codex-cliproxy-smoke",
+          provider: "codex",
+          runnerMode: "codex_app_server",
+        },
+        sandbox: {
+          sandboxStatus: "ready",
+          agentDialogPublicBaseUrl: "http://agent-dialog.test",
+        },
+        runtimeAccess: {
+          accessToken: null,
+        },
+      },
+      isPending: false,
+      isError: false,
+      isSuccess: true,
+      refetch: vi.fn(),
+    },
     sessionQuery: {
       data: {
         project: {

@@ -65,6 +65,16 @@ export interface ProjectSessionView {
   }
 }
 
+export interface ProjectRuntimeView {
+  project: ProjectSessionView["project"]
+  sandbox: ProjectSessionView["sandbox"]
+  runtimeAccess: ProjectSessionView["runtimeAccess"]
+  restoreConfigSync: {
+    status: string
+    failedCount: number
+  }
+}
+
 export interface ProjectPreviewView {
   projectId: string
   status: "not_configured" | "starting" | "ready" | "failed" | string
@@ -131,6 +141,16 @@ export async function createProjectSession(
   input: { browserClientId: string; workspacePath?: string },
 ): Promise<ProjectSessionView> {
   return request<ProjectSessionView>(`/projects/${projectId}/session`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+}
+
+export async function createProjectRuntime(
+  projectId: string,
+  input: { browserClientId: string; workspacePath?: string },
+): Promise<ProjectRuntimeView> {
+  return request<ProjectRuntimeView>(`/projects/${projectId}/runtime`, {
     method: "POST",
     body: JSON.stringify(input),
   })

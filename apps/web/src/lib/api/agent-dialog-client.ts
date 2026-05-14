@@ -17,6 +17,30 @@ export interface AgentDialogSessionRequest {
   accessToken?: string
 }
 
+export interface AgentDialogSessionView {
+  agentSessionId: string
+  agentDialogSessionId: string
+  externalSessionId?: string | null
+  projectId: string
+  provider: "codex" | "claude" | "fake" | string
+  runnerMode: string
+  workspacePath: string
+  stateRoot: string
+  defaults: {
+    model: string
+    permissionMode: "default" | "acceptEdits" | "plan" | "bypassPermissions" | string
+    thinkingEnabled: boolean
+  }
+  permissionMode: string
+  modeVersion: number
+  availableModels: string[]
+  gateway: {
+    enabled: boolean
+    source: string
+    baseUrl?: string
+  }
+}
+
 export interface ProcessQueueView {
   processState: string
   activeRun: null | {
@@ -252,6 +276,22 @@ export interface SessionMetadataList {
   sessions: SessionMetadata[]
 }
 
+export interface RuntimeConfigItem {
+  configType: string
+  configData: Record<string, unknown> & { configKey: string }
+  restorePolicy: string
+  sync: {
+    status: "synced" | "unsynced" | "failed" | "disabled" | string
+    lastSyncedAt?: string
+    lastSyncError?: string
+  }
+}
+
+export interface RuntimeConfigList {
+  sessionId: string
+  configs: RuntimeConfigItem[]
+}
+
 export interface UpdateSessionMetadataPatch {
   title?: string
   starred?: boolean
@@ -374,6 +414,53 @@ export async function sendAgentMessage(input: {
   }
 
   return response.json() as Promise<SendAgentMessageResult>
+}
+
+export async function createAgentDialogSession(input: {
+  agentDialogBaseUrl: string
+  projectId: string
+  agentSessionId: string
+  provider: "codex" | "claude" | "fake" | string
+  runnerMode: string
+  workspacePath: string
+  stateRoot: string
+  defaults: {
+    model: string
+    permissionMode: "default" | "acceptEdits" | "plan" | "bypassPermissions"
+    thinkingEnabled: boolean
+  }
+  requestedSessionId?: string
+  externalSessionId?: string | null
+  restorePolicy?: "create" | "restore_or_create"
+  accessToken?: string
+}): Promise<AgentDialogSessionView> {
+  const response = await fetch(`${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions`, {
+    method: "POST",
+    ...authInit(input.accessToken),
+    headers: {
+      ...authInit(input.accessToken).headers,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      projectId: input.projectId,
+      agentSessionId: input.agentSessionId,
+      provider: input.provider,
+      runnerMode: input.runnerMode,
+      workspacePath: input.workspacePath,
+      stateRoot: input.stateRoot,
+      defaults: input.defaults,
+      requestedSessionId: input.requestedSessionId,
+      externalSessionId: input.externalSessionId,
+      restorePolicy: input.restorePolicy ?? "create",
+    }),
+  })
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `agent-dialog session 创建失败：HTTP ${response.status}`)
+  }
+
+  return response.json() as Promise<AgentDialogSessionView>
 }
 
 export async function uploadSessionFiles(input: {
@@ -843,6 +930,18 @@ export async function listSessionMetadata(input: {
     throw new Error(body?.error?.message ?? `session metadata 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<SessionMetadataList>
+}
+
+export async function listRuntimeConfigs(input: AgentDialogSessionRequest): Promise<RuntimeConfigList> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/runtime-configs`,
+    authInit(input.accessToken),
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `runtime config 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<RuntimeConfigList>
 }
 
 export async function getSessionMetadata(input: {
