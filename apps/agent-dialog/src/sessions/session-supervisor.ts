@@ -100,8 +100,8 @@ export class SessionSupervisor {
   }
 
   getSessionMetadata(sessionId: string) {
-    const process = this.requireProcess(sessionId);
-    const metadata = new SessionMetadataStore(process.view.stateRoot).getSession(sessionId);
+    const store = this.findMetadataStore(sessionId);
+    const metadata = store?.getSession(sessionId);
     if (!metadata) {
       throw new Error("SESSION_NOT_FOUND");
     }
@@ -109,8 +109,8 @@ export class SessionSupervisor {
   }
 
   updateSessionMetadata(sessionId: string, input: { title?: string; starred?: boolean; archived?: boolean }) {
-    const process = this.requireProcess(sessionId);
-    const metadata = new SessionMetadataStore(process.view.stateRoot).updateSession(sessionId, input);
+    const store = this.findMetadataStore(sessionId);
+    const metadata = store?.updateSession(sessionId, input);
     if (!metadata) {
       throw new Error("SESSION_NOT_FOUND");
     }
@@ -182,6 +182,22 @@ export class SessionSupervisor {
     this.processes.set(stored.agentDialogSessionId, process);
     upsertSessionMetadata(process.snapshot());
     return process;
+  }
+
+  private findMetadataStore(sessionId: string): SessionMetadataStore | null {
+    const process = this.processes.get(sessionId);
+    if (process) {
+      return new SessionMetadataStore(process.view.stateRoot);
+    }
+
+    const stateRoots = new Set(Array.from(this.processes.values()).map((item) => item.view.stateRoot));
+    for (const stateRoot of stateRoots) {
+      const store = new SessionMetadataStore(stateRoot);
+      if (store.getSession(sessionId)) {
+        return store;
+      }
+    }
+    return null;
   }
 }
 

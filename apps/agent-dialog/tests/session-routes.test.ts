@@ -577,6 +577,79 @@ describe("session routes", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 
+  it("archives historical session metadata after only the current session is restored", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-archive-history-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const firstApp = await buildServer();
+
+    const firstSession = await createTestSession(firstApp, {
+      projectId: "project_archive_history",
+      agentSessionId: "as_archive_history_1",
+      workspacePath: workspaceDir,
+      stateRoot
+    });
+    await createTestSession(firstApp, {
+      projectId: "project_archive_history",
+      agentSessionId: "as_archive_history_2",
+      workspacePath: workspaceDir,
+      stateRoot
+    });
+    await firstApp.close();
+
+    const secondApp = await buildServer();
+    const restored = await secondApp.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_archive_history",
+        agentSessionId: "as_archive_history_2",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        },
+        restorePolicy: "restore_or_create"
+      }
+    });
+    expect(restored.statusCode).toBe(200);
+
+    const archiveHistorical = await secondApp.inject({
+      method: "PATCH",
+      url: `/v1/sessions/${firstSession.agentDialogSessionId}/metadata`,
+      payload: {
+        archived: true
+      }
+    });
+
+    expect(archiveHistorical.statusCode).toBe(200);
+    expect(archiveHistorical.json()).toMatchObject({
+      agentDialogSessionId: firstSession.agentDialogSessionId,
+      archived: true
+    });
+
+    const visibleList = await secondApp.inject({
+      method: "GET",
+      url: "/v1/sessions?projectId=project_archive_history"
+    });
+    expect(visibleList.statusCode).toBe(200);
+    expect(visibleList.json().sessions).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          agentDialogSessionId: firstSession.agentDialogSessionId
+        })
+      ])
+    );
+
+    await secondApp.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("resolves pending approval from fake provider", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-approval-"));
     const workspaceDir = join(sandboxDir, "workspace");
@@ -821,14 +894,16 @@ async function createTestSession(
   input: {
     workspacePath: string;
     stateRoot: string;
+    projectId?: string;
+    agentSessionId?: string;
   }
 ) {
   const response = await app.inject({
     method: "POST",
     url: "/v1/sessions",
     payload: {
-      projectId: "project_queue_route",
-      agentSessionId: "as_queue_route",
+      projectId: input.projectId ?? "project_queue_route",
+      agentSessionId: input.agentSessionId ?? "as_queue_route",
       provider: "fake",
       runnerMode: "fake",
       workspacePath: input.workspacePath,
