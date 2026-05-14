@@ -19,7 +19,6 @@ class AbstractOpenSandboxGatewayTest {
 
     List<Volume> volumes = gateway.workspaceVolumesFor(new CreateSandboxRequest(
         "project_ABC_123",
-        "as_1",
         Provider.CODEX,
         "codex_app_server",
         "/workspace/projects/ws-1"
@@ -42,7 +41,6 @@ class AbstractOpenSandboxGatewayTest {
 
     List<Volume> volumes = gateway.workspaceVolumesFor(new CreateSandboxRequest(
         "project_ABC_123",
-        "as_1",
         Provider.CODEX,
         "codex_app_server",
         "/workspace/projects/ws-1"

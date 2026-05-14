@@ -18,7 +18,9 @@ import com.vibework.controlplane.common.response.ResultData;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
+import com.vibework.controlplane.domain.entity.AgentSession;
 import com.vibework.controlplane.domain.entity.SandboxBinding;
+import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,6 +57,9 @@ class ProjectControllerTest {
 
   @Autowired
   private SandboxBindingMapper sandboxBindingMapper;
+
+  @Autowired
+  private AgentSessionMapper agentSessionMapper;
 
   @Autowired
   private RecordingAgentDialogClient agentDialogClient;
@@ -179,6 +184,36 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data.remoteUrl").value("https://github.com/example/repo.git"))
         .andExpect(jsonPath("$.data.credentialConfigured").value(true))
         .andExpect(content().string(not(containsString("ghp_secret_value"))));
+  }
+
+  @Test
+  void createsProjectRuntimeWithoutPersistingControlPlaneSessionFact() throws Exception {
+    agentDialogClient.clear();
+    String projectJson = mockMvc.perform(post("/projects")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Runtime App\",\"description\":\"demo\",\"provider\":\"codex\"}"))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    String projectId = projectJson.replaceAll(".*\"projectId\":\"([^\"]+)\".*", "$1");
+
+    mockMvc.perform(post("/projects/" + projectId + "/runtime")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_runtime\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.project.projectId").value(projectId))
+        .andExpect(jsonPath("$.data.sandbox.sandboxStatus").value("ready"))
+        .andExpect(jsonPath("$.data.sandbox.agentDialogPublicBaseUrl").value("http://127.0.0.1:8787"))
+        .andExpect(jsonPath("$.data.runtimeAccess.authMode").value("none"))
+        .andExpect(jsonPath("$.data.restoreConfigSync.status").value("synced"))
+        .andExpect(jsonPath("$.data.session").doesNotExist());
+
+    assertTrue(agentDialogClient.requests().isEmpty());
+    Long sessionCount = agentSessionMapper.selectCount(
+        new LambdaQueryWrapper<AgentSession>().eq(AgentSession::getProjectId, projectId)
+    );
+    assertEquals(0L, sessionCount);
   }
 
   @Test

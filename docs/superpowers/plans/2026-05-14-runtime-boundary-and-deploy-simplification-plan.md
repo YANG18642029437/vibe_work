@@ -244,7 +244,7 @@ void createsProjectRuntimeWithoutPersistingControlPlaneSessionFact() throws Exce
 - [ ] **Step 2: Run test and verify it fails**
 
 ```bash
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest#createsProjectRuntimeWithoutPersistingControlPlaneSessionFact test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am -Dtest=ProjectControllerTest#createsProjectRuntimeWithoutPersistingControlPlaneSessionFact -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 Expected: FAIL with no handler for `/runtime`.
@@ -378,7 +378,7 @@ private Map<String, String> metadataFor(CreateSandboxRequest request) {
 - [ ] **Step 8: Run control-plane tests**
 
 ```bash
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app,control-plane-opensandbox -am -Dtest=ProjectControllerTest,AbstractOpenSandboxGatewayTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 Expected: PASS.

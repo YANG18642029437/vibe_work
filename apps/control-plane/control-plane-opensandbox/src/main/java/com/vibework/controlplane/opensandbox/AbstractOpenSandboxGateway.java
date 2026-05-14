@@ -187,7 +187,6 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
   private Map<String, String> metadataFor(CreateSandboxRequest request) {
     return Map.of(
         "projectId", request.projectId(),
-        "agentSessionId", request.agentSessionId(),
         "provider", request.provider().name().toLowerCase(Locale.ROOT),
         "runnerMode", request.runnerMode()
     );

@@ -19,6 +19,7 @@ import com.vibework.controlplane.domain.vo.GitRemoteConfigView;
 import com.vibework.controlplane.domain.vo.ProjectCardView;
 import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
+import com.vibework.controlplane.domain.vo.ProjectRuntimeView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
@@ -222,6 +223,15 @@ public class ProjectServiceImpl implements ProjectService {
   }
 
   @Override
+  public synchronized ProjectRuntimeView createOrGetRuntime(String projectId, CreateProjectSessionCommand command) {
+    Project project = requireProject(projectId);
+    Instant now = clock.instant();
+    String workspacePath = resolveWorkspacePath(project, command.workspacePath());
+    SandboxBinding binding = ensureSandboxRuntime(project, runtimeBindingOwnerId(project), workspacePath, now);
+    return toProjectRuntimeView(project, binding);
+  }
+
+  @Override
   public synchronized ProjectSessionView createOrGetSession(String projectId, CreateProjectSessionCommand command) {
     Project project = requireProject(projectId);
     Instant now = clock.instant();
@@ -252,80 +262,8 @@ public class ProjectServiceImpl implements ProjectService {
     }
     upsertAgentSession(session);
 
-    SandboxBinding binding = findSandboxBindingByProjectId(projectId).orElse(null);
-    if (binding != null && binding.getOpensandboxId() != null && !binding.getOpensandboxId().isBlank()) {
-      try {
-        SandboxInstance inspected = sandboxGateway.inspect(binding.getOpensandboxId());
-        String inspectedStatus = inspected.status() == null ? "creating" : inspected.status();
-        binding.setSandboxStatus(inspectedStatus);
-        if (inspected.agentDialogBaseUrl() != null && !inspected.agentDialogBaseUrl().isBlank()) {
-          binding.setAgentDialogBaseUrl(inspected.agentDialogBaseUrl());
-        }
-        if (inspected.expiresAt() != null) {
-          binding.setExpiresAt(inspected.expiresAt());
-        }
-        binding.setLastError("ready".equals(inspectedStatus) ? null : "SANDBOX_NOT_READY:" + inspectedStatus);
-        binding.setUpdatedAt(now);
-        upsertSandboxBinding(binding);
-      } catch (RuntimeException exception) {
-        // OpenSandbox instances can expire or be deleted independently from the
-        // control-plane database row. Clear the stale runtime id so this request
-        // can recreate the sandbox against the existing project/PVC binding.
-        binding.setOpensandboxId(null);
-        binding.setSandboxStatus("creating");
-        binding.setLastError("SANDBOX_INSPECT_FAILED:" + exception.getMessage());
-        binding.setUpdatedAt(now);
-        upsertSandboxBinding(binding);
-      }
-    }
-    if (binding == null || binding.getOpensandboxId() == null || binding.getOpensandboxId().isBlank()) {
-      String workspacePath = resolveWorkspacePath(project, command.workspacePath());
-      if (provisionWorkspaceBeforeSession) {
-        workspaceProvisioner.ensureWorkspaceReady(workspacePath, resolveStateRoot(project, workspacePath));
-      }
-      SandboxInstance sandbox = sandboxGateway.create(new CreateSandboxRequest(
-          project.getProjectId(),
-          session.getAgentSessionId(),
-          project.getProvider(),
-          project.getRunnerMode(),
-          workspacePath
-      ));
-      if (binding == null) {
-        binding = new SandboxBinding(
-            Ids.newId("sbb"),
-            projectId,
-            session.getAgentSessionId(),
-            sandbox.sandboxId(),
-            sandbox.agentDialogBaseUrl(),
-            sandbox.workspacePath(),
-            sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().kind(),
-            sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().key(),
-            sandbox.status(),
-            sandbox.expiresAt(),
-            null,
-            now,
-            now
-        );
-      } else {
-        if (binding.getBindingId() == null || binding.getBindingId().isBlank()) {
-          binding.setBindingId(Ids.newId("sbb"));
-        }
-        binding.setAgentSessionId(session.getAgentSessionId());
-        binding.setOpensandboxId(sandbox.sandboxId());
-        binding.setAgentDialogBaseUrl(sandbox.agentDialogBaseUrl());
-        binding.setWorkspacePath(sandbox.workspacePath());
-        binding.setPersistentStorageKind(sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().kind());
-        binding.setPersistentStorageKey(sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().key());
-        binding.setSandboxStatus(sandbox.status());
-        binding.setExpiresAt(sandbox.expiresAt());
-        binding.setLastError(null);
-        if (binding.getCreatedAt() == null) {
-          binding.setCreatedAt(now);
-        }
-        binding.setUpdatedAt(now);
-      }
-      upsertSandboxBinding(binding);
-    }
+    String workspacePath = resolveWorkspacePath(project, command.workspacePath());
+    SandboxBinding binding = ensureSandboxRuntime(project, session.getAgentSessionId(), workspacePath, now);
 
     String requestedSessionId = session.getAgentDialogSessionId();
     String restorePolicy = requestedSessionId == null ? "create" : "restore_or_create";
@@ -473,7 +411,7 @@ public class ProjectServiceImpl implements ProjectService {
       AgentSession session,
       SandboxBinding binding,
       String browserClientId,
-    boolean replacedPrevious
+      boolean replacedPrevious
   ) {
     return new ProjectSessionView(
         new ProjectSessionView.ProjectView(project.getProjectId(), project.getName(), project.getProvider(), project.getRunnerMode(), project.getStatus()),
@@ -500,6 +438,110 @@ public class ProjectServiceImpl implements ProjectService {
         new ProjectSessionView.RuntimeAccessView("none"),
         new ProjectSessionView.BrowserLeaseView(browserClientId, replacedPrevious)
     );
+  }
+
+  private ProjectRuntimeView toProjectRuntimeView(Project project, SandboxBinding binding) {
+    return new ProjectRuntimeView(
+        new ProjectRuntimeView.ProjectView(
+            project.getProjectId(),
+            project.getName(),
+            project.getProvider(),
+            project.getRunnerMode(),
+            project.getStatus()
+        ),
+        new ProjectRuntimeView.SandboxView(
+            binding.getOpensandboxId(),
+            binding.getSandboxStatus(),
+            binding.getWorkspacePath(),
+            binding.getPersistentStorageKind(),
+            binding.getPersistentStorageKey(),
+            binding.getAgentDialogBaseUrl(),
+            binding.getExpiresAt()
+        ),
+        new ProjectRuntimeView.RuntimeAccessView("none"),
+        new ProjectRuntimeView.RestoreConfigSyncView("synced", 0)
+    );
+  }
+
+  private SandboxBinding ensureSandboxRuntime(
+      Project project,
+      String bindingOwnerId,
+      String workspacePath,
+      Instant now
+  ) {
+    SandboxBinding binding = findSandboxBindingByProjectId(project.getProjectId()).orElse(null);
+    if (binding != null && binding.getOpensandboxId() != null && !binding.getOpensandboxId().isBlank()) {
+      try {
+        SandboxInstance inspected = sandboxGateway.inspect(binding.getOpensandboxId());
+        String inspectedStatus = inspected.status() == null ? "creating" : inspected.status();
+        binding.setSandboxStatus(inspectedStatus);
+        if (inspected.agentDialogBaseUrl() != null && !inspected.agentDialogBaseUrl().isBlank()) {
+          binding.setAgentDialogBaseUrl(inspected.agentDialogBaseUrl());
+        }
+        if (inspected.expiresAt() != null) {
+          binding.setExpiresAt(inspected.expiresAt());
+        }
+        binding.setLastError("ready".equals(inspectedStatus) ? null : "SANDBOX_NOT_READY:" + inspectedStatus);
+        binding.setUpdatedAt(now);
+        upsertSandboxBinding(binding);
+      } catch (RuntimeException exception) {
+        // OpenSandbox instances can expire or be deleted independently from the
+        // control-plane database row. Clear the stale runtime id so this request
+        // can recreate the sandbox against the existing project/PVC binding.
+        binding.setOpensandboxId(null);
+        binding.setSandboxStatus("creating");
+        binding.setLastError("SANDBOX_INSPECT_FAILED:" + exception.getMessage());
+        binding.setUpdatedAt(now);
+        upsertSandboxBinding(binding);
+      }
+    }
+    if (binding == null || binding.getOpensandboxId() == null || binding.getOpensandboxId().isBlank()) {
+      if (provisionWorkspaceBeforeSession) {
+        workspaceProvisioner.ensureWorkspaceReady(workspacePath, resolveStateRoot(project, workspacePath));
+      }
+      SandboxInstance sandbox = sandboxGateway.create(new CreateSandboxRequest(
+          project.getProjectId(),
+          project.getProvider(),
+          project.getRunnerMode(),
+          workspacePath
+      ));
+      if (binding == null) {
+        binding = new SandboxBinding(
+            Ids.newId("sbb"),
+            project.getProjectId(),
+            bindingOwnerId,
+            sandbox.sandboxId(),
+            sandbox.agentDialogBaseUrl(),
+            sandbox.workspacePath(),
+            sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().kind(),
+            sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().key(),
+            sandbox.status(),
+            sandbox.expiresAt(),
+            null,
+            now,
+            now
+        );
+      } else {
+        if (binding.getBindingId() == null || binding.getBindingId().isBlank()) {
+          binding.setBindingId(Ids.newId("sbb"));
+        }
+        binding.setAgentSessionId(bindingOwnerId);
+        binding.setOpensandboxId(sandbox.sandboxId());
+        binding.setAgentDialogBaseUrl(sandbox.agentDialogBaseUrl());
+        binding.setWorkspacePath(sandbox.workspacePath());
+        binding.setPersistentStorageKind(sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().kind());
+        binding.setPersistentStorageKey(sandbox.persistentStorage() == null ? null : sandbox.persistentStorage().key());
+        binding.setSandboxStatus(sandbox.status());
+        binding.setExpiresAt(sandbox.expiresAt());
+        binding.setLastError(null);
+        if (binding.getCreatedAt() == null) {
+          binding.setCreatedAt(now);
+        }
+        binding.setUpdatedAt(now);
+      }
+      upsertSandboxBinding(binding);
+    }
+    return binding;
   }
 
   private Optional<AgentSession> findAgentSessionByProjectId(String projectId) {
@@ -638,5 +680,9 @@ public class ProjectServiceImpl implements ProjectService {
       return projectId.substring("project_".length());
     }
     return projectId;
+  }
+
+  private String runtimeBindingOwnerId(Project project) {
+    return "runtime_" + fallbackKeyFromProjectId(project.getProjectId());
   }
 }

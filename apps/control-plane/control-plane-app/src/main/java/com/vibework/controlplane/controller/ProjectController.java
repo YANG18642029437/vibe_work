@@ -10,6 +10,7 @@ import com.vibework.controlplane.domain.vo.GitRemoteConfigView;
 import com.vibework.controlplane.domain.vo.ProjectCardView;
 import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
+import com.vibework.controlplane.domain.vo.ProjectRuntimeView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,6 +59,19 @@ class ProjectController {
       @RequestBody UpdateGitRemoteRequest request
   ) {
     return ResultData.success(projectBizService.updateGitRemoteConfig(projectId, request));
+  }
+
+  @PostMapping("/projects/{projectId}/runtime")
+  ResultData<ProjectRuntimeView> createRuntime(
+      @PathVariable String projectId,
+      @RequestBody CreateProjectSessionRequest request
+  ) {
+    ProjectRuntimeView result = projectBizService.createOrGetRuntime(
+        projectId,
+        request.browserClientId(),
+        request.workspacePath()
+    );
+    return ResultData.success(result);
   }
 
   @PostMapping("/projects/{projectId}/session")
