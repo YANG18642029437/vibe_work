@@ -30,7 +30,19 @@ VIBE_WORK_FAKE_PREVIEW_PORT=0
 
 `VIBE_WORK_FAKE_PREVIEW_PORT=0` 表示 fake sandbox 不默认声明预览端口。只有用户或 agent 明确启动服务后，预览才应该按指定端口检查。
 
-`.env.agent-dialog` 本地只需要服务端口和可选 token。统一 LLM gateway、callback URL、callback token 在准生产 sandbox 中由 control-plane 注入；本地 fake 调试通常不需要配置。
+`.env.agent-dialog` 本地默认只需要服务端口和可选 token。统一 LLM gateway、callback URL、callback token 在准生产 sandbox 中由 control-plane 注入。
+
+只有一种例外：**fake sandbox 模式下，如果本机单独启动的 `agent-dialog` 要调真实 Codex/Claude provider，就需要在 `.env.agent-dialog` 里配置统一 LLM gateway**。原因是 fake 模式不会真的创建 sandbox 容器，control-plane 没有机会把 env 注入给本机 `agent-dialog`。
+
+```env
+VIBE_WORK_LLM_GATEWAY_ENABLED=true
+VIBE_WORK_LLM_GATEWAY_BASE_URL=http://127.0.0.1:31317
+VIBE_WORK_LLM_GATEWAY_API_KEY=<your-gateway-key>
+VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS=60000
+VIBE_WORK_LLM_GATEWAY_MODELS_JSON='[{"id":"gpt-5.5","label":"GPT-5.5","provider":"codex","runnerMode":"codex_app_server"},{"id":"gpt-5.5","label":"GPT-5.5","provider":"claude","runnerMode":"claude_sdk"}]'
+```
+
+只测 Web/control-plane/agent-dialog 链路或使用 fake provider 时，不需要开启这组配置。
 
 `.env.web` 保持：
 

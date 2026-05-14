@@ -241,6 +241,8 @@ VIBE_WORK_LLM_GATEWAY_MODELS_JSON=[{"id":"gpt-5.5","provider":"codex","runnerMod
 
 `OPENAI_*`、`ANTHROPIC_*` 和 `VIBE_WORK_ANTHROPIC_*` 是 provider 兼容层变量，由 agent-dialog 在容器内根据统一 gateway 配置派生，不建议手工维护。
 
+fake sandbox 本地调试有一个例外：如果 `agent-dialog` 是通过 `./scripts/dev/start-agent-dialog.sh` 在本机单独启动，并且项目选择 `codex` / `claude` 真实 provider，则需要把 `VIBE_WORK_LLM_GATEWAY_*` 同步写入 `.env.agent-dialog`。准生产/OpenSandbox 模式不需要这么做，因为 control-plane 会在创建 sandbox 时注入这些变量。
+
 更多启动和部署步骤见：
 
 - `docs/runbooks/fake-local-dev.md`
