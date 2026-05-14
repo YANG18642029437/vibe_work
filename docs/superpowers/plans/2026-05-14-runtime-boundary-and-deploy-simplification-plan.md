@@ -73,63 +73,9 @@ Env and docs:
 - Create: `apps/control-plane/control-plane-common/src/main/java/com/vibework/controlplane/domain/entity/SandboxRuntimeConfig.java`
 - Create: `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/mapper/SandboxRuntimeConfigMapper.java`
 - Modify: `apps/control-plane/control-plane-app/src/test/resources/schema.sql`
-- Modify: `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/config/ControlPlaneBeans.java`
-- Test: `apps/control-plane/control-plane-app/src/test/java/com/vibework/controlplane/controller/ProjectControllerTest.java`
+- Compile check: `apps/control-plane/pom.xml`
 
-- [ ] **Step 1: Add failing controller test for storing callback runtime config**
-
-Append this test to `ProjectControllerTest`:
-
-```java
-@Test
-void storesRuntimeConfigChangedEvent() throws Exception {
-  ProjectCardView project = projectBizService.createProject("Runtime Config App", "", Provider.CODEX);
-
-  mockMvc.perform(post("/internal/agent-dialog/events")
-          .header("Authorization", "Bearer test-callback-token")
-          .contentType(MediaType.APPLICATION_JSON)
-          .content("""
-              {
-                "schemaVersion":1,
-                "source":{
-                  "projectId":"%s",
-                  "sandboxId":"sbox_test",
-                  "agentDialogInstanceId":"adlg_runtime_test"
-                },
-                "events":[{
-                  "eventId":"evt_git_remote",
-                  "eventType":"runtime_config_changed",
-                  "occurredAt":"2026-05-14T10:00:00Z",
-                  "payload":{
-                    "configType":"git.remote",
-                    "configData":{
-                      "configKey":"origin",
-                      "remoteName":"origin",
-                      "remoteUrl":"https://github.com/example/repo.git"
-                    },
-                    "restorePolicy":"sandbox_local"
-                  }
-                }]
-              }
-              """.formatted(project.projectId())))
-      .andExpect(status().isOk())
-      .andExpect(jsonPath("$.accepted").value(true))
-      .andExpect(jsonPath("$.results[0].eventId").value("evt_git_remote"))
-      .andExpect(jsonPath("$.results[0].status").value("stored"));
-}
-```
-
-- [ ] **Step 2: Run the test and verify it fails**
-
-Run:
-
-```bash
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest#storesRuntimeConfigChangedEvent test
-```
-
-Expected: FAIL because `/internal/agent-dialog/events` does not exist.
-
-- [ ] **Step 3: Add Flyway migration**
+- [ ] **Step 1: Add Flyway migration**
 
 Create `V7__sandbox_runtime_configs.sql`:
 
@@ -157,11 +103,11 @@ CREATE INDEX IF NOT EXISTS idx_vw_sandbox_runtime_configs_project_status
   ON vw_sandbox_runtime_configs(project_id, status);
 ```
 
-- [ ] **Step 4: Mirror schema in test resources**
+- [ ] **Step 2: Mirror schema in test resources**
 
 Append the same `CREATE TABLE` and `CREATE INDEX` statements to `apps/control-plane/control-plane-app/src/test/resources/schema.sql`.
 
-- [ ] **Step 5: Add entity with class and field comments**
+- [ ] **Step 3: Add entity with class and field comments**
 
 Create `SandboxRuntimeConfig.java`:
 
@@ -224,7 +170,7 @@ public class SandboxRuntimeConfig {
 }
 ```
 
-- [ ] **Step 6: Add mapper**
+- [ ] **Step 4: Add mapper**
 
 Create `SandboxRuntimeConfigMapper.java`:
 
@@ -240,34 +186,23 @@ public interface SandboxRuntimeConfigMapper extends BaseMapper<SandboxRuntimeCon
 }
 ```
 
-- [ ] **Step 7: Wire mapper into service constructor**
-
-Modify `ControlPlaneBeans.projectService(...)` to accept `SandboxRuntimeConfigMapper sandboxRuntimeConfigMapper` and pass it into `ProjectServiceImpl`.
-
-Add this import:
-
-```java
-import com.vibework.controlplane.mapper.SandboxRuntimeConfigMapper;
-```
-
-- [ ] **Step 8: Run compilation check**
+- [ ] **Step 5: Run compilation check**
 
 Run:
 
 ```bash
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am -DskipTests compile
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am -DskipTests compile
 ```
 
 Expected: BUILD SUCCESS.
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add apps/control-plane/control-plane-app/src/main/resources/db/migration/V7__sandbox_runtime_configs.sql \
   apps/control-plane/control-plane-common/src/main/java/com/vibework/controlplane/domain/entity/SandboxRuntimeConfig.java \
   apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/mapper/SandboxRuntimeConfigMapper.java \
-  apps/control-plane/control-plane-app/src/test/resources/schema.sql \
-  apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/config/ControlPlaneBeans.java
+  apps/control-plane/control-plane-app/src/test/resources/schema.sql
 git commit -m "feat: add sandbox runtime config persistence"
 ```
 
@@ -309,7 +244,7 @@ void createsProjectRuntimeWithoutPersistingControlPlaneSessionFact() throws Exce
 - [ ] **Step 2: Run test and verify it fails**
 
 ```bash
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest#createsProjectRuntimeWithoutPersistingControlPlaneSessionFact test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest#createsProjectRuntimeWithoutPersistingControlPlaneSessionFact test
 ```
 
 Expected: FAIL with no handler for `/runtime`.
@@ -443,7 +378,7 @@ private Map<String, String> metadataFor(CreateSandboxRequest request) {
 - [ ] **Step 8: Run control-plane tests**
 
 ```bash
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest test
 ```
 
 Expected: PASS.
@@ -854,7 +789,7 @@ await registerRuntimeConfigRoutes(app, { supervisor });
 
 ```bash
 pnpm --dir apps/agent-dialog test runtime-config-routes.test.ts
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest#storesRuntimeConfigChangedEvent test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest#storesRuntimeConfigChangedEvent test
 ```
 
 Expected: PASS.
@@ -901,7 +836,7 @@ assertEquals("true", env.get("VIBE_WORK_LLM_GATEWAY_ENABLED"));
 - [ ] **Step 2: Run test and verify it fails**
 
 ```bash
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -Dtest=AbstractOpenSandboxGatewayTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -Dtest=AbstractOpenSandboxGatewayTest test
 ```
 
 Expected: FAIL because current gateway injects provider private env.
@@ -1025,7 +960,7 @@ it("derives provider env from unified gateway config", () => {
 
 ```bash
 pnpm --dir apps/agent-dialog test config.test.ts
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -Dtest=AbstractOpenSandboxGatewayTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -Dtest=AbstractOpenSandboxGatewayTest test
 ```
 
 Expected: PASS.
