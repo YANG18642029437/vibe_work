@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-exec bash "${ROOT_DIR}/scripts/with-env.sh" bash -lc '
+exec bash "${ROOT_DIR}/scripts/with-env.sh" web bash -lc '
   export VITE_AGENT_DIALOG_BASE_URL="${VITE_AGENT_DIALOG_BASE_URL:-http://127.0.0.1:${AGENT_DIALOG_PORT:-8787}}"
   exec pnpm --dir apps/web dev --host "${WEB_HOST:-127.0.0.1}" --port "${WEB_PORT:-5173}" "$@"
 ' start-web "$@"
