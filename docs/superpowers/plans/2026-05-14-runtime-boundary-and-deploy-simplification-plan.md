@@ -836,7 +836,7 @@ assertEquals("true", env.get("VIBE_WORK_LLM_GATEWAY_ENABLED"));
 - [ ] **Step 2: Run test and verify it fails**
 
 ```bash
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -Dtest=AbstractOpenSandboxGatewayTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -am -Dtest=AbstractOpenSandboxGatewayTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 Expected: FAIL because current gateway injects provider private env.
@@ -960,7 +960,7 @@ it("derives provider env from unified gateway config", () => {
 
 ```bash
 pnpm --dir apps/agent-dialog test config.test.ts
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -Dtest=AbstractOpenSandboxGatewayTest test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-opensandbox -am -Dtest=AbstractOpenSandboxGatewayTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 Expected: PASS.

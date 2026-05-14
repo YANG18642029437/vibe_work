@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { AgentDialogGatewayConfig } from "../config";
+import { deriveProviderEnv, type AgentDialogGatewayConfig } from "../config";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
 import { appendAttachmentContext } from "../uploads/uploaded-file";
@@ -771,15 +771,13 @@ export class CodexAppServerProvider implements ProviderAdapter {
 }
 
 export function buildCodexGatewayEnv(gateway: AgentDialogGatewayConfig | undefined): NodeJS.ProcessEnv {
-  if (!gateway?.enabled || !gateway.baseUrl || !gateway.apiKey) {
-    return {};
-  }
-
+  const env = deriveProviderEnv(gateway);
   return {
-    CODEX_OPENAI_BASE_URL: gateway.baseUrl,
-    OPENAI_BASE_URL: gateway.baseUrl,
-    OPENAI_API_KEY: gateway.apiKey,
-    ...(gateway.timeoutMs > 0 ? { OPENAI_REQUEST_TIMEOUT_MS: String(gateway.timeoutMs) } : {})
+    ...(env.CODEX_OPENAI_BASE_URL ? { CODEX_OPENAI_BASE_URL: env.CODEX_OPENAI_BASE_URL } : {}),
+    ...(env.OPENAI_BASE_URL ? { OPENAI_BASE_URL: env.OPENAI_BASE_URL } : {}),
+    ...(env.OPENAI_API_BASE_URL ? { OPENAI_API_BASE_URL: env.OPENAI_API_BASE_URL } : {}),
+    ...(env.OPENAI_API_KEY ? { OPENAI_API_KEY: env.OPENAI_API_KEY } : {}),
+    ...(env.OPENAI_REQUEST_TIMEOUT_MS ? { OPENAI_REQUEST_TIMEOUT_MS: env.OPENAI_REQUEST_TIMEOUT_MS } : {})
   };
 }
 

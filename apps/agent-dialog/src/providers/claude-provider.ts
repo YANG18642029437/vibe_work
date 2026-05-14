@@ -2,7 +2,7 @@ import { query, type CanUseTool, type PermissionMode, type SDKMessage } from "@a
 import { access, copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentDialogGatewayConfig } from "../config";
+import { deriveProviderEnv, type AgentDialogGatewayConfig } from "../config";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
 import { appendAttachmentContext } from "../uploads/uploaded-file";
@@ -334,17 +334,10 @@ function resolveClaudeModel(
 }
 
 export function buildClaudeGatewayEnv(gateway: AgentDialogGatewayConfig | undefined): NodeJS.ProcessEnv {
-  if (!gateway?.enabled) {
-    return {};
-  }
-  const baseUrl = gateway.anthropicBaseUrl ?? gateway.baseUrl;
-  const authToken = gateway.anthropicAuthToken ?? gateway.apiKey;
-  if (!baseUrl || !authToken) {
-    return {};
-  }
+  const env = deriveProviderEnv(gateway);
   return {
-    ANTHROPIC_BASE_URL: baseUrl,
-    ANTHROPIC_AUTH_TOKEN: authToken
+    ...(env.ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL: env.ANTHROPIC_BASE_URL } : {}),
+    ...(env.ANTHROPIC_AUTH_TOKEN ? { ANTHROPIC_AUTH_TOKEN: env.ANTHROPIC_AUTH_TOKEN } : {})
   };
 }
 

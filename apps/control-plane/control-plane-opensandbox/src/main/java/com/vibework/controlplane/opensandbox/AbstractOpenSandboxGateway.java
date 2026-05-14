@@ -14,7 +14,6 @@ import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
 import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
 import com.vibework.controlplane.sandbox.domain.vo.SandboxEndpointView;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
-import java.net.URI;
 import java.util.List;
 import java.time.Clock;
 import java.time.Duration;
@@ -290,22 +289,12 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
     env.put("AGENT_DIALOG_HOST", "0.0.0.0");
     env.put("AGENT_DIALOG_PORT", String.valueOf(properties.agentDialogPort()));
     putIfPresent(env, "CODEX_SANDBOX_MODE", properties.codexSandboxMode());
-    putIfPresent(env, "OPENAI_API_KEY", properties.openaiApiKey());
     String openaiBaseUrl = trimTrailingSlash(properties.openaiBaseUrl());
-    putIfPresent(env, "OPENAI_BASE_URL", openaiBaseUrl);
-    putIfPresent(env, "OPENAI_API_BASE_URL", openaiBaseUrl);
-    putIfPresent(env, "CODEX_OPENAI_BASE_URL", resolveCodexBaseUrl(openaiBaseUrl));
     if (openaiBaseUrl != null && !openaiBaseUrl.isBlank()
         && properties.openaiApiKey() != null && !properties.openaiApiKey().isBlank()) {
-      // agent-dialog providers read the gateway namespace. Keep OPENAI_* for
-      // bootstrap compatibility, but pass VIBE_WORK_* so Codex/Claude child
-      // processes receive fresh credentials after the entrypoint unsets
-      // OPENAI_API_KEY for Codex login.
       env.put("VIBE_WORK_LLM_GATEWAY_ENABLED", "true");
       env.put("VIBE_WORK_LLM_GATEWAY_BASE_URL", openaiBaseUrl);
       env.put("VIBE_WORK_LLM_GATEWAY_API_KEY", properties.openaiApiKey());
-      env.put("VIBE_WORK_ANTHROPIC_BASE_URL", stripTrailingOpenAiVersion(openaiBaseUrl));
-      env.put("VIBE_WORK_ANTHROPIC_AUTH_TOKEN", properties.openaiApiKey());
     }
     return Map.copyOf(env);
   }
@@ -358,42 +347,6 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
       return value;
     }
     return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
-  }
-
-  private String stripTrailingOpenAiVersion(String value) {
-    String trimmed = trimTrailingSlash(value);
-    if (trimmed == null || trimmed.isBlank()) {
-      return trimmed;
-    }
-    return trimmed.endsWith("/v1") ? trimmed.substring(0, trimmed.length() - 3) : trimmed;
-  }
-
-  private String resolveCodexBaseUrl(String baseUrl) {
-    if (baseUrl == null || baseUrl.isBlank()) {
-      return baseUrl;
-    }
-    try {
-      URI uri = URI.create(baseUrl);
-      String host = uri.getHost();
-      if (!"127.0.0.1".equals(host) && !"localhost".equalsIgnoreCase(host)) {
-        return baseUrl;
-      }
-      int port = uri.getPort();
-      String scheme = uri.getScheme() == null ? "http" : uri.getScheme();
-      StringBuilder value = new StringBuilder(scheme).append("://host.docker.internal");
-      if (port > 0) {
-        value.append(":").append(port);
-      }
-      String path = uri.getPath();
-      if (path == null || path.isBlank() || "/".equals(path)) {
-        value.append("/v1");
-      } else {
-        value.append(path);
-      }
-      return trimTrailingSlash(value.toString());
-    } catch (IllegalArgumentException ignored) {
-      return baseUrl;
-    }
   }
 
   private Sandbox resumeSandbox(String sandboxId) {

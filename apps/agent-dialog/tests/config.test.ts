@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, summarizeGatewayConfig } from "../src/config";
+import { deriveProviderEnv, loadConfig, summarizeGatewayConfig } from "../src/config";
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -67,5 +67,22 @@ describe("loadConfig", () => {
     expect(summary.hasAnthropicAuthToken).toBe(true);
     expect(summary).not.toHaveProperty("apiKey");
     expect(summary).not.toHaveProperty("anthropicAuthToken");
+  });
+
+  it("derives provider env from unified gateway config", () => {
+    const env = deriveProviderEnv({
+      enabled: true,
+      baseUrl: "http://gateway.test/v1",
+      apiKey: "sk-test",
+      timeoutMs: 60_000,
+      models: [],
+      anthropicDefaultModel: "gpt-5.5"
+    });
+
+    expect(env.OPENAI_BASE_URL).toBe("http://gateway.test/v1");
+    expect(env.OPENAI_API_KEY).toBe("sk-test");
+    expect(env.VIBE_WORK_ANTHROPIC_BASE_URL).toBe("http://gateway.test");
+    expect(env.VIBE_WORK_ANTHROPIC_AUTH_TOKEN).toBe("sk-test");
+    expect(env.VIBE_WORK_ANTHROPIC_DEFAULT_MODEL).toBe("gpt-5.5");
   });
 });

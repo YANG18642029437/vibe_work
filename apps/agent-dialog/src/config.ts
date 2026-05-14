@@ -80,6 +80,27 @@ export function summarizeGatewayConfig(config: AgentDialogGatewayConfig) {
   };
 }
 
+export function deriveProviderEnv(config: AgentDialogGatewayConfig | undefined): Record<string, string> {
+  if (!config?.enabled || !config.baseUrl || !config.apiKey) {
+    return {};
+  }
+  const baseUrl = stripTrailingSlash(config.baseUrl);
+  const anthropicBaseUrl = stripTrailingOpenAiVersion(config.anthropicBaseUrl ?? baseUrl);
+  const anthropicAuthToken = config.anthropicAuthToken ?? config.apiKey;
+  return {
+    OPENAI_BASE_URL: baseUrl,
+    OPENAI_API_BASE_URL: baseUrl,
+    CODEX_OPENAI_BASE_URL: resolveCodexBaseUrl(baseUrl),
+    OPENAI_API_KEY: config.apiKey,
+    ...(config.timeoutMs > 0 ? { OPENAI_REQUEST_TIMEOUT_MS: String(config.timeoutMs) } : {}),
+    ANTHROPIC_BASE_URL: anthropicBaseUrl,
+    ANTHROPIC_AUTH_TOKEN: anthropicAuthToken,
+    VIBE_WORK_ANTHROPIC_BASE_URL: anthropicBaseUrl,
+    VIBE_WORK_ANTHROPIC_AUTH_TOKEN: anthropicAuthToken,
+    ...(config.anthropicDefaultModel ? { VIBE_WORK_ANTHROPIC_DEFAULT_MODEL: config.anthropicDefaultModel } : {})
+  };
+}
+
 function parseGatewayModels(raw: string | undefined): AgentDialogGatewayModel[] {
   const source = optionalTrimmed(raw);
   if (!source) {
@@ -169,4 +190,17 @@ function optionalTrimmed(value: unknown): string | undefined {
   }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function stripTrailingSlash(value: string): string {
+  return value.endsWith("/") ? value.slice(0, -1) : value;
+}
+
+function stripTrailingOpenAiVersion(value: string): string {
+  const trimmed = stripTrailingSlash(value);
+  return trimmed.endsWith("/v1") ? trimmed.slice(0, -3) : trimmed;
+}
+
+function resolveCodexBaseUrl(value: string): string {
+  return value;
 }
