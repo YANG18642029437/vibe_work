@@ -67,7 +67,7 @@ export class SessionSupervisor {
     if (input.requestedSessionId && this.processes.has(input.requestedSessionId)) {
       return this.processes.get(input.requestedSessionId)!.snapshot();
     }
-    if (input.restorePolicy === "restore_or_create" && input.requestedSessionId) {
+    if (input.restorePolicy === "restore_or_create") {
       const restored = this.restoreSession(input);
       if (restored) {
         return restored.snapshot();
@@ -139,12 +139,15 @@ export class SessionSupervisor {
 
   private restoreSession(input: CreateSessionInput): DialogProcess | null {
     const requestedSessionId = input.requestedSessionId;
-    if (!requestedSessionId) {
-      return null;
-    }
     const stateStore = new RuntimeStateStore(input.stateRoot);
     const stored = stateStore.loadSession();
-    if (!stored || stored.agentDialogSessionId !== requestedSessionId) {
+    if (!stored) {
+      return null;
+    }
+    if (requestedSessionId && stored.agentDialogSessionId !== requestedSessionId) {
+      return null;
+    }
+    if (!requestedSessionId && stored.projectId !== input.projectId) {
       return null;
     }
     const restoredExternalSessionId = stored.externalSessionId ?? input.externalSessionId ?? null;

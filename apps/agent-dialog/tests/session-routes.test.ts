@@ -366,6 +366,62 @@ describe("session routes", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 
+  it("restores the current session from state root when restore_or_create omits requestedSessionId", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-restore-current-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const stateRoot = join(sandboxDir, ".agent-state");
+
+    const appA = await buildServer();
+    const createA = await appA.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_restore_current",
+        agentSessionId: "as_restore_current",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
+      }
+    });
+    expect(createA.statusCode).toBe(200);
+    const firstSessionId = createA.json().agentDialogSessionId;
+    await appA.close();
+
+    const appB = await buildServer();
+    const restoreB = await appB.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_restore_current",
+        agentSessionId: "as_restore_current",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath: workspaceDir,
+        stateRoot,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        },
+        restorePolicy: "restore_or_create"
+      }
+    });
+
+    expect(restoreB.statusCode).toBe(200);
+    expect(restoreB.json().agentDialogSessionId).toBe(firstSessionId);
+    expect(new SessionMetadataStore(stateRoot).listSessions({ includeArchived: true }).sessions).toHaveLength(1);
+
+    await appB.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("returns queue status for a session", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-queue-route-"));
     const workspaceDir = join(sandboxDir, "workspace");

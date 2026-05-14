@@ -40,6 +40,7 @@ export function useProjectWorkspaceSession(projectId: string) {
           permissionMode: "acceptEdits",
           thinkingEnabled: true,
         },
+        restorePolicy: "restore_or_create",
         accessToken: runtime.runtimeAccess.accessToken ?? undefined,
       })
       return toProjectSessionView(runtime, session, browserClientId)
