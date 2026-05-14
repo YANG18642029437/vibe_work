@@ -19,9 +19,11 @@ import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
 import com.vibework.controlplane.domain.entity.AgentSession;
+import com.vibework.controlplane.domain.entity.SandboxRuntimeConfig;
 import com.vibework.controlplane.domain.entity.SandboxBinding;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
+import com.vibework.controlplane.mapper.SandboxRuntimeConfigMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -57,6 +59,9 @@ class ProjectControllerTest {
 
   @Autowired
   private SandboxBindingMapper sandboxBindingMapper;
+
+  @Autowired
+  private SandboxRuntimeConfigMapper sandboxRuntimeConfigMapper;
 
   @Autowired
   private AgentSessionMapper agentSessionMapper;
@@ -214,6 +219,58 @@ class ProjectControllerTest {
         new LambdaQueryWrapper<AgentSession>().eq(AgentSession::getProjectId, projectId)
     );
     assertEquals(0L, sessionCount);
+  }
+
+  @Test
+  void storesRuntimeConfigChangedEvent() throws Exception {
+    String projectJson = mockMvc.perform(post("/projects")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Runtime Config App\",\"description\":\"demo\",\"provider\":\"codex\"}"))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    String projectId = projectJson.replaceAll(".*\"projectId\":\"([^\"]+)\".*", "$1");
+
+    mockMvc.perform(post("/internal/agent-dialog/events")
+            .header("Authorization", "Bearer test-callback-token")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {
+                  "schemaVersion":1,
+                  "source":{
+                    "projectId":"%s",
+                    "sandboxId":"sbox_test",
+                    "agentDialogInstanceId":"adlg_runtime_test"
+                  },
+                  "events":[{
+                    "eventId":"evt_git_remote",
+                    "eventType":"runtime_config_changed",
+                    "occurredAt":"2026-05-14T10:00:00Z",
+                    "payload":{
+                      "configType":"git.remote",
+                      "configData":{
+                        "configKey":"origin",
+                        "remoteName":"origin",
+                        "remoteUrl":"https://github.com/example/repo.git"
+                      },
+                      "restorePolicy":"sandbox_local"
+                    }
+                  }]
+                }
+                """.formatted(projectId)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.accepted").value(true))
+        .andExpect(jsonPath("$.data.results[0].eventId").value("evt_git_remote"))
+        .andExpect(jsonPath("$.data.results[0].status").value("stored"));
+
+    SandboxRuntimeConfig config = sandboxRuntimeConfigMapper.selectOne(
+        new LambdaQueryWrapper<SandboxRuntimeConfig>().eq(SandboxRuntimeConfig::getProjectId, projectId)
+    );
+    assertEquals("git.remote", config.getConfigType());
+    assertTrue(config.getConfigData().contains("configKey"));
+    assertTrue(config.getConfigData().contains("origin"));
+    assertTrue(config.getConfigData().contains("https://github.com/example/repo.git"));
   }
 
   @Test

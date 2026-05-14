@@ -12,6 +12,7 @@ import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.GitCredentialMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
+import com.vibework.controlplane.mapper.SandboxRuntimeConfigMapper;
 import com.vibework.controlplane.security.SecretCipher;
 import com.vibework.controlplane.service.ProjectService;
 import com.vibework.controlplane.service.impl.ProjectServiceImpl;
@@ -99,6 +100,7 @@ public class ControlPlaneBeans {
       GitCredentialMapper gitCredentialMapper,
       AgentSessionMapper agentSessionMapper,
       SandboxBindingMapper sandboxBindingMapper,
+      SandboxRuntimeConfigMapper sandboxRuntimeConfigMapper,
       SecretCipher gitSecretCipher,
       Clock clock,
       SandboxRuntimeProperties runtimeProperties,
@@ -120,6 +122,7 @@ public class ControlPlaneBeans {
         gitCredentialMapper,
         agentSessionMapper,
         sandboxBindingMapper,
+        sandboxRuntimeConfigMapper,
         sandboxGateway,
         agentDialogClient,
         gitSecretCipher,

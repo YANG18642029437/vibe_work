@@ -1,6 +1,7 @@
 package com.vibework.controlplane.biz.impl;
 
 import com.vibework.controlplane.biz.ProjectBizService;
+import com.vibework.controlplane.domain.dto.AgentDialogEventBatchRequest;
 import com.vibework.controlplane.domain.dto.UpdateGitRemoteRequest;
 import com.vibework.controlplane.domain.enums.Provider;
 import com.vibework.controlplane.service.ProjectService;
@@ -12,6 +13,7 @@ import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
 import com.vibework.controlplane.domain.vo.ProjectRuntimeView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -71,6 +73,11 @@ public class ProjectBizServiceImpl implements ProjectBizService {
   @Override
   public ProjectPreviewView getPreview(String projectId, Integer port) {
     return projectService.getPreview(projectId, port);
+  }
+
+  @Override
+  public Map<String, Object> receiveAgentDialogEvents(String authorization, AgentDialogEventBatchRequest request) {
+    return projectService.receiveAgentDialogEvents(authorization, request);
   }
 
   @Override

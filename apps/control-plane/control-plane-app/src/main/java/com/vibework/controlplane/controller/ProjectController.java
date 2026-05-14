@@ -3,6 +3,7 @@ package com.vibework.controlplane.controller;
 import com.vibework.controlplane.biz.ProjectBizService;
 import com.vibework.controlplane.domain.enums.Provider;
 import com.vibework.controlplane.common.response.ResultData;
+import com.vibework.controlplane.domain.dto.AgentDialogEventBatchRequest;
 import com.vibework.controlplane.domain.dto.CreateProjectRequest;
 import com.vibework.controlplane.domain.dto.CreateProjectSessionRequest;
 import com.vibework.controlplane.domain.dto.UpdateGitRemoteRequest;
@@ -12,11 +13,13 @@ import com.vibework.controlplane.domain.vo.ProjectListView;
 import com.vibework.controlplane.domain.vo.ProjectPreviewView;
 import com.vibework.controlplane.domain.vo.ProjectRuntimeView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
+import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -95,6 +98,14 @@ class ProjectController {
   @GetMapping("/projects/{projectId}/preview")
   ResultData<ProjectPreviewView> getPreview(@PathVariable String projectId, @RequestParam(required = false) Integer port) {
     return ResultData.success(projectBizService.getPreview(projectId, port));
+  }
+
+  @PostMapping("/internal/agent-dialog/events")
+  ResultData<Map<String, Object>> receiveAgentDialogEvents(
+      @RequestHeader(value = "Authorization", required = false) String authorization,
+      @RequestBody AgentDialogEventBatchRequest request
+  ) {
+    return ResultData.success(projectBizService.receiveAgentDialogEvents(authorization, request));
   }
 
   @GetMapping("/projects/{projectId}/files")

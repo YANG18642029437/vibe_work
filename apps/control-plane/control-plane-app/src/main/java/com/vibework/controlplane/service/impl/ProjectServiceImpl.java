@@ -1,11 +1,14 @@
 package com.vibework.controlplane.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vibework.controlplane.common.Ids;
 import com.vibework.controlplane.common.exception.ProjectNotFoundException;
 import com.vibework.controlplane.config.AgentSessionDefaults;
 import com.vibework.controlplane.domain.bo.CreateProjectCommand;
 import com.vibework.controlplane.domain.bo.CreateProjectSessionCommand;
+import com.vibework.controlplane.domain.dto.AgentDialogEventBatchRequest;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
 import com.vibework.controlplane.domain.dto.UpdateGitRemoteRequest;
@@ -13,6 +16,7 @@ import com.vibework.controlplane.domain.entity.AgentSession;
 import com.vibework.controlplane.domain.entity.GitCredential;
 import com.vibework.controlplane.domain.entity.Project;
 import com.vibework.controlplane.domain.entity.SandboxBinding;
+import com.vibework.controlplane.domain.entity.SandboxRuntimeConfig;
 import com.vibework.controlplane.domain.vo.FileListView;
 import com.vibework.controlplane.domain.vo.FileReadView;
 import com.vibework.controlplane.domain.vo.GitRemoteConfigView;
@@ -26,6 +30,7 @@ import com.vibework.controlplane.mapper.AgentSessionMapper;
 import com.vibework.controlplane.mapper.GitCredentialMapper;
 import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
+import com.vibework.controlplane.mapper.SandboxRuntimeConfigMapper;
 import com.vibework.controlplane.security.SecretCipher;
 import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
 import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
@@ -37,9 +42,11 @@ import com.vibework.controlplane.service.ProjectService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class ProjectServiceImpl implements ProjectService {
+  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
   private static final ProjectSessionView.RuntimeDefaultsView DEFAULT_RUNTIME_DEFAULTS =
       new ProjectSessionView.RuntimeDefaultsView("gpt-5.5", "acceptEdits", true);
   private static final ProjectSessionView.CapabilitiesView DEFAULT_CAPABILITIES =
@@ -49,6 +56,7 @@ public class ProjectServiceImpl implements ProjectService {
   private final GitCredentialMapper gitCredentialMapper;
   private final AgentSessionMapper agentSessionMapper;
   private final SandboxBindingMapper sandboxBindingMapper;
+  private final SandboxRuntimeConfigMapper sandboxRuntimeConfigMapper;
   private final SandboxGateway sandboxGateway;
   private final AgentDialogClient agentDialogClient;
   private final SecretCipher secretCipher;
@@ -72,6 +80,7 @@ public class ProjectServiceImpl implements ProjectService {
         null,
         agentSessionMapper,
         sandboxBindingMapper,
+        null,
         sandboxGateway,
         agentDialogClient,
         null,
@@ -99,6 +108,7 @@ public class ProjectServiceImpl implements ProjectService {
         null,
         agentSessionMapper,
         sandboxBindingMapper,
+        null,
         sandboxGateway,
         agentDialogClient,
         null,
@@ -116,6 +126,7 @@ public class ProjectServiceImpl implements ProjectService {
       GitCredentialMapper gitCredentialMapper,
       AgentSessionMapper agentSessionMapper,
       SandboxBindingMapper sandboxBindingMapper,
+      SandboxRuntimeConfigMapper sandboxRuntimeConfigMapper,
       SandboxGateway sandboxGateway,
       AgentDialogClient agentDialogClient,
       SecretCipher secretCipher,
@@ -130,6 +141,7 @@ public class ProjectServiceImpl implements ProjectService {
     this.gitCredentialMapper = gitCredentialMapper;
     this.agentSessionMapper = agentSessionMapper;
     this.sandboxBindingMapper = sandboxBindingMapper;
+    this.sandboxRuntimeConfigMapper = sandboxRuntimeConfigMapper;
     this.sandboxGateway = sandboxGateway;
     this.agentDialogClient = agentDialogClient;
     this.secretCipher = secretCipher;
@@ -356,6 +368,23 @@ public class ProjectServiceImpl implements ProjectService {
   }
 
   @Override
+  public synchronized Map<String, Object> receiveAgentDialogEvents(
+      String authorization,
+      AgentDialogEventBatchRequest request
+  ) {
+    if (request == null || request.source() == null || request.source().projectId() == null) {
+      throw new IllegalArgumentException("INVALID_AGENT_DIALOG_EVENT_BATCH");
+    }
+    requireProject(request.source().projectId());
+    List<Map<String, String>> results = (request.events() == null ? List.<AgentDialogEventBatchRequest.Event>of() : request.events())
+        .stream()
+        .map(event -> storeAgentDialogEvent(request.source().projectId(), event))
+        .toList();
+    boolean accepted = results.stream().noneMatch(result -> "failed".equals(result.get("status")));
+    return Map.of("accepted", accepted, "results", results);
+  }
+
+  @Override
   public Object listFiles(String projectId) {
     requireProject(projectId);
     return new FileListView(projectId, findSandboxBindingByProjectId(projectId).map(SandboxBinding::getWorkspacePath).orElse(null));
@@ -544,6 +573,59 @@ public class ProjectServiceImpl implements ProjectService {
     return binding;
   }
 
+  private Map<String, String> storeAgentDialogEvent(String projectId, AgentDialogEventBatchRequest.Event event) {
+    if (event == null || event.eventType() == null) {
+      return Map.of("eventId", "unknown", "status", "ignored");
+    }
+    if ("runtime_config_deleted".equals(event.eventType())) {
+      return deleteRuntimeConfig(projectId, event);
+    }
+    if (!"runtime_config_changed".equals(event.eventType())) {
+      return Map.of("eventId", defaultString(event.eventId(), "unknown"), "status", "ignored");
+    }
+    Map<String, Object> payload = event.payload();
+    if (payload == null) {
+      return Map.of("eventId", defaultString(event.eventId(), "unknown"), "status", "failed");
+    }
+    String configType = String.valueOf(payload.get("configType"));
+    Object configData = payload.get("configData");
+    String configKey = configKeyFrom(configData);
+    String restorePolicy = String.valueOf(payload.getOrDefault("restorePolicy", "sandbox_local"));
+    Instant now = clock.instant();
+    SandboxRuntimeConfig current = findSandboxRuntimeConfig(projectId, configType, configKey).orElse(null);
+    SandboxRuntimeConfig config = new SandboxRuntimeConfig(
+        current == null ? Ids.newId("cfg") : current.getConfigId(),
+        projectId,
+        configType,
+        toJson(configData),
+        restorePolicy,
+        "agent_dialog",
+        "active",
+        current == null ? now : current.getCreatedAt(),
+        now
+    );
+    upsertSandboxRuntimeConfig(config);
+    return Map.of("eventId", defaultString(event.eventId(), "unknown"), "status", "stored");
+  }
+
+  private Map<String, String> deleteRuntimeConfig(String projectId, AgentDialogEventBatchRequest.Event event) {
+    Map<String, Object> payload = event.payload();
+    String configType = payload == null ? null : String.valueOf(payload.get("configType"));
+    String configKey = payload == null ? null : String.valueOf(payload.get("configKey"));
+    if (configKey == null || configKey.isBlank()) {
+      configKey = configKeyFrom(payload == null ? null : payload.get("configData"));
+    }
+    Optional<SandboxRuntimeConfig> current = findSandboxRuntimeConfig(projectId, configType, configKey);
+    if (current.isEmpty()) {
+      return Map.of("eventId", defaultString(event.eventId(), "unknown"), "status", "ignored");
+    }
+    SandboxRuntimeConfig config = current.get();
+    config.setStatus("deleted");
+    config.setUpdatedAt(clock.instant());
+    upsertSandboxRuntimeConfig(config);
+    return Map.of("eventId", defaultString(event.eventId(), "unknown"), "status", "deleted");
+  }
+
   private Optional<AgentSession> findAgentSessionByProjectId(String projectId) {
     AgentSession session = agentSessionMapper.selectOne(
         new LambdaQueryWrapper<AgentSession>().eq(AgentSession::getProjectId, projectId)
@@ -565,6 +647,20 @@ public class ProjectServiceImpl implements ProjectService {
     return Optional.ofNullable(gitCredentialMapper.selectById(credentialRef));
   }
 
+  private Optional<SandboxRuntimeConfig> findSandboxRuntimeConfig(String projectId, String configType, String configKey) {
+    if (sandboxRuntimeConfigMapper == null || projectId == null || configType == null || configKey == null) {
+      return Optional.empty();
+    }
+    return sandboxRuntimeConfigMapper
+        .selectList(new LambdaQueryWrapper<SandboxRuntimeConfig>()
+            .eq(SandboxRuntimeConfig::getProjectId, projectId)
+            .eq(SandboxRuntimeConfig::getConfigType, configType)
+            .ne(SandboxRuntimeConfig::getStatus, "deleted"))
+        .stream()
+        .filter(config -> configKey.equals(configKeyFrom(config.getConfigData())))
+        .findFirst();
+  }
+
   private void upsertProject(Project project) {
     if (projectMapper.updateById(project) == 0) {
       projectMapper.insert(project);
@@ -580,6 +676,15 @@ public class ProjectServiceImpl implements ProjectService {
   private void upsertSandboxBinding(SandboxBinding binding) {
     if (sandboxBindingMapper.updateById(binding) == 0) {
       sandboxBindingMapper.insert(binding);
+    }
+  }
+
+  private void upsertSandboxRuntimeConfig(SandboxRuntimeConfig config) {
+    if (sandboxRuntimeConfigMapper == null) {
+      throw new IllegalStateException("SANDBOX_RUNTIME_CONFIG_MAPPER_UNAVAILABLE");
+    }
+    if (sandboxRuntimeConfigMapper.updateById(config) == 0) {
+      sandboxRuntimeConfigMapper.insert(config);
     }
   }
 
@@ -614,6 +719,30 @@ public class ProjectServiceImpl implements ProjectService {
 
   private String blankToNull(String value) {
     return value == null || value.isBlank() ? null : value.trim();
+  }
+
+  private String toJson(Object value) {
+    try {
+      return OBJECT_MAPPER.writeValueAsString(value);
+    } catch (JsonProcessingException error) {
+      throw new IllegalArgumentException("INVALID_CONFIG_DATA", error);
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private String configKeyFrom(Object value) {
+    if (value instanceof String json) {
+      try {
+        return configKeyFrom(OBJECT_MAPPER.readValue(json, Map.class));
+      } catch (JsonProcessingException error) {
+        return null;
+      }
+    }
+    if (!(value instanceof Map<?, ?> map)) {
+      return null;
+    }
+    Object configKey = map.get("configKey");
+    return configKey instanceof String key && !key.isBlank() ? key : null;
   }
 
   private String resolveWorkspacePath(Project project, String requestedWorkspacePath) {

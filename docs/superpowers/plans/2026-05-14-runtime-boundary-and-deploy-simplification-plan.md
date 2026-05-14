@@ -789,7 +789,7 @@ await registerRuntimeConfigRoutes(app, { supervisor });
 
 ```bash
 pnpm --dir apps/agent-dialog test runtime-config-routes.test.ts
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -Dtest=ProjectControllerTest#storesRuntimeConfigChangedEvent test
+bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am -Dtest=ProjectControllerTest#storesRuntimeConfigChangedEvent -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 Expected: PASS.

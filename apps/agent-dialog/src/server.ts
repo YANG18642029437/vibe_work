@@ -5,6 +5,7 @@ import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import { registerHealthRoutes } from "./routes/health-routes";
 import { registerProviderRoutes } from "./routes/provider-routes";
+import { registerRuntimeConfigRoutes } from "./routes/runtime-config-routes";
 import { registerSessionRoutes } from "./routes/session-routes";
 import { registerUploadRoutes } from "./routes/upload-routes";
 import { SessionSupervisor } from "./sessions/session-supervisor";
@@ -50,6 +51,9 @@ export async function buildServer(options: BuildServerOptions = {}) {
     terminalManager,
     token: options.token,
     gateway: options.gateway
+  });
+  await registerRuntimeConfigRoutes(app, {
+    supervisor
   });
 
   return app;
