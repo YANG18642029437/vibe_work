@@ -34,6 +34,9 @@ categories:
       - docs/protocols/workspace-file-preview.md
       - docs/protocols/session-metadata.md
       - docs/protocols/process-queue.md
+      - docs/protocols/workspace-version-control.md
+      - docs/protocols/workspace-terminal.md
+      - docs/protocols/skill-center.md
 
   - id: runbooks
     name: 运行验收类
@@ -45,6 +48,7 @@ categories:
       - docs/runbooks/workspace-observability-smoke.md
       - docs/runbooks/session-metadata-smoke.md
       - docs/runbooks/process-queue-smoke.md
+      - docs/runbooks/skill-center-smoke.md
 
   - id: task-history
     name: 任务历史类

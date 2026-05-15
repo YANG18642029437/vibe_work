@@ -77,6 +77,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-13-workspace-terminal-plan.md`：workspace 终端工具实施计划，覆盖 xterm.js、node-pty、WebSocket、TerminalTab、进程生命周期和协议文档。
 - `docs/superpowers/plans/2026-05-13-sandbox-persistent-storage-key-plan.md`：sandbox 持久化存储 Key 落库实施计划，覆盖 schema、gateway 返回值、binding 落库和 API 验收。
 - `docs/superpowers/plans/2026-05-14-runtime-boundary-and-deploy-simplification-plan.md`：Runtime 边界与部署简化实施计划，覆盖 `/runtime` 启动接口、sandbox runtime config、agent-dialog 回调、LLM 网关注入边界、三服务 env 和 runbook。
+- `docs/superpowers/plans/2026-05-15-agent-dialog-skills-center-plan.md`：Agent Dialog Skills Center 实施计划，覆盖 control-plane Skill 管理、Aliyun OSS 制品、agent-dialog 安装同步和 Web 技能列表。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -91,6 +92,7 @@ React Web 工作台
 - `docs/protocols/workspace-file-preview.md`：Workspace File Preview 当前协议，记录 preview/raw 文件预览、PDF/图片内嵌、表格摘要和二进制降级。
 - `docs/protocols/workspace-version-control.md`：Workspace Version Control 当前协议，记录 remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界。
 - `docs/protocols/workspace-terminal.md`：Workspace Terminal 当前协议，记录底部终端、放大 terminal tab、PTY/WebSocket、输入输出和生命周期边界。
+- `docs/protocols/skill-center.md`：Skill Center 当前协议，记录 control-plane Skill 管理、agent-dialog 安装、`.skills/index.yml` 和 runtime config 同步。
 - `docs/runbooks/`：运行验收文档，覆盖 fake 本地调试、server01 准生产部署和 smoke tests。
 - `docs/runbooks/fake-local-dev.md`：三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收。
 - `docs/runbooks/sandbox-preprod-deploy.md`：server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke。
@@ -98,6 +100,7 @@ React Web 工作台
 - `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。
 - `docs/runbooks/session-metadata-smoke.md`：session metadata 专项 smoke，覆盖项目重启、sandbox 重建和最近会话恢复。
 - `docs/runbooks/process-queue-smoke.md`：process queue 专项 smoke，覆盖 queued run 查询、取消、active run timeout 和 Web 队列面板。
+- `docs/runbooks/skill-center-smoke.md`：Skill Center 专项 smoke，覆盖 catalog、可用列表、安装解压、index 和系统提示词。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 - `docs/.ai/doc-index.yaml`：机器可读文档索引，供 AI 快速定位文档分类和入口。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。

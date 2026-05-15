@@ -18,6 +18,12 @@ export interface AgentDialogGatewayConfig {
   anthropicDefaultModel?: string;
 }
 
+export interface AgentDialogControlPlaneConfig {
+  baseUrl?: string;
+  token?: string;
+  timeoutMs: number;
+}
+
 export interface AgentDialogConfig {
   host: string;
   port: number;
@@ -28,6 +34,7 @@ export interface AgentDialogConfig {
     callbackToken?: string;
     timeoutMs: number;
   };
+  controlPlane: AgentDialogControlPlaneConfig;
   activeRunTimeoutMs: number;
 }
 
@@ -63,6 +70,11 @@ export function loadConfig(): AgentDialogConfig {
       ...(optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_URL) ? { callbackUrl: optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_URL) } : {}),
       ...(optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_TOKEN) ? { callbackToken: optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_TOKEN) } : {}),
       timeoutMs: parsePositiveNumber(process.env.CONTROL_PLANE_CALLBACK_TIMEOUT_MS, 3000)
+    },
+    controlPlane: {
+      ...(optionalTrimmed(process.env.CONTROL_PLANE_BASE_URL) ? { baseUrl: optionalTrimmed(process.env.CONTROL_PLANE_BASE_URL) } : {}),
+      ...(optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_TOKEN) ? { token: optionalTrimmed(process.env.CONTROL_PLANE_CALLBACK_TOKEN) } : {}),
+      timeoutMs: parsePositiveNumber(process.env.CONTROL_PLANE_SKILL_TIMEOUT_MS, 10_000)
     },
     gateway: {
       enabled: gatewayEnabled,

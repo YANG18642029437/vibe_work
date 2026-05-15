@@ -62,7 +62,9 @@
 - Agent-dialog 文档：`docs/modules/agent-dialog/README.md`
 - Web 文档：`docs/modules/web/README.md`
 - 跨模块协议：`docs/protocols/README.md`
+- Skill Center 协议：`docs/protocols/skill-center.md`
 - 运行验收：`docs/runbooks/README.md`
+- Skill Center 验收：`docs/runbooks/skill-center-smoke.md`
 - 权限模式专项验收：`docs/runbooks/permission-mode-smoke.md`
 - 最新改造设计（control-plane + web 对齐 yepanywhere）：`docs/superpowers/specs/2026-05-08-control-plane-web-yepanywhere-alignment-design.md`
 - 最新运行时能力设计（轻量 provider/session/process 对齐）：`docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`

@@ -31,6 +31,15 @@ vibe-work:
       workspace-volume-storage-class: ${OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE_CLASS:}
       workspace-volume-storage: ${OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE:5Gi}
       workspace-volume-access-modes: ${OPEN_SANDBOX_WORKSPACE_VOLUME_ACCESS_MODES:ReadWriteOnce}
+  skill-storage:
+    provider: ${VIBE_WORK_SKILL_STORAGE_PROVIDER:aliyun_oss}
+    aliyun-endpoint: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_ENDPOINT:}
+    aliyun-region: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_REGION:}
+    bucket: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_BUCKET:}
+    base-path: ${VIBE_WORK_SKILL_STORAGE_BASE_PATH:vibe-work/skills}
+    access-key-id: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_ID:}
+    access-key-secret: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET:}
+    max-upload-bytes: ${VIBE_WORK_SKILL_MAX_UPLOAD_BYTES:52428800}
 
 spring:
   datasource:

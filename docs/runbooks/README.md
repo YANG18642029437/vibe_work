@@ -15,6 +15,7 @@
 | `workspace-observability-smoke.md` | 当前可执行 | workspace observability 专项 smoke：git status、changed files 和 Web 最近变更面板 |
 | `session-metadata-smoke.md` | 当前可执行 | session metadata 专项 smoke：项目重启、sandbox 重建和最近会话恢复 |
 | `process-queue-smoke.md` | 当前可执行 | process queue 专项 smoke：queued run 查询、取消、active run timeout 和 Web 队列面板 |
+| `skill-center-smoke.md` | 当前可执行 | Skill Center 专项 smoke：catalog、agent-dialog 列表、安装解压、index 和系统提示词 |
 
 ## 维护规则
 

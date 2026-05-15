@@ -402,6 +402,25 @@ export interface SetModelResult {
   model: string
 }
 
+export interface AgentSkillSummary {
+  skillCode: string
+  displayName: string
+  description: string
+  sourceType: "official" | "community"
+  category: { categoryCode: string; displayName: string }
+  latestVersionName: string
+  installed: boolean
+  installedVersionName?: string
+  updateAvailable: boolean
+  installStatus: "not_installed" | "installed" | "update_available" | "degraded"
+}
+
+export interface AgentSkillCatalog {
+  source: "control_plane" | "unconfigured"
+  message?: string
+  skills: AgentSkillSummary[]
+}
+
 export interface SendAgentMessageInput {
   messageId?: string
   deferred?: boolean
@@ -1079,6 +1098,60 @@ export async function listProviders(input: {
     throw new Error(body?.error?.message ?? `provider catalog 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<ProviderCatalog>
+}
+
+export async function listSkills(input: AgentDialogSessionRequest): Promise<AgentSkillCatalog> {
+  const url = new URL(`${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/skills`)
+  url.searchParams.set("sessionId", input.agentDialogSessionId)
+  const response = await fetch(url, authInit(input.accessToken))
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `skill catalog 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<AgentSkillCatalog>
+}
+
+export async function installSkill(
+  input: AgentDialogSessionRequest & { skillCode: string; version?: string },
+): Promise<AgentSkillSummary> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/skills/${input.skillCode}/install`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(input.version ? { version: input.version } : {}),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `skill 安装失败：HTTP ${response.status}`)
+  }
+  const result = await response.json() as {
+    installed: {
+      skillCode: string
+      displayName: string
+      description: string
+      sourceType: "official" | "community"
+      category: { categoryCode: string; displayName: string }
+      versionName: string
+    }
+  }
+  return {
+    skillCode: result.installed.skillCode,
+    displayName: result.installed.displayName,
+    description: result.installed.description,
+    sourceType: result.installed.sourceType,
+    category: result.installed.category,
+    latestVersionName: result.installed.versionName,
+    installed: true,
+    installedVersionName: result.installed.versionName,
+    updateAvailable: false,
+    installStatus: "installed",
+  }
 }
 
 export function parseAgentEvent(raw: MessageEvent<string>): AgentEventEnvelope {

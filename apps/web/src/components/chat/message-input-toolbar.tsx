@@ -1,4 +1,4 @@
-import { CircleStop, Clock3, Loader2, Paperclip, Send, Slash } from "lucide-react"
+import { Blocks, CircleStop, Clock3, Loader2, Paperclip, Send, Slash } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { SessionRuntimeState } from "@/lib/agent-events/event-reducer"
@@ -26,6 +26,7 @@ interface MessageInputToolbarProps {
   sendDisabled: boolean
   hasMessageToSend: boolean
   onInterrupt: () => void
+  onOpenSkills?: () => void
 }
 
 export function MessageInputToolbar({
@@ -49,6 +50,7 @@ export function MessageInputToolbar({
   sendDisabled,
   hasMessageToSend,
   onInterrupt,
+  onOpenSkills,
 }: MessageInputToolbarProps) {
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -81,6 +83,11 @@ export function MessageInputToolbar({
             onClick={onToggleSlashMenu}
           >
             <Slash />
+          </Button>
+        ) : null}
+        {onOpenSkills ? (
+          <Button type="button" variant="outline" size="icon-sm" aria-label="技能" onClick={onOpenSkills}>
+            <Blocks />
           </Button>
         ) : null}
       </div>

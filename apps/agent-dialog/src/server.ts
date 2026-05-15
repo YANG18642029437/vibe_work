@@ -1,4 +1,4 @@
-import type { AgentDialogGatewayConfig } from "./config";
+import type { AgentDialogControlPlaneConfig, AgentDialogGatewayConfig } from "./config";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import websocket from "@fastify/websocket";
@@ -8,8 +8,11 @@ import { registerHealthRoutes } from "./routes/health-routes";
 import { registerProviderRoutes } from "./routes/provider-routes";
 import { registerRuntimeConfigRoutes } from "./routes/runtime-config-routes";
 import { registerSessionRoutes } from "./routes/session-routes";
+import { registerSkillRoutes } from "./routes/skill-routes";
 import { registerUploadRoutes } from "./routes/upload-routes";
 import { SessionSupervisor } from "./sessions/session-supervisor";
+import { ControlPlaneSkillClient } from "./skills/control-plane-skill-client";
+import { DefaultAgentSkillService, type AgentSkillService } from "./skills/skill-service";
 import { TerminalManager } from "./terminal/terminal-manager";
 import { MAX_UPLOAD_FILE_BYTES } from "./uploads/uploaded-file";
 
@@ -18,6 +21,8 @@ export interface BuildServerOptions {
   supervisor?: SessionSupervisor;
   gateway?: AgentDialogGatewayConfig;
   callback?: ControlPlaneCallbackConfig;
+  controlPlane?: AgentDialogControlPlaneConfig;
+  skillService?: AgentSkillService;
   activeRunTimeoutMs?: number;
 }
 
@@ -30,6 +35,10 @@ export async function buildServer(options: BuildServerOptions = {}) {
     activeRunTimeoutMs: options.activeRunTimeoutMs
   });
   const terminalManager = new TerminalManager();
+  const skillService = options.skillService ?? new DefaultAgentSkillService(
+    new ControlPlaneSkillClient(options.controlPlane ?? { timeoutMs: 10_000 }),
+    options.callback
+  );
 
   await app.register(cors, {
     origin: true
@@ -57,6 +66,10 @@ export async function buildServer(options: BuildServerOptions = {}) {
   await registerRuntimeConfigRoutes(app, {
     supervisor,
     callback: options.callback
+  });
+  await registerSkillRoutes(app, {
+    supervisor,
+    skillService
   });
 
   return app;

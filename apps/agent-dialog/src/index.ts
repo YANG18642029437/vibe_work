@@ -12,6 +12,7 @@ const app = await buildServer({
   token: config.token,
   gateway: config.gateway,
   callback: config.callback,
+  controlPlane: config.controlPlane,
   activeRunTimeoutMs: config.activeRunTimeoutMs
 });
 

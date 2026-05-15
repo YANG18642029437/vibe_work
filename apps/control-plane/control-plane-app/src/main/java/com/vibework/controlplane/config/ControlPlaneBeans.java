@@ -1,6 +1,7 @@
 package com.vibework.controlplane.config;
 
 import com.vibework.controlplane.config.properties.SandboxRuntimeProperties;
+import com.vibework.controlplane.config.properties.SkillStorageProperties;
 import com.vibework.controlplane.opensandbox.OpenSandboxGateway;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
 import com.vibework.controlplane.sandbox.impl.FakeSandboxGateway;
@@ -16,6 +17,8 @@ import com.vibework.controlplane.mapper.SandboxRuntimeConfigMapper;
 import com.vibework.controlplane.security.SecretCipher;
 import com.vibework.controlplane.service.ProjectService;
 import com.vibework.controlplane.service.impl.ProjectServiceImpl;
+import com.vibework.controlplane.storage.AliyunOssSkillObjectStorage;
+import com.vibework.controlplane.storage.SkillObjectStorage;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import java.time.Clock;
 import java.util.Map;
@@ -24,8 +27,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 @Configuration
-@EnableConfigurationProperties(SandboxRuntimeProperties.class)
+@EnableConfigurationProperties({SandboxRuntimeProperties.class, SkillStorageProperties.class})
 public class ControlPlaneBeans {
+
+  @Bean
+  SkillObjectStorage skillObjectStorage(SkillStorageProperties properties) {
+    return new AliyunOssSkillObjectStorage(properties);
+  }
 
   @Bean
   Clock clock() {

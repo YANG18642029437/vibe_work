@@ -19,6 +19,7 @@
 | Workspace File Preview | `workspace-file-preview.md` | `agent-dialog`, `web`（preview/raw 文件预览、PDF/图片内嵌、表格摘要和二进制降级） |
 | Workspace Version Control | `workspace-version-control.md` | `control-plane`, `agent-dialog`, `web`（remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界） |
 | Workspace Terminal | `workspace-terminal.md` | `agent-dialog`, `web`（底部终端、放大 terminal tab、PTY/WebSocket 和生命周期） |
+| Skill Center | `skill-center.md` | `control-plane`, `agent-dialog`, `web`（Skill catalog、安装、`.skills/index.yml` 和 runtime config 同步） |
 
 ## 维护规则
 

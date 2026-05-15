@@ -30,6 +30,7 @@ import { AgentMessageList } from "@/components/chat/message-list"
 import { MessageInputToolbar } from "@/components/chat/message-input-toolbar"
 import { normalizePermissionMode, permissionShortLabel, type PermissionModeValue } from "@/components/chat/permission-mode"
 import { ProcessQueuePanel } from "@/components/chat/process-queue-panel"
+import { SkillCenterDialog } from "@/components/chat/skill-center-dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -59,6 +60,7 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
   const [resolvingApprovalId, setResolvingApprovalId] = useState<string | null>(null)
   const [updatingQueuedRunId, setUpdatingQueuedRunId] = useState<string | null>(null)
   const [showSlashMenu, setShowSlashMenu] = useState(false)
+  const [skillsOpen, setSkillsOpen] = useState(false)
   const [thinkingMode, setThinkingMode] = useState<"off" | "auto" | "on">("auto")
   const [permissionModeOverride, setPermissionModeOverride] = useState<PermissionModeValue | undefined>(undefined)
   const [selectedModelOverride, setSelectedModelOverride] = useState<string | undefined>(undefined)
@@ -655,10 +657,17 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
               sendDisabled={sendDisabled}
               hasMessageToSend={hasMessageToSend}
               onInterrupt={() => void onInterrupt()}
+              onOpenSkills={() => setSkillsOpen(true)}
             />
           </div>
         </div>
       </form>
+      <SkillCenterDialog
+        open={skillsOpen}
+        onOpenChange={setSkillsOpen}
+        agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
+        agentDialogSessionId={sessionView?.session.agentDialogSessionId}
+      />
     </section>
   )
 }
