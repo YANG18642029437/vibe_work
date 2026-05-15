@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { ChevronDown, ChevronRight, File, Folder, RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -46,32 +46,20 @@ export function WorkspaceFilesPanel({
 }: WorkspaceFilesPanelProps) {
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
-  const [collapsedDirectories, setCollapsedDirectories] = useState<Set<string>>(() => new Set())
+  const [expandedDirectories, setExpandedDirectories] = useState<Set<string>>(() => new Set())
 
   const entries = useMemo(() => files?.entries ?? [], [files?.entries])
   const treeNodes = useMemo(() => buildWorkspaceFileTree(entries), [entries])
-  const visibleEntries = useMemo(() => flattenVisibleWorkspaceFileTree(treeNodes, collapsedDirectories), [
-    collapsedDirectories,
+  const visibleEntries = useMemo(() => flattenVisibleWorkspaceFileTree(treeNodes, expandedDirectories), [
+    expandedDirectories,
     treeNodes,
   ])
-
-  useEffect(() => {
-    setCollapsedDirectories((previous) => {
-      const next = new Set(previous)
-      for (const entry of entries) {
-        if (entry.type === "directory") {
-          next.add(entry.path)
-        }
-      }
-      return next
-    })
-  }, [entries])
 
   const selectedPathActive =
     selectedPath && visibleEntries.some((entry) => entry.path === selectedPath) ? selectedPath : null
 
   function onToggleDirectory(path: string) {
-    setCollapsedDirectories((previous) => {
+    setExpandedDirectories((previous) => {
       const next = new Set(previous)
       if (next.has(path)) {
         next.delete(path)
@@ -144,7 +132,7 @@ export function WorkspaceFilesPanel({
               </div>
             ) : null}
             {visibleEntries.map((entry) => {
-              const collapsed = entry.type === "directory" && collapsedDirectories.has(entry.path)
+              const collapsed = entry.type === "directory" && !expandedDirectories.has(entry.path)
               return (
               <button
                 key={entry.path}
@@ -210,13 +198,13 @@ function buildWorkspaceFileTree(entries: WorkspaceFileEntry[]): WorkspaceFileTre
 
 function flattenVisibleWorkspaceFileTree(
   nodes: WorkspaceFileTreeNode[],
-  collapsedDirectories: Set<string>,
+  expandedDirectories: Set<string>,
 ): WorkspaceFileEntry[] {
   const result: WorkspaceFileEntry[] = []
 
   function visit(node: WorkspaceFileTreeNode): void {
     result.push(node.entry)
-    if (node.entry.type === "directory" && collapsedDirectories.has(node.entry.path)) {
+    if (node.entry.type === "directory" && !expandedDirectories.has(node.entry.path)) {
       return
     }
     for (const child of node.children) {

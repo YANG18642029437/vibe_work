@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
+import { AGENT_DIALOG_SETTINGS_TAB } from "@/components/preview/runtime-preview-tabs"
 
 describe("RuntimePreviewPanel", () => {
   it("renders ready preview iframe", () => {
@@ -78,5 +79,26 @@ describe("RuntimePreviewPanel", () => {
     expect(screen.getAllByText("test-excel.xlsx")).toHaveLength(1)
     expect(screen.getByText("项目")).toBeInTheDocument()
     expect(screen.getByText("苹果")).toBeInTheDocument()
+  })
+
+  it("renders agent-dialog settings as a closable preview tab", () => {
+    const onCloseAgentDialogSettings = vi.fn()
+
+    render(
+      <RuntimePreviewPanel
+        loading={false}
+        onRefresh={() => {}}
+        activeTab={AGENT_DIALOG_SETTINGS_TAB}
+        agentDialogSettingsOpen
+        onCloseAgentDialogSettings={onCloseAgentDialogSettings}
+        agentDialogSettings={<div>设置页内容</div>}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Agent Dialog 设置" })).toBeInTheDocument()
+    expect(screen.getByText("设置页内容")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "关闭 Agent Dialog 设置" }))
+    expect(onCloseAgentDialogSettings).toHaveBeenCalledTimes(1)
   })
 })

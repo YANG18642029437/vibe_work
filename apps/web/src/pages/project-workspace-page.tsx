@@ -6,11 +6,11 @@ import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
-import { fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
 import { TerminalPanel } from "@/components/terminal/terminal-panel"
 import { TerminalSessionProvider } from "@/components/terminal/terminal-session-provider"
-import { type WorkspaceToolId, WorkspaceToolHub } from "@/components/tools/workspace-tool-hub"
+import { AgentDialogSettingsPanel, type WorkspaceToolId, WorkspaceToolHub } from "@/components/tools/workspace-tool-hub"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
@@ -37,7 +37,7 @@ import {
 } from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 
-type WorkspaceToolTab = "tool-hub" | "version-control" | "terminal" | null
+type WorkspaceToolTab = "tool-hub" | "version-control" | "agent-dialog-settings" | "terminal" | null
 const AGENT_DIALOG_WORKSPACE_CONFIG_TYPE = "agent-dialog.workspace"
 const WORKSPACE_FILES_CONFIG_KEY = "workspace-files"
 
@@ -56,6 +56,7 @@ export function ProjectWorkspacePage() {
   const [activeToolTab, setActiveToolTab] = useState<WorkspaceToolTab>(null)
   const [toolHubTabOpen, setToolHubTabOpen] = useState(false)
   const [versionControlTabOpen, setVersionControlTabOpen] = useState(false)
+  const [agentDialogSettingsTabOpen, setAgentDialogSettingsTabOpen] = useState(false)
   const [terminalTabOpen, setTerminalTabOpen] = useState(false)
   const [gitStatus, setGitStatus] = useState<WorkspaceGitStatus | null>(null)
   const [gitLog, setGitLog] = useState<WorkspaceGitLog | null>(null)
@@ -103,7 +104,6 @@ export function ProjectWorkspacePage() {
 
   useEffect(() => {
     if (!sessionView) {
-      setShowHiddenFiles(false)
       return
     }
 
@@ -128,11 +128,7 @@ export function ProjectWorkspacePage() {
     return () => {
       cancelled = true
     }
-  }, [
-    sessionView?.runtimeAccess.accessToken,
-    sessionView?.sandbox.agentDialogPublicBaseUrl,
-    sessionView?.session.agentDialogSessionId,
-  ])
+  }, [sessionView])
 
   useEffect(() => {
     if (!agentDialogSessionId) {
@@ -177,6 +173,11 @@ export function ProjectWorkspacePage() {
       setActiveToolTab("version-control")
       return
     }
+    if (toolId === "agent-dialog-settings") {
+      setAgentDialogSettingsTabOpen(true)
+      setActiveToolTab("agent-dialog-settings")
+      return
+    }
     if (toolId === "terminal") {
       setTerminalTabOpen(true)
       setActiveToolTab("terminal")
@@ -205,6 +206,12 @@ export function ProjectWorkspacePage() {
     setActivePreviewTab(RUNTIME_PREVIEW_TAB)
   }
 
+  function closeAgentDialogSettingsTab() {
+    setAgentDialogSettingsTabOpen(false)
+    setActiveToolTab((previous) => (previous === "agent-dialog-settings" ? null : previous))
+    setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+  }
+
   function closeTerminalTab() {
     setTerminalTabOpen(false)
     setActiveToolTab((previous) => (previous === "terminal" ? null : previous))
@@ -220,6 +227,11 @@ export function ProjectWorkspacePage() {
     if (tabId === VERSION_CONTROL_TAB) {
       setVersionControlTabOpen(true)
       setActiveToolTab("version-control")
+      return
+    }
+    if (tabId === AGENT_DIALOG_SETTINGS_TAB) {
+      setAgentDialogSettingsTabOpen(true)
+      setActiveToolTab("agent-dialog-settings")
       return
     }
     if (tabId === TERMINAL_TAB) {
@@ -469,9 +481,11 @@ export function ProjectWorkspacePage() {
                     ? WORKSPACE_TOOL_HUB_TAB
                     : activeToolTab === "version-control"
                       ? VERSION_CONTROL_TAB
-                      : activeToolTab === "terminal"
-                        ? TERMINAL_TAB
-                        : activePreviewTab
+                      : activeToolTab === "agent-dialog-settings"
+                        ? AGENT_DIALOG_SETTINGS_TAB
+                        : activeToolTab === "terminal"
+                          ? TERMINAL_TAB
+                          : activePreviewTab
                 }
                 onTabChange={changePreviewTab}
                 onCloseFile={onCloseFile}
@@ -481,14 +495,20 @@ export function ProjectWorkspacePage() {
                 toolHub={
                   <WorkspaceToolHub
                     onOpenTool={openTool}
+                  />
+                }
+                versionControlOpen={versionControlTabOpen}
+                onCloseVersionControl={closeVersionControlTab}
+                agentDialogSettingsOpen={agentDialogSettingsTabOpen}
+                onCloseAgentDialogSettings={closeAgentDialogSettingsTab}
+                agentDialogSettings={
+                  <AgentDialogSettingsPanel
                     showHiddenFiles={showHiddenFiles}
                     settingsSaving={workspaceSettingsSaving}
                     settingsError={workspaceSettingsError}
                     onShowHiddenFilesChange={(next) => void updateShowHiddenFiles(next)}
                   />
                 }
-                versionControlOpen={versionControlTabOpen}
-                onCloseVersionControl={closeVersionControlTab}
                 terminalOpen={terminalTabOpen}
                 onCloseTerminalTab={closeTerminalTab}
                 terminal={<TerminalPanel variant="expanded" />}
@@ -566,9 +586,11 @@ export function ProjectWorkspacePage() {
                   ? WORKSPACE_TOOL_HUB_TAB
                   : activeToolTab === "version-control"
                     ? VERSION_CONTROL_TAB
-                    : activeToolTab === "terminal"
-                      ? TERMINAL_TAB
-                      : activePreviewTab
+                    : activeToolTab === "agent-dialog-settings"
+                      ? AGENT_DIALOG_SETTINGS_TAB
+                      : activeToolTab === "terminal"
+                        ? TERMINAL_TAB
+                        : activePreviewTab
               }
               onTabChange={changePreviewTab}
               onCloseFile={onCloseFile}
@@ -578,14 +600,20 @@ export function ProjectWorkspacePage() {
               toolHub={
                 <WorkspaceToolHub
                   onOpenTool={openTool}
+                />
+              }
+              versionControlOpen={versionControlTabOpen}
+              onCloseVersionControl={closeVersionControlTab}
+              agentDialogSettingsOpen={agentDialogSettingsTabOpen}
+              onCloseAgentDialogSettings={closeAgentDialogSettingsTab}
+              agentDialogSettings={
+                <AgentDialogSettingsPanel
                   showHiddenFiles={showHiddenFiles}
                   settingsSaving={workspaceSettingsSaving}
                   settingsError={workspaceSettingsError}
                   onShowHiddenFilesChange={(next) => void updateShowHiddenFiles(next)}
                 />
               }
-              versionControlOpen={versionControlTabOpen}
-              onCloseVersionControl={closeVersionControlTab}
               terminalOpen={terminalTabOpen}
               onCloseTerminalTab={closeTerminalTab}
               versionControl={

@@ -1,11 +1,19 @@
 import { Code2, Eye, GitBranch, Plug, Settings2, SquareTerminal } from "lucide-react"
-import { useState, type ComponentType, type ReactNode } from "react"
-import { Button } from "@/components/ui/button"
+import type { ComponentType, ReactNode } from "react"
 
-export type WorkspaceToolId = "preview" | "editor" | "terminal" | "version-control" | "integration-management"
+export type WorkspaceToolId =
+  | "preview"
+  | "editor"
+  | "terminal"
+  | "version-control"
+  | "integration-management"
+  | "agent-dialog-settings"
 
 interface WorkspaceToolHubProps {
   onOpenTool: (toolId: WorkspaceToolId) => void
+}
+
+interface AgentDialogSettingsPanelProps {
   showHiddenFiles?: boolean
   settingsSaving?: boolean
   settingsError?: string | null
@@ -25,13 +33,7 @@ const integrationTools = [
 
 export function WorkspaceToolHub({
   onOpenTool,
-  showHiddenFiles = false,
-  settingsSaving = false,
-  settingsError,
-  onShowHiddenFilesChange,
 }: WorkspaceToolHubProps) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
-
   return (
     <div className="h-full overflow-auto bg-muted/20 p-6">
       <section className="mx-auto max-w-5xl space-y-8">
@@ -52,7 +54,7 @@ export function WorkspaceToolHub({
             type="button"
             aria-label="Agent Dialog 设置"
             className="group flex min-h-28 items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:bg-accent"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => onOpenTool("agent-dialog-settings")}
           >
             <span className="flex items-center gap-3">
               <span className="flex size-11 items-center justify-center rounded-xl border bg-background">
@@ -75,59 +77,61 @@ export function WorkspaceToolHub({
           </div>
         </ToolSection>
       </section>
+    </div>
+  )
+}
 
-      {settingsOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-6 backdrop-blur-sm">
-          <section className="w-full max-w-md rounded-xl border bg-card shadow-xl">
-            <div className="flex h-16 items-center justify-between gap-3 border-b px-5">
-              <div>
-                <h3 className="text-base font-semibold">Agent Dialog 设置</h3>
-                <p className="text-xs text-muted-foreground">当前工作区配置会保存到 runtime config</p>
-              </div>
-              <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(false)} aria-label="关闭设置">
-                ×
-              </Button>
-            </div>
-            <div className="space-y-4 p-5">
-              <div className="rounded-lg border bg-background p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">显示隐藏文件和文件夹</div>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      开启后，文件树会展示 .env、.vscode、.github、.agent-state 等隐藏项。
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-label="显示隐藏文件和文件夹"
-                    aria-checked={showHiddenFiles}
-                    disabled={settingsSaving}
-                    className="relative mt-0.5 h-6 w-11 shrink-0 rounded-full border bg-muted transition aria-checked:bg-primary disabled:opacity-60"
-                    onClick={() => onShowHiddenFilesChange?.(!showHiddenFiles)}
-                  >
-                    <span
-                      className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-background shadow transition-transform ${showHiddenFiles ? "translate-x-5" : ""}`}
-                    />
-                  </button>
-                </div>
-              </div>
-              {settingsError ? <div className="rounded-md border border-destructive/40 px-3 py-2 text-xs text-destructive">{settingsError}</div> : null}
-              <div className="rounded-lg border bg-background p-4">
-                <div className="text-sm font-medium">同步状态</div>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  保存后会写入 agent-dialog runtime config，并通过统一同步接口同步到数据库。
-                </p>
-              </div>
-            </div>
-            <div className="flex justify-end border-t px-5 py-4">
-              <Button onClick={() => setSettingsOpen(false)} disabled={settingsSaving}>
-                完成
-              </Button>
-            </div>
-          </section>
+export function AgentDialogSettingsPanel({
+  showHiddenFiles = false,
+  settingsSaving = false,
+  settingsError,
+  onShowHiddenFilesChange,
+}: AgentDialogSettingsPanelProps) {
+  return (
+    <div className="h-full overflow-auto bg-muted/20 p-6">
+      <section className="mx-auto max-w-4xl space-y-5">
+        <div>
+          <h2 className="text-xl font-semibold">Agent Dialog 设置</h2>
+          <p className="mt-1 text-sm text-muted-foreground">当前工作区配置会保存到 runtime config</p>
         </div>
-      ) : null}
+
+        <div className="rounded-xl border bg-card p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-sm font-medium">显示隐藏文件和文件夹</div>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                开启后，文件树会展示 .env、.vscode、.github、.agent-state 等隐藏项。
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="显示隐藏文件和文件夹"
+              aria-checked={showHiddenFiles}
+              disabled={settingsSaving}
+              className="relative mt-0.5 h-6 w-11 shrink-0 rounded-full border bg-muted transition aria-checked:bg-primary disabled:opacity-60"
+              onClick={() => onShowHiddenFilesChange?.(!showHiddenFiles)}
+            >
+              <span
+                className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-background shadow transition-transform ${showHiddenFiles ? "translate-x-5" : ""}`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {settingsError ? (
+          <div className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-xs text-destructive">
+            {settingsError}
+          </div>
+        ) : null}
+
+        <div className="rounded-xl border bg-card p-5">
+          <div className="text-sm font-medium">同步状态</div>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            保存后会写入 agent-dialog runtime config，并通过统一同步接口同步到数据库。
+          </p>
+        </div>
+      </section>
     </div>
   )
 }

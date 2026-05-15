@@ -1,9 +1,9 @@
-import { Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, SquareTerminal, TriangleAlert, X } from "lucide-react"
+import { Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
-import { fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
 import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
 
 export type { OpenedPreviewFile } from "./workspace-file-preview"
@@ -23,6 +23,9 @@ interface RuntimePreviewPanelProps {
   versionControlOpen?: boolean
   versionControl?: ReactNode
   onCloseVersionControl?: () => void
+  agentDialogSettingsOpen?: boolean
+  agentDialogSettings?: ReactNode
+  onCloseAgentDialogSettings?: () => void
   terminalOpen?: boolean
   terminal?: ReactNode
   bottomTerminal?: ReactNode
@@ -44,6 +47,9 @@ export function RuntimePreviewPanel({
   versionControlOpen = false,
   versionControl,
   onCloseVersionControl,
+  agentDialogSettingsOpen = false,
+  agentDialogSettings,
+  onCloseAgentDialogSettings,
   terminalOpen = false,
   terminal,
   bottomTerminal,
@@ -129,6 +135,27 @@ export function RuntimePreviewPanel({
                       onCloseVersionControl?.()
                     }}
                     aria-label="关闭版本控制"
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
+            ) : null}
+            {agentDialogSettingsOpen ? (
+              <TabButton
+                active={activeTab === AGENT_DIALOG_SETTINGS_TAB}
+                label="Agent Dialog 设置"
+                icon={<Settings2 className="size-3.5" />}
+                onClick={() => onTabChange?.(AGENT_DIALOG_SETTINGS_TAB)}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseAgentDialogSettings?.()
+                    }}
+                    aria-label="关闭 Agent Dialog 设置"
                   >
                     <X className="size-3" />
                   </button>
@@ -222,6 +249,8 @@ export function RuntimePreviewPanel({
           toolHub
         ) : activeTab === VERSION_CONTROL_TAB && versionControl ? (
           versionControl
+        ) : activeTab === AGENT_DIALOG_SETTINGS_TAB && agentDialogSettings ? (
+          agentDialogSettings
         ) : activeTab === TERMINAL_TAB && terminal ? (
           terminal
         ) : (
