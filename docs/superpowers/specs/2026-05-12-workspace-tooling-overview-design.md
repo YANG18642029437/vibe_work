@@ -51,6 +51,7 @@
 |---|---|---|
 | 开发工具 | 写代码、看文件、跑命令、管理版本 | 预览、编辑器、终端、版本控制 |
 | 集成服务 | 管理项目运行依赖的外部服务和配置 | 集成管理、环境变量、数据库、对象存储 |
+| 配置 | 管理 agent-dialog 在当前工作区内的运行行为 | Agent Dialog 设置 |
 | 托管 | 面向上线、观测、资源使用的能力 | 部署、日志、数据分析、用量管理 |
 
 第一轮真正进入实施范围的是：
@@ -60,13 +61,14 @@
 3. `terminal`：sandbox 命令行入口。
 4. `version-control`：Git 仓库、状态、diff2html 渲染的 diff、提交历史入口。
 5. `integration-management`：集成服务总入口，用于后续接入 API key、数据库、对象存储等。
+6. `agent-dialog-settings`：agent-dialog 工作区设置入口，第一版提供“显示隐藏文件和文件夹”开关。
 
 ### 4.2 工具卡片模型
 
 ```ts
 interface WorkspaceToolDefinition {
   id: string;
-  category: "development" | "integration" | "hosting";
+  category: "development" | "integration" | "configuration" | "hosting";
   title: string;
   description: string;
   icon: string;
@@ -115,12 +117,14 @@ interface WorkspaceToolDefinition {
 
 需要实现：
 
-1. 文件树展示，隐藏 `.git`、`.agent-state`、依赖目录和构建产物。
-2. 源码文件高亮，支持 Java、TypeScript、JavaScript、JSON、YAML、Shell、SQL、HTML、CSS 等。
-3. Markdown 支持源码和预览切换。
-4. PDF、Word、Excel 支持轻量只读预览。
-5. 文件过大、未知二进制、读取失败时有明确状态。
-6. 后续扩展轻量编辑、保存、搜索和 diff 对比。
+1. 文件树展示默认隐藏点开头文件/目录、`.git`、依赖目录和构建产物。
+2. 用户可在“新标签页 > Agent Dialog 设置”开启 `显示隐藏文件和文件夹`，开启后展示 `.env`、`.gitignore`、`.github/`、`.vscode/`、`.agent-state/` 等隐藏项。
+3. 文件夹支持点击折叠/展开，折叠后隐藏该目录下的所有子项。
+4. 源码文件高亮，支持 Java、TypeScript、JavaScript、JSON、YAML、Shell、SQL、HTML、CSS 等。
+5. Markdown 支持源码和预览切换。
+6. PDF、Word、Excel 支持轻量只读预览。
+7. 文件过大、未知二进制、读取失败时有明确状态。
+8. 后续扩展轻量编辑、保存、搜索和 diff 对比。
 
 模块边界：
 
@@ -207,6 +211,29 @@ interface WorkspaceToolDefinition {
 2. 本地开发只从 `.env.<service>` 读取，不再使用根 `.env`；文档必须强调不可提交。
 3. 集成管理先解决“项目知道自己接了什么”，再解决完整连接测试和资源创建。
 
+### 5.6 Agent Dialog 设置
+
+定位：承载 agent-dialog 的工作区级配置，避免把运行态偏好散落在文件面板或临时按钮里。
+
+第一版配置：
+
+1. `显示隐藏文件和文件夹`：关闭时文件树不展示点开头路径；开启时展示 `.env`、`.gitignore`、`.github/`、`.vscode/`、`.agent-state/` 等隐藏项。
+2. 该配置保存为 runtime config：
+
+```json
+{
+  "configType": "agent-dialog.workspace",
+  "configData": {
+    "configKey": "workspace-files",
+    "showHiddenFiles": true
+  },
+  "restorePolicy": "inject_on_sandbox_create"
+}
+```
+
+3. Web 保存后立即调用 runtime config 统一同步接口，确保数据库保存当前工作区偏好。
+4. 文件列表、文件 preview 和 raw 资源请求都需要透传 `showHidden=true`，避免列表可见但文件不可读。
+
 ## 6. Tab 与路由模型
 
 新增或稳定以下 tab：
@@ -237,7 +264,7 @@ type WorkspaceTab =
 |---|---|
 | workspace path resolve | 防止路径越界，供编辑器、版本控制、终端复用 |
 | runtime token | 保护 browser API、terminal 和 Git API |
-| file ignore policy | 统一隐藏 `.git`、`.agent-state`、依赖和构建产物 |
+| file ignore policy | 默认隐藏点开头路径、`.git`、依赖和构建产物；Agent Dialog 设置开启后展示普通隐藏项和 `.agent-state/` |
 | status / error model | 工具页统一 loading、empty、failed、disabled |
 | changed files | 编辑器、版本控制、Agent Dialog 都需要展示变更 |
 | provider capability | 集成管理和 Agent Dialog 需要知道当前 runtime 能力 |

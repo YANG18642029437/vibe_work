@@ -65,7 +65,7 @@ export class WorkspaceObservationStore {
   }
 
   recordFileChange(input: Omit<WorkspaceChangedFile, "firstSeenAt" | "lastSeenAt">): WorkspaceChangedFile | null {
-    if (!isWorkspaceObservablePath(input.path)) {
+    if (!isWorkspaceObservablePath(input.path, { includeHidden: input.source === "git_status" })) {
       return null;
     }
     const now = new Date().toISOString();

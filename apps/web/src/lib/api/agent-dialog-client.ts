@@ -705,11 +705,15 @@ export async function listWorkspaceFiles(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
   accessToken?: string
+  showHiddenFiles?: boolean
 }): Promise<WorkspaceFileList> {
-  const response = await fetch(
+  const url = new URL(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files`,
-    authInit(input.accessToken),
   )
+  if (input.showHiddenFiles) {
+    url.searchParams.set("showHidden", "true")
+  }
+  const response = await fetch(url, authInit(input.accessToken))
   if (!response.ok) {
     const body = await response.json().catch(() => undefined)
     throw new Error(body?.error?.message ?? `文件列表读取失败：HTTP ${response.status}`)
@@ -722,11 +726,15 @@ export async function readWorkspaceFile(input: {
   agentDialogSessionId: string
   path: string
   accessToken?: string
+  showHiddenFiles?: boolean
 }): Promise<WorkspaceFileRead> {
   const url = new URL(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files/read`,
   )
   url.searchParams.set("path", input.path)
+  if (input.showHiddenFiles) {
+    url.searchParams.set("showHidden", "true")
+  }
   const response = await fetch(url, authInit(input.accessToken))
   if (!response.ok) {
     const body = await response.json().catch(() => undefined)
@@ -740,11 +748,15 @@ export async function previewWorkspaceFile(input: {
   agentDialogSessionId: string
   path: string
   accessToken?: string
+  showHiddenFiles?: boolean
 }): Promise<WorkspaceFilePreview> {
   const url = new URL(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files/preview`,
   )
   url.searchParams.set("path", input.path)
+  if (input.showHiddenFiles) {
+    url.searchParams.set("showHidden", "true")
+  }
   const response = await fetch(url, authInit(input.accessToken))
   if (!response.ok) {
     const body = await response.json().catch(() => undefined)

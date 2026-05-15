@@ -29,6 +29,8 @@ describe("session routes", () => {
     const workspaceDir = join(sandboxDir, "workspace");
     mkdirSync(join(workspaceDir, "src"), { recursive: true });
     writeFileSync(join(workspaceDir, "src", "App.tsx"), "export const App = () => null;\n", "utf8");
+    mkdirSync(join(workspaceDir, ".agent-state", "runtime-configs"), { recursive: true });
+    writeFileSync(join(workspaceDir, ".agent-state", "runtime-configs", "workspace.json"), "{}", "utf8");
     writeFileSync(join(workspaceDir, "report.pdf"), "%PDF-1.7\n", "utf8");
     const app = await buildServer();
 
@@ -127,6 +129,18 @@ describe("session routes", () => {
           type: "file"
         })
       ])
+    );
+    expect(filesResponse.json().entries).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ".agent-state/runtime-configs/workspace.json" })])
+    );
+
+    const hiddenFilesResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files?showHidden=true`
+    });
+    expect(hiddenFilesResponse.statusCode).toBe(200);
+    expect(hiddenFilesResponse.json().entries).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ".agent-state/runtime-configs/workspace.json" })])
     );
 
     const readResponse = await app.inject({

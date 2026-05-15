@@ -53,6 +53,15 @@ const messageSchema = z.object({
   }).optional()
 });
 
+const workspaceFileVisibilityQuerySchema = z.object({
+  showHidden: z.enum(["true", "false"]).optional(),
+  includeHidden: z.enum(["true", "false"]).optional()
+});
+
+function toIncludeHidden(query: z.infer<typeof workspaceFileVisibilityQuerySchema>): boolean {
+  return query.showHidden === "true" || query.includeHidden === "true";
+}
+
 const modeSchema = z.object({
   permissionMode: z.enum(["default", "acceptEdits", "plan", "bypassPermissions"])
 });
@@ -245,11 +254,15 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
 
   app.get("/v1/sessions/:sessionId/workspace/files", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
+    const query = workspaceFileVisibilityQuerySchema.parse(request.query);
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       return {
         sessionId: params.sessionId,
-        ...listWorkspaceFiles({ workspacePath: process.view.workspacePath })
+        ...listWorkspaceFiles({
+          workspacePath: process.view.workspacePath,
+          includeHidden: toIncludeHidden(query)
+        })
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : "list workspace files failed";
@@ -259,12 +272,16 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
 
   app.get("/v1/sessions/:sessionId/workspace/files/read", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
-    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    const query = z
+      .object({ path: z.string().min(1) })
+      .merge(workspaceFileVisibilityQuerySchema)
+      .parse(request.query);
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       return readWorkspaceFile({
         workspacePath: process.view.workspacePath,
-        path: query.path
+        path: query.path,
+        includeHidden: toIncludeHidden(query)
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "read workspace file failed";
@@ -288,14 +305,19 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
 
   app.get("/v1/sessions/:sessionId/workspace/files/preview", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
-    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    const query = z
+      .object({ path: z.string().min(1) })
+      .merge(workspaceFileVisibilityQuerySchema)
+      .parse(request.query);
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
-      const rawUrl = `/v1/sessions/${params.sessionId}/workspace/files/raw?path=${encodeURIComponent(query.path)}`;
+      const includeHidden = toIncludeHidden(query);
+      const rawUrl = `/v1/sessions/${params.sessionId}/workspace/files/raw?path=${encodeURIComponent(query.path)}${includeHidden ? "&showHidden=true" : ""}`;
       return await previewWorkspaceFile({
         workspacePath: process.view.workspacePath,
         path: query.path,
-        rawUrl
+        rawUrl,
+        includeHidden
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "preview workspace file failed";
@@ -314,12 +336,16 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
 
   app.get("/v1/sessions/:sessionId/workspace/files/raw", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
-    const query = z.object({ path: z.string().min(1) }).parse(request.query);
+    const query = z
+      .object({ path: z.string().min(1) })
+      .merge(workspaceFileVisibilityQuerySchema)
+      .parse(request.query);
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       const raw = readWorkspaceRawFile({
         workspacePath: process.view.workspacePath,
-        path: query.path
+        path: query.path,
+        includeHidden: toIncludeHidden(query)
       });
       return reply
         .header("content-type", raw.contentType)

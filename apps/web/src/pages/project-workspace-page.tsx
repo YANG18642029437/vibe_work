@@ -38,11 +38,14 @@ import {
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 
 type WorkspaceToolTab = "tool-hub" | "version-control" | "terminal" | null
+const AGENT_DIALOG_WORKSPACE_CONFIG_TYPE = "agent-dialog.workspace"
+const WORKSPACE_FILES_CONFIG_KEY = "workspace-files"
 
 export function ProjectWorkspacePage() {
   const { projectId = "" } = useParams()
+  const [showHiddenFiles, setShowHiddenFiles] = useState(false)
   const { projectQuery, runtimeQuery, sessionQuery, filesQuery, previewQuery, changesQuery, sessionHistoryQuery } =
-    useProjectWorkspaceSession(projectId)
+    useProjectWorkspaceSession(projectId, { showHiddenFiles })
   const runtimeState = useAgentSessionStream(sessionQuery.data)
   const providerCatalogQuery = useAgentProviderCatalog({
     agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
@@ -61,6 +64,8 @@ export function ProjectWorkspacePage() {
   const [gitError, setGitError] = useState<string | null>(null)
   const [gitSyncing, setGitSyncing] = useState(false)
   const [updatingHistorySessionId, setUpdatingHistorySessionId] = useState<string | undefined>()
+  const [workspaceSettingsSaving, setWorkspaceSettingsSaving] = useState(false)
+  const [workspaceSettingsError, setWorkspaceSettingsError] = useState<string | null>(null)
   const syncedWorkspaceChangeRef = useRef<{ sessionId?: string; changeKey: string }>({ changeKey: "" })
 
   const sessionView = sessionQuery.data
@@ -95,6 +100,39 @@ export function ProjectWorkspacePage() {
       void sessionHistoryQuery.refetch()
     },
   })
+
+  useEffect(() => {
+    if (!sessionView) {
+      setShowHiddenFiles(false)
+      return
+    }
+
+    let cancelled = false
+    const request = {
+      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+      agentDialogSessionId: sessionView.session.agentDialogSessionId,
+      accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+    }
+    listRuntimeConfigs(request)
+      .then((result) => {
+        if (!cancelled) {
+          setShowHiddenFiles(toWorkspaceFileSettings(result.configs).showHiddenFiles)
+          setWorkspaceSettingsError(null)
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setWorkspaceSettingsError(error instanceof Error ? error.message : "Agent Dialog 设置读取失败")
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    sessionView?.runtimeAccess.accessToken,
+    sessionView?.sandbox.agentDialogPublicBaseUrl,
+    sessionView?.session.agentDialogSessionId,
+  ])
 
   useEffect(() => {
     if (!agentDialogSessionId) {
@@ -295,6 +333,42 @@ export function ProjectWorkspacePage() {
     }
   }
 
+  async function updateShowHiddenFiles(next: boolean) {
+    if (!sessionView) {
+      setShowHiddenFiles(next)
+      return
+    }
+    const previous = showHiddenFiles
+    setShowHiddenFiles(next)
+    setWorkspaceSettingsSaving(true)
+    setWorkspaceSettingsError(null)
+    const request = {
+      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+      agentDialogSessionId: sessionView.session.agentDialogSessionId,
+      accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+    }
+    try {
+      await upsertRuntimeConfig({
+        ...request,
+        configType: AGENT_DIALOG_WORKSPACE_CONFIG_TYPE,
+        restorePolicy: "inject_on_sandbox_create",
+        configData: {
+          configKey: WORKSPACE_FILES_CONFIG_KEY,
+          showHiddenFiles: next,
+        },
+      })
+      await syncRuntimeConfigs({
+        ...request,
+        configs: [{ configType: AGENT_DIALOG_WORKSPACE_CONFIG_TYPE, configKey: WORKSPACE_FILES_CONFIG_KEY }],
+      })
+    } catch (error) {
+      setShowHiddenFiles(previous)
+      setWorkspaceSettingsError(error instanceof Error ? error.message : "Agent Dialog 设置保存失败")
+    } finally {
+      setWorkspaceSettingsSaving(false)
+    }
+  }
+
   return (
     <main className="flex h-svh min-h-[720px] flex-col overflow-hidden bg-background">
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4">
@@ -377,6 +451,7 @@ export function ProjectWorkspacePage() {
               agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
               agentDialogSessionId={sessionView?.session.agentDialogSessionId}
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
+              showHiddenFiles={showHiddenFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
               onFileOpen={onFileOpen}
@@ -403,7 +478,15 @@ export function ProjectWorkspacePage() {
                 onOpenNewTab={openNewToolTab}
                 toolHubOpen={toolHubTabOpen}
                 onCloseToolHub={closeToolHubTab}
-                toolHub={<WorkspaceToolHub onOpenTool={openTool} />}
+                toolHub={
+                  <WorkspaceToolHub
+                    onOpenTool={openTool}
+                    showHiddenFiles={showHiddenFiles}
+                    settingsSaving={workspaceSettingsSaving}
+                    settingsError={workspaceSettingsError}
+                    onShowHiddenFilesChange={(next) => void updateShowHiddenFiles(next)}
+                  />
+                }
                 versionControlOpen={versionControlTabOpen}
                 onCloseVersionControl={closeVersionControlTab}
                 terminalOpen={terminalTabOpen}
@@ -466,6 +549,7 @@ export function ProjectWorkspacePage() {
               agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
               agentDialogSessionId={sessionView?.session.agentDialogSessionId}
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
+              showHiddenFiles={showHiddenFiles}
               loading={filesQuery.isFetching}
               onRefresh={() => filesQuery.refetch()}
               onFileOpen={onFileOpen}
@@ -491,7 +575,15 @@ export function ProjectWorkspacePage() {
               onOpenNewTab={openNewToolTab}
               toolHubOpen={toolHubTabOpen}
               onCloseToolHub={closeToolHubTab}
-              toolHub={<WorkspaceToolHub onOpenTool={openTool} />}
+              toolHub={
+                <WorkspaceToolHub
+                  onOpenTool={openTool}
+                  showHiddenFiles={showHiddenFiles}
+                  settingsSaving={workspaceSettingsSaving}
+                  settingsError={workspaceSettingsError}
+                  onShowHiddenFilesChange={(next) => void updateShowHiddenFiles(next)}
+                />
+              }
               versionControlOpen={versionControlTabOpen}
               onCloseVersionControl={closeVersionControlTab}
               terminalOpen={terminalTabOpen}
@@ -535,6 +627,17 @@ function workspaceChangeSyncKey(changedFiles: ChangedFile[]) {
     )
     .sort()
     .join("\n")
+}
+
+function toWorkspaceFileSettings(configs: RuntimeConfigItem[]): { showHiddenFiles: boolean } {
+  const config = configs.find(
+    (item) =>
+      item.configType === AGENT_DIALOG_WORKSPACE_CONFIG_TYPE &&
+      item.configData.configKey === WORKSPACE_FILES_CONFIG_KEY,
+  )
+  return {
+    showHiddenFiles: config?.configData.showHiddenFiles === true,
+  }
 }
 
 function toGitRemoteConfig(configs: RuntimeConfigItem[]): GitRemoteConfig {

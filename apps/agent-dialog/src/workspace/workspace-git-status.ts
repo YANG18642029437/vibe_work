@@ -89,7 +89,7 @@ export function parseGitStatusPorcelain(output: string): WorkspaceGitStatusFile[
         unstaged: workTreeStatus !== " " || indexStatus === "?"
       };
     })
-    .filter((file) => isWorkspaceObservablePath(file.path));
+    .filter((file) => isWorkspaceObservablePath(file.path, { includeHidden: true }));
 }
 
 async function execGit(cwd: string, args: string[], timeoutMs: number): Promise<string> {

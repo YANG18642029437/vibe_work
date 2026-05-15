@@ -86,7 +86,12 @@ const FORCE_BINARY_EXTENSIONS = new Set<string>([
   ".bin"
 ]);
 
-export function listWorkspaceFiles(input: { workspacePath: string; maxDepth?: number; maxEntries?: number }): WorkspaceFileList {
+export function listWorkspaceFiles(input: {
+  workspacePath: string;
+  maxDepth?: number;
+  maxEntries?: number;
+  includeHidden?: boolean;
+}): WorkspaceFileList {
   const root = resolveWorkspacePath(input.workspacePath).workspaceRoot;
   const entries: WorkspaceFileEntry[] = [];
   const maxDepth = input.maxDepth ?? DEFAULT_MAX_DEPTH;
@@ -99,14 +104,32 @@ export function listWorkspaceFiles(input: { workspacePath: string; maxDepth?: nu
     };
   }
 
-  function walk(current: string, depth: number): void {
-    if (depth > maxDepth || entries.length >= maxEntries) {
-      return;
+  const directories: Array<{ absolute: string; depth: number }> = [{ absolute: root, depth: 0 }];
+  for (let directoryIndex = 0; directoryIndex < directories.length && entries.length < maxEntries; directoryIndex += 1) {
+    const current = directories[directoryIndex];
+    const childDepth = current.depth + 1;
+    if (childDepth > maxDepth) {
+      continue;
     }
-    for (const child of readdirSync(current, { withFileTypes: true })) {
-      const absolute = join(current, child.name);
+
+    const children = readdirSync(current.absolute, { withFileTypes: true }).sort((left, right) =>
+      compareWorkspaceChildEntries({
+        root,
+        current: current.absolute,
+        leftName: left.name,
+        rightName: right.name
+      })
+    );
+
+    for (const child of children) {
+      const absolute = join(current.absolute, child.name);
       const rel = relative(root, absolute).split(sep).join("/");
-      if (!isWorkspaceObservablePath(rel)) {
+      if (
+        !isWorkspaceObservablePath(rel, {
+          includeHidden: input.includeHidden,
+          includeAgentState: input.includeHidden
+        })
+      ) {
         continue;
       }
       const stat = statSync(absolute);
@@ -116,20 +139,18 @@ export function listWorkspaceFiles(input: { workspacePath: string; maxDepth?: nu
         type: child.isDirectory() ? "directory" : "file",
         sizeBytes: child.isDirectory() ? 0 : stat.size,
         modifiedAt: stat.mtime.toISOString(),
-        depth
+        depth: childDepth
       });
 
-      if (child.isDirectory()) {
-        walk(absolute, depth + 1);
+      if (child.isDirectory() && childDepth < maxDepth) {
+        directories.push({ absolute, depth: childDepth });
       }
       if (entries.length >= maxEntries) {
-        return;
+        break;
       }
     }
   }
 
-  walk(root, 1);
-  entries.sort((a, b) => a.path.localeCompare(b.path));
   return {
     workspacePath: root,
     entries,
@@ -137,9 +158,48 @@ export function listWorkspaceFiles(input: { workspacePath: string; maxDepth?: nu
   };
 }
 
-export function readWorkspaceFile(input: { workspacePath: string; path: string; maxBytes?: number }): WorkspaceFileRead {
+function compareWorkspaceFileEntries(left: WorkspaceFileEntry, right: WorkspaceFileEntry): number {
+  const leftHidden = isHiddenWorkspacePath(left.path);
+  const rightHidden = isHiddenWorkspacePath(right.path);
+  if (leftHidden !== rightHidden) {
+    return leftHidden ? 1 : -1;
+  }
+  return left.path.localeCompare(right.path);
+}
+
+function compareWorkspaceChildEntries(input: {
+  root: string;
+  current: string;
+  leftName: string;
+  rightName: string;
+}): number {
+  const leftPath = relative(input.root, join(input.current, input.leftName)).split(sep).join("/");
+  const rightPath = relative(input.root, join(input.current, input.rightName)).split(sep).join("/");
+  const leftHidden = isHiddenWorkspacePath(leftPath);
+  const rightHidden = isHiddenWorkspacePath(rightPath);
+  if (leftHidden !== rightHidden) {
+    return leftHidden ? 1 : -1;
+  }
+  return leftPath.localeCompare(rightPath);
+}
+
+function isHiddenWorkspacePath(path: string): boolean {
+  return path.split("/").some((segment) => segment.startsWith("."));
+}
+
+export function readWorkspaceFile(input: {
+  workspacePath: string;
+  path: string;
+  maxBytes?: number;
+  includeHidden?: boolean;
+}): WorkspaceFileRead {
   const resolved = resolveWorkspacePath(input.workspacePath, input.path);
-  if (!isWorkspaceObservablePath(resolved.relativePath)) {
+  if (
+    !isWorkspaceObservablePath(resolved.relativePath, {
+      includeHidden: input.includeHidden,
+      includeAgentState: input.includeHidden
+    })
+  ) {
     throw new Error("INVALID_FILE_PATH");
   }
   const maxBytes = input.maxBytes ?? DEFAULT_MAX_BYTES;
@@ -170,9 +230,14 @@ export function readWorkspaceFile(input: { workspacePath: string; path: string; 
   };
 }
 
-export function readWorkspaceRawFile(input: { workspacePath: string; path: string }): WorkspaceRawFile {
+export function readWorkspaceRawFile(input: { workspacePath: string; path: string; includeHidden?: boolean }): WorkspaceRawFile {
   const resolved = resolveWorkspacePath(input.workspacePath, input.path);
-  if (!isWorkspaceObservablePath(resolved.relativePath)) {
+  if (
+    !isWorkspaceObservablePath(resolved.relativePath, {
+      includeHidden: input.includeHidden,
+      includeAgentState: input.includeHidden
+    })
+  ) {
     throw new Error("INVALID_FILE_PATH");
   }
   const content = readFileSync(resolved.target);

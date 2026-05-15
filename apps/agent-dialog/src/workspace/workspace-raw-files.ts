@@ -12,9 +12,19 @@ export interface WorkspaceRawFile {
   bytes: Buffer;
 }
 
-export function readWorkspaceRawFile(input: { workspacePath: string; path: string; maxBytes?: number }): WorkspaceRawFile {
+export function readWorkspaceRawFile(input: {
+  workspacePath: string;
+  path: string;
+  maxBytes?: number;
+  includeHidden?: boolean;
+}): WorkspaceRawFile {
   const resolved = resolveWorkspacePath(input.workspacePath, input.path);
-  if (!isWorkspaceObservablePath(resolved.relativePath)) {
+  if (
+    !isWorkspaceObservablePath(resolved.relativePath, {
+      includeHidden: input.includeHidden,
+      includeAgentState: input.includeHidden
+    })
+  ) {
     throw new Error("INVALID_FILE_PATH");
   }
   const detected = detectWorkspaceFileType(resolved.relativePath);

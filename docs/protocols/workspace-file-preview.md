@@ -16,6 +16,7 @@ Query:
 | 字段 | 含义 |
 |---|---|
 | `path` | workspace 相对路径 |
+| `showHidden` | 可选，`true` 时允许预览隐藏文件或隐藏目录下的文件，例如 `.env`、`.vscode/settings.json`、`.agent-state/...` |
 
 响应 `kind` 允许值：
 
@@ -35,12 +36,41 @@ Query:
 
 ### `GET /v1/sessions/:sessionId/workspace/files/raw`
 
-用于 PDF 和图片内嵌预览。只允许可观测 workspace 路径，默认返回 `Content-Disposition: inline`。
+用于 PDF 和图片内嵌预览。只允许可观测 workspace 路径，默认返回 `Content-Disposition: inline`。当 preview 请求带 `showHidden=true` 时，返回的 raw URL 也必须保留 `showHidden=true`，否则隐藏文件会出现“列表可见但预览资源不可读”的不一致。
+
+### `GET /v1/sessions/:sessionId/workspace/files`
+
+文件树列表接口支持隐藏文件开关：
+
+| 字段 | 含义 |
+|---|---|
+| `showHidden` | 可选，`true` 时展示点开头文件和目录，包括 `.agent-state/` |
+
+默认不展示隐藏文件和隐藏目录。开启后会展示 `.env`、`.gitignore`、`.github/`、`.vscode/`、`.agent-state/` 等隐藏项，但依旧不展示任意层级的 `.git/`、`node_modules/` 和构建产物目录。遍历规则必须按层级推进，并且只在同级目录内排序：普通路径优先、隐藏路径靠后、同组按路径排序。禁止全局 path 排序或深度优先递归，否则 `.agent-state/codex/.tmp/plugins` 这类深层大目录会在达到列表上限前把 `session.json`、`runtime-configs/` 等同级内容挤出列表。
 
 ## 安全边界
 
 - Web 只能传 workspace 相对路径。
 - agent-dialog 必须使用 `resolveWorkspacePath` 防止越界。
-- `.git`、`.agent-state`、`node_modules` 和构建产物不允许预览。
+- 默认文件树和预览不展示/读取点开头路径。
+- `showHidden=true` 允许读取普通隐藏文件和 `.agent-state/` 下的文件。
+- `.git`、`node_modules` 和构建产物不允许预览。
 - raw 文件有大小限制，超限返回错误。
 - 不支持格式必须返回明确 reason，不返回乱码。
+
+## Web 配置
+
+“新标签页”里的 `Agent Dialog 设置` 提供 `显示隐藏文件和文件夹` 开关。Web 将配置保存为 agent-dialog runtime config：
+
+```json
+{
+  "configType": "agent-dialog.workspace",
+  "configData": {
+    "configKey": "workspace-files",
+    "showHiddenFiles": true
+  },
+  "restorePolicy": "inject_on_sandbox_create"
+}
+```
+
+保存后 Web 调用统一 runtime config 同步接口，把该配置同步到 control-plane / 数据库。文件树、preview 和 raw 请求都需要读取这个开关并传递 `showHidden=true`。

@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-session"
 import { createAgentDialogSession } from "@/lib/api/agent-dialog-client"
 
@@ -69,6 +69,10 @@ vi.mock("@/lib/api/agent-dialog-client", () => ({
 }))
 
 describe("useProjectWorkspaceSession", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   it("asks agent-dialog to restore existing workspace session when entering the workbench", async () => {
     renderHook(() => useProjectWorkspaceSession("project_1"), {
       wrapper: ({ children }) => <QueryWrapper>{children}</QueryWrapper>,
@@ -85,6 +89,21 @@ describe("useProjectWorkspaceSession", () => {
         restorePolicy: "restore_or_create",
       }),
     )
+  })
+
+  it("passes hidden file visibility to workspace file listing", async () => {
+    renderHook(() => useProjectWorkspaceSession("project_1", { showHiddenFiles: true }), {
+      wrapper: ({ children }) => <QueryWrapper>{children}</QueryWrapper>,
+    })
+
+    await waitFor(() => {
+      expect(mocks.listWorkspaceFiles).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentDialogSessionId: "adlg_existing",
+          showHiddenFiles: true,
+        }),
+      )
+    })
   })
 })
 

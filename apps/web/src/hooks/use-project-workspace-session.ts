@@ -4,8 +4,9 @@ import { createProjectRuntime, getProject, getProjectPreview, type ProjectSessio
 import { createAgentDialogSession, listSessionMetadata, listWorkspaceChanges, listWorkspaceFiles } from "@/lib/api/agent-dialog-client"
 import { getBrowserClientId } from "@/lib/browser-client-id"
 
-export function useProjectWorkspaceSession(projectId: string) {
+export function useProjectWorkspaceSession(projectId: string, options: { showHiddenFiles?: boolean } = {}) {
   const browserClientId = useMemo(() => getBrowserClientId(), [])
+  const showHiddenFiles = options.showHiddenFiles ?? false
 
   const projectQuery = useQuery({
     queryKey: ["project", projectId],
@@ -50,12 +51,13 @@ export function useProjectWorkspaceSession(projectId: string) {
   })
 
   const filesQuery = useQuery({
-    queryKey: ["project-files", projectId, sessionQuery.data?.session.agentDialogSessionId],
+    queryKey: ["project-files", projectId, sessionQuery.data?.session.agentDialogSessionId, showHiddenFiles],
     queryFn: () =>
       listWorkspaceFiles({
         agentDialogBaseUrl: sessionQuery.data!.sandbox.agentDialogPublicBaseUrl,
         agentDialogSessionId: sessionQuery.data!.session.agentDialogSessionId,
         accessToken: sessionQuery.data!.runtimeAccess.accessToken ?? undefined,
+        showHiddenFiles,
       }),
     enabled: sessionQuery.isSuccess,
   })
