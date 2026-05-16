@@ -11,17 +11,21 @@
 
 ## 项目定位
 
-`vibe_work` 是用于实现和验证“云端 AI Agent + 容器 Runtime Agent + K8s Sandbox 执行层”的本地实验项目。
+`vibe_work` 是用于实现和验证“Coze Code 风格用户工作台 + Java control-plane + OpenSandbox 容器执行层 + 容器内 Agent Dialog + Codex/Claude coding agent”的本地实验项目。
 
-第一阶段目标是构建一个 K8s 原生 sandbox MVP：控制面创建 Pod，Pod 内运行 runtime-agent，控制面通过 HTTP 调用 runtime-agent 完成文件操作、命令执行、日志读取和 sandbox 销毁。
+第一阶段目标是构建一个 OpenSandbox 原生 sandbox MVP：Java control-plane 通过 OpenSandbox 官方 JVM SDK 创建、查询、续期、删除 sandbox，并解析 `agent-dialog` endpoint；容器内运行 `agent-dialog`，负责与 Codex/Claude 通信并输出统一事件流。
 
 ## 助手工作规则
 
 - 修改代码前先查看本文档、`README.md` 和 `docs/superpowers/specs/` 下的设计文档。
 - 实现前必须先完成设计文档和实施计划，避免边写边扩散范围。
+- 使用 Chrome 插件查看或验证页面时，默认不得关闭用户的 Google Chrome、用户已有标签页或为验收打开的现场标签页；除非用户明确要求清理，否则只释放控制权并保留页面现场，方便用户继续查看。
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
+- 当文档与代码不一致时，以当前代码为准，并同步修正文档；历史 spec/plan 仅作为背景，不覆盖当前源码事实。
+- 当需要创建、整理或维护 AI 友好的项目/模块文档时，先读取并使用 `skills/ai-project-docs/SKILL.md`；该 skill 规定了 `docs/modules/<module-id>/` 模块文档包、`docs/.ai/module-index.yaml` 机器索引和任务历史文档的写法。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
+- 调用 OpenSandbox 必须使用官方 Java/Kotlin SDK；禁止在 control-plane 中为 OpenSandbox 生命周期、文件、命令、端口解析等能力手写 HTTP 调用或重新引入自研 K8s/Pod 适配。Web 运行期消息、控制命令和 SSE 直接访问 sandbox 暴露的 `agent-dialog` 浏览器 API；control-plane 只负责创建 session、下发受限浏览器凭证和管理 sandbox 生命周期。
 
 ## 输出规则
 
@@ -29,14 +33,24 @@
 - 代码、API 路径、配置键名、命令、专有名词可以保留英文。
 - 涉及密钥、Token、API key 时禁止硬编码进仓库，优先使用环境变量或 Kubernetes Secret。
 
+## 代码注释规则
+
+- 新增或修改代码时应补充必要注释，但禁止添加无意义注释、重复代码字面含义的注释或流水账式说明。
+- 注释应简单干练，说明业务意图、边界条件、兼容原因、外部约束或不易从代码直接看出的设计取舍。
+- 实体类、配置类、配置属性类必须添加类级注释；实体类字段必须添加简洁字段注释。
+- 配置类字段注释优先覆盖有业务语义、外部配置映射、默认值约束或兼容行为的字段。
+- 公共 API、跨模块契约、运行时模式、持久化字段和安全相关逻辑应添加必要注释，避免后续 AI 或开发者误改。
+- 禁止用注释掩盖复杂实现；如果注释需要解释大量控制流，应优先考虑拆分方法、调整命名或补充测试。
+
 ## 目录约定
 
 - `docs/superpowers/specs/`：设计文档。
 - `docs/research/`：外部产品、竞品和参考系统的体验总结与调研记录。
+- `skills/ai-project-docs/`：项目内 AI 文档维护 skill，用于生成和维护模块文档包、任务历史和机器可读索引。
 - 后续计划新增：
-  - `apps/control-plane/`：TypeScript/Node 控制面。
-  - `apps/runtime-agent/`：Go runtime-agent。
-  - `deploy/k8s/`：K8s 清单或模板。
+  - `apps/control-plane/`：Java 后台控制面。
+  - `apps/agent-dialog/`：容器内 Agent Dialog 服务，用于和 Codex、Claude 通信。
+  - `deploy/opensandbox/`：OpenSandbox 本地和容器运行配置。
   - `examples/`：端到端演示脚本和样例任务。
 
 ## 目录记录

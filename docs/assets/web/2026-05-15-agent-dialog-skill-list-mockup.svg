@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1117" viewBox="0 0 2048 1117">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#2b2b2b" opacity="0.8"/>
+    </pattern>
+    <linearGradient id="stage" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#141413"/>
+      <stop offset="1" stop-color="#050505"/>
+    </linearGradient>
+    <linearGradient id="pm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#62d6ca"/>
+      <stop offset="1" stop-color="#376af0"/>
+    </linearGradient>
+    <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7e66ff"/>
+      <stop offset="1" stop-color="#b08cff"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#51d786"/>
+      <stop offset="1" stop-color="#10764f"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffbd5d"/>
+      <stop offset="1" stop-color="#d85b4b"/>
+    </linearGradient>
+    <style>
+      .ui { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .cn { font-family: "PingFang SC", "Microsoft YaHei", Inter, sans-serif; }
+      .small { font-size: 12px; fill: #aaa19a; }
+      .muted { fill: #aaa19a; }
+      .faint { fill: #7b736d; }
+      .text { fill: #f4f0ea; }
+      .line { stroke: #3a3632; stroke-width: 1; }
+      .soft-line { stroke: #2f2b28; stroke-width: 1; }
+      .button-text { fill: #d9d1ca; font-size: 12px; }
+      .pill-text { font-size: 11px; }
+      .title { font-size: 17px; font-weight: 800; fill: #f4f0ea; }
+      .row-title { font-size: 14px; font-weight: 750; fill: #f4f0ea; }
+      .row-meta { font-size: 12px; fill: #aaa19a; }
+    </style>
+  </defs>
+
+  <rect width="2048" height="1117" fill="#050505"/>
+
+  <!-- Left chat panel -->
+  <g class="ui">
+    <rect x="0" y="0" width="360" height="1117" fill="#050505"/>
+    <line x1="360" y1="0" x2="360" y2="1117" stroke="#222"/>
+    <rect x="0" y="0" width="360" height="54" fill="#070707"/>
+    <line x1="0" y1="54" x2="360" y2="54" stroke="#171717"/>
+    <text x="20" y="34" fill="#bdb7b0" font-size="22">‹</text>
+    <rect x="43" y="15" width="24" height="24" rx="6" fill="#6e625b"/>
+    <text x="80" y="32" class="text cn" font-size="13" font-weight="650">待办清单网站</text>
+
+    <text x="14" y="90" class="faint cn" font-size="12">◇ 思考过程</text>
+    <text x="14" y="117" class="muted cn" font-size="13">服务正在运行，让我执行代码静态检查和验证。</text>
+    <text x="14" y="165" class="faint cn" font-size="12">□ 读取文件 /workspace/projects/package.json</text>
+    <text x="14" y="192" class="muted cn" font-size="13">需要修复 TypeScript 错误。让我查看并修复 index.ts 文件。</text>
+    <text x="14" y="240" class="faint cn" font-size="12">□ 创建文件 /workspace/projects/AGENTS.md</text>
+    <text x="14" y="267" class="muted cn" font-size="13">所有验证通过，让我检查日志并生成说明。</text>
+    <text x="14" y="315" class="text cn" font-size="14" font-weight="750">每日待办清单应用已完成</text>
+    <text x="14" y="345" class="muted cn" font-size="12">功能特性</text>
+    <text x="24" y="374" class="muted cn" font-size="12">• 新增任务、完成切换、删除任务</text>
+    <text x="24" y="400" class="muted cn" font-size="12">• 状态筛选和本地存储</text>
+
+    <rect x="0" y="942" width="360" height="175" fill="#050505"/>
+    <line x1="0" y1="942" x2="360" y2="942" stroke="#181818"/>
+    <rect x="12" y="967" width="336" height="62" rx="12" fill="#0d0d0d" stroke="#202020"/>
+    <text x="28" y="1003" class="faint cn" font-size="12">欢迎使用扣子编程，可以在此输入你的要求。</text>
+    <rect x="13" y="1048" width="28" height="28" rx="8" fill="#111" stroke="#2a2a2a"/>
+    <text x="23" y="1067" class="text" font-size="14">＋</text>
+    <rect x="48" y="1048" width="28" height="28" rx="8" fill="#111" stroke="#2a2a2a"/>
+    <text x="58" y="1066" class="text" font-size="13">☷</text>
+    <rect x="83" y="1048" width="74" height="28" rx="8" fill="#111" stroke="#e25555" stroke-width="2"/>
+    <text x="101" y="1066" class="text cn" font-size="12">技能</text>
+    <text x="88" y="1066" class="text" font-size="12">▥</text>
+    <rect x="164" y="1048" width="56" height="28" rx="8" fill="#111" stroke="#2a2a2a"/>
+    <text x="177" y="1066" class="button-text cn">自动⌄</text>
+    <circle cx="331" cy="1062" r="14" fill="#bfb8af"/>
+  </g>
+
+  <!-- Stage -->
+  <rect x="360" y="0" width="1688" height="1117" fill="url(#stage)"/>
+  <rect x="360" y="0" width="1688" height="1117" fill="url(#grid)" opacity="0.75"/>
+  <rect x="360" y="0" width="1688" height="1117" fill="#000" opacity="0.42"/>
+
+  <!-- Modal -->
+  <g class="ui">
+    <rect x="635" y="218" width="770" height="625" fill="#181615" stroke="#e23d48" stroke-width="2"/>
+    <rect x="635" y="218" width="180" height="625" fill="#24211e"/>
+    <line x1="815" y1="218" x2="815" y2="843" class="line"/>
+
+    <!-- Sidebar -->
+    <text x="652" y="256" class="text cn" font-size="16" font-weight="750">编程技能</text>
+    <text x="652" y="274" class="faint" font-size="12">Skills</text>
+    <rect x="652" y="290" width="149" height="29" rx="7" fill="#393530" stroke="#5b554e"/>
+    <text x="698" y="309" class="text cn" font-size="12">添加技能</text>
+    <text x="688" y="309" class="text" font-size="13">＋</text>
+
+    <rect x="652" y="338" width="149" height="26" rx="6" fill="#5b5650"/>
+    <text x="680" y="356" class="text cn" font-size="12">平台技能</text>
+    <text x="660" y="356" class="text" font-size="12">▥</text>
+    <text x="680" y="386" class="text cn" font-size="12">我的技能</text>
+    <text x="660" y="386" class="text" font-size="12">▣</text>
+
+    <text x="656" y="423" class="muted cn" font-size="12">按来源筛选</text>
+    <text x="786" y="423" class="muted" font-size="12">⌃</text>
+    <rect x="657" y="446" width="14" height="14" rx="4" fill="#6b655f" stroke="#7a736d"/>
+    <text x="676" y="458" class="text cn" font-size="12">官方</text>
+    <rect x="657" y="474" width="14" height="14" rx="4" fill="#6b655f" stroke="#7a736d"/>
+    <text x="676" y="486" class="text cn" font-size="12">社区</text>
+
+    <text x="656" y="523" class="muted cn" font-size="12">按分类筛选</text>
+    <text x="786" y="523" class="muted" font-size="12">⌃</text>
+    <rect x="657" y="546" width="14" height="14" rx="4" fill="#6b655f" stroke="#7a736d"/>
+    <text x="676" y="558" class="text cn" font-size="12">开发功能</text>
+    <rect x="657" y="574" width="14" height="14" rx="4" fill="#2d2925" stroke="#6b635b"/>
+    <text x="676" y="586" class="text cn" font-size="12">集成服务</text>
+
+    <!-- Main head -->
+    <text x="828" y="256" class="title cn">技能列表</text>
+    <text x="828" y="273" class="small cn">已添加 3/12</text>
+    <text x="1390" y="249" fill="#d8d0c8" font-size="20">×</text>
+
+    <!-- Chips -->
+    <rect x="828" y="290" width="60" height="25" rx="7" fill="#2d2926" stroke="#5a7d6a"/>
+    <text x="849" y="307" fill="#b8f4d4" class="cn" font-size="12">官方</text>
+    <rect x="896" y="290" width="60" height="25" rx="7" fill="#2d2926" stroke="#735f35"/>
+    <text x="917" y="307" fill="#f1d39a" class="cn" font-size="12">社区</text>
+    <rect x="964" y="290" width="82" height="25" rx="7" fill="#2d2926" stroke="#4b4641"/>
+    <text x="985" y="307" class="text cn" font-size="12">开发功能</text>
+    <rect x="1054" y="290" width="82" height="25" rx="7" fill="#2d2926" stroke="#4b4641"/>
+    <text x="1075" y="307" class="text cn" font-size="12">集成服务</text>
+
+    <line x1="828" y1="337" x2="1385" y2="337" class="line"/>
+
+    <!-- Rows -->
+    <g>
+      <rect x="828" y="348" width="557" height="72" fill="#181615"/>
+      <rect x="834" y="364" width="40" height="40" rx="9" fill="url(#pm)"/>
+      <text x="843" y="389" fill="#fff" font-size="14" font-weight="800">PM</text>
+      <text x="887" y="374" class="row-title">Project Memory Manager</text>
+      <rect x="1064" y="360" width="42" height="20" rx="10" fill="#282522" stroke="#5a7d6a"/>
+      <text x="1074" y="374" fill="#b8f4d4" class="pill-text cn">官方</text>
+      <rect x="1112" y="360" width="58" height="20" rx="10" fill="#282522" stroke="#49443f"/>
+      <text x="1122" y="374" class="pill-text cn text">开发功能</text>
+      <text x="887" y="397" class="row-meta cn">维护项目记忆文档的官方 Skill</text>
+      <text x="1094" y="397" class="row-meta">v0.1.0</text>
+      <rect x="1322" y="368" width="58" height="30" rx="8" fill="#302c28" stroke="#4a4540"/>
+      <text x="1334" y="388" class="button-text cn">已添加</text>
+      <line x1="828" y1="420" x2="1385" y2="420" class="soft-line"/>
+    </g>
+
+    <g>
+      <rect x="828" y="420" width="557" height="72" fill="#181615"/>
+      <rect x="834" y="436" width="40" height="40" rx="9" fill="url(#purple)"/>
+      <text x="843" y="461" fill="#fff" font-size="14" font-weight="800">SC</text>
+      <text x="887" y="446" class="row-title">Skill Creator</text>
+      <rect x="977" y="432" width="42" height="20" rx="10" fill="#282522" stroke="#5a7d6a"/>
+      <text x="987" y="446" fill="#b8f4d4" class="pill-text cn">官方</text>
+      <rect x="1025" y="432" width="58" height="20" rx="10" fill="#282522" stroke="#49443f"/>
+      <text x="1035" y="446" class="pill-text cn text">开发功能</text>
+      <text x="887" y="469" class="row-meta cn">创建和维护 Codex Skill 的工作流</text>
+      <text x="1094" y="469" class="row-meta">v0.2.1</text>
+      <rect x="1322" y="440" width="58" height="30" rx="8" fill="#302c28" stroke="#8b6a35"/>
+      <text x="1334" y="460" fill="#f7d99e" class="cn" font-size="12">可更新</text>
+      <line x1="828" y1="492" x2="1385" y2="492" class="soft-line"/>
+    </g>
+
+    <g>
+      <rect x="828" y="492" width="557" height="72" fill="#181615"/>
+      <rect x="834" y="508" width="40" height="40" rx="9" fill="url(#green)"/>
+      <text x="843" y="533" fill="#fff" font-size="14" font-weight="800">API</text>
+      <text x="887" y="518" class="row-title cn">OpenAPI 接入助手</text>
+      <rect x="1017" y="504" width="42" height="20" rx="10" fill="#282522" stroke="#735f35"/>
+      <text x="1027" y="518" fill="#f1d39a" class="pill-text cn">社区</text>
+      <rect x="1065" y="504" width="58" height="20" rx="10" fill="#282522" stroke="#49443f"/>
+      <text x="1075" y="518" class="pill-text cn text">集成服务</text>
+      <text x="887" y="541" class="row-meta cn">生成接口调用、鉴权配置和联调检查清单</text>
+      <text x="1138" y="541" class="row-meta">v1.0.3</text>
+      <rect x="1322" y="512" width="58" height="30" rx="8" fill="#513034" stroke="#e25555"/>
+      <text x="1339" y="532" class="text cn" font-size="12">添加</text>
+      <line x1="828" y1="564" x2="1385" y2="564" class="soft-line"/>
+    </g>
+
+    <g>
+      <rect x="828" y="564" width="557" height="72" fill="#181615"/>
+      <rect x="834" y="580" width="40" height="40" rx="9" fill="url(#orange)"/>
+      <text x="844" y="605" fill="#fff" font-size="14" font-weight="800">DB</text>
+      <text x="887" y="590" class="row-title">Database Migration Helper</text>
+      <rect x="1084" y="576" width="42" height="20" rx="10" fill="#282522" stroke="#735f35"/>
+      <text x="1094" y="590" fill="#f1d39a" class="pill-text cn">社区</text>
+      <rect x="1132" y="576" width="58" height="20" rx="10" fill="#282522" stroke="#49443f"/>
+      <text x="1142" y="590" class="pill-text cn text">开发功能</text>
+      <text x="887" y="613" class="row-meta cn">辅助编写 Flyway migration 和回滚说明</text>
+      <text x="1115" y="613" class="row-meta">v0.4.0</text>
+      <rect x="1322" y="584" width="58" height="30" rx="8" fill="#513034" stroke="#e25555"/>
+      <text x="1339" y="604" class="text cn" font-size="12">添加</text>
+      <line x1="828" y1="636" x2="1385" y2="636" class="soft-line"/>
+    </g>
+
+    <g>
+      <rect x="828" y="636" width="557" height="72" fill="#181615"/>
+      <rect x="834" y="652" width="40" height="40" rx="9" fill="#4c64df"/>
+      <text x="843" y="677" fill="#fff" font-size="14" font-weight="800">GH</text>
+      <text x="887" y="662" class="row-title cn">GitHub 工作流</text>
+      <rect x="990" y="648" width="42" height="20" rx="10" fill="#282522" stroke="#5a7d6a"/>
+      <text x="1000" y="662" fill="#b8f4d4" class="pill-text cn">官方</text>
+      <rect x="1038" y="648" width="58" height="20" rx="10" fill="#282522" stroke="#49443f"/>
+      <text x="1048" y="662" class="pill-text cn text">集成服务</text>
+      <text x="887" y="685" class="row-meta cn">处理 PR、CI、review comments 和发布流程</text>
+      <text x="1138" y="685" class="row-meta">v0.3.2</text>
+      <rect x="1322" y="656" width="58" height="30" rx="8" fill="#302c28" stroke="#4a4540"/>
+      <text x="1334" y="676" class="button-text cn">已添加</text>
+    </g>
+
+    <rect x="1398" y="354" width="5" height="430" rx="3" fill="#eeeeee" opacity=".9"/>
+  </g>
+</svg>
