@@ -25,6 +25,8 @@ import { AttachmentChipList } from "@/components/chat/attachment-chip-list"
 import { Button } from "@/components/ui/button"
 import { AgentMessageList } from "@/components/chat/message-list"
 import { MessageInputToolbar } from "@/components/chat/message-input-toolbar"
+import { buildModelOptions, modelDisplayName } from "@/components/chat/model-options"
+import { ModelSelectorButton } from "@/components/chat/model-selector-button"
 import { normalizePermissionMode, permissionShortLabel, type PermissionModeValue } from "@/components/chat/permission-mode"
 import { SkillCenterDialog } from "@/components/chat/skill-center-dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -72,8 +74,9 @@ export function AgentDialogPanel({
   const contextUsage = runtimeState.contextUsage
   const permissionMode =
     permissionModeOverride ?? normalizePermissionMode(runtimeState.permissionMode ?? sessionView?.runtimeDefaults.permissionMode)
-  const modelValue = selectedModelOverride ?? runtimeState.model ?? sessionView?.runtimeDefaults.model ?? modelFallback(sessionView)
-  const modelOptions = getModelOptions(sessionView, runtimeState.availableModels)
+  const modelValue = selectedModelOverride ?? runtimeState.model ?? sessionView?.runtimeDefaults.model ?? "default"
+  const modelOptions = buildModelOptions({ sessionView, runtimeState })
+  const modelLabel = modelDisplayName(modelOptions, modelValue)
   const supportsApproval = providerCapabilities?.approval ?? sessionView?.capabilities.supportsApproval ?? true
   const supportsAttachments = providerCapabilities?.attachments ?? sessionView?.capabilities.supportsAttachments ?? true
   const supportsDynamicModel = providerCapabilities?.dynamicModel ?? true
@@ -377,7 +380,7 @@ export function AgentDialogPanel({
         accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
       })
       setSelectedModelOverride(updated.model)
-      toast.success(`已切换模型：${updated.model}`)
+      toast.success(`已切换模型：${modelDisplayName(modelOptions, updated.model)}，下一条消息生效`)
     } catch (error) {
       setSelectedModelOverride(previous)
       toast.error(toRuntimeErrorMessage(error, "模型切换失败"))
@@ -546,29 +549,7 @@ export function AgentDialogPanel({
             {showSlashMenu ? (
               <div className="absolute bottom-full left-0 z-30 mb-2 w-[min(20rem,calc(100vw-2rem))] max-w-full rounded-lg border bg-popover p-3 shadow-lg">
                 <div className="text-xs font-medium text-muted-foreground">工具与运行配置</div>
-                <div className="mt-2 grid grid-cols-1 gap-2">
-                  <div className="space-y-1">
-                    <div className="text-[11px] uppercase text-muted-foreground">模型</div>
-                    <Select
-                      value={modelValue}
-                      onValueChange={(value) => void onModelChange(value)}
-                      disabled={updatingModel || !supportsDynamicModel}
-                    >
-                      <SelectTrigger aria-label="模型选择" size="sm" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {modelOptions.map((model) => (
-                            <SelectItem key={model} value={model} disabled={updatingModel || !supportsDynamicModel}>
-                              {model}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
+                  <div className="mt-2 grid grid-cols-1 gap-2">
                   <div className="space-y-1">
                     <div className="text-[11px] uppercase text-muted-foreground">权限模式</div>
                     <Select value={permissionMode} onValueChange={(value) => void onPermissionModeChange(value)}>
@@ -623,6 +604,16 @@ export function AgentDialogPanel({
               onToggleSlashMenu={() => {
                 setShowSlashMenu((open) => !open)
               }}
+              modelSelector={
+                <ModelSelectorButton
+                  value={modelValue}
+                  label={modelLabel}
+                  options={modelOptions}
+                  disabled={updatingModel || !supportsDynamicModel}
+                  loading={updatingModel}
+                  onChange={(value) => void onModelChange(value)}
+                />
+              }
               contextUsage={contextUsage}
               showStopButton={showStopButton}
               canQueue={canQueue}
@@ -664,23 +655,6 @@ function thinkingLabel(mode: "off" | "auto" | "on") {
     on: "Thinking: on",
   }
   return mapping[mode]
-}
-
-function modelFallback(sessionView?: ProjectSessionView) {
-  if (!sessionView) {
-    return "default"
-  }
-  return "default"
-}
-
-function getModelOptions(sessionView: ProjectSessionView | undefined, availableModels: string[]) {
-  if (availableModels.length > 0) {
-    return availableModels
-  }
-  if (sessionView?.project.provider === "claude") {
-    return ["default", "sonnet", "opus"]
-  }
-  return ["default", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini"]
 }
 
 function toRuntimeErrorMessage(error: unknown, fallback: string) {

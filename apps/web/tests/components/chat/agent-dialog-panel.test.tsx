@@ -177,9 +177,9 @@ describe("AgentDialogPanel", () => {
     })
   })
 
-  it("calls model API when switching model from slash menu", async () => {
+  it("calls model API when switching model from the bottom toolbar selector", async () => {
     setAgentModelMock.mockResolvedValueOnce({
-      model: "gpt-5.4",
+      model: "kimi-k2.6",
     })
 
     render(
@@ -190,21 +190,56 @@ describe("AgentDialogPanel", () => {
           ...initialSessionRuntimeState,
           connectionState: "connected",
           processState: "idle",
+          model: "glm-5.1",
+          availableModels: ["glm-5.1", "kimi-k2.6"],
+          availableModelOptions: [
+            { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+            { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+          ],
         }}
       />,
     )
 
-    fireEvent.click(screen.getByLabelText("工具与 slash 命令"))
-    fireEvent.click(screen.getByLabelText("模型选择"))
-    fireEvent.click(screen.getByRole("option", { name: "gpt-5.4" }))
+    fireEvent.click(screen.getByRole("button", { name: "模型：GLM 5.1" }))
+    expect(screen.queryByText("自动")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Kimi K2.6 kimi-k2.6" }))
 
     await waitFor(() => {
       expect(setAgentModelMock).toHaveBeenCalledWith(
         expect.objectContaining({
           agentDialogSessionId: "adlg_1",
-          model: "gpt-5.4",
+          model: "kimi-k2.6",
         }),
       )
+    })
+  })
+
+  it("keeps the previous model label when model switching fails", async () => {
+    setAgentModelMock.mockRejectedValueOnce(new Error("unknown provider for model missing-model"))
+
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "running",
+          model: "glm-5.1",
+          availableModels: ["glm-5.1", "missing-model"],
+          availableModelOptions: [
+            { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+            { id: "missing-model", label: "Missing Model", provider: "codex", runnerMode: "codex_app_server" },
+          ],
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "模型：GLM 5.1" }))
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Missing Model missing-model" }))
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "模型：GLM 5.1" })).toBeInTheDocument()
     })
   })
 

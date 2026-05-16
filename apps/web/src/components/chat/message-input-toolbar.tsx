@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Blocks, CircleStop, Clock3, Loader2, Paperclip, Send, Slash } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -17,6 +18,7 @@ interface MessageInputToolbarProps {
   slashCommands: string[]
   showSlashMenu: boolean
   onToggleSlashMenu: () => void
+  modelSelector?: ReactNode
   contextUsage: SessionRuntimeState["contextUsage"]
   showStopButton: boolean
   canQueue: boolean
@@ -41,6 +43,7 @@ export function MessageInputToolbar({
   slashCommands,
   showSlashMenu,
   onToggleSlashMenu,
+  modelSelector,
   contextUsage,
   showStopButton,
   canQueue,
@@ -90,6 +93,7 @@ export function MessageInputToolbar({
             <Blocks />
           </Button>
         ) : null}
+        {modelSelector}
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
