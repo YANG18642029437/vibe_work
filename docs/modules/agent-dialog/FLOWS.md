@@ -16,7 +16,7 @@
 2. route 调用 `buildProviderCatalog`，并传入当前 gateway config。
 3. `provider-catalog.ts` 枚举 provider metadata 和 capability。
 4. 如果启用 LLM gateway，catalog 按 provider 与 runner mode 过滤 `VIBE_WORK_LLM_GATEWAY_MODELS_JSON`。
-5. 如果未配置 gateway 模型，catalog 回退到 `resolveAvailableModels` 的默认模型。
+5. 如果未配置 gateway 模型，catalog 回退到 `resolveAvailableModelOptions` 的默认模型。
 6. catalog 只返回布尔鉴权状态和 `statusMessage`，不返回 API key、token 或 gateway base URL。
 7. Web 读取 catalog 后，在工作台中控制 thinking、interrupt、approval、attachments 等入口。
 
@@ -45,9 +45,10 @@
 3. `SessionSupervisor.ensureSession` 优先复用进程内已有 `requestedSessionId`。
 4. 当 `restorePolicy=restore_or_create` 时，supervisor 读取 `RuntimeStateStore.loadSession()`。
 5. restore 成功则按持久化的 session record 创建 `DialogProcess`。
-6. restore 失败则生成或使用 requested id 创建新的 `DialogProcess`。
-7. `DialogProcess` 初始化 `.agent-state` 文件，并加载 pending approvals。
-8. 返回 session snapshot。
+6. 创建或恢复时解析 `availableModelOptions`，并同步兼容字段 `availableModels`。
+7. restore 失败则生成或使用 requested id 创建新的 `DialogProcess`。
+8. `DialogProcess` 初始化 `.agent-state` 文件，并加载 pending approvals。
+9. 返回 session snapshot。
 
 ### Key Files
 
@@ -125,9 +126,12 @@ Web 发送用户输入，agent-dialog 按当前 defaults 和单条 overrides 驱
 
 1. route 校验 `model` 为非空字符串。
 2. `SessionSupervisor.requireProcess` 找到目标 `DialogProcess`。
-3. `DialogProcess.setModel` 更新 runtime defaults。
-4. 返回当前 `model`。
-5. process 发出 `status` 事件，便于 Web 立即同步 UI。
+3. `DialogProcess.setModel` 校验目标模型必须存在于当前 session 的 `availableModels`。
+4. 校验失败时返回 `MODEL_NOT_AVAILABLE`，runtime defaults 不变。
+5. 校验成功后更新 runtime defaults，并写回 session record。
+6. 返回当前 `model`。
+7. process 发出 `status` 事件，payload 包含 `model`、`availableModels` 和 `availableModelOptions`，便于 Web 立即同步 UI。
+8. 已运行或已排队的 turn 不被改写，新默认模型从下一条消息开始生效。
 
 ### Key Files
 

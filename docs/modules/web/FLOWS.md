@@ -144,19 +144,25 @@
 
 ### Trigger
 
-用户在模型下拉选择新值。
+用户点击 composer 底部工具栏的模型按钮，并在弹出列表中选择新值。
 
 ### Steps
 
-1. `AgentDialogPanel` 更新本地 model override，保证 UI 立即反馈。
-2. 调用 `setAgentModel`，请求 `PUT /v1/sessions/{sessionId}/model`。
-3. 请求成功后保留新模型；失败则 toast 报错并回退到上一个值。
-4. 后续真实值以 `status.model` 为准。
+1. `event-reducer.ts` 从 connected snapshot 和 status event 合并 `availableModelOptions`，并保留 `availableModels` 作为兼容字段。
+2. `model-options.ts` 按结构化选项、字符串选项、provider 默认值的优先级归一化为 `ModelOptionView[]`。
+3. `AgentDialogPanel` 用 `ModelSelectorButton` 在 composer 底部展示当前模型 label；列表中不提供“自动”选项。
+4. 用户选择新模型后，组件先更新本地 model override，保证 UI 立即反馈。
+5. 调用 `setAgentModel`，请求 `PUT /v1/sessions/{sessionId}/model`。
+6. 请求成功后保留新模型，并提示“下一条消息生效”；失败则 toast 报错并回退到上一个值。
+7. 后续真实值以 `status.model` 和 `status.availableModelOptions` 为准。
 
 ### Key Files
 
 - `apps/web/src/components/chat/agent-dialog-panel.tsx`
+- `apps/web/src/components/chat/model-selector-button.tsx`
+- `apps/web/src/components/chat/model-options.ts`
 - `apps/web/src/lib/api/agent-dialog-client.ts`
+- `apps/web/src/lib/agent-events/event-reducer.ts`
 - `apps/agent-dialog/src/routes/session-routes.ts`
 - `apps/agent-dialog/src/sessions/dialog-process.ts`
 

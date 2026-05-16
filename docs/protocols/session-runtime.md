@@ -44,6 +44,8 @@ Web ProjectWorkspacePage
 | `session` | control-plane agent session 与 agent-dialog session 信息 |
 | `sandbox` | sandbox id、status、workspacePath、agentDialogPublicBaseUrl |
 | `runtimeDefaults` | 默认 model、permissionMode、thinkingEnabled |
+| `availableModels` | 当前 agent-dialog session 可用模型 id 列表，兼容旧 Web 与旧 transcript |
+| `availableModelOptions` | 当前 agent-dialog session 可用结构化模型选项，包含 id、label、provider、runnerMode |
 | `capabilities` | interrupt、approval、reasoning、attachments、slash tools 能力 |
 | `runtimeAccess` | 浏览器访问 runtime 的认证模式和可选 token |
 | `browserLease` | 当前浏览器 client id 和是否接管旧连接 |
@@ -83,6 +85,12 @@ Web ProjectWorkspacePage
 | `acceptEdits` | 自动编辑模式，常见文件修改可直接通过 |
 | `plan` | 计划优先模式，优先调研与方案生成，业务写入默认仍需审批 |
 | `bypassPermissions` | 跳过大部分权限检查（仅保留必要交互） |
+
+## 模型目录与切换语义（当前实现）
+
+`agent-dialog` 是 session 默认模型和模型目录的运行时事实来源。创建或恢复 session 时，`SessionSupervisor` 从 gateway/provider registry 解析 `availableModelOptions`；如果 gateway 没有配置匹配 provider 与 runner mode 的模型，则回退到 provider 默认模型。`availableModels` 由结构化选项投影为字符串数组，仅用于兼容旧消费者。
+
+`PUT /v1/sessions/:sessionId/model` 只接受当前 session 模型目录内的 id。切换成功后，`DialogProcess` 更新 runtime defaults、持久化 session record，并广播 `status`，payload 包含 `model`、`availableModels` 和 `availableModelOptions`。模型切换不影响已经排队或运行中的 provider turn；新默认模型从下一条消息开始生效。Web 底部模型按钮展示 `label`，当 `label` 与 `id` 不同时在弹出项中把 `id` 作为辅助信息展示。
 
 ## 修改规则
 
