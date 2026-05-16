@@ -7,10 +7,31 @@ opensandbox-server:
   namespaceOverride: vibe-work
   server:
     replicaCount: 1
+    resources:
+      limits:
+        cpu: "1"
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 256Mi
+    env:
+      - name: OPENSANDBOX_SERVER_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: vibe-work-control-plane-secret
+            key: OPEN_SANDBOX_API_KEY
     gateway:
       enabled: true
       host: 127.0.0.1
       dataplaneNamespace: vibe-work
+      replicaCount: 1
+      resources:
+        limits:
+          cpu: 500m
+          memory: 512Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
   configToml: |
     [server]
     host = "0.0.0.0"

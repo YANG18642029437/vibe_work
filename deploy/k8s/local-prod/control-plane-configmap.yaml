@@ -11,7 +11,7 @@ data:
   CONTROL_PLANE_FLYWAY_VALIDATE_ON_MIGRATE: "true"
   CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS: "*:missing"
   VIBE_WORK_SANDBOX_MODE: openSandbox
-  OPEN_SANDBOX_BASE_URL: http://opensandbox-server.vibe-work.svc.cluster.local:8081
+  OPEN_SANDBOX_BASE_URL: http://opensandbox-server.vibe-work.svc.cluster.local
   OPEN_SANDBOX_USE_SERVER_PROXY: "false"
   OPEN_SANDBOX_STARTUP_COMMAND: /usr/local/bin/start-agent-dialog-code-interpreter.sh
   OPEN_SANDBOX_CODEX_SANDBOX_MODE: danger-full-access
