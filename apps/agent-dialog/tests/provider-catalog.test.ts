@@ -55,6 +55,30 @@ describe("provider catalog", () => {
       .toEqual(["claude-sonnet"]);
   });
 
+  it("deduplicates structured gateway model options while preserving labels", () => {
+    const catalog = buildProviderCatalog({
+      gateway: {
+        enabled: true,
+        baseUrl: "http://gateway.local",
+        apiKey: "secret",
+        timeoutMs: 60_000,
+        anthropicAuthToken: undefined,
+        defaultModel: undefined,
+        models: [
+          { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+          { id: "glm-5.1", label: "GLM 5.1 Duplicate", provider: "codex", runnerMode: "codex_app_server" },
+          { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+          { id: "sonnet", label: "Claude Sonnet", provider: "claude", runnerMode: "claude_sdk" }
+        ]
+      }
+    });
+
+    expect(catalog.providers.find((provider) => provider.id === "codex")?.models).toEqual([
+      { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+      { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" }
+    ]);
+  });
+
   it("does not leak gateway secrets", () => {
     const catalog = buildProviderCatalog({
       gateway: {

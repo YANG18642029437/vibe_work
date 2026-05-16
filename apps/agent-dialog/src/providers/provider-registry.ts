@@ -8,6 +8,13 @@ export interface ProviderRegistryOptions {
   gateway?: AgentDialogGatewayConfig;
 }
 
+export interface ProviderModelOption {
+  id: string;
+  label?: string;
+  provider: ProviderName;
+  runnerMode: RunnerMode;
+}
+
 const DEFAULT_MODELS: Record<ProviderName, string[]> = {
   codex: ["default", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini"],
   claude: ["default", "gpt-5.5", "deepseek-chat", "kimi-k2"],
@@ -37,32 +44,54 @@ export function resolveAvailableModels(
   runnerMode: RunnerMode,
   options: ProviderRegistryOptions = {}
 ): string[] {
-  const configured = resolveConfiguredModels(provider, runnerMode, options.gateway);
+  return resolveAvailableModelOptions(provider, runnerMode, options).map((model) => model.id);
+}
+
+export function resolveAvailableModelOptions(
+  provider: ProviderName,
+  runnerMode: RunnerMode,
+  options: ProviderRegistryOptions = {}
+): ProviderModelOption[] {
+  const configured = resolveConfiguredModelOptions(provider, runnerMode, options.gateway);
   if (configured.length > 0) {
     return configured;
   }
-  return DEFAULT_MODELS[provider] ?? ["default"];
+  return (DEFAULT_MODELS[provider] ?? ["default"]).map((id) => ({
+    id,
+    provider,
+    runnerMode
+  }));
 }
 
-function resolveConfiguredModels(
+function resolveConfiguredModelOptions(
   provider: ProviderName,
   runnerMode: RunnerMode,
   gateway?: AgentDialogGatewayConfig
-): string[] {
+): ProviderModelOption[] {
   if (!gateway || gateway.models.length === 0) {
     return [];
   }
 
-  const filtered = gateway.models.filter((model) => {
+  const result: ProviderModelOption[] = [];
+  const seen = new Set<string>();
+  for (const model of gateway.models) {
     if (model.provider && model.provider !== provider) {
-      return false;
+      continue;
     }
     if (model.runnerMode && model.runnerMode !== runnerMode) {
-      return false;
+      continue;
     }
-    return true;
-  });
-
-  const ids = filtered.map((item) => item.id.trim()).filter((id) => id.length > 0);
-  return Array.from(new Set(ids));
+    const id = model.id.trim();
+    if (!id || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    result.push({
+      id,
+      ...(model.label ? { label: model.label } : {}),
+      provider,
+      runnerMode
+    });
+  }
+  return result;
 }
