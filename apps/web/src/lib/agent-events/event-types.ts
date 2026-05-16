@@ -100,9 +100,17 @@ export interface ContextUsagePayload {
   source: "provider" | "estimated" | "unknown"
 }
 
+export interface RuntimeModelOption {
+  id: string
+  label?: string
+  provider?: string
+  runnerMode?: string
+}
+
 export interface StatusPayload {
   model?: string
   availableModels?: string[]
+  availableModelOptions?: RuntimeModelOption[]
   context?: ContextUsagePayload
   permissionMode?: string
   modeVersion?: number

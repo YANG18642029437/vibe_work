@@ -148,6 +148,59 @@ describe("reduceAgentEvent", () => {
     expect(state.processState).toBe("idle")
   })
 
+  it("restores structured model options from connected snapshot", () => {
+    const state = reduceAgentEvent(
+      initialSessionRuntimeState,
+      event(1, "connected", {
+        payload: {
+          snapshot: {
+            processState: "idle",
+            defaults: {
+              model: "glm-5.1",
+              permissionMode: "acceptEdits",
+            },
+            availableModels: ["glm-5.1", "kimi-k2.6"],
+            availableModelOptions: [
+              { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+              { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+            ],
+          },
+        },
+      }),
+    )
+
+    expect(state.model).toBe("glm-5.1")
+    expect(state.availableModels).toEqual(["glm-5.1", "kimi-k2.6"])
+    expect(state.availableModelOptions).toEqual([
+      { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+      { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+    ])
+  })
+
+  it("updates structured model options from status events", () => {
+    const state = reduceAgentEvent(
+      {
+        ...initialSessionRuntimeState,
+        model: "glm-5.1",
+        availableModels: ["glm-5.1"],
+        availableModelOptions: [{ id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" }],
+      },
+      event(2, "status", {
+        payload: {
+          model: "kimi-k2.6",
+          availableModels: ["glm-5.1", "kimi-k2.6"],
+          availableModelOptions: [
+            { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+            { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+          ],
+        },
+      }),
+    )
+
+    expect(state.model).toBe("kimi-k2.6")
+    expect(state.availableModelOptions.map((model) => model.label)).toEqual(["GLM 5.1", "Kimi K2.6"])
+  })
+
   it("applies mode-change only when modeVersion moves forward", () => {
     let state = reduceAgentEvent(
       initialSessionRuntimeState,

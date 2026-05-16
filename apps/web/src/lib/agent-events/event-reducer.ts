@@ -10,6 +10,7 @@ import type {
   QueueChangedPayload,
   ReasoningPayload,
   RenderItem,
+  RuntimeModelOption,
   StatusPayload,
   ToolPayload,
 } from "./event-types"
@@ -91,6 +92,7 @@ export interface SessionRuntimeState {
   contextUsage?: ContextUsagePayload
   model?: string
   availableModels: string[]
+  availableModelOptions: RuntimeModelOption[]
   slashCommands: string[]
   permissionMode?: string
   modeVersion?: number
@@ -123,6 +125,7 @@ export const initialSessionRuntimeState: SessionRuntimeState = {
   },
   changedFiles: [],
   availableModels: [],
+  availableModelOptions: [],
   slashCommands: [],
   replayGap: false,
   composerDisabled: false,
@@ -165,6 +168,7 @@ export function reduceAgentEvent(
       const processStateFromSnapshot = toProcessState(snapshot?.processState)
       const slashCommands = arrayOfStrings(snapshot?.slashCommands) ?? next.slashCommands
       const availableModels = arrayOfStrings(snapshot?.availableModels) ?? next.availableModels
+      const availableModelOptions = arrayOfModelOptions(snapshot?.availableModelOptions) ?? next.availableModelOptions
       const model = stringOrUndefined(defaults?.model) ?? next.model
       const permissionMode = stringOrUndefined(defaults?.permissionMode) ?? next.permissionMode
       const modeVersion = numberOrUndefined(snapshot?.modeVersion) ?? next.modeVersion
@@ -174,6 +178,7 @@ export function reduceAgentEvent(
         processState: processStateFromSnapshot ?? "idle",
         model,
         availableModels,
+        availableModelOptions,
         slashCommands,
         permissionMode,
         modeVersion,
@@ -782,6 +787,7 @@ function mergeStatus(state: SessionRuntimeState, event: AgentEventEnvelope): Ses
     ...state,
     model: payload.model ?? state.model,
     availableModels: payload.availableModels ?? state.availableModels,
+    availableModelOptions: payload.availableModelOptions ?? state.availableModelOptions,
     slashCommands: payload.slashCommands ?? state.slashCommands,
     contextUsage: payload.context ?? state.contextUsage,
     permissionMode: payload.permissionMode ?? state.permissionMode,
@@ -849,6 +855,22 @@ function arrayOfStrings(value: unknown): string[] | undefined {
     return undefined
   }
   return value.filter((item): item is string => typeof item === "string")
+}
+
+function arrayOfModelOptions(value: unknown): RuntimeModelOption[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  const result = value
+    .map((item) => toRecord(item))
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item.id === "string"))
+    .map((item) => ({
+      id: String(item.id),
+      ...(typeof item.label === "string" ? { label: item.label } : {}),
+      ...(typeof item.provider === "string" ? { provider: item.provider } : {}),
+      ...(typeof item.runnerMode === "string" ? { runnerMode: item.runnerMode } : {}),
+    }))
+  return result.length > 0 ? result : []
 }
 
 function buildFallbackEventKey(event: AgentEventEnvelope): string | undefined {

@@ -34,6 +34,7 @@ export interface AgentDialogSessionView {
   permissionMode: string
   modeVersion: number
   availableModels: string[]
+  availableModelOptions?: ProviderModel[]
   gateway: {
     enabled: boolean
     source: string
