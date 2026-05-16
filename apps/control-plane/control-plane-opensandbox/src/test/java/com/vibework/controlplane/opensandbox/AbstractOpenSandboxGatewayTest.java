@@ -62,6 +62,11 @@ class AbstractOpenSandboxGatewayTest {
     assertEquals("true", env.get("VIBE_WORK_LLM_GATEWAY_ENABLED"));
     assertEquals("http://gateway.test/v1", env.get("VIBE_WORK_LLM_GATEWAY_BASE_URL"));
     assertEquals("sk-test", env.get("VIBE_WORK_LLM_GATEWAY_API_KEY"));
+    assertEquals("60000", env.get("VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS"));
+    assertEquals(
+        "[{\"id\":\"kimi-k2.6\",\"label\":\"Kimi K2.6\",\"provider\":\"codex\",\"runnerMode\":\"codex_app_server\"}]",
+        env.get("VIBE_WORK_LLM_GATEWAY_MODELS_JSON")
+    );
     assertFalse(env.containsKey("OPENAI_BASE_URL"));
     assertFalse(env.containsKey("OPENAI_API_KEY"));
     assertFalse(env.containsKey("VIBE_WORK_ANTHROPIC_BASE_URL"));
@@ -88,7 +93,9 @@ class AbstractOpenSandboxGatewayTest {
         false,
         "fast-ssd",
         "10Gi",
-        "ReadWriteOnce,ReadWriteMany"
+        "ReadWriteOnce,ReadWriteMany",
+        "",
+        ""
     );
   }
 
@@ -112,7 +119,9 @@ class AbstractOpenSandboxGatewayTest {
         false,
         "fast-ssd",
         "10Gi",
-        "ReadWriteOnce,ReadWriteMany"
+        "ReadWriteOnce,ReadWriteMany",
+        "60000",
+        "[{\"id\":\"kimi-k2.6\",\"label\":\"Kimi K2.6\",\"provider\":\"codex\",\"runnerMode\":\"codex_app_server\"}]"
     );
   }
 }

@@ -295,6 +295,8 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
       env.put("VIBE_WORK_LLM_GATEWAY_ENABLED", "true");
       env.put("VIBE_WORK_LLM_GATEWAY_BASE_URL", openaiBaseUrl);
       env.put("VIBE_WORK_LLM_GATEWAY_API_KEY", properties.openaiApiKey());
+      putIfPresent(env, "VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS", properties.gatewayTimeoutMs());
+      putIfPresent(env, "VIBE_WORK_LLM_GATEWAY_MODELS_JSON", properties.gatewayModelsJson());
     }
     return Map.copyOf(env);
   }

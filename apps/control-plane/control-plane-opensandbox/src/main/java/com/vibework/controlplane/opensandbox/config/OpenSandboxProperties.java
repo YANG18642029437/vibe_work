@@ -24,7 +24,9 @@ public record OpenSandboxProperties(
     boolean workspaceVolumeDeleteOnSandboxTermination,
     String workspaceVolumeStorageClass,
     String workspaceVolumeStorage,
-    String workspaceVolumeAccessModes
+    String workspaceVolumeAccessModes,
+    String gatewayTimeoutMs,
+    String gatewayModelsJson
 ) {
   public ConnectionConfig toConnectionConfig() {
     URI uri = URI.create(baseUrl);

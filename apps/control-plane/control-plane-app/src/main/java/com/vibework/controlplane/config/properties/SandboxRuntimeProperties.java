@@ -121,6 +121,10 @@ public class SandboxRuntimeProperties {
     private String openaiApiKey;
     /** 注入 sandbox 的 OpenAI base URL。 */
     private String openaiBaseUrl;
+    /** 注入 sandbox 的统一 LLM 网关 timeout，单位毫秒。 */
+    private String gatewayTimeoutMs;
+    /** 注入 sandbox 的结构化模型目录 JSON。 */
+    private String gatewayModelsJson;
     /** 是否启用 OpenSandbox workspace volume 持久化。 */
     private Boolean workspacePersistenceEnabled;
     /** 固定 workspace volume 名称；为空时按项目生成。 */

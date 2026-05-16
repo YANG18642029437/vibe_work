@@ -21,8 +21,10 @@ vibe-work:
       sandbox-timeout-seconds: ${OPEN_SANDBOX_SANDBOX_TIMEOUT_SECONDS:3600}
       resource-cpu: ${OPEN_SANDBOX_RESOURCE_CPU:1000m}
       resource-memory: ${OPEN_SANDBOX_RESOURCE_MEMORY:1Gi}
-      openai-api-key: ${OPENAI_API_KEY:}
-      openai-base-url: ${OPENAI_BASE_URL:}
+      openai-api-key: ${VIBE_WORK_LLM_GATEWAY_API_KEY:${OPENAI_API_KEY:}}
+      openai-base-url: ${VIBE_WORK_LLM_GATEWAY_BASE_URL:${OPENAI_BASE_URL:}}
+      gateway-timeout-ms: ${VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS:60000}
+      gateway-models-json: ${VIBE_WORK_LLM_GATEWAY_MODELS_JSON:}
       workspace-persistence-enabled: ${OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED:true}
       workspace-volume-name: ${OPEN_SANDBOX_WORKSPACE_VOLUME_NAME:project-workspace}
       workspace-volume-claim-prefix: ${OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX:vibe-work}

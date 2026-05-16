@@ -81,7 +81,9 @@ public class ControlPlaneBeans {
         Boolean.TRUE.equals(resolved.getWorkspaceVolumeDeleteOnSandboxTermination()),
         blankToNull(resolved.getWorkspaceVolumeStorageClass()),
         defaultString(resolved.getWorkspaceVolumeStorage(), "5Gi"),
-        defaultString(resolved.getWorkspaceVolumeAccessModes(), "ReadWriteOnce")
+        defaultString(resolved.getWorkspaceVolumeAccessModes(), "ReadWriteOnce"),
+        defaultString(resolved.getGatewayTimeoutMs(), "60000"),
+        defaultString(resolved.getGatewayModelsJson(), "")
     );
     return new OpenSandboxGateway(properties, clock);
   }
