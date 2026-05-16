@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
-import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
 import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
 
 export type { OpenedPreviewFile } from "./workspace-file-preview"
@@ -26,6 +26,9 @@ interface RuntimePreviewPanelProps {
   agentDialogSettingsOpen?: boolean
   agentDialogSettings?: ReactNode
   onCloseAgentDialogSettings?: () => void
+  workspacePreviewSettingsOpen?: boolean
+  workspacePreviewSettings?: ReactNode
+  onCloseWorkspacePreviewSettings?: () => void
   terminalOpen?: boolean
   terminal?: ReactNode
   bottomTerminal?: ReactNode
@@ -50,6 +53,9 @@ export function RuntimePreviewPanel({
   agentDialogSettingsOpen = false,
   agentDialogSettings,
   onCloseAgentDialogSettings,
+  workspacePreviewSettingsOpen = false,
+  workspacePreviewSettings,
+  onCloseWorkspacePreviewSettings,
   terminalOpen = false,
   terminal,
   bottomTerminal,
@@ -162,6 +168,27 @@ export function RuntimePreviewPanel({
                 }
               />
             ) : null}
+            {workspacePreviewSettingsOpen ? (
+              <TabButton
+                active={activeTab === WORKSPACE_PREVIEW_SETTINGS_TAB}
+                label="预览设置"
+                icon={<MonitorPlay className="size-3.5" />}
+                onClick={() => onTabChange?.(WORKSPACE_PREVIEW_SETTINGS_TAB)}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseWorkspacePreviewSettings?.()
+                    }}
+                    aria-label="关闭预览设置"
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
+            ) : null}
             {terminalOpen ? (
               <TabButton
                 active={activeTab === TERMINAL_TAB}
@@ -251,6 +278,8 @@ export function RuntimePreviewPanel({
           versionControl
         ) : activeTab === AGENT_DIALOG_SETTINGS_TAB && agentDialogSettings ? (
           agentDialogSettings
+        ) : activeTab === WORKSPACE_PREVIEW_SETTINGS_TAB && workspacePreviewSettings ? (
+          workspacePreviewSettings
         ) : activeTab === TERMINAL_TAB && terminal ? (
           terminal
         ) : (

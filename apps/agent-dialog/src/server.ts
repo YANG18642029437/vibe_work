@@ -6,6 +6,7 @@ import Fastify from "fastify";
 import type { ControlPlaneCallbackConfig } from "./control-plane/control-plane-callback-client";
 import { registerHealthRoutes } from "./routes/health-routes";
 import { registerProviderRoutes } from "./routes/provider-routes";
+import { registerRunProfileRoutes } from "./routes/run-profile-routes";
 import { registerRuntimeConfigRoutes } from "./routes/runtime-config-routes";
 import { registerSessionRoutes } from "./routes/session-routes";
 import { registerSkillRoutes } from "./routes/skill-routes";
@@ -15,6 +16,7 @@ import { ControlPlaneSkillClient } from "./skills/control-plane-skill-client";
 import { DefaultAgentSkillService, type AgentSkillService } from "./skills/skill-service";
 import { TerminalManager } from "./terminal/terminal-manager";
 import { MAX_UPLOAD_FILE_BYTES } from "./uploads/uploaded-file";
+import { RunProfileProcessManager } from "./run-profiles/run-profile-process-manager";
 
 export interface BuildServerOptions {
   token?: string;
@@ -23,6 +25,7 @@ export interface BuildServerOptions {
   callback?: ControlPlaneCallbackConfig;
   controlPlane?: AgentDialogControlPlaneConfig;
   skillService?: AgentSkillService;
+  runProfileProcessManager?: RunProfileProcessManager;
   activeRunTimeoutMs?: number;
 }
 
@@ -35,6 +38,7 @@ export async function buildServer(options: BuildServerOptions = {}) {
     activeRunTimeoutMs: options.activeRunTimeoutMs
   });
   const terminalManager = new TerminalManager();
+  const runProfileProcessManager = options.runProfileProcessManager ?? new RunProfileProcessManager();
   const skillService = options.skillService ?? new DefaultAgentSkillService(
     new ControlPlaneSkillClient(options.controlPlane ?? { timeoutMs: 10_000 }),
     options.callback
@@ -66,6 +70,10 @@ export async function buildServer(options: BuildServerOptions = {}) {
   await registerRuntimeConfigRoutes(app, {
     supervisor,
     callback: options.callback
+  });
+  await registerRunProfileRoutes(app, {
+    supervisor,
+    processManager: runProfileProcessManager
   });
   await registerSkillRoutes(app, {
     supervisor,

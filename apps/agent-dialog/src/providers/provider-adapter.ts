@@ -33,6 +33,7 @@ export interface ProviderUserMessage {
   externalSessionId?: string | null;
   workspacePath: string;
   stateRoot?: string;
+  workspaceSystemPrompt?: string;
   model?: string;
   permissionMode?: PermissionMode;
   thinkingEnabled?: boolean;

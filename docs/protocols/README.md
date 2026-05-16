@@ -20,6 +20,7 @@
 | Workspace Version Control | `workspace-version-control.md` | `control-plane`, `agent-dialog`, `web`（remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界） |
 | Workspace Terminal | `workspace-terminal.md` | `agent-dialog`, `web`（底部终端、放大 terminal tab、PTY/WebSocket 和生命周期） |
 | Skill Center | `skill-center.md` | `control-plane`, `agent-dialog`, `web`（Skill catalog、安装、`.skills/index.yml` 和 runtime config 同步） |
+| Workspace Preview | `workspace-preview.md` | `agent-dialog`, `web`（`workspace-preview` Skill、Run Profile、预览设置页和运行状态） |
 
 ## 维护规则
 

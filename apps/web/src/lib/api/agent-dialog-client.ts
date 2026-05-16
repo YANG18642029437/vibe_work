@@ -322,6 +322,98 @@ export interface RuntimeConfigSyncResult {
   }
 }
 
+export type RunProfileType = "frontend" | "backend" | "docs" | "worker" | "database" | "custom"
+export type RunProfileStatus = "idle" | "starting" | "running" | "stopped" | "failed"
+
+export interface RunProfile {
+  profileId: string
+  name: string
+  type: RunProfileType
+  cwd: string
+  description?: string
+  primaryPreview?: boolean
+  runtimeRequirements?: {
+    node?: string | null
+    packageManager?: string | null
+    java?: string | null
+    python?: string | null
+    go?: string | null
+    systemPackages?: string[]
+    detectCommand?: string | null
+  }
+  installCommand?: string
+  buildCommand?: string
+  startCommand: string
+  stopCommand?: string
+  preRestartCommand?: string
+  envFilePaths?: string[]
+  env?: Array<{
+    name: string
+    value?: string | null
+    secret?: boolean
+    source?: string
+    required?: boolean
+  }>
+  ports: Array<{
+    containerPort: number
+    protocol: "http" | "https" | "tcp" | string
+    preview?: boolean
+    path?: string
+  }>
+  healthCheck: {
+    type: "http" | "tcp" | "command" | string
+    url?: string
+    command?: string
+    expectedStatus?: number
+    intervalSeconds?: number
+    failureThreshold?: number
+  }
+  dependencies?: string[]
+  runMode: "manual" | "long_running"
+  autoRestart?: boolean
+  watchChanges?: boolean
+  watchScopes?: string[]
+  watchDebounceSeconds?: number
+  changeRedeployPolicy?: string
+  maxRestartAttempts?: number
+  failureAction?: string
+  aiRepairPolicy?: string
+  logRetentionLines?: number
+}
+
+export interface RunProfileIndex {
+  schemaVersion: 1
+  generatedBy: string
+  updatedAt: string
+  profiles: RunProfile[]
+}
+
+export interface RunProfileRuntimeStateRecord {
+  profileId: string
+  status: RunProfileStatus
+  pid?: number
+  startedAt?: string
+  stoppedAt?: string
+  updatedAt: string
+  exitCode?: number | null
+  signal?: string | null
+  url?: string | null
+  error?: string | null
+  logs: string[]
+}
+
+export interface RunProfileRuntimeState {
+  schemaVersion: 1
+  updatedAt: string
+  profiles: Record<string, RunProfileRuntimeStateRecord>
+}
+
+export interface RunProfileList {
+  sessionId: string
+  index: RunProfileIndex
+  runtimeState: RunProfileRuntimeState
+}
+
 export interface UpdateSessionMetadataPatch {
   title?: string
   starred?: boolean
@@ -1121,6 +1213,74 @@ export async function listSkills(input: AgentDialogSessionRequest): Promise<Agen
     throw new Error(body?.error?.message ?? `skill catalog 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<AgentSkillCatalog>
+}
+
+export async function listRunProfiles(input: AgentDialogSessionRequest): Promise<RunProfileList> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/run-profiles`,
+    authInit(input.accessToken),
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `Run Profile 读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<RunProfileList>
+}
+
+export async function saveRunProfiles(
+  input: AgentDialogSessionRequest & { index: RunProfileIndex },
+): Promise<RunProfileList> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/run-profiles`,
+    {
+      method: "PUT",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ index: input.index }),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `Run Profile 保存失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<RunProfileList>
+}
+
+export async function startRunProfile(
+  input: AgentDialogSessionRequest & { profileId: string },
+): Promise<{ sessionId: string; profileId: string; state: RunProfileRuntimeStateRecord }> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/run-profiles/${input.profileId}/start`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `Run Profile 启动失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<{ sessionId: string; profileId: string; state: RunProfileRuntimeStateRecord }>
+}
+
+export async function stopRunProfile(
+  input: AgentDialogSessionRequest & { profileId: string },
+): Promise<{ sessionId: string; profileId: string; state: RunProfileRuntimeStateRecord }> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/run-profiles/${input.profileId}/stop`,
+    {
+      method: "POST",
+      ...authInit(input.accessToken),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `Run Profile 停止失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<{ sessionId: string; profileId: string; state: RunProfileRuntimeStateRecord }>
 }
 
 export async function installSkill(

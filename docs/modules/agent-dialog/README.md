@@ -44,6 +44,7 @@
 
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
+- Provider 接入指南：`PROVIDER-INTEGRATION.md`
 - 修改历史：`TASKS.md`
 - 跨模块协议：`../../protocols/agent-event.md`、`../../protocols/session-runtime.md`、`../../protocols/workspace-file-preview.md`
 - 版本控制协议：`../../protocols/workspace-version-control.md`

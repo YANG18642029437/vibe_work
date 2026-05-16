@@ -39,6 +39,7 @@ vibe-work:
     base-path: ${VIBE_WORK_SKILL_STORAGE_BASE_PATH:vibe-work/skills}
     access-key-id: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_ID:}
     access-key-secret: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET:}
+    local-root: ${VIBE_WORK_SKILL_STORAGE_LOCAL_ROOT:/tmp/vibe-work-skill-storage}
     max-upload-bytes: ${VIBE_WORK_SKILL_MAX_UPLOAD_BYTES:52428800}
 
 spring:

@@ -5,13 +5,13 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Skill 包对象存储配置，第一版 provider 固定为阿里云 OSS。
+ * Skill 包对象存储配置，本地 fake 模式可用文件存储，sandbox/准生产推荐 OSS。
  */
 @Getter
 @Setter
 @ConfigurationProperties(prefix = "vibe-work.skill-storage")
 public class SkillStorageProperties {
-  /** 存储 provider，第一版只允许 aliyun_oss。 */
+  /** 存储 provider：aliyun_oss 或 local_file。 */
   private String provider = "aliyun_oss";
   /** 阿里云 OSS endpoint。 */
   private String aliyunEndpoint;
@@ -27,4 +27,6 @@ public class SkillStorageProperties {
   private String accessKeySecret;
   /** 单个 Skill zip 包最大字节数，默认 50MiB。 */
   private long maxUploadBytes = 52_428_800L;
+  /** 本地 fake 模式保存 Skill 包的根目录。 */
+  private String localRoot = "/tmp/vibe-work-skill-storage";
 }

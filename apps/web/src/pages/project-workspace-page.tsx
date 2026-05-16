@@ -6,8 +6,9 @@ import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
-import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
+import { WorkspacePreviewSettingsPanel } from "@/components/preview/workspace-preview-settings-panel"
 import { TerminalPanel } from "@/components/terminal/terminal-panel"
 import { TerminalSessionProvider } from "@/components/terminal/terminal-session-provider"
 import { AgentDialogSettingsPanel, type WorkspaceToolId, WorkspaceToolHub } from "@/components/tools/workspace-tool-hub"
@@ -17,17 +18,21 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAgentSessionStream } from "@/hooks/use-agent-session-stream"
+import { useAgentSkills } from "@/hooks/use-agent-skills"
 import { useAgentProviderCatalog } from "@/hooks/use-agent-provider-catalog"
 import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-session"
+import { useRunProfiles } from "@/hooks/use-run-profiles"
 import { VersionControlPanel } from "@/components/version-control/version-control-panel"
 import {
   ensureWorkspaceGitRepository,
   listRuntimeConfigs,
   getWorkspaceGitCommitDiff,
   getWorkspaceGitLog,
+  sendAgentMessage,
   syncRuntimeConfigs,
   upsertRuntimeConfig,
   updateSessionMetadata,
+  type RunProfile,
   type GitRemoteConfig,
   type RuntimeConfigItem,
   type UpdateSessionMetadataPatch,
@@ -37,7 +42,7 @@ import {
 } from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 
-type WorkspaceToolTab = "tool-hub" | "version-control" | "agent-dialog-settings" | "terminal" | null
+type WorkspaceToolTab = "tool-hub" | "version-control" | "agent-dialog-settings" | "workspace-preview-settings" | "terminal" | null
 const AGENT_DIALOG_WORKSPACE_CONFIG_TYPE = "agent-dialog.workspace"
 const WORKSPACE_FILES_CONFIG_KEY = "workspace-files"
 
@@ -51,12 +56,23 @@ export function ProjectWorkspacePage() {
     agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
     accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
   })
+  const skillState = useAgentSkills({
+    agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
+    agentDialogSessionId: sessionQuery.data?.session.agentDialogSessionId,
+    accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
+  })
+  const runProfiles = useRunProfiles({
+    agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
+    agentDialogSessionId: sessionQuery.data?.session.agentDialogSessionId,
+    accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
+  })
   const [openedFiles, setOpenedFiles] = useState<OpenedPreviewFile[]>([])
   const [activePreviewTab, setActivePreviewTab] = useState(RUNTIME_PREVIEW_TAB)
   const [activeToolTab, setActiveToolTab] = useState<WorkspaceToolTab>(null)
   const [toolHubTabOpen, setToolHubTabOpen] = useState(false)
   const [versionControlTabOpen, setVersionControlTabOpen] = useState(false)
   const [agentDialogSettingsTabOpen, setAgentDialogSettingsTabOpen] = useState(false)
+  const [workspacePreviewSettingsTabOpen, setWorkspacePreviewSettingsTabOpen] = useState(false)
   const [terminalTabOpen, setTerminalTabOpen] = useState(false)
   const [gitStatus, setGitStatus] = useState<WorkspaceGitStatus | null>(null)
   const [gitLog, setGitLog] = useState<WorkspaceGitLog | null>(null)
@@ -67,6 +83,10 @@ export function ProjectWorkspacePage() {
   const [updatingHistorySessionId, setUpdatingHistorySessionId] = useState<string | undefined>()
   const [workspaceSettingsSaving, setWorkspaceSettingsSaving] = useState(false)
   const [workspaceSettingsError, setWorkspaceSettingsError] = useState<string | null>(null)
+  const [workspaceSystemPrompt, setWorkspaceSystemPrompt] = useState<{ content: string | null; updatedAt: string | null }>({
+    content: null,
+    updatedAt: null,
+  })
   const syncedWorkspaceChangeRef = useRef<{ sessionId?: string; changeKey: string }>({ changeKey: "" })
 
   const sessionView = sessionQuery.data
@@ -79,6 +99,9 @@ export function ProjectWorkspacePage() {
   const providerCapabilities = providerCatalogQuery.data?.providers.find(
     (provider) => provider.id === sessionView?.session.provider,
   )?.capabilities
+  const hasWorkspacePreviewSkill = skillState.skills.some(
+    (skill) => skill.skillCode === "workspace-preview" && skill.installed,
+  )
   const runtimeChangedFilesKey = useMemo(
     () => workspaceChangeSyncKey(runtimeState.changedFiles),
     [runtimeState.changedFiles],
@@ -117,6 +140,7 @@ export function ProjectWorkspacePage() {
       .then((result) => {
         if (!cancelled) {
           setShowHiddenFiles(toWorkspaceFileSettings(result.configs).showHiddenFiles)
+          setWorkspaceSystemPrompt(toWorkspaceSystemPrompt(result.configs))
           setWorkspaceSettingsError(null)
         }
       })
@@ -183,8 +207,13 @@ export function ProjectWorkspacePage() {
       setActiveToolTab("terminal")
       return
     }
+    if (toolId === "preview") {
+      setWorkspacePreviewSettingsTabOpen(true)
+      setActiveToolTab("workspace-preview-settings")
+      return
+    }
     setActiveToolTab(null)
-    if (toolId === "preview" || toolId === "editor") {
+    if (toolId === "editor") {
       setActivePreviewTab(RUNTIME_PREVIEW_TAB)
     }
   }
@@ -209,6 +238,12 @@ export function ProjectWorkspacePage() {
   function closeAgentDialogSettingsTab() {
     setAgentDialogSettingsTabOpen(false)
     setActiveToolTab((previous) => (previous === "agent-dialog-settings" ? null : previous))
+    setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+  }
+
+  function closeWorkspacePreviewSettingsTab() {
+    setWorkspacePreviewSettingsTabOpen(false)
+    setActiveToolTab((previous) => (previous === "workspace-preview-settings" ? null : previous))
     setActivePreviewTab(RUNTIME_PREVIEW_TAB)
   }
 
@@ -237,6 +272,11 @@ export function ProjectWorkspacePage() {
     if (tabId === TERMINAL_TAB) {
       setTerminalTabOpen(true)
       setActiveToolTab("terminal")
+      return
+    }
+    if (tabId === WORKSPACE_PREVIEW_SETTINGS_TAB) {
+      setWorkspacePreviewSettingsTabOpen(true)
+      setActiveToolTab("workspace-preview-settings")
       return
     }
     setActiveToolTab(null)
@@ -381,6 +421,45 @@ export function ProjectWorkspacePage() {
     }
   }
 
+  async function saveRunProfile(profile: RunProfile) {
+    const current = runProfiles.index ?? {
+      schemaVersion: 1 as const,
+      generatedBy: "workspace-preview",
+      updatedAt: new Date().toISOString(),
+      profiles: [],
+    }
+    await runProfiles.saveProfiles({
+      ...current,
+      updatedAt: new Date().toISOString(),
+      profiles: [
+        ...current.profiles.filter((item) => item.profileId !== profile.profileId),
+        profile,
+      ],
+    })
+  }
+
+  async function askWorkspacePreviewAi(action: "analyze" | "diagnose", profileId?: string) {
+    if (!sessionView) {
+      return
+    }
+    await sendAgentMessage({
+      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+      agentDialogSessionId: sessionView.session.agentDialogSessionId,
+      accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      message: {
+        input: {
+          text:
+            action === "analyze"
+              ? "使用 workspace-preview 分析当前项目，生成或更新 .agent-state/run-profiles/index.json，并在当前对话中展示验证步骤。"
+              : `使用 workspace-preview 诊断 Run Profile ${profileId ?? ""} 的运行状态、日志和启动命令，必要时提出可验证的修复方案。`,
+        },
+        client: {
+          browserClientId: "workspace-preview-settings",
+        },
+      },
+    })
+  }
+
   return (
     <main className="flex h-svh min-h-[720px] flex-col overflow-hidden bg-background">
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4">
@@ -483,9 +562,11 @@ export function ProjectWorkspacePage() {
                       ? VERSION_CONTROL_TAB
                       : activeToolTab === "agent-dialog-settings"
                         ? AGENT_DIALOG_SETTINGS_TAB
-                        : activeToolTab === "terminal"
-                          ? TERMINAL_TAB
-                          : activePreviewTab
+                        : activeToolTab === "workspace-preview-settings"
+                          ? WORKSPACE_PREVIEW_SETTINGS_TAB
+                          : activeToolTab === "terminal"
+                            ? TERMINAL_TAB
+                            : activePreviewTab
                 }
                 onTabChange={changePreviewTab}
                 onCloseFile={onCloseFile}
@@ -495,6 +576,7 @@ export function ProjectWorkspacePage() {
                 toolHub={
                   <WorkspaceToolHub
                     onOpenTool={openTool}
+                    hasWorkspacePreviewSkill={hasWorkspacePreviewSkill}
                   />
                 }
                 versionControlOpen={versionControlTabOpen}
@@ -504,9 +586,30 @@ export function ProjectWorkspacePage() {
                 agentDialogSettings={
                   <AgentDialogSettingsPanel
                     showHiddenFiles={showHiddenFiles}
+                    workspaceSystemPromptContent={workspaceSystemPrompt.content}
+                    workspaceSystemPromptUpdatedAt={workspaceSystemPrompt.updatedAt}
                     settingsSaving={workspaceSettingsSaving}
                     settingsError={workspaceSettingsError}
                     onShowHiddenFilesChange={(next) => void updateShowHiddenFiles(next)}
+                  />
+                }
+                workspacePreviewSettingsOpen={workspacePreviewSettingsTabOpen}
+                onCloseWorkspacePreviewSettings={closeWorkspacePreviewSettingsTab}
+                workspacePreviewSettings={
+                  <WorkspacePreviewSettingsPanel
+                    index={runProfiles.index}
+                    runtimeState={runProfiles.runtimeState}
+                    loading={runProfiles.isFetching}
+                    saving={runProfiles.isSaving}
+                    starting={runProfiles.isStarting}
+                    stopping={runProfiles.isStopping}
+                    error={runProfiles.error instanceof Error ? runProfiles.error.message : null}
+                    onRefresh={() => void runProfiles.refetch()}
+                    onSaveProfile={(profile) => void saveRunProfile(profile)}
+                    onStartProfile={(profileId) => void runProfiles.startProfile(profileId)}
+                    onStopProfile={(profileId) => void runProfiles.stopProfile(profileId)}
+                    onAskAiAnalyze={() => void askWorkspacePreviewAi("analyze")}
+                    onAskAiDiagnose={(profileId) => void askWorkspacePreviewAi("diagnose", profileId)}
                   />
                 }
                 terminalOpen={terminalTabOpen}
@@ -588,9 +691,11 @@ export function ProjectWorkspacePage() {
                     ? VERSION_CONTROL_TAB
                     : activeToolTab === "agent-dialog-settings"
                       ? AGENT_DIALOG_SETTINGS_TAB
-                      : activeToolTab === "terminal"
-                        ? TERMINAL_TAB
-                        : activePreviewTab
+                      : activeToolTab === "workspace-preview-settings"
+                        ? WORKSPACE_PREVIEW_SETTINGS_TAB
+                        : activeToolTab === "terminal"
+                          ? TERMINAL_TAB
+                          : activePreviewTab
               }
               onTabChange={changePreviewTab}
               onCloseFile={onCloseFile}
@@ -600,6 +705,7 @@ export function ProjectWorkspacePage() {
               toolHub={
                 <WorkspaceToolHub
                   onOpenTool={openTool}
+                  hasWorkspacePreviewSkill={hasWorkspacePreviewSkill}
                 />
               }
               versionControlOpen={versionControlTabOpen}
@@ -609,9 +715,30 @@ export function ProjectWorkspacePage() {
               agentDialogSettings={
                 <AgentDialogSettingsPanel
                   showHiddenFiles={showHiddenFiles}
+                  workspaceSystemPromptContent={workspaceSystemPrompt.content}
+                  workspaceSystemPromptUpdatedAt={workspaceSystemPrompt.updatedAt}
                   settingsSaving={workspaceSettingsSaving}
                   settingsError={workspaceSettingsError}
                   onShowHiddenFilesChange={(next) => void updateShowHiddenFiles(next)}
+                />
+              }
+              workspacePreviewSettingsOpen={workspacePreviewSettingsTabOpen}
+              onCloseWorkspacePreviewSettings={closeWorkspacePreviewSettingsTab}
+              workspacePreviewSettings={
+                <WorkspacePreviewSettingsPanel
+                  index={runProfiles.index}
+                  runtimeState={runProfiles.runtimeState}
+                  loading={runProfiles.isFetching}
+                  saving={runProfiles.isSaving}
+                  starting={runProfiles.isStarting}
+                  stopping={runProfiles.isStopping}
+                  error={runProfiles.error instanceof Error ? runProfiles.error.message : null}
+                  onRefresh={() => void runProfiles.refetch()}
+                  onSaveProfile={(profile) => void saveRunProfile(profile)}
+                  onStartProfile={(profileId) => void runProfiles.startProfile(profileId)}
+                  onStopProfile={(profileId) => void runProfiles.stopProfile(profileId)}
+                  onAskAiAnalyze={() => void askWorkspacePreviewAi("analyze")}
+                  onAskAiDiagnose={(profileId) => void askWorkspacePreviewAi("diagnose", profileId)}
                 />
               }
               terminalOpen={terminalTabOpen}
@@ -665,6 +792,16 @@ function toWorkspaceFileSettings(configs: RuntimeConfigItem[]): { showHiddenFile
   )
   return {
     showHiddenFiles: config?.configData.showHiddenFiles === true,
+  }
+}
+
+function toWorkspaceSystemPrompt(configs: RuntimeConfigItem[]): { content: string | null; updatedAt: string | null } {
+  const config = configs.find(
+    (item) => item.configType === "agent.system_prompt" && item.configData.configKey === "workspace-system-prompt",
+  )
+  return {
+    content: toStringValue(config?.configData.content) ?? null,
+    updatedAt: toStringValue(config?.updatedAt) ?? toStringValue(config?.configData.updatedAt) ?? null,
   }
 }
 

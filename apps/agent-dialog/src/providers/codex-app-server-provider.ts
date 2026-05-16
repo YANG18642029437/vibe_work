@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { deriveProviderEnv, type AgentDialogGatewayConfig } from "../config";
+import { prependWorkspaceSystemPrompt } from "../agent-instructions/workspace-system-prompt";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
 import { appendAttachmentContext } from "../uploads/uploaded-file";
@@ -651,7 +652,10 @@ export class CodexAppServerProvider implements ProviderAdapter {
     let interrupted = false;
     const reasoningSnapshots = new Map<string, string>();
     const runner = this.options.runner ?? new SpawnCodexAppServerRunner({ gateway: this.options.gateway });
-    const prompt = appendAttachmentContext(input.text, input.attachments);
+    const prompt = appendAttachmentContext(
+      prependWorkspaceSystemPrompt(input.text, input.workspaceSystemPrompt),
+      input.attachments
+    );
 
     for await (const event of runner.run({
       prompt,

@@ -1,4 +1,6 @@
 import { nanoid } from "nanoid";
+import { upsertWorkspaceSystemPromptConfigSync } from "../agent-instructions/agent-instruction-sync";
+import { ensureWorkspaceSystemPromptSync } from "../agent-instructions/workspace-system-prompt";
 import { createEvent, type AgentEventEnvelope, type FileChangedPayload } from "../events/agent-event";
 import type {
   PermissionMode,
@@ -112,6 +114,7 @@ export class DialogProcess {
     });
     this.workspaceObservation.refreshSnapshot();
     this.stateStore.initialize(this.toSessionRecord());
+    this.ensureWorkspaceSystemPrompt();
     const latestPersistedSeq = this.stateStore.loadTranscript({
       sessionId: this.view.agentDialogSessionId
     }).latestSeq;
@@ -435,6 +438,7 @@ export class DialogProcess {
         externalSessionId: this.externalSessionId,
         workspacePath: this.view.workspacePath,
         stateRoot: this.view.stateRoot,
+        workspaceSystemPrompt: this.ensureWorkspaceSystemPrompt(),
         model: input.effective.model,
         permissionMode: input.effective.permissionMode,
         thinkingEnabled: input.effective.thinkingEnabled,
@@ -596,6 +600,12 @@ export class DialogProcess {
       this.stateStore.persistSession(this.toSessionRecord());
       this.persistQueueState();
     }
+  }
+
+  private ensureWorkspaceSystemPrompt(): string {
+    const prompt = ensureWorkspaceSystemPromptSync(this.view.stateRoot);
+    upsertWorkspaceSystemPromptConfigSync(this.view.stateRoot, prompt);
+    return prompt.content;
   }
 
   private updateMetadataFromEvent(event: AgentEventEnvelope): void {

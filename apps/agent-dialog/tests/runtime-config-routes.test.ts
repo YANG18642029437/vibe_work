@@ -65,7 +65,14 @@ describe("runtime config routes", () => {
         url: `/v1/sessions/${sessionId}/runtime-configs`
       });
       expect(listResponse.statusCode).toBe(200);
-      expect(listResponse.json().configs).toHaveLength(1);
+      expect(findConfig(listResponse.json().configs, "git.remote", "origin")).toMatchObject({
+        configType: "git.remote",
+        configData: {
+          configKey: "origin",
+          remoteName: "origin",
+          remoteUrl: "https://github.com/example/repo.git"
+        }
+      });
     } finally {
       await app.close();
     }
@@ -113,7 +120,7 @@ describe("runtime config routes", () => {
         method: "GET",
         url: `/v1/sessions/${sessionId}/runtime-configs`
       });
-      expect(listResponse.json().configs[0].sync).toMatchObject({
+      expect(findConfig(listResponse.json().configs, "git.remote", "origin")?.sync).toMatchObject({
         status: "disabled",
         lastSyncError: "callback disabled"
       });
@@ -147,4 +154,12 @@ async function createFakeSession(
   });
   expect(response.statusCode).toBe(200);
   return response.json().agentDialogSessionId;
+}
+
+function findConfig(
+  configs: Array<{ configType: string; configData: { configKey: string }; sync?: unknown }>,
+  configType: string,
+  configKey: string
+) {
+  return configs.find((config) => config.configType === configType && config.configData.configKey === configKey);
 }

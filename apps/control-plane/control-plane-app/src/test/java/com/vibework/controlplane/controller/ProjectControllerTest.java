@@ -222,6 +222,49 @@ class ProjectControllerTest {
   }
 
   @Test
+  void recreatesRuntimeWhenPersistedSandboxIdNoLongerExists() throws Exception {
+    String projectJson = mockMvc.perform(post("/projects")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Stale Runtime App\",\"description\":\"demo\",\"provider\":\"codex\"}"))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    String projectId = projectJson.replaceAll(".*\"projectId\":\"([^\"]+)\".*", "$1");
+
+    mockMvc.perform(post("/projects/" + projectId + "/runtime")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_runtime\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.sandbox.sandboxStatus").value("ready"));
+
+    SandboxBinding binding = sandboxBindingMapper
+        .selectOne(new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId));
+    binding.setOpensandboxId("fake-sandbox-stale-runtime");
+    binding.setSandboxStatus("ready");
+    binding.setLastError(null);
+    sandboxBindingMapper.updateById(binding);
+
+    mockMvc.perform(post("/projects/" + projectId + "/runtime")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_runtime\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.sandbox.sandboxStatus").value("ready"))
+        .andExpect(jsonPath("$.data.sandbox.opensandboxId").value("fake-sandbox-" + projectId))
+        .andExpect(jsonPath("$.data.sandbox.agentDialogPublicBaseUrl").value("http://127.0.0.1:8787"));
+
+    mockMvc.perform(get("/projects/" + projectId + "/preview"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("ready"))
+        .andExpect(jsonPath("$.data.url").value("http://127.0.0.1:4173"));
+
+    mockMvc.perform(get("/projects/" + projectId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.sandboxStatus").value("ready"))
+        .andExpect(jsonPath("$.data.lastError").doesNotExist());
+  }
+
+  @Test
   void storesRuntimeConfigChangedEvent() throws Exception {
     String projectJson = mockMvc.perform(post("/projects")
             .contentType(MediaType.APPLICATION_JSON)

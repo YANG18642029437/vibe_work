@@ -11,10 +11,13 @@ export type WorkspaceToolId =
 
 interface WorkspaceToolHubProps {
   onOpenTool: (toolId: WorkspaceToolId) => void
+  hasWorkspacePreviewSkill?: boolean
 }
 
 interface AgentDialogSettingsPanelProps {
   showHiddenFiles?: boolean
+  workspaceSystemPromptContent?: string | null
+  workspaceSystemPromptUpdatedAt?: string | null
   settingsSaving?: boolean
   settingsError?: string | null
   onShowHiddenFilesChange?: (showHiddenFiles: boolean) => void
@@ -33,12 +36,17 @@ const integrationTools = [
 
 export function WorkspaceToolHub({
   onOpenTool,
+  hasWorkspacePreviewSkill = false,
 }: WorkspaceToolHubProps) {
+  const visibleDevelopmentTools = hasWorkspacePreviewSkill
+    ? developmentTools
+    : developmentTools.filter((tool) => tool.id !== "preview")
+
   return (
     <div className="h-full overflow-auto bg-muted/20 p-6">
       <section className="mx-auto max-w-5xl space-y-8">
         <ToolSection title="开发工具" description="写代码、看结果、跑命令和管理变更。">
-          {developmentTools.map((tool) => (
+          {visibleDevelopmentTools.map((tool) => (
             <ToolCard key={tool.id} tool={tool} onOpenTool={onOpenTool} />
           ))}
         </ToolSection>
@@ -83,6 +91,8 @@ export function WorkspaceToolHub({
 
 export function AgentDialogSettingsPanel({
   showHiddenFiles = false,
+  workspaceSystemPromptContent,
+  workspaceSystemPromptUpdatedAt,
   settingsSaving = false,
   settingsError,
   onShowHiddenFilesChange,
@@ -131,6 +141,23 @@ export function AgentDialogSettingsPanel({
             保存后会写入 agent-dialog runtime config，并通过统一同步接口同步到数据库。
           </p>
         </div>
+
+        <div className="rounded-xl border bg-card p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <div className="text-sm font-medium">Workspace System Prompt</div>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                agent-dialog 注入给 provider 的 workspace runtime instructions。
+              </p>
+            </div>
+            {workspaceSystemPromptUpdatedAt ? (
+              <div className="shrink-0 text-xs text-muted-foreground">{workspaceSystemPromptUpdatedAt}</div>
+            ) : null}
+          </div>
+          <pre className="mt-4 max-h-72 overflow-auto rounded-lg border bg-background p-3 text-xs leading-5 text-muted-foreground">
+            {workspaceSystemPromptContent?.trim() || "尚未生成 workspace system prompt"}
+          </pre>
+        </div>
       </section>
     </div>
   )
@@ -163,6 +190,7 @@ function ToolCard(props: {
   return (
     <button
       type="button"
+      aria-label={props.tool.title}
       className="group flex min-h-28 items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-70"
       disabled={!available}
       onClick={() => props.onOpenTool(props.tool.id)}

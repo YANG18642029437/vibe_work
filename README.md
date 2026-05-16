@@ -57,6 +57,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-13-sandbox-persistent-storage-key-design.md`：sandbox 持久化存储 Key 落库设计，定义 fake 本地路径和 OpenSandbox PVC/claim key 的数据库记录方式。
 - `docs/superpowers/specs/2026-05-14-runtime-boundary-and-deploy-simplification-design.md`：Runtime 边界与部署简化设计，定义 control-plane 退出 agent session 管理、统一 sandbox runtime config、agent-dialog 回调、三服务 env 拆分和 fake/server01 准生产启动手册方向。
 - `docs/superpowers/specs/2026-05-15-agent-dialog-skills-center-design.md`：Agent Dialog Skills Center 设计，定义 control-plane 官方 Skill 管理、对象存储制品、Skill 版本发布和 agent-dialog 下载更新协议。
+- `docs/superpowers/specs/2026-05-15-workspace-preview-skill-and-settings-design.md`：Workspace Preview Skill 与预览设置页设计，定义 `workspace-preview` Skill、Run Profile 配置模型、三栏设置页和长期运行监管策略。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -78,10 +79,12 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-13-sandbox-persistent-storage-key-plan.md`：sandbox 持久化存储 Key 落库实施计划，覆盖 schema、gateway 返回值、binding 落库和 API 验收。
 - `docs/superpowers/plans/2026-05-14-runtime-boundary-and-deploy-simplification-plan.md`：Runtime 边界与部署简化实施计划，覆盖 `/runtime` 启动接口、sandbox runtime config、agent-dialog 回调、LLM 网关注入边界、三服务 env 和 runbook。
 - `docs/superpowers/plans/2026-05-15-agent-dialog-skills-center-plan.md`：Agent Dialog Skills Center 实施计划，覆盖 control-plane Skill 管理、Aliyun OSS 制品、agent-dialog 安装同步和 Web 技能列表。
+- `docs/superpowers/plans/2026-05-15-workspace-preview-skill-and-settings-plan.md`：Workspace Preview Skill 与预览设置页实施计划，覆盖官方 Skill、Run Profile store/API、预览入口 gating、三栏设置页和基础监管。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
+- `docs/modules/agent-dialog/PROVIDER-INTEGRATION.md`：agent-dialog Provider 接入指南，记录 Codex、Claude 和后续 provider 接入清单、实现步骤和能力升级同步规则。
 - `docs/protocols/`：跨模块协议文档，覆盖 `AgentEvent`、session runtime、provider capability、附件上传、workspace observability、session metadata 和 process queue。
 - `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
 - `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
@@ -93,6 +96,7 @@ React Web 工作台
 - `docs/protocols/workspace-version-control.md`：Workspace Version Control 当前协议，记录 remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界。
 - `docs/protocols/workspace-terminal.md`：Workspace Terminal 当前协议，记录底部终端、放大 terminal tab、PTY/WebSocket、输入输出和生命周期边界。
 - `docs/protocols/skill-center.md`：Skill Center 当前协议，记录 control-plane Skill 管理、agent-dialog 安装、`.skills/index.yml` 和 runtime config 同步。
+- `docs/protocols/workspace-preview.md`：Workspace Preview 当前协议，记录 `workspace-preview` Skill gating、Run Profile API、预览设置页和运行状态。
 - `docs/runbooks/`：运行验收文档，覆盖 fake 本地调试、server01 准生产部署和 smoke tests。
 - `docs/runbooks/fake-local-dev.md`：三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收。
 - `docs/runbooks/sandbox-preprod-deploy.md`：server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke。
@@ -101,6 +105,7 @@ React Web 工作台
 - `docs/runbooks/session-metadata-smoke.md`：session metadata 专项 smoke，覆盖项目重启、sandbox 重建和最近会话恢复。
 - `docs/runbooks/process-queue-smoke.md`：process queue 专项 smoke，覆盖 queued run 查询、取消、active run timeout 和 Web 队列面板。
 - `docs/runbooks/skill-center-smoke.md`：Skill Center 专项 smoke，覆盖 catalog、可用列表、安装解压、index 和系统提示词。
+- `docs/runbooks/workspace-preview-smoke.md`：Workspace Preview 专项 smoke，覆盖 Skill gating、Run Profile API、预览设置页和运行状态。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 - `docs/.ai/doc-index.yaml`：机器可读文档索引，供 AI 快速定位文档分类和入口。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。

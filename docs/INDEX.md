@@ -60,6 +60,7 @@
 - 文档索引：`docs/.ai/doc-index.yaml`
 - Control-plane 文档：`docs/modules/control-plane/README.md`
 - Agent-dialog 文档：`docs/modules/agent-dialog/README.md`
+- Agent-dialog Provider 接入指南：`docs/modules/agent-dialog/PROVIDER-INTEGRATION.md`
 - Web 文档：`docs/modules/web/README.md`
 - 跨模块协议：`docs/protocols/README.md`
 - Skill Center 协议：`docs/protocols/skill-center.md`

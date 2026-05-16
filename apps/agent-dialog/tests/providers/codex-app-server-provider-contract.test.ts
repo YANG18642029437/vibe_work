@@ -306,6 +306,36 @@ describe("CodexAppServerProvider", () => {
     expect(calls[0].prompt).toContain("/workspace/project/.agent-state/uploads/upload_demo/requirements.md");
   });
 
+  it("prepends workspace system prompt to the codex prompt without changing user text", async () => {
+    const calls: Array<{ prompt: string }> = [];
+    const provider = new CodexAppServerProvider({
+      runner: {
+        run: (input) => {
+          calls.push({ prompt: input.prompt });
+          return events([{ type: "turn/completed", params: {} }]);
+        }
+      }
+    });
+
+    const userMessages: string[] = [];
+    for await (const event of provider.run({
+      messageId: "msg_1",
+      runId: "run_1",
+      text: "列出可用技能",
+      sessionId: "adlg_1",
+      workspacePath: "/workspace/project",
+      workspaceSystemPrompt: "# Workspace Runtime Instructions\n\n## Workspace Skills"
+    })) {
+      if (event.type === "message.user") {
+        userMessages.push(String((event.payload as { text?: unknown }).text));
+      }
+    }
+
+    expect(calls[0].prompt).toContain("# Workspace Runtime Instructions");
+    expect(calls[0].prompt).toContain("列出可用技能");
+    expect(userMessages).toEqual(["列出可用技能"]);
+  });
+
   it("forwards requestApproval callback to app-server runner", async () => {
     const observedDecisions: string[] = [];
     const runner: CodexAppServerRunner = {

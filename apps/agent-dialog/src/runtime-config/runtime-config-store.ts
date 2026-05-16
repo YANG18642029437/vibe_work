@@ -1,3 +1,4 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RuntimeConfigIndex, RuntimeConfigRecord } from "./runtime-config-types";
@@ -27,6 +28,21 @@ export class RuntimeConfigStore {
     return next;
   }
 
+  upsertSync(record: RuntimeConfigRecord): RuntimeConfigRecord {
+    const now = new Date().toISOString();
+    const next = { ...record, updatedAt: record.updatedAt ?? now };
+    const index = this.readIndexSync();
+    const configs = [
+      ...index.configs.filter(
+        (item) => item.configType !== next.configType || item.configData.configKey !== next.configData.configKey
+      ),
+      next
+    ];
+    this.writeIndexSync({ schemaVersion: SCHEMA_VERSION, configs });
+    this.writeRecordSync(next);
+    return next;
+  }
+
   private async readIndex(): Promise<RuntimeConfigIndex> {
     try {
       const parsed = JSON.parse(await readFile(this.indexPath(), "utf8")) as Partial<RuntimeConfigIndex>;
@@ -50,6 +66,29 @@ export class RuntimeConfigStore {
     await atomicWrite(join(dir, `${filePart(record.configType)}.${filePart(record.configData.configKey)}.json`), `${JSON.stringify(record, null, 2)}\n`);
   }
 
+  private readIndexSync(): RuntimeConfigIndex {
+    try {
+      const parsed = JSON.parse(readFileSync(this.indexPath(), "utf8")) as Partial<RuntimeConfigIndex>;
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        configs: Array.isArray(parsed.configs) ? parsed.configs.filter(isRuntimeConfigRecord) : []
+      };
+    } catch {
+      return { schemaVersion: SCHEMA_VERSION, configs: [] };
+    }
+  }
+
+  private writeIndexSync(index: RuntimeConfigIndex): void {
+    mkdirSync(this.baseDir(), { recursive: true });
+    atomicWriteSync(this.indexPath(), `${JSON.stringify(index, null, 2)}\n`);
+  }
+
+  private writeRecordSync(record: RuntimeConfigRecord): void {
+    const dir = join(this.baseDir(), hasPlaintextSecret(record) ? "secrets" : "safe");
+    mkdirSync(dir, { recursive: true });
+    atomicWriteSync(join(dir, `${filePart(record.configType)}.${filePart(record.configData.configKey)}.json`), `${JSON.stringify(record, null, 2)}\n`);
+  }
+
   private baseDir(): string {
     return join(this.stateRoot, "runtime-configs");
   }
@@ -63,6 +102,12 @@ async function atomicWrite(path: string, content: string): Promise<void> {
   const tempPath = `${path}.tmp`;
   await writeFile(tempPath, content, "utf8");
   await rename(tempPath, path);
+}
+
+function atomicWriteSync(path: string, content: string): void {
+  const tempPath = `${path}.tmp`;
+  writeFileSync(tempPath, content, "utf8");
+  renameSync(tempPath, path);
 }
 
 function hasPlaintextSecret(record: RuntimeConfigRecord): boolean {

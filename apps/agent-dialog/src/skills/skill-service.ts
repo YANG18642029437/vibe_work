@@ -106,10 +106,9 @@ export class DefaultAgentSkillService implements AgentSkillService {
     await rebuildSkillIndex(input.workspacePath, await registry.list());
     const prompt = await rebuildWorkspaceSystemPrompt(input.stateRoot);
 
-    const runtimeConfigs = [
-      await upsertSkillInstallationConfig(input.stateRoot, installed),
-      await upsertWorkspaceSystemPromptConfig(input.stateRoot, prompt)
-    ];
+    const runtimeConfigs: RuntimeConfigRecord[] = [];
+    runtimeConfigs.push(await upsertSkillInstallationConfig(input.stateRoot, installed));
+    runtimeConfigs.push(await upsertWorkspaceSystemPromptConfig(input.stateRoot, prompt));
     await syncRuntimeConfigs(input.stateRoot, runtimeConfigs, this.callback);
     return {
       sessionId: input.sessionId,
@@ -144,13 +143,15 @@ async function syncRuntimeConfigs(
   const client = new ControlPlaneCallbackClient(callback ?? { timeoutMs: 3000 });
   const store = new RuntimeConfigStore(stateRoot);
   if (!client.enabled()) {
-    await Promise.all(configs.map((config) => store.upsert({
-      ...config,
-      sync: {
-        status: "disabled",
-        lastSyncError: "callback disabled"
-      }
-    })));
+    for (const config of configs) {
+      await store.upsert({
+        ...config,
+        sync: {
+          status: "disabled",
+          lastSyncError: "callback disabled"
+        }
+      });
+    }
     return;
   }
   const occurredAt = new Date().toISOString();
@@ -174,21 +175,25 @@ async function syncRuntimeConfigs(
     if (!Boolean((response as { accepted?: boolean }).accepted)) {
       throw new Error((response as { message?: string }).message ?? "runtime config callback rejected");
     }
-    await Promise.all(configs.map((config) => store.upsert({
-      ...config,
-      sync: {
-        status: "synced",
-        lastSyncedAt: new Date().toISOString()
-      }
-    })));
+    for (const config of configs) {
+      await store.upsert({
+        ...config,
+        sync: {
+          status: "synced",
+          lastSyncedAt: new Date().toISOString()
+        }
+      });
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "runtime config callback failed";
-    await Promise.all(configs.map((config) => store.upsert({
-      ...config,
-      sync: {
-        status: "failed",
-        lastSyncError: message
-      }
-    })));
+    for (const config of configs) {
+      await store.upsert({
+        ...config,
+        sync: {
+          status: "failed",
+          lastSyncError: message
+        }
+      });
+    }
   }
 }

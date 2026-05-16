@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const PROMPT_RELATIVE_PATH = ".agent-state/agent-instructions/workspace-system-prompt.md";
@@ -38,6 +39,37 @@ export async function rebuildWorkspaceSystemPrompt(
   return { promptPath, manifestPath, content, contentSha256 };
 }
 
+export function ensureWorkspaceSystemPromptSync(
+  stateRoot: string,
+  updatedAt = new Date().toISOString()
+): WorkspaceSystemPromptResult {
+  const dir = join(stateRoot, "agent-instructions");
+  mkdirSync(dir, { recursive: true });
+  const content = renderPrompt();
+  const contentSha256 = sha256(content);
+  const promptPath = join(dir, "workspace-system-prompt.md");
+  const manifestPath = join(dir, "manifest.json");
+  atomicWriteSync(promptPath, content);
+  atomicWriteSync(manifestPath, `${JSON.stringify(renderManifest(contentSha256, updatedAt), null, 2)}\n`);
+  return { promptPath, manifestPath, content, contentSha256 };
+}
+
+export async function readWorkspaceSystemPrompt(stateRoot: string): Promise<string | undefined> {
+  try {
+    return await readFile(join(stateRoot, "agent-instructions", "workspace-system-prompt.md"), "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+export function prependWorkspaceSystemPrompt(text: string, workspaceSystemPrompt?: string): string {
+  const trimmed = workspaceSystemPrompt?.trim();
+  if (!trimmed) {
+    return text;
+  }
+  return `<workspace_runtime_instructions>\n${trimmed}\n</workspace_runtime_instructions>\n\n${text}`;
+}
+
 function renderPrompt(): string {
   return `# Workspace Runtime Instructions
 
@@ -52,10 +84,32 @@ function renderPrompt(): string {
 `;
 }
 
+function renderManifest(contentSha256: string, updatedAt: string) {
+  return {
+    schemaVersion: 1,
+    promptFile: PROMPT_RELATIVE_PATH,
+    contentSha256,
+    sections: [
+      {
+        sectionKey: "workspace-skills",
+        title: "Workspace Skills",
+        source: "skill_center"
+      }
+    ],
+    updatedAt
+  };
+}
+
 async function atomicWrite(path: string, content: string): Promise<void> {
   const tempPath = `${path}.tmp`;
   await writeFile(tempPath, content, "utf8");
   await rename(tempPath, path);
+}
+
+function atomicWriteSync(path: string, content: string): void {
+  const tempPath = `${path}.tmp`;
+  writeFileSync(tempPath, content, "utf8");
+  renameSync(tempPath, path);
 }
 
 function sha256(content: string): string {

@@ -2,6 +2,7 @@ import { query, type CanUseTool, type PermissionMode, type SDKMessage } from "@a
 import { access, copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { prependWorkspaceSystemPrompt } from "../agent-instructions/workspace-system-prompt";
 import { deriveProviderEnv, type AgentDialogGatewayConfig } from "../config";
 import { createEvent } from "../events/agent-event";
 import { providerStateDirs } from "../sessions/runtime-state-store";
@@ -240,7 +241,10 @@ export class ClaudeProvider implements ProviderAdapter {
       process.env.CLAUDE_PERMISSION_MODE
     );
     const model = resolveClaudeModel(input.model, this.options.gateway);
-    const prompt = appendAttachmentContext(input.text, input.attachments);
+    const prompt = appendAttachmentContext(
+      prependWorkspaceSystemPrompt(input.text, input.workspaceSystemPrompt),
+      input.attachments
+    );
     if (this.options.queryFactory) {
       return this.options.queryFactory({
         prompt,

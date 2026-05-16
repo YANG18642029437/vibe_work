@@ -17,6 +17,7 @@ categories:
       - docs/modules/agent-dialog/README.md
       - docs/modules/agent-dialog/ARCHITECTURE.md
       - docs/modules/agent-dialog/FLOWS.md
+      - docs/modules/agent-dialog/PROVIDER-INTEGRATION.md
       - docs/modules/web/README.md
       - docs/modules/web/ARCHITECTURE.md
       - docs/modules/web/FLOWS.md

@@ -1,6 +1,7 @@
 package com.vibework.controlplane.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vibework.controlplane.common.Ids;
@@ -511,6 +512,12 @@ public class ProjectServiceImpl implements ProjectService {
           binding.setExpiresAt(inspected.expiresAt());
         }
         binding.setLastError("ready".equals(inspectedStatus) ? null : "SANDBOX_NOT_READY:" + inspectedStatus);
+        if (isTerminalSandboxStatus(inspectedStatus)) {
+          // 终态 sandbox 已不可复用；保留项目和 workspace 绑定，清空 runtime id 后走重建流程。
+          binding.setOpensandboxId(null);
+          binding.setSandboxStatus("creating");
+          binding.setLastError("SANDBOX_RECREATE_REQUIRED:" + inspectedStatus);
+        }
         binding.setUpdatedAt(now);
         upsertSandboxBinding(binding);
       } catch (RuntimeException exception) {
@@ -571,6 +578,16 @@ public class ProjectServiceImpl implements ProjectService {
       upsertSandboxBinding(binding);
     }
     return binding;
+  }
+
+  private static boolean isTerminalSandboxStatus(String status) {
+    if (status == null) {
+      return false;
+    }
+    return switch (status) {
+      case "deleted", "failed", "error" -> true;
+      default -> false;
+    };
   }
 
   private Map<String, String> storeAgentDialogEvent(String projectId, AgentDialogEventBatchRequest.Event event) {
@@ -676,6 +693,15 @@ public class ProjectServiceImpl implements ProjectService {
   private void upsertSandboxBinding(SandboxBinding binding) {
     if (sandboxBindingMapper.updateById(binding) == 0) {
       sandboxBindingMapper.insert(binding);
+      return;
+    }
+    if (binding.getLastError() == null) {
+      sandboxBindingMapper.update(
+          null,
+          new LambdaUpdateWrapper<SandboxBinding>()
+              .eq(SandboxBinding::getBindingId, binding.getBindingId())
+              .set(SandboxBinding::getLastError, null)
+      );
     }
   }
 

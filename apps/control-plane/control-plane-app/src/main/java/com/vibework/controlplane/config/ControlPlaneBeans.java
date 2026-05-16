@@ -18,6 +18,7 @@ import com.vibework.controlplane.security.SecretCipher;
 import com.vibework.controlplane.service.ProjectService;
 import com.vibework.controlplane.service.impl.ProjectServiceImpl;
 import com.vibework.controlplane.storage.AliyunOssSkillObjectStorage;
+import com.vibework.controlplane.storage.LocalFileSkillObjectStorage;
 import com.vibework.controlplane.storage.SkillObjectStorage;
 import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import java.time.Clock;
@@ -32,7 +33,11 @@ public class ControlPlaneBeans {
 
   @Bean
   SkillObjectStorage skillObjectStorage(SkillStorageProperties properties) {
-    return new AliyunOssSkillObjectStorage(properties);
+    return switch (properties.getProvider()) {
+      case "aliyun_oss" -> new AliyunOssSkillObjectStorage(properties);
+      case "local_file" -> new LocalFileSkillObjectStorage(properties);
+      default -> throw new IllegalArgumentException("unsupported skill storage provider: " + properties.getProvider());
+    };
   }
 
   @Bean

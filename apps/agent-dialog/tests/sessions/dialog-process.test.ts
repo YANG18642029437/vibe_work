@@ -25,6 +25,78 @@ function waitFor(condition: () => boolean): Promise<void> {
 }
 
 describe("DialogProcess", () => {
+  it("creates workspace system prompt and passes it to provider runs", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-system-prompt-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const inputs: ProviderUserMessage[] = [];
+    const provider: ProviderAdapter = {
+      name: "codex",
+      runnerMode: "codex_app_server",
+      async *run(input) {
+        inputs.push(input);
+        yield createEvent({
+          sessionId: input.sessionId,
+          runId: input.runId,
+          type: "turn.completed",
+          payload: {
+            status: "completed"
+          }
+        });
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_system_prompt",
+        projectId: "project_system_prompt",
+        agentSessionId: "as_system_prompt",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath,
+        stateRoot,
+        availableModels: ["default"],
+        gateway: { enabled: false, source: "none" }
+      },
+      provider,
+      {
+        model: "default",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    const promptFile = readFileSync(join(stateRoot, "agent-instructions", "workspace-system-prompt.md"), "utf8");
+    const runtimeConfigs = readJsonFile(join(stateRoot, "runtime-configs", "index.json"));
+    expect(promptFile).toContain("# Workspace Runtime Instructions");
+    expect(runtimeConfigs.configs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          configType: "agent.system_prompt",
+          configData: expect.objectContaining({
+            configKey: "workspace-system-prompt",
+            content: expect.stringContaining("# Workspace Runtime Instructions")
+          })
+        })
+      ])
+    );
+
+    await process.queueMessage({
+      messageId: "msg_system_prompt",
+      input: {
+        text: "读取可用 skill"
+      }
+    });
+    await waitFor(() => inputs.length === 1);
+
+    expect(inputs[0]?.text).toBe("读取可用 skill");
+    expect((inputs[0] as ProviderUserMessage & { workspaceSystemPrompt?: string }).workspaceSystemPrompt).toContain(
+      "# Workspace Runtime Instructions"
+    );
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("reuses provider external session id for later messages", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-process-"));
     const stateRoot = join(sandboxDir, ".agent-state");

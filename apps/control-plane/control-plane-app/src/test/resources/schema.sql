@@ -157,7 +157,7 @@ create table if not exists vw_skill_artifacts (
   constraint fk_vw_skill_artifacts_version foreign key (skill_version_id) references vw_skill_versions(id),
   constraint uk_vw_skill_artifacts_object unique (provider, bucket_name, object_key),
   constraint chk_vw_skill_artifacts_kind check (artifact_kind = 'package'),
-  constraint chk_vw_skill_artifacts_provider check (provider = 'aliyun_oss'),
+  constraint chk_vw_skill_artifacts_provider check (provider in ('aliyun_oss', 'local_file')),
   constraint chk_vw_skill_artifacts_status check (status in ('uploaded', 'active', 'archived'))
 );
 

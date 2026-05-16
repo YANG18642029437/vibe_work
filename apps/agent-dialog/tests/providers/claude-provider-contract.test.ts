@@ -253,6 +253,35 @@ describe("ClaudeProvider", () => {
     expect(calls[0].prompt).toContain("/tmp/vibe-work-claude-attachment-project/.agent-state/uploads/upload_demo/requirements.md");
   });
 
+  it("prepends workspace system prompt to the claude prompt without changing user text", async () => {
+    const calls: Array<{ prompt: string }> = [];
+    const queryFactory: ClaudeQueryFactory = (input) => {
+      calls.push({
+        prompt: input.prompt
+      });
+      return messages([{ type: "result", subtype: "success", session_id: "claude_session_1" }]);
+    };
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const userMessages: string[] = [];
+    for await (const event of provider.run({
+      messageId: "msg_1",
+      runId: "run_1",
+      sessionId: "adlg_1",
+      text: "列出可用技能",
+      workspacePath: "/tmp/vibe-work-claude-system-prompt",
+      workspaceSystemPrompt: "# Workspace Runtime Instructions\n\n## Workspace Skills"
+    })) {
+      if (event.type === "message.user") {
+        userMessages.push(String((event.payload as { text?: unknown }).text));
+      }
+    }
+
+    expect(calls[0].prompt).toContain("# Workspace Runtime Instructions");
+    expect(calls[0].prompt).toContain("列出可用技能");
+    expect(userMessages).toEqual(["列出可用技能"]);
+  });
+
   it("uses gateway default model when runtime model is empty", async () => {
     const calls: Array<{ model?: string }> = [];
     const queryFactory: ClaudeQueryFactory = (input) => {
