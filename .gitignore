@@ -5,6 +5,7 @@
 !.env.*.example
 .ops/
 .superpowers/
+.worktrees/
 tmp/
 node_modules/
 dist/
