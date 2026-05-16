@@ -214,6 +214,36 @@ describe("AgentDialogPanel", () => {
     })
   })
 
+  it("closes the bottom model selector when clicking outside or pressing escape", () => {
+    render(
+      <AgentDialogPanel
+        sessionView={sessionView}
+        connecting={false}
+        runtimeState={{
+          ...initialSessionRuntimeState,
+          connectionState: "connected",
+          processState: "idle",
+          model: "glm-5.1",
+          availableModels: ["glm-5.1", "kimi-k2.6"],
+          availableModelOptions: [
+            { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
+            { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+          ],
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "模型：GLM 5.1" }))
+    expect(screen.getByRole("menu")).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "模型：GLM 5.1" }))
+    expect(screen.getByRole("menu")).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: "Escape" })
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+  })
+
   it("keeps the previous model label when model switching fails", async () => {
     setAgentModelMock.mockRejectedValueOnce(new Error("unknown provider for model missing-model"))
 
