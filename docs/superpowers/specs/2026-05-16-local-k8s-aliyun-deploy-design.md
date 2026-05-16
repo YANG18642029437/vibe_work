@@ -39,10 +39,11 @@ ACR 登录凭证只进入本机 Docker credential store 和 K8s `imagePullSecret
 - `ConfigMap`：
   - `vibe-work-control-plane-config`：非敏感 control-plane 配置。
   - `vibe-work-web-config`：Web 构建或运行期公开配置。
+- `Helm release`：
+  - `opensandbox`：使用 OpenSandbox all-in-one chart，直接安装到 `vibe-work` namespace，同时包含 OpenSandbox Controller 和 OpenSandbox Server。
 - `Deployment/Service`：
   - `control-plane`。
   - `web`。
-  - `opensandbox-server`。
 - `StatefulSet/Service/PVC`：
   - `postgres`，用于本地正式形态的数据库。
 
@@ -69,6 +70,36 @@ AGENT_DIALOG_PORT=8787
 
 LLM gateway 和 OSS 配置由 K8s Secret 注入。control-plane 只注入统一 gateway 配置给 sandbox，不在自身派生 `OPENAI_*` 或 `ANTHROPIC_*`。
 
+## OpenSandbox 部署
+
+OpenSandbox server 直接部署在本地 K8s 的 `vibe-work` namespace。优先采用官方 all-in-one Helm chart，而不是手写 controller/server/CRD manifests。原因：
+
+1. OpenSandbox server-only chart 要求先安装 OpenSandbox CRDs 和 controller。
+2. all-in-one chart 同时安装 OpenSandbox Controller 和 OpenSandbox Server，适合本地正式化环境减少遗漏。
+3. 官方 chart 已覆盖 server、controller、Service、RBAC 和 CRD 依赖关系。
+
+第一版 Helm release：
+
+```bash
+helm dependency build kubernetes/charts/opensandbox
+helm upgrade --install opensandbox kubernetes/charts/opensandbox \
+  --namespace vibe-work \
+  --create-namespace \
+  -f deploy/k8s/local-prod/opensandbox-values.yaml
+```
+
+`opensandbox-values.yaml` 至少需要覆盖：
+
+```yaml
+opensandbox-server:
+  server:
+    gateway:
+      enabled: true
+      host: 127.0.0.1
+```
+
+本地第一版用 `kubectl port-forward` 暴露 gateway/server；如果 OpenSandbox 返回的 sandbox endpoint 无法被宿主机浏览器访问，再调整 `server.gateway.host`、gateway route mode 或切换 `OPEN_SANDBOX_USE_SERVER_PROXY=true`。
+
 ## OSS 配置
 
 Skill Center / artifact 存储使用阿里云 OSS：
@@ -89,7 +120,7 @@ endpoint、region、bucket 可放 ConfigMap；access key 必须放 Secret。
 
 第一版完成后执行：
 
-1. `kubectl -n vibe-work get pods`：postgres、opensandbox-server、control-plane、web 均 Ready。
+1. `kubectl -n vibe-work get pods`：postgres、opensandbox controller/server、control-plane、web 均 Ready。
 2. `kubectl -n vibe-work port-forward svc/web 5173:80` 后浏览器可打开 Web。
 3. `kubectl -n vibe-work port-forward svc/control-plane 8080:8080` 后 `/healthz` 返回 ok。
 4. 创建项目后调用 `/projects/{projectId}/runtime` 能创建真实 OpenSandbox sandbox。
@@ -99,6 +130,6 @@ endpoint、region、bucket 可放 ConfigMap；access key 必须放 Secret。
 
 ## 待确认项
 
-- OpenSandbox server 的本地 K8s 官方部署方式和镜像来源，需要按 OpenSandbox 当前版本确认。
+- OpenSandbox chart 来源：直接拉取 `alibaba/OpenSandbox` 源码中的 `kubernetes/charts/opensandbox`，还是把 chart vendor 到本仓库。推荐第一版脚本按临时目录 clone，不 vendor 外部 chart。
 - Web 镜像是静态 NGINX 交付，还是 Node/Vite preview 交付。推荐第一版用 NGINX 静态资源。
 - 是否需要把 Postgres 也改用阿里云 RDS。当前按本地 K8s StatefulSet 设计。
