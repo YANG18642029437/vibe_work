@@ -50,7 +50,7 @@ describe("run profile routes", () => {
         payload: {
           index: {
             schemaVersion: 1,
-            generatedBy: "workspace-preview",
+            generatedBy: "vibe-work-workspace-preview",
             updatedAt: "2026-05-15T00:00:00.000Z",
             profiles: [
               {

@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
@@ -74,16 +74,6 @@ export function RuntimePreviewPanel({
   const ready = !!selectedPreviewTarget?.url
   const canSwitchPreview = availablePreviewTargets.length > 1
   const activeFile = toActiveFile(openedFiles, activeTab)
-
-  useEffect(() => {
-    if (availablePreviewTargets.length === 0) {
-      setSelectedPreviewTargetId(undefined)
-      return
-    }
-    if (!selectedPreviewTargetId || !availablePreviewTargets.some((target) => target.id === selectedPreviewTargetId)) {
-      setSelectedPreviewTargetId(availablePreviewTargets[0].id)
-    }
-  }, [availablePreviewTargets, selectedPreviewTargetId])
 
   function refreshPreview() {
     setPreviewReloadKey((current) => current + 1)

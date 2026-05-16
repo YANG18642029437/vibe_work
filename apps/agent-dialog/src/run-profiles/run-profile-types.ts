@@ -68,7 +68,7 @@ export interface RunProfile {
 
 export interface RunProfileIndex {
   schemaVersion: 1;
-  generatedBy: "workspace-preview" | string;
+  generatedBy: "vibe-work-workspace-preview" | string;
   updatedAt: string;
   profiles: RunProfile[];
 }

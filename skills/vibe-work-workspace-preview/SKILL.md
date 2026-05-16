@@ -1,9 +1,9 @@
 ---
-name: workspace-preview
+name: vibe-work-workspace-preview
 description: Use when a workspace project needs to be run, previewed, monitored, restarted, repaired, or given reusable run profiles, especially for repositories with multiple frontend, backend, docs, worker, or dependency services.
 ---
 
-# Workspace Preview
+# 项目预览指导
 
 ## 使用场景
 

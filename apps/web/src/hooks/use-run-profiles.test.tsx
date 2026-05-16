@@ -17,7 +17,7 @@ describe("useRunProfiles", () => {
       return Promise.resolve(
         jsonResponse({
           sessionId: "adlg_1",
-          index: { schemaVersion: 1, generatedBy: "workspace-preview", updatedAt: "2026-05-15T00:00:00.000Z", profiles: [] },
+          index: { schemaVersion: 1, generatedBy: "vibe-work-workspace-preview", updatedAt: "2026-05-15T00:00:00.000Z", profiles: [] },
           runtimeState: { schemaVersion: 1, updatedAt: "2026-05-15T00:00:00.000Z", profiles: {} },
         }),
       )
@@ -39,7 +39,7 @@ describe("useRunProfiles", () => {
 
     await result.current.saveProfiles({
       schemaVersion: 1,
-      generatedBy: "workspace-preview",
+      generatedBy: "vibe-work-workspace-preview",
       updatedAt: "2026-05-15T00:00:00.000Z",
       profiles: [],
     })

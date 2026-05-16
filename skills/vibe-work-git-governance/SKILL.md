@@ -1,0 +1,85 @@
+---
+name: vibe-work-git-governance
+description: Use whenever code, docs, config, tests, or generated project files are modified in a git workspace. Enforces safe git hygiene, excludes runtime/private/build/dependency artifacts, and requires committing completed workspace changes and pushing when a remote is available.
+---
+
+# Git 提交规范
+
+当你在 git workspace 中完成代码、文档、配置、测试或项目文件修改时，必须使用本 Skill。
+
+## 硬性规则
+
+1. 完成任务后，只要 workspace 中存在应提交的文件变更，必须创建 git commit。
+2. 如果当前分支配置了远程仓库，并且凭证、网络和权限允许，commit 后必须 push 到远程仓库。
+3. 不得提交运行态目录、密钥文件、依赖目录、构建产物、缓存文件或本地编辑器文件。
+4. 不得使用 `git reset --hard`、`git checkout -- <file>` 等破坏性命令清理用户变更，除非用户明确要求。
+5. 提交前必须检查 diff，确认只包含本次任务相关内容。
+6. 如果存在用户已有的无关修改，不要回滚；只提交本次任务相关文件，无法区分时先说明风险。
+
+## 永远不要提交
+
+至少排除以下内容：
+
+- `.agent-state/`
+- `.skills/`
+- `.env`
+- `.env.*`
+- `*.local`
+- `node_modules/`
+- `.pnpm-store/`
+- `.yarn/cache/`
+- `.venv/`
+- `venv/`
+- `__pycache__/`
+- `.pytest_cache/`
+- `.mypy_cache/`
+- `.ruff_cache/`
+- `dist/`
+- `build/`
+- `coverage/`
+- `.next/`
+- `.nuxt/`
+- `.turbo/`
+- `.cache/`
+- `*.log`
+- `.DS_Store`
+- `.idea/`
+- `.vscode/`，除非项目明确要求提交 workspace 配置
+- `*.pem`
+- `*.key`
+- `*.crt`
+- `*.p12`
+- `*.sqlite`
+- `*.sqlite-*`
+
+如果项目已有 `.gitignore`，优先尊重项目规则；如果发现上述文件未被忽略，应补充 `.gitignore`，但不要删除用户已有规则。
+
+## 可以提交
+
+以下文件根据任务需要可以提交：
+
+- 源码、测试、文档、migration
+- 配置模板，例如 `.env.example`
+- lockfile，例如 `package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`，前提是依赖确实发生变化
+- 项目级配置，例如 `tsconfig.json`、`vite.config.ts`、`pom.xml`、`package.json`
+
+## 标准流程
+
+1. 查看状态：`git status --short`
+2. 检查忽略规则：`git status --ignored --short`
+3. 查看本次相关 diff：`git diff` 和 `git diff --staged`
+4. 如发现运行态、密钥、依赖或构建产物进入变更列表，先补充 `.gitignore` 或取消暂存。
+5. 运行与本次修改匹配的验证命令。验证失败时先修复；无法修复时在最终说明中明确失败原因。
+6. 只 stage 本次任务相关文件：`git add <files>`
+7. 再次确认 staged diff：`git diff --staged`
+8. 创建 commit，message 使用简洁动词开头。
+9. 如果存在远程仓库，推送当前分支；当前分支没有 upstream 时使用 `git push -u origin <branch>`。
+10. 最终回复必须说明 commit hash、是否 push 成功、未 push 的具体原因，以及验证命令和结果。
+
+## 失败处理
+
+- 没有 git 仓库：说明无法提交。
+- 没有远程仓库：只做本地 commit，并说明没有 remote。
+- push 失败：保留本地 commit，说明失败原因和下一步。
+- 有未提交的无关用户变更：不要回滚；只提交可确认属于本次任务的文件。
+- 发现密钥或敏感文件已被暂存：必须取消暂存并提醒用户。

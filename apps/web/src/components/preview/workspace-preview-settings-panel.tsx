@@ -5,6 +5,8 @@ import { RunProfileForm } from "./run-profile-form"
 import { RunProfileStatusPanel } from "./run-profile-status-panel"
 import type { RunProfile, RunProfileIndex, RunProfileRuntimeState } from "@/lib/api/agent-dialog-client"
 
+const EMPTY_PROFILES: RunProfile[] = []
+
 interface WorkspacePreviewSettingsPanelProps {
   index?: RunProfileIndex
   runtimeState?: RunProfileRuntimeState
@@ -36,7 +38,7 @@ export function WorkspacePreviewSettingsPanel({
   onAskAiAnalyze,
   onAskAiDiagnose,
 }: WorkspacePreviewSettingsPanelProps) {
-  const profiles = index?.profiles ?? []
+  const profiles = index?.profiles ?? EMPTY_PROFILES
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null)
   const selectedProfile = useMemo(
     () => profiles.find((profile) => profile.profileId === (selectedProfileId ?? profiles[0]?.profileId)) ?? null,
@@ -49,7 +51,7 @@ export function WorkspacePreviewSettingsPanel({
         <div className="space-y-3 border-b p-4">
           <div>
             <h2 className="text-sm font-semibold">预览设置</h2>
-            <p className="mt-1 text-xs text-muted-foreground">由 workspace-preview 生成并监管</p>
+            <p className="mt-1 text-xs text-muted-foreground">由 vibe-work-workspace-preview 生成并监管</p>
           </div>
           <div className="flex gap-2">
             <Button type="button" size="sm" variant="secondary" onClick={onAskAiAnalyze}>
@@ -100,7 +102,12 @@ export function WorkspacePreviewSettingsPanel({
       <div className="min-h-0">
         {error ? <div className="border-b px-4 py-2 text-xs text-destructive">{error}</div> : null}
         {selectedProfile ? (
-          <RunProfileForm profile={selectedProfile} saving={saving} onSaveProfile={onSaveProfile} />
+          <RunProfileForm
+            key={`${selectedProfile.profileId}:${index?.updatedAt ?? ""}`}
+            profile={selectedProfile}
+            saving={saving}
+            onSaveProfile={onSaveProfile}
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
             选择一个 Run Profile，或让 AI 生成启动配置

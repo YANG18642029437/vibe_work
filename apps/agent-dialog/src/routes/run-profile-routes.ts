@@ -64,7 +64,7 @@ const runProfileSchema = z.object({
 
 const runProfileIndexSchema = z.object({
   schemaVersion: z.literal(1),
-  generatedBy: z.string().default("workspace-preview"),
+  generatedBy: z.string().default("vibe-work-workspace-preview"),
   updatedAt: z.string().default(() => new Date().toISOString()),
   profiles: z.array(runProfileSchema)
 });

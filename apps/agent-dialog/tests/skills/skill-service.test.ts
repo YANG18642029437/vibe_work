@@ -12,14 +12,14 @@ describe("DefaultAgentSkillService", () => {
     const workspacePath = await mkdtemp(join(tmpdir(), "skill-service-workspace-"));
     const stateRoot = join(workspacePath, ".agent-state");
     const zipBytes = buildZip({
-      "workspace-preview/SKILL.md": "# Workspace Preview\n"
+      "vibe-work-workspace-preview/SKILL.md": "# 项目预览指导\n"
     });
     const sha = sha256(zipBytes);
     const client = {
       isConfigured: () => true,
       resolveSkill: async () => ({
-        skillCode: "workspace-preview",
-        displayName: "Workspace Preview",
+        skillCode: "vibe-work-workspace-preview",
+        displayName: "项目预览指导",
         description: "预览工作空间项目",
         sourceType: "official",
         category: {
@@ -39,12 +39,12 @@ describe("DefaultAgentSkillService", () => {
         sessionId: "adlg_test",
         workspacePath,
         stateRoot,
-        skillCode: "workspace-preview"
+        skillCode: "vibe-work-workspace-preview"
       });
 
-      expect(result.installed.skillCode).toBe("workspace-preview");
-      await expect(readFile(join(workspacePath, ".skills", "workspace-preview", "SKILL.md"), "utf8"))
-        .resolves.toContain("Workspace Preview");
+      expect(result.installed.skillCode).toBe("vibe-work-workspace-preview");
+      await expect(readFile(join(workspacePath, ".skills", "vibe-work-workspace-preview", "SKILL.md"), "utf8"))
+        .resolves.toContain("项目预览指导");
       const index = JSON.parse(await readFile(join(stateRoot, "runtime-configs", "index.json"), "utf8")) as {
         configs: Array<{ configType: string }>;
       };

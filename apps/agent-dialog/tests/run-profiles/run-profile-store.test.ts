@@ -53,7 +53,7 @@ describe("RunProfileStore", () => {
 
       const saved = await store.saveIndex({
         schemaVersion: 1,
-        generatedBy: "workspace-preview",
+        generatedBy: "vibe-work-workspace-preview",
         updatedAt: "2026-05-15T00:00:00.000Z",
         profiles: [profile]
       });
@@ -62,7 +62,7 @@ describe("RunProfileStore", () => {
       expect(saved.profiles[0]?.profileId).toBe("web");
 
       const persisted = await readFile(join(root, ".agent-state", "run-profiles", "index.json"), "utf8");
-      expect(persisted).toContain("workspace-preview");
+      expect(persisted).toContain("vibe-work-workspace-preview");
 
       const listed = await store.getIndex();
       expect(listed.profiles[0]).toMatchObject({

@@ -42,6 +42,7 @@ import {
   type WorkspaceGitStatus,
 } from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
+import { buildWorkspaceToolAvailability, isWorkspaceToolAvailable } from "@/lib/workspace-tool-availability"
 
 type WorkspaceToolTab = "tool-hub" | "version-control" | "agent-dialog-settings" | "workspace-preview-settings" | "terminal" | null
 const AGENT_DIALOG_WORKSPACE_CONFIG_TYPE = "agent-dialog.workspace"
@@ -102,8 +103,9 @@ export function ProjectWorkspacePage() {
   const providerCapabilities = providerCatalogQuery.data?.providers.find(
     (provider) => provider.id === sessionView?.session.provider,
   )?.capabilities
-  const hasWorkspacePreviewSkill = skillState.skills.some(
-    (skill) => skill.skillCode === "workspace-preview" && skill.installed,
+  const workspaceToolAvailability = useMemo(
+    () => buildWorkspaceToolAvailability(skillState.skills),
+    [skillState.skills],
   )
   const runtimeChangedFilesKey = useMemo(
     () => workspaceChangeSyncKey(runtimeState.changedFiles),
@@ -124,6 +126,10 @@ export function ProjectWorkspacePage() {
   const refreshPreviewFacts = useCallback(async () => {
     await Promise.all([refetchPreview(), refetchRunProfiles()])
   }, [refetchPreview, refetchRunProfiles])
+  const canOpenWorkspaceTool = useCallback(
+    (toolId: WorkspaceToolId) => isWorkspaceToolAvailable(workspaceToolAvailability, toolId),
+    [workspaceToolAvailability],
+  )
   const sessionMetadataMutation = useMutation({
     mutationFn: async (input: { sessionId: string; patch: UpdateSessionMetadataPatch }) => {
       if (!sessionView) {
@@ -209,6 +215,9 @@ export function ProjectWorkspacePage() {
   }
 
   function openTool(toolId: WorkspaceToolId) {
+    if (!canOpenWorkspaceTool(toolId)) {
+      return
+    }
     if (toolId === "version-control") {
       setVersionControlTabOpen(true)
       setActiveToolTab("version-control")
@@ -277,6 +286,9 @@ export function ProjectWorkspacePage() {
       return
     }
     if (tabId === VERSION_CONTROL_TAB) {
+      if (!canOpenWorkspaceTool("version-control")) {
+        return
+      }
       setVersionControlTabOpen(true)
       setActiveToolTab("version-control")
       return
@@ -292,6 +304,9 @@ export function ProjectWorkspacePage() {
       return
     }
     if (tabId === WORKSPACE_PREVIEW_SETTINGS_TAB) {
+      if (!canOpenWorkspaceTool("preview")) {
+        return
+      }
       setWorkspacePreviewSettingsTabOpen(true)
       setActiveToolTab("workspace-preview-settings")
       return
@@ -301,7 +316,7 @@ export function ProjectWorkspacePage() {
   }
 
   const loadVersionControl = useCallback(async () => {
-    if (!sessionView) {
+    if (!sessionView || !canOpenWorkspaceTool("version-control")) {
       return
     }
     setGitLoading(true)
@@ -325,7 +340,7 @@ export function ProjectWorkspacePage() {
     } finally {
       setGitLoading(false)
     }
-  }, [sessionView])
+  }, [canOpenWorkspaceTool, sessionView])
 
   async function loadGitCommitDiff(hash: string) {
     if (!sessionView) {
@@ -441,7 +456,7 @@ export function ProjectWorkspacePage() {
   async function saveRunProfile(profile: RunProfile) {
     const current = runProfiles.index ?? {
       schemaVersion: 1 as const,
-      generatedBy: "workspace-preview",
+      generatedBy: "vibe-work-workspace-preview",
       updatedAt: new Date().toISOString(),
       profiles: [],
     }
@@ -467,11 +482,11 @@ export function ProjectWorkspacePage() {
         input: {
           text:
             action === "analyze"
-              ? "使用 workspace-preview 分析当前项目，生成或更新 .agent-state/run-profiles/index.json，并在当前对话中展示验证步骤。"
-              : `使用 workspace-preview 诊断 Run Profile ${profileId ?? ""} 的运行状态、日志和启动命令，必要时提出可验证的修复方案。`,
+              ? "使用 vibe-work-workspace-preview 分析当前项目，生成或更新 .agent-state/run-profiles/index.json，并在当前对话中展示验证步骤。"
+              : `使用 vibe-work-workspace-preview 诊断 Run Profile ${profileId ?? ""} 的运行状态、日志和启动命令，必要时提出可验证的修复方案。`,
         },
         client: {
-          browserClientId: "workspace-preview-settings",
+          browserClientId: "vibe-work-workspace-preview-settings",
         },
       },
     })
@@ -594,7 +609,7 @@ export function ProjectWorkspacePage() {
                 toolHub={
                   <WorkspaceToolHub
                     onOpenTool={openTool}
-                    hasWorkspacePreviewSkill={hasWorkspacePreviewSkill}
+                    toolAvailability={workspaceToolAvailability}
                   />
                 }
                 versionControlOpen={versionControlTabOpen}
@@ -724,7 +739,7 @@ export function ProjectWorkspacePage() {
               toolHub={
                 <WorkspaceToolHub
                   onOpenTool={openTool}
-                  hasWorkspacePreviewSkill={hasWorkspacePreviewSkill}
+                  toolAvailability={workspaceToolAvailability}
                 />
               }
               versionControlOpen={versionControlTabOpen}

@@ -16,7 +16,7 @@
 | `session-metadata-smoke.md` | 当前可执行 | session metadata 专项 smoke：项目重启、sandbox 重建和最近会话恢复 |
 | `process-queue-smoke.md` | 当前可执行 | process queue 专项 smoke：queued run 查询、取消、active run timeout 和 Web 队列面板 |
 | `skill-center-smoke.md` | 当前可执行 | Skill Center 专项 smoke：catalog、agent-dialog 列表、安装解压、index 和系统提示词 |
-| `workspace-preview-smoke.md` | 当前可执行 | Workspace Preview 专项 smoke：Skill gating、Run Profile API、预览设置页和运行状态 |
+| `workspace-preview-smoke.md` | 当前可执行 | 项目预览指导专项 smoke：Skill gating、Run Profile API、预览设置页和运行状态 |
 
 ## 维护规则
 

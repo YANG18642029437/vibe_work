@@ -17,7 +17,7 @@ describe("buildRuntimePreviewTargets", () => {
     }
     const index: RunProfileIndex = {
       schemaVersion: 1,
-      generatedBy: "workspace-preview",
+      generatedBy: "vibe-work-workspace-preview",
       updatedAt: checkedAt,
       profiles: [
         profile("api", "API 服务", 8080),
@@ -60,7 +60,7 @@ describe("buildRuntimePreviewTargets", () => {
     }
     const index: RunProfileIndex = {
       schemaVersion: 1,
-      generatedBy: "workspace-preview",
+      generatedBy: "vibe-work-workspace-preview",
       updatedAt: checkedAt,
       profiles: [profile("docs", "文档站点", 5174)],
     }

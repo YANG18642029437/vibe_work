@@ -1,0 +1,3 @@
+display_name: 项目预览指导
+short_description: 生成、运行和监管项目预览配置
+default_prompt: 使用 vibe-work-workspace-preview 分析当前项目，生成可运行的预览配置，并在当前对话中展示验证过程。

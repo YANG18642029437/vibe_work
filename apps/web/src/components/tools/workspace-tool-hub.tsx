@@ -1,17 +1,17 @@
 import { Code2, Eye, GitBranch, Plug, Settings2, SquareTerminal } from "lucide-react"
 import type { ComponentType, ReactNode } from "react"
+import {
+  DEFAULT_WORKSPACE_TOOL_AVAILABILITY,
+  isWorkspaceToolAvailable,
+  type WorkspaceToolAvailability,
+  type WorkspaceToolId,
+} from "@/lib/workspace-tool-availability"
 
-export type WorkspaceToolId =
-  | "preview"
-  | "editor"
-  | "terminal"
-  | "version-control"
-  | "integration-management"
-  | "agent-dialog-settings"
+export type { WorkspaceToolId } from "@/lib/workspace-tool-availability"
 
 interface WorkspaceToolHubProps {
   onOpenTool: (toolId: WorkspaceToolId) => void
-  hasWorkspacePreviewSkill?: boolean
+  toolAvailability?: Partial<WorkspaceToolAvailability>
 }
 
 interface AgentDialogSettingsPanelProps {
@@ -36,11 +36,15 @@ const integrationTools = [
 
 export function WorkspaceToolHub({
   onOpenTool,
-  hasWorkspacePreviewSkill = false,
+  toolAvailability,
 }: WorkspaceToolHubProps) {
-  const visibleDevelopmentTools = hasWorkspacePreviewSkill
-    ? developmentTools
-    : developmentTools.filter((tool) => tool.id !== "preview")
+  const resolvedAvailability = {
+    ...DEFAULT_WORKSPACE_TOOL_AVAILABILITY,
+    ...toolAvailability,
+  }
+  const visibleDevelopmentTools = developmentTools.filter((tool) =>
+    isWorkspaceToolAvailable(resolvedAvailability, tool.id),
+  )
 
   return (
     <div className="h-full overflow-auto bg-muted/20 p-6">

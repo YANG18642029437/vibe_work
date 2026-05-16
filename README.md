@@ -57,7 +57,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-13-sandbox-persistent-storage-key-design.md`：sandbox 持久化存储 Key 落库设计，定义 fake 本地路径和 OpenSandbox PVC/claim key 的数据库记录方式。
 - `docs/superpowers/specs/2026-05-14-runtime-boundary-and-deploy-simplification-design.md`：Runtime 边界与部署简化设计，定义 control-plane 退出 agent session 管理、统一 sandbox runtime config、agent-dialog 回调、三服务 env 拆分和 fake/server01 准生产启动手册方向。
 - `docs/superpowers/specs/2026-05-15-agent-dialog-skills-center-design.md`：Agent Dialog Skills Center 设计，定义 control-plane 官方 Skill 管理、对象存储制品、Skill 版本发布和 agent-dialog 下载更新协议。
-- `docs/superpowers/specs/2026-05-15-workspace-preview-skill-and-settings-design.md`：Workspace Preview Skill 与预览设置页设计，定义 `workspace-preview` Skill、Run Profile 配置模型、三栏设置页和长期运行监管策略。
+- `docs/superpowers/specs/2026-05-15-workspace-preview-skill-and-settings-design.md`：项目预览指导 Skill 与预览设置页设计，定义 `vibe-work-workspace-preview` Skill、Run Profile 配置模型、三栏设置页和长期运行监管策略。
 - `docs/superpowers/specs/2026-05-16-codex-sandbox-network-listen-design.md`：Codex sandbox 网络与端口监听修复设计，定义 fake/local 与 OpenSandbox 下 `CODEX_SANDBOX_MODE` 的默认边界。
 - `docs/superpowers/specs/2026-05-16-workbench-permission-files-preview-polish-design.md`：工作台权限、文件刷新与预览默认态修复设计，定义 Claude bypass、文件树刷新和多预览切换边界。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
@@ -81,7 +81,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-13-sandbox-persistent-storage-key-plan.md`：sandbox 持久化存储 Key 落库实施计划，覆盖 schema、gateway 返回值、binding 落库和 API 验收。
 - `docs/superpowers/plans/2026-05-14-runtime-boundary-and-deploy-simplification-plan.md`：Runtime 边界与部署简化实施计划，覆盖 `/runtime` 启动接口、sandbox runtime config、agent-dialog 回调、LLM 网关注入边界、三服务 env 和 runbook。
 - `docs/superpowers/plans/2026-05-15-agent-dialog-skills-center-plan.md`：Agent Dialog Skills Center 实施计划，覆盖 control-plane Skill 管理、Aliyun OSS 制品、agent-dialog 安装同步和 Web 技能列表。
-- `docs/superpowers/plans/2026-05-15-workspace-preview-skill-and-settings-plan.md`：Workspace Preview Skill 与预览设置页实施计划，覆盖官方 Skill、Run Profile store/API、预览入口 gating、三栏设置页和基础监管。
+- `docs/superpowers/plans/2026-05-15-workspace-preview-skill-and-settings-plan.md`：项目预览指导 Skill 与预览设置页实施计划，覆盖官方 Skill、Run Profile store/API、预览入口 gating、三栏设置页和基础监管。
 - `docs/superpowers/plans/2026-05-16-codex-sandbox-network-listen-plan.md`：Codex sandbox 网络与端口监听修复实施计划，覆盖默认 sandbox mode、fake/local 配置说明和回归验证。
 - `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
@@ -97,10 +97,10 @@ React Web 工作台
 - `docs/protocols/session-metadata.md`：Session Metadata 当前协议，记录 session index、metadata API、title/starred/archived 和 transcript 恢复关系。
 - `docs/protocols/process-queue.md`：Process Queue 当前协议，记录 session 内 queue 状态、queued run 取消、active run timeout 和 `queue_changed` 事件。
 - `docs/protocols/workspace-file-preview.md`：Workspace File Preview 当前协议，记录 preview/raw 文件预览、PDF/图片内嵌、表格摘要和二进制降级。
-- `docs/protocols/workspace-version-control.md`：Workspace Version Control 当前协议，记录 remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界。
+- `docs/protocols/workspace-version-control.md`：Workspace Version Control 当前协议，记录 `vibe-work-git-governance` Skill gating、remote 配置、Git ensure/status/diff/log 和 AI Git 任务边界。
 - `docs/protocols/workspace-terminal.md`：Workspace Terminal 当前协议，记录底部终端、放大 terminal tab、PTY/WebSocket、输入输出和生命周期边界。
 - `docs/protocols/skill-center.md`：Skill Center 当前协议，记录 control-plane Skill 管理、agent-dialog 安装、`.skills/index.yml` 和 runtime config 同步。
-- `docs/protocols/workspace-preview.md`：Workspace Preview 当前协议，记录 `workspace-preview` Skill gating、Run Profile API、预览设置页和运行状态。
+- `docs/protocols/workspace-preview.md`：项目预览指导当前协议，记录 `vibe-work-workspace-preview` Skill gating、Run Profile API、预览设置页和运行状态。
 - `docs/runbooks/`：运行验收文档，覆盖 fake 本地调试、server01 准生产部署和 smoke tests。
 - `docs/runbooks/fake-local-dev.md`：三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收。
 - `docs/runbooks/sandbox-preprod-deploy.md`：server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke。
@@ -109,7 +109,7 @@ React Web 工作台
 - `docs/runbooks/session-metadata-smoke.md`：session metadata 专项 smoke，覆盖项目重启、sandbox 重建和最近会话恢复。
 - `docs/runbooks/process-queue-smoke.md`：process queue 专项 smoke，覆盖 queued run 查询、取消、active run timeout 和 Web 队列面板。
 - `docs/runbooks/skill-center-smoke.md`：Skill Center 专项 smoke，覆盖 catalog、可用列表、安装解压、index 和系统提示词。
-- `docs/runbooks/workspace-preview-smoke.md`：Workspace Preview 专项 smoke，覆盖 Skill gating、Run Profile API、预览设置页和运行状态。
+- `docs/runbooks/workspace-preview-smoke.md`：项目预览指导专项 smoke，覆盖 Skill gating、Run Profile API、预览设置页和运行状态。
 - `docs/.ai/module-index.yaml`：机器可读模块索引，供 AI 快速定位模块路径、入口和命令。
 - `docs/.ai/doc-index.yaml`：机器可读文档索引，供 AI 快速定位文档分类和入口。
 - `docs/research/2026-05-08-yepanywhere-server-client-mapping.md`：yepanywhere 核心 server/client 逻辑到本项目 `agent-dialog/web` 的模块对位分析。

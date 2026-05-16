@@ -12,7 +12,7 @@ export class RunProfileStore {
       const parsed = JSON.parse(await readFile(this.indexPath(), "utf8")) as Partial<RunProfileIndex>;
       return {
         schemaVersion: SCHEMA_VERSION,
-        generatedBy: typeof parsed.generatedBy === "string" ? parsed.generatedBy : "workspace-preview",
+        generatedBy: typeof parsed.generatedBy === "string" ? parsed.generatedBy : "vibe-work-workspace-preview",
         updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
         profiles: Array.isArray(parsed.profiles) ? parsed.profiles.filter(isRunProfile) : []
       };
@@ -24,7 +24,7 @@ export class RunProfileStore {
   async saveIndex(index: RunProfileIndex): Promise<RunProfileIndex> {
     const next: RunProfileIndex = {
       schemaVersion: SCHEMA_VERSION,
-      generatedBy: index.generatedBy || "workspace-preview",
+      generatedBy: index.generatedBy || "vibe-work-workspace-preview",
       updatedAt: index.updatedAt || new Date().toISOString(),
       profiles: index.profiles.filter(isRunProfile)
     };
@@ -77,7 +77,7 @@ export class RunProfileStore {
   private emptyIndex(): RunProfileIndex {
     return {
       schemaVersion: SCHEMA_VERSION,
-      generatedBy: "workspace-preview",
+      generatedBy: "vibe-work-workspace-preview",
       updatedAt: new Date().toISOString(),
       profiles: []
     };

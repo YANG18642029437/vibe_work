@@ -117,11 +117,25 @@ vi.mock("@/hooks/use-agent-provider-catalog", () => ({
   useAgentProviderCatalog: () => ({ data: { providers: [] } }),
 }))
 
+vi.mock("@/hooks/use-agent-skills", () => ({
+  useAgentSkills: () => ({
+    skills: [],
+    source: "control_plane",
+    message: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    installSkill: vi.fn(),
+    installingSkillCode: undefined,
+    isInstalling: false,
+  }),
+}))
+
 vi.mock("@/hooks/use-run-profiles", () => ({
   useRunProfiles: () => ({
     index: {
       schemaVersion: 1,
-      generatedBy: "workspace-preview",
+      generatedBy: "vibe-work-workspace-preview",
       updatedAt: "2026-05-16T00:00:00.000Z",
       profiles: [
         {

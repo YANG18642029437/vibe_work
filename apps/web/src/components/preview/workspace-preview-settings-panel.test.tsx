@@ -5,7 +5,7 @@ import type { RunProfileIndex, RunProfileRuntimeState } from "@/lib/api/agent-di
 
 const index: RunProfileIndex = {
   schemaVersion: 1,
-  generatedBy: "workspace-preview",
+  generatedBy: "vibe-work-workspace-preview",
   updatedAt: "2026-05-15T00:00:00.000Z",
   profiles: [
     {

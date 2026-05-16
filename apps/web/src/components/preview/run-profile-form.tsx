@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,9 +13,6 @@ interface RunProfileFormProps {
 
 export function RunProfileForm({ profile, saving = false, onSaveProfile }: RunProfileFormProps) {
   const [draft, setDraft] = useState(profile)
-  useEffect(() => {
-    setDraft(profile)
-  }, [profile])
 
   const firstPort = draft.ports[0]
   const systemPackages = useMemo(

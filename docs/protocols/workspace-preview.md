@@ -1,12 +1,14 @@
-# Workspace Preview 协议
+# 项目预览指导协议
 
-本文记录 `workspace-preview` Skill、Run Profile 配置、agent-dialog browser API 和 Web 入口规则。当前事实以源码类型、路由和测试为准。
+本文记录 `vibe-work-workspace-preview` Skill、Run Profile 配置、agent-dialog browser API 和 Web 入口规则。当前事实以源码类型、路由和测试为准。
 
 ## Skill 依赖
 
-新标签页只有在当前 session 已安装 `workspace-preview` Skill 时展示 `预览` 入口。未安装、Skill 列表加载中或 Skill Center 读取失败时，Web 不展示该入口。
+新标签页只有在当前 session 已安装 `vibe-work-workspace-preview` Skill 时展示 `预览` 入口。未安装、Skill 列表加载中或 Skill Center 读取失败时，Web 不展示该入口。
 
-`workspace-preview` 的职责是指导 AI 分析、运行、监管、重启、诊断和修复 workspace 项目。运行和修复过程复用当前对话 session，不创建额外后台 AI session。
+`vibe-work-workspace-preview` 的职责是指导 AI 分析、运行、监管、重启、诊断和修复 workspace 项目。运行和修复过程复用当前对话 session，不创建额外后台 AI session。
+
+Web 工具入口统一通过 `workspace-tool-availability` 按 Skill 安装状态 gating；后续类似版本控制、预览、部署等工具都应在同一映射中声明依赖的官方 Skill。
 
 ## Run Profile 文件
 
@@ -26,11 +28,11 @@
 | `POST` | `/v1/sessions/{sessionId}/run-profiles/{profileId}/start` | 按 profile 启动命令并记录状态。 |
 | `POST` | `/v1/sessions/{sessionId}/run-profiles/{profileId}/stop` | 停止 profile 运行进程。 |
 
-Web 不直接执行命令，只调用 agent-dialog API 或向当前 AI 对话发送 `workspace-preview` 指令。
+Web 不直接执行命令，只调用 agent-dialog API 或向当前 AI 对话发送 `vibe-work-workspace-preview` 指令。
 
 ## Web 规则
 
-1. `WorkspaceToolHub` 只在已安装 `workspace-preview` 时展示 `预览`。
+1. `WorkspaceToolHub` 只在已安装 `vibe-work-workspace-preview` 时展示 `预览`。
 2. 点击 `预览` 打开 `预览设置` tab，而不是静默启动项目。
 3. 预览设置页左侧展示 Run Profiles，中间编辑当前 profile，右侧展示状态、预览 URL、日志和诊断入口。
 4. `AI 分析` 和 `让 AI 诊断` 都通过当前 session 的 `/messages` 发送普通用户消息，方便用户观察 AI 处理步骤。

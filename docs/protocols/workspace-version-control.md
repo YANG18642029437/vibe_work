@@ -11,6 +11,12 @@
 - `.agent-state/runtime-configs/` 保存 remote 和 credential runtime config。初期 secret 明文保存，后续再引入统一加密工具。
 - commit、push、pull、branch、merge、rebase 和 conflict resolution 由用户发起 AI 任务完成，Web 不直接实现复杂 Git 客户端。
 
+## Skill 依赖
+
+新标签页只有在当前 session 已安装 `vibe-work-git-governance` Skill 时展示 `版本控制` 入口。未安装、Skill 列表加载中或 Skill Center 读取失败时，Web 不展示该入口。
+
+`vibe-work-git-governance` 的职责是约束 AI 在修改 workspace 后检查 Git 状态、排除运行态/密钥/依赖/构建产物、提交应提交变更，并在远程仓库可用时推送。Web 只展示状态和发送当前会话消息，不直接执行 commit 或 push。
+
 ## Agent-dialog Runtime Config API
 
 ### `GET /v1/sessions/{sessionId}/runtime-configs`
@@ -87,7 +93,7 @@ callback 缺失或失败不影响 sandbox 内 runtime config 使用。
 ## Web 行为
 
 - “新标签页”打开工具总览页。
-- “版本控制”工具页打开后调用 ensure/status/log 和 runtime config。
+- “版本控制”工具入口依赖 `vibe-work-git-governance`，工具页打开后调用 ensure/status/log 和 runtime config。
 - 用户选择 changed file 后，Web 请求单文件 diff，并使用 `diff2html` 渲染。
 - 用户保存 remote 后，Web 直接写入 agent-dialog runtime config；用户点击“同步配置”后才批量回调 control-plane。
 - “提交当前变更”和“推送到远端”只发送 Agent Dialog 消息，不直接执行 Git 写操作。
