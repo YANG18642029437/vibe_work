@@ -57,6 +57,15 @@ describe("session routes", () => {
     expect(created.permissionMode).toBe("acceptEdits");
     expect(created.modeVersion).toBe(1);
     expect(created.availableModels).toEqual(expect.arrayContaining(["default"]));
+    expect(created.availableModelOptions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "default",
+          provider: "fake",
+          runnerMode: "fake"
+        })
+      ])
+    );
     expect(created.gateway).toMatchObject({
       enabled: false,
       source: "none"
@@ -109,12 +118,27 @@ describe("session routes", () => {
       method: "PUT",
       url: `/v1/sessions/${created.agentDialogSessionId}/model`,
       payload: {
-        model: "gpt-5.4"
+        model: "default"
       }
     });
     expect(modelResponse.statusCode).toBe(200);
     expect(modelResponse.json()).toMatchObject({
-      model: "gpt-5.4"
+      model: "default"
+    });
+
+    const invalidModelResponse = await app.inject({
+      method: "PUT",
+      url: `/v1/sessions/${created.agentDialogSessionId}/model`,
+      payload: {
+        model: "missing-model"
+      }
+    });
+    expect(invalidModelResponse.statusCode).toBe(400);
+    expect(invalidModelResponse.json()).toMatchObject({
+      error: {
+        code: "MODEL_NOT_AVAILABLE",
+        message: "MODEL_NOT_AVAILABLE"
+      }
     });
 
     const filesResponse = await app.inject({
@@ -251,12 +275,6 @@ describe("session routes", () => {
             modeVersion: 2
           })
         }),
-        expect.objectContaining({
-          type: "status",
-          payload: expect.objectContaining({
-            model: "gpt-5.4"
-          })
-        }),
         expect.objectContaining({ type: "message.user" }),
         expect.objectContaining({ type: "turn.completed" })
       ])
@@ -326,12 +344,12 @@ describe("session routes", () => {
       method: "PUT",
       url: `/v1/sessions/${firstSessionId}/model`,
       payload: {
-        model: "gpt-5.4"
+        model: "default"
       }
     });
     expect(modelUpdate.statusCode).toBe(200);
     expect(modelUpdate.json()).toMatchObject({
-      model: "gpt-5.4"
+      model: "default"
     });
 
     await appA.close();
@@ -369,7 +387,7 @@ describe("session routes", () => {
     expect(restoreB.json().externalSessionId).toBe("external_from_control_plane");
     expect(restoreB.json()).toMatchObject({
       defaults: expect.objectContaining({
-        model: "gpt-5.4"
+        model: "default"
       }),
       permissionMode: "plan",
       modeVersion: 2

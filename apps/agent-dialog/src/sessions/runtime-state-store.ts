@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import type { AgentEventEnvelope } from "../events/agent-event";
 import type { RuntimeDefaults } from "../providers/provider-adapter";
+import type { ProviderModelOption } from "../providers/provider-registry";
 import type { UploadedFile } from "../uploads/uploaded-file";
 import type { LastRunSnapshot } from "./process-queue-state";
 import { SessionMetadataStore } from "./session-metadata-store";
@@ -15,6 +16,7 @@ interface SessionRecordInput {
   workspacePath: string;
   stateRoot: string;
   availableModels: string[];
+  availableModelOptions?: ProviderModelOption[];
   gateway: {
     enabled: boolean;
     source: string;

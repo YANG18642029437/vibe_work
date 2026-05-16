@@ -492,7 +492,11 @@ describe("DialogProcess", () => {
         runnerMode: "fake",
         workspacePath,
         stateRoot,
-        availableModels: ["default"],
+        availableModels: ["default", "gpt-5.4"],
+        availableModelOptions: [
+          { id: "default", provider: "fake", runnerMode: "fake" },
+          { id: "gpt-5.4", label: "GPT-5.4", provider: "fake", runnerMode: "fake" }
+        ],
         gateway: { enabled: false, source: "none" }
       },
       provider,
@@ -556,7 +560,11 @@ describe("DialogProcess", () => {
         runnerMode: "fake",
         workspacePath,
         stateRoot,
-        availableModels: ["default"],
+        availableModels: ["default", "gpt-5.4"],
+        availableModelOptions: [
+          { id: "default", provider: "fake", runnerMode: "fake" },
+          { id: "gpt-5.4", label: "GPT-5.4", provider: "fake", runnerMode: "fake" }
+        ],
         gateway: { enabled: false, source: "none" }
       },
       provider,
@@ -901,7 +909,11 @@ describe("DialogProcess", () => {
         runnerMode: "fake",
         workspacePath,
         stateRoot,
-        availableModels: ["default"],
+        availableModels: ["default", "gpt-5.4"],
+        availableModelOptions: [
+          { id: "default", provider: "fake", runnerMode: "fake" },
+          { id: "gpt-5.4", label: "GPT-5.4", provider: "fake", runnerMode: "fake" }
+        ],
         gateway: { enabled: false, source: "none" }
       },
       provider,
@@ -923,8 +935,55 @@ describe("DialogProcess", () => {
     expect(statusEvents).toHaveLength(1);
     expect(statusEvents[0]?.payload).toMatchObject({
       model: "gpt-5.4",
-      processState: "idle"
+      processState: "idle",
+      availableModels: ["default", "gpt-5.4"],
+      availableModelOptions: [
+        { id: "default", provider: "fake", runnerMode: "fake" },
+        { id: "gpt-5.4", label: "GPT-5.4", provider: "fake", runnerMode: "fake" }
+      ]
     });
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("rejects models outside the session model catalog", () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-model-catalog-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    const provider: ProviderAdapter = {
+      name: "fake",
+      runnerMode: "fake",
+      async *run() {
+        return;
+      }
+    };
+
+    const process = new DialogProcess(
+      {
+        agentDialogSessionId: "adlg_model_catalog",
+        projectId: "project_model_catalog",
+        agentSessionId: "as_model_catalog",
+        provider: "fake",
+        runnerMode: "fake",
+        workspacePath,
+        stateRoot,
+        availableModels: ["glm-5.1", "kimi-k2.6"],
+        availableModelOptions: [
+          { id: "glm-5.1", label: "GLM 5.1", provider: "fake", runnerMode: "fake" },
+          { id: "kimi-k2.6", label: "Kimi K2.6", provider: "fake", runnerMode: "fake" }
+        ],
+        gateway: { enabled: false, source: "none" }
+      },
+      provider,
+      {
+        model: "glm-5.1",
+        permissionMode: "acceptEdits",
+        thinkingEnabled: true
+      }
+    );
+
+    expect(() => process.setModel("unknown-model")).toThrow("MODEL_NOT_AVAILABLE");
+    expect(process.snapshot().defaults.model).toBe("glm-5.1");
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });

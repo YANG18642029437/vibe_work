@@ -7,9 +7,12 @@ import type {
   ProviderAdapter,
   ProviderApprovalDecision,
   ProviderApprovalRequest,
+  ProviderName,
   RuntimeDefaults,
-  RuntimeOverrides
+  RuntimeOverrides,
+  RunnerMode
 } from "../providers/provider-adapter";
+import type { ProviderModelOption } from "../providers/provider-registry";
 import { resolveUploadedFiles, type ResolvedUploadedFile, type UploadedFile } from "../uploads/uploaded-file";
 import { WorkspaceObservationStore, type WorkspaceChangedFile } from "../workspace/workspace-observation";
 import type { WorkspaceGitStatusFile } from "../workspace/workspace-git-status";
@@ -59,6 +62,7 @@ export interface DialogProcessView {
   workspacePath: string;
   stateRoot: string;
   availableModels: string[];
+  availableModelOptions?: ProviderModelOption[];
   gateway: {
     enabled: boolean;
     source: string;
@@ -419,6 +423,9 @@ export class DialogProcess {
     if (nextModel.length === 0) {
       throw new Error("MODEL_REQUIRED");
     }
+    if (this.view.availableModels.length > 0 && !this.view.availableModels.includes(nextModel)) {
+      throw new Error("MODEL_NOT_AVAILABLE");
+    }
     if (this.defaults.model !== nextModel) {
       this.defaults.model = nextModel;
       this.stateStore.persistRuntimeDefaults(this.defaults);
@@ -429,7 +436,9 @@ export class DialogProcess {
           type: "status",
           payload: {
             model: this.defaults.model,
-            processState: this.processState
+            processState: this.processState,
+            availableModels: this.view.availableModels,
+            availableModelOptions: this.availableModelOptions()
           }
         })
       );
@@ -679,11 +688,23 @@ export class DialogProcess {
       workspacePath: this.view.workspacePath,
       stateRoot: this.view.stateRoot,
       availableModels: this.view.availableModels,
+      availableModelOptions: this.availableModelOptions(),
       gateway: this.view.gateway,
       externalSessionId: this.externalSessionId,
       defaults: this.defaults,
       modeVersion: this.modeVersion
     };
+  }
+
+  private availableModelOptions(): ProviderModelOption[] {
+    if (Array.isArray(this.view.availableModelOptions) && this.view.availableModelOptions.length > 0) {
+      return this.view.availableModelOptions;
+    }
+    return this.view.availableModels.map((id) => ({
+      id,
+      provider: this.view.provider as ProviderName,
+      runnerMode: this.view.runnerMode as RunnerMode
+    }));
   }
 
   private hasPendingApprovalForRun(runId: string): boolean {

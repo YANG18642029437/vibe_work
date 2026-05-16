@@ -883,6 +883,12 @@ function toSessionResponse(
     defaults: { permissionMode: string };
     modeVersion: number;
     availableModels?: string[];
+    availableModelOptions?: Array<{
+      id: string;
+      label?: string;
+      provider?: string;
+      runnerMode?: string;
+    }>;
     gateway?: {
       enabled: boolean;
       source: string;
@@ -895,6 +901,7 @@ function toSessionResponse(
     permissionMode: snapshot.defaults.permissionMode,
     modeVersion: snapshot.modeVersion,
     availableModels: Array.isArray(snapshot.availableModels) ? snapshot.availableModels : [],
+    availableModelOptions: Array.isArray(snapshot.availableModelOptions) ? snapshot.availableModelOptions : [],
     gateway: snapshot.gateway ?? {
       enabled: false,
       source: "none"

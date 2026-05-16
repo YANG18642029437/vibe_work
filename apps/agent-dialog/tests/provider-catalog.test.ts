@@ -63,7 +63,6 @@ describe("provider catalog", () => {
         apiKey: "secret",
         timeoutMs: 60_000,
         anthropicAuthToken: undefined,
-        defaultModel: undefined,
         models: [
           { id: "glm-5.1", label: "GLM 5.1", provider: "codex", runnerMode: "codex_app_server" },
           { id: "glm-5.1", label: "GLM 5.1 Duplicate", provider: "codex", runnerMode: "codex_app_server" },

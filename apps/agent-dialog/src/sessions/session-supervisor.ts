@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import type { AgentDialogGatewayConfig } from "../config";
-import { resolveAvailableModels, resolveProvider } from "../providers/provider-registry";
+import { resolveAvailableModelOptions, resolveProvider } from "../providers/provider-registry";
 import type { ProviderName, RunnerMode, RuntimeDefaults } from "../providers/provider-adapter";
 import { DialogProcess } from "./dialog-process";
 import { RuntimeStateStore } from "./runtime-state-store";
@@ -32,9 +32,10 @@ export class SessionSupervisor {
   createSession(input: CreateSessionInput) {
     const agentDialogSessionId = input.requestedSessionId ?? `adlg_${nanoid(10)}`;
     const gatewaySummary = summarizeGateway(this.options.gateway);
-    const availableModels = resolveAvailableModels(input.provider, input.runnerMode, {
+    const availableModelOptions = resolveAvailableModelOptions(input.provider, input.runnerMode, {
       gateway: this.options.gateway
     });
+    const availableModels = availableModelOptions.map((model) => model.id);
     const process = new DialogProcess(
       {
         agentDialogSessionId,
@@ -45,6 +46,7 @@ export class SessionSupervisor {
         workspacePath: input.workspacePath,
         stateRoot: input.stateRoot,
         availableModels,
+        availableModelOptions,
         gateway: gatewaySummary
       },
       resolveProvider(input.provider, input.runnerMode, {
@@ -151,6 +153,24 @@ export class SessionSupervisor {
       return null;
     }
     const restoredExternalSessionId = stored.externalSessionId ?? input.externalSessionId ?? null;
+    const fallbackModelOptions = resolveAvailableModelOptions(stored.provider as ProviderName, stored.runnerMode as RunnerMode, {
+      gateway: this.options.gateway
+    });
+    const restoredAvailableModels =
+      Array.isArray(stored.availableModels) && stored.availableModels.length > 0
+        ? stored.availableModels
+        : fallbackModelOptions.map((model) => model.id);
+    const restoredAvailableModelOptions =
+      Array.isArray(stored.availableModelOptions) && stored.availableModelOptions.length > 0
+        ? stored.availableModelOptions
+        : restoredAvailableModels.map((id) => {
+            const configured = fallbackModelOptions.find((model) => model.id === id);
+            return configured ?? {
+              id,
+              provider: stored.provider as ProviderName,
+              runnerMode: stored.runnerMode as RunnerMode
+            };
+          });
 
     const process = new DialogProcess(
       {
@@ -161,12 +181,8 @@ export class SessionSupervisor {
         runnerMode: stored.runnerMode,
         workspacePath: stored.workspacePath,
         stateRoot: stored.stateRoot,
-        availableModels:
-          Array.isArray(stored.availableModels) && stored.availableModels.length > 0
-            ? stored.availableModels
-            : resolveAvailableModels(stored.provider as ProviderName, stored.runnerMode as RunnerMode, {
-                gateway: this.options.gateway
-              }),
+        availableModels: restoredAvailableModels,
+        availableModelOptions: restoredAvailableModelOptions,
         gateway: stored.gateway && typeof stored.gateway === "object" ? stored.gateway : summarizeGateway(this.options.gateway)
       },
       resolveProvider(stored.provider as ProviderName, stored.runnerMode as RunnerMode, {
