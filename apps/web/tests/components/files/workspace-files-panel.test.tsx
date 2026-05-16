@@ -278,4 +278,35 @@ describe("WorkspaceFilesPanel", () => {
       }),
     })
   })
+
+  it("shows workspace mutation actions in the context menu", () => {
+    const onCreateFile = vi.fn()
+    const onReferencePath = vi.fn()
+    render(
+      <WorkspaceFilesPanel
+        files={{
+          sessionId: "adlg_1",
+          workspacePath: "/workspace/projects/project_1",
+          refreshedAt: "2026-05-08T00:00:00Z",
+          entries: [
+            { path: "src", name: "src", type: "directory", sizeBytes: 0, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+            { path: "README.md", name: "README.md", type: "file", sizeBytes: 20, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+          ],
+        }}
+        onCreateFile={onCreateFile}
+        onReferencePath={onReferencePath}
+        onRefresh={() => {}}
+      />,
+    )
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "src" }))
+
+    expect(screen.getByRole("menuitem", { name: "引用到对话" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "新建文件" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "上传" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "删除" })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "新建文件" }))
+    expect(onCreateFile).toHaveBeenCalledWith("src")
+  })
 })

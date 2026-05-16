@@ -101,6 +101,23 @@ export interface WorkspaceFileRead {
   sizeBytes: number
 }
 
+export interface WorkspaceMutationResult {
+  path: string
+  name: string
+  type: "file" | "directory"
+  sizeBytes: number
+  modifiedAt: string
+}
+
+export interface WorkspaceDeleteResult {
+  path: string
+  deleted: true
+}
+
+export interface WorkspaceUploadResult {
+  files: WorkspaceMutationResult[]
+}
+
 export type WorkspaceFilePreviewKind =
   | "code"
   | "markdown"
@@ -863,6 +880,109 @@ export async function previewWorkspaceFile(input: {
   return response.json() as Promise<WorkspaceFilePreview>
 }
 
+export async function writeWorkspaceTextFile(input: WorkspaceMutationRequest & { content: string }): Promise<WorkspaceMutationResult> {
+  const response = await fetch(
+    workspaceFilesUrl(input),
+    jsonAuthInit("PUT", input.accessToken, { path: input.path, content: input.content, encoding: "utf-8" }),
+  )
+  return parseWorkspaceMutationResponse(response, "文件保存失败")
+}
+
+export async function createWorkspaceFile(
+  input: WorkspaceMutationRequest & { content?: string; overwrite?: boolean },
+): Promise<WorkspaceMutationResult> {
+  const response = await fetch(
+    workspaceFilesUrl(input),
+    jsonAuthInit("POST", input.accessToken, {
+      path: input.path,
+      content: input.content ?? "",
+      encoding: "utf-8",
+      overwrite: input.overwrite,
+    }),
+  )
+  return parseWorkspaceMutationResponse(response, "文件创建失败")
+}
+
+export async function createWorkspaceDirectory(input: WorkspaceMutationRequest): Promise<WorkspaceMutationResult> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/directories`,
+  )
+  if (input.showHiddenFiles) {
+    url.searchParams.set("showHidden", "true")
+  }
+  const response = await fetch(url, jsonAuthInit("POST", input.accessToken, { path: input.path }))
+  return parseWorkspaceMutationResponse(response, "文件夹创建失败")
+}
+
+export async function moveWorkspaceEntry(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+  showHiddenFiles?: boolean
+  fromPath: string
+  toPath: string
+  overwrite?: boolean
+}): Promise<WorkspaceMutationResult> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files/move`,
+  )
+  if (input.showHiddenFiles) {
+    url.searchParams.set("showHidden", "true")
+  }
+  const response = await fetch(
+    url,
+    jsonAuthInit("PATCH", input.accessToken, {
+      fromPath: input.fromPath,
+      toPath: input.toPath,
+      overwrite: input.overwrite,
+    }),
+  )
+  return parseWorkspaceMutationResponse(response, "文件重命名失败")
+}
+
+export async function deleteWorkspaceEntry(
+  input: WorkspaceMutationRequest & { recursive?: boolean },
+): Promise<WorkspaceDeleteResult> {
+  const response = await fetch(
+    workspaceFilesUrl(input),
+    jsonAuthInit("DELETE", input.accessToken, { path: input.path, recursive: input.recursive }),
+  )
+  return parseWorkspaceMutationResponse(response, "文件删除失败")
+}
+
+export async function uploadWorkspaceFiles(input: {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+  showHiddenFiles?: boolean
+  directoryPath: string
+  files: File[]
+  overwrite?: boolean
+}): Promise<WorkspaceUploadResult> {
+  const url = new URL(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files/upload`,
+  )
+  if (input.directoryPath) {
+    url.searchParams.set("directory", input.directoryPath)
+  }
+  if (input.overwrite) {
+    url.searchParams.set("overwrite", "true")
+  }
+  if (input.showHiddenFiles) {
+    url.searchParams.set("showHidden", "true")
+  }
+  const formData = new FormData()
+  for (const file of input.files) {
+    formData.append("files", file)
+  }
+  const response = await fetch(url, {
+    method: "POST",
+    ...authInit(input.accessToken),
+    body: formData,
+  })
+  return parseWorkspaceMutationResponse(response, "文件上传失败")
+}
+
 export function resolveWorkspaceRawFileUrl(input: {
   agentDialogBaseUrl: string
   rawPath: string
@@ -873,6 +993,43 @@ export function resolveWorkspaceRawFileUrl(input: {
     url.searchParams.set("accessToken", input.accessToken)
   }
   return url.toString()
+}
+
+interface WorkspaceMutationRequest {
+  agentDialogBaseUrl: string
+  agentDialogSessionId: string
+  accessToken?: string
+  showHiddenFiles?: boolean
+  path: string
+}
+
+function workspaceFilesUrl(input: Pick<WorkspaceMutationRequest, "agentDialogBaseUrl" | "agentDialogSessionId" | "showHiddenFiles">) {
+  const url = new URL(`${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files`)
+  if (input.showHiddenFiles) {
+    url.searchParams.set("showHidden", "true")
+  }
+  return url
+}
+
+function jsonAuthInit(method: string, accessToken: string | undefined, body: unknown): RequestInit {
+  const auth = authInit(accessToken)
+  return {
+    method,
+    ...auth,
+    headers: {
+      ...(auth.headers ?? {}),
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  }
+}
+
+async function parseWorkspaceMutationResponse<T>(response: Response, fallback: string): Promise<T> {
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `${fallback}：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<T>
 }
 
 export async function getWorkspaceGitStatus(input: {

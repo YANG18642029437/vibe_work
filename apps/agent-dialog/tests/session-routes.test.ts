@@ -380,6 +380,93 @@ describe("session routes", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 
+  it("mutates workspace files through session routes", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-file-mutations-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    const stateRoot = join(sandboxDir, ".agent-state");
+    mkdirSync(join(workspaceDir, "src"), { recursive: true });
+    writeFileSync(join(workspaceDir, "src", "App.tsx"), "export const App = () => null\n", "utf8");
+    const app = await buildServer();
+    const created = await createTestSession(app, {
+      workspacePath: workspaceDir,
+      stateRoot,
+      projectId: "project_file_mutations",
+      agentSessionId: "as_file_mutations"
+    });
+
+    const createFile = await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files`,
+      payload: { path: "src/NewFile.ts", content: "export const value = 1\n" }
+    });
+    expect(createFile.statusCode).toBe(200);
+    expect(createFile.json()).toMatchObject({ path: "src/NewFile.ts", type: "file" });
+
+    const saveFile = await app.inject({
+      method: "PUT",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files`,
+      payload: { path: "src/NewFile.ts", content: "export const value = 2\n" }
+    });
+    expect(saveFile.statusCode).toBe(200);
+    expect(readFileSync(join(workspaceDir, "src", "NewFile.ts"), "utf8")).toContain("2");
+
+    const createDirectory = await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/directories`,
+      payload: { path: "src/components" }
+    });
+    expect(createDirectory.statusCode).toBe(200);
+    expect(createDirectory.json()).toMatchObject({ path: "src/components", type: "directory" });
+
+    const upload = await app.inject({
+      method: "POST",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/upload?directory=src%2Fcomponents`,
+      ...multipartPayload("files", "notes.md", "# Notes\n", "text/markdown")
+    });
+    expect(upload.statusCode).toBe(200);
+    expect(upload.json().files[0]).toMatchObject({ path: "src/components/notes.md", type: "file" });
+    expect(readFileSync(join(workspaceDir, "src", "components", "notes.md"), "utf8")).toBe("# Notes\n");
+
+    const moveFile = await app.inject({
+      method: "PATCH",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files/move`,
+      payload: { fromPath: "src/NewFile.ts", toPath: "src/RenamedFile.ts" }
+    });
+    expect(moveFile.statusCode).toBe(200);
+    expect(moveFile.json()).toMatchObject({ path: "src/RenamedFile.ts", type: "file" });
+
+    const deleteFile = await app.inject({
+      method: "DELETE",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files`,
+      payload: { path: "src/RenamedFile.ts" }
+    });
+    expect(deleteFile.statusCode).toBe(200);
+    expect(deleteFile.json()).toEqual({ path: "src/RenamedFile.ts", deleted: true });
+
+    const traversal = await app.inject({
+      method: "PUT",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files`,
+      payload: { path: "../secret.txt", content: "secret" }
+    });
+    expect(traversal.statusCode).toBe(400);
+    expect(traversal.json().error.code).toBe("INVALID_FILE_PATH");
+
+    const changes = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/changes`
+    });
+    expect(changes.statusCode).toBe(200);
+    expect(changes.json().changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "src/RenamedFile.ts", changeType: "deleted" }),
+        expect.objectContaining({ path: "src/components/notes.md", changeType: "created" })
+      ])
+    );
+
+    await app.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("restores the current session from state root when restore_or_create omits requestedSessionId", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-restore-current-"));
     const workspaceDir = join(sandboxDir, "workspace");
@@ -950,4 +1037,23 @@ async function waitForTranscriptEvents(
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   return lastResponse!;
+}
+
+function multipartPayload(fieldName: string, fileName: string, content: string, mimeType: string) {
+  const boundary = `----vibe-work-boundary-${Math.random().toString(16).slice(2)}`;
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="${fieldName}"; filename="${fileName}"\r\n` +
+        `Content-Type: ${mimeType}\r\n\r\n`
+    ),
+    Buffer.from(content),
+    Buffer.from(`\r\n--${boundary}--\r\n`)
+  ]);
+  return {
+    payload: body,
+    headers: {
+      "content-type": `multipart/form-data; boundary=${boundary}`
+    }
+  };
 }

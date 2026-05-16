@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from "react"
-import { ChevronDown, ChevronRight, File, Folder, RefreshCcw } from "lucide-react"
+import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react"
+import { ChevronDown, ChevronRight, Copy, File, FilePlus2, Folder, FolderPlus, Minimize2, Pencil, RefreshCcw, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
@@ -20,6 +20,13 @@ interface WorkspaceFilesPanelProps {
   loading?: boolean
   onRefresh: () => void
   onFileOpen?: (file: OpenedWorkspaceFile) => void
+  onCreateFile?: (directoryPath: string) => Promise<void> | void
+  onCreateDirectory?: (directoryPath: string) => Promise<void> | void
+  onUploadFiles?: (directoryPath: string, files: File[]) => Promise<void> | void
+  onRenameEntry?: (path: string, type: "file" | "directory") => Promise<void> | void
+  onDeleteEntry?: (path: string, type: "file" | "directory") => Promise<void> | void
+  onCopyPath?: (path: string) => Promise<void> | void
+  onReferencePath?: (path: string, type: "file" | "directory") => void
 }
 
 export interface OpenedWorkspaceFile {
@@ -44,6 +51,13 @@ export function WorkspaceFilesPanel({
   loading,
   onRefresh,
   onFileOpen,
+  onCreateFile,
+  onCreateDirectory,
+  onUploadFiles,
+  onRenameEntry,
+  onDeleteEntry,
+  onCopyPath,
+  onReferencePath,
 }: WorkspaceFilesPanelProps) {
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
@@ -52,6 +66,9 @@ export function WorkspaceFilesPanel({
   const [loadingDirectories, setLoadingDirectories] = useState<Set<string>>(() => new Set())
   const [failedDirectories, setFailedDirectories] = useState<Map<string, string>>(() => new Map())
   const [truncatedDirectories, setTruncatedDirectories] = useState<Set<string>>(() => new Set())
+  const [menu, setMenu] = useState<{ entry: WorkspaceFileEntry; x: number; y: number } | null>(null)
+  const uploadInputRef = useRef<HTMLInputElement>(null)
+  const uploadDirectoryRef = useRef("")
 
   const entries = useMemo(() => files?.entries ?? [], [files?.entries])
   const allEntries = useMemo(() => {
@@ -82,6 +99,24 @@ export function WorkspaceFilesPanel({
     setFailedDirectories(new Map())
     setTruncatedDirectories(new Set())
   }, [files?.workspacePath, files?.refreshedAt, showHiddenFiles])
+
+  useEffect(() => {
+    if (!menu) {
+      return
+    }
+    const close = () => setMenu(null)
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close()
+      }
+    }
+    window.addEventListener("click", close)
+    window.addEventListener("keydown", onEscape)
+    return () => {
+      window.removeEventListener("click", close)
+      window.removeEventListener("keydown", onEscape)
+    }
+  }, [menu])
 
   function onToggleDirectory(path: string) {
     setExpandedDirectories((previous) => {
@@ -188,6 +223,36 @@ export function WorkspaceFilesPanel({
     }
   }
 
+  function selectedDirectoryPath() {
+    if (!selectedPath) {
+      return ""
+    }
+    const selectedEntry = allEntries.find((entry) => entry.path === selectedPath)
+    if (selectedEntry?.type === "directory") {
+      return selectedEntry.path
+    }
+    return getParentWorkspacePath(selectedPath) ?? ""
+  }
+
+  function openUploadPicker(directoryPath: string) {
+    uploadDirectoryRef.current = directoryPath
+    uploadInputRef.current?.click()
+  }
+
+  async function onUploadInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ""
+    if (files.length === 0) {
+      return
+    }
+    await onUploadFiles?.(uploadDirectoryRef.current, files)
+  }
+
+  function closeMenuAndRun(action: () => void | Promise<void>) {
+    setMenu(null)
+    void action()
+  }
+
   return (
     <section className="flex h-full min-h-0 flex-col border-r bg-background">
       <div className="flex h-14 items-center justify-between gap-3 border-b px-4">
@@ -195,9 +260,32 @@ export function WorkspaceFilesPanel({
           <div className="truncate text-sm font-semibold">Sandbox Workspace</div>
           <div className="truncate text-xs text-muted-foreground">{files?.workspacePath ?? "等待 sandbox ready"}</div>
         </div>
-        <Button variant="ghost" size="icon" onClick={onRefresh} disabled={loading} aria-label="刷新文件">
-          <RefreshCcw className={loading ? "animate-spin" : undefined} />
-        </Button>
+        <div className="flex items-center gap-1">
+          <input ref={uploadInputRef} type="file" multiple className="hidden" onChange={(event) => void onUploadInputChange(event)} />
+          <Button variant="ghost" size="icon" onClick={() => openUploadPicker(selectedDirectoryPath())} disabled={loading} aria-label="上传文件">
+            <Upload />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => void onCreateFile?.(selectedDirectoryPath())} disabled={loading} aria-label="新建文件">
+            <FilePlus2 />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => void onCreateDirectory?.(selectedDirectoryPath())} disabled={loading} aria-label="新建文件夹">
+            <FolderPlus />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={onRefresh} disabled={loading} aria-label="刷新文件">
+            <RefreshCcw className={loading ? "animate-spin" : undefined} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setExpandedDirectories(new Set())
+            }}
+            disabled={loading}
+            aria-label="全部折叠"
+          >
+            <Minimize2 />
+          </Button>
+        </div>
       </div>
       <div className="min-h-0 flex-1">
         <ScrollArea className="h-full">
@@ -224,6 +312,11 @@ export function WorkspaceFilesPanel({
                   selectedPathActive === entry.path ? "bg-muted" : "",
                 )}
                 onClick={entry.type === "file" ? () => void onSelectFile(entry.path) : () => onToggleDirectory(entry.path)}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setSelectedPath(entry.path)
+                  setMenu({ entry, x: event.clientX, y: event.clientY })
+                }}
                 style={{ paddingLeft: `${entry.depth * 12}px` }}
               >
                 {entry.type === "directory" ? (
@@ -265,10 +358,67 @@ export function WorkspaceFilesPanel({
             {reading ? (
               <div className="mt-2 rounded-md border px-3 py-2 text-xs text-muted-foreground">正在读取文件...</div>
             ) : null}
+            {menu ? (
+              <div
+                role="menu"
+                className="fixed z-50 min-w-40 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+                style={{ left: menu.x, top: menu.y }}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <MenuAction
+                  icon={<Pencil className="size-4" />}
+                  label="引用到对话"
+                  onClick={() => closeMenuAndRun(() => onReferencePath?.(menu.entry.path, menu.entry.type as "file" | "directory"))}
+                />
+                {menu.entry.type === "directory" ? (
+                  <>
+                    <MenuAction label="新建文件" onClick={() => closeMenuAndRun(() => onCreateFile?.(menu.entry.path))} />
+                    <MenuAction label="新建文件夹" onClick={() => closeMenuAndRun(() => onCreateDirectory?.(menu.entry.path))} />
+                    <MenuAction label="上传" onClick={() => closeMenuAndRun(() => openUploadPicker(menu.entry.path))} />
+                  </>
+                ) : null}
+                <MenuAction label="重命名" onClick={() => closeMenuAndRun(() => onRenameEntry?.(menu.entry.path, menu.entry.type as "file" | "directory"))} />
+                <MenuAction icon={<Copy className="size-4" />} label="复制路径" onClick={() => closeMenuAndRun(() => onCopyPath?.(menu.entry.path))} />
+                <div className="my-1 border-t" />
+                <MenuAction
+                  icon={<Trash2 className="size-4" />}
+                  label="删除"
+                  destructive
+                  onClick={() => closeMenuAndRun(() => onDeleteEntry?.(menu.entry.path, menu.entry.type as "file" | "directory"))}
+                />
+              </div>
+            ) : null}
           </div>
         </ScrollArea>
       </div>
     </section>
+  )
+}
+
+function MenuAction({
+  icon,
+  label,
+  destructive,
+  onClick,
+}: {
+  icon?: ReactNode
+  label: string
+  destructive?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className={cn(
+        "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-muted",
+        destructive ? "text-destructive" : "",
+      )}
+      onClick={onClick}
+    >
+      {icon ?? <span className="size-4" />}
+      <span>{label}</span>
+    </button>
   )
 }
 

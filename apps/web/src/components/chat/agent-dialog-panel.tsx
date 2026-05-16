@@ -36,6 +36,8 @@ interface AgentDialogPanelProps {
   runtimeState: SessionRuntimeState
   connecting: boolean
   providerCapabilities?: ProviderCapabilities
+  externalDraftAppend?: string | null
+  onExternalDraftAppendConsumed?: () => void
 }
 
 const RUMINATING_HINTS = [
@@ -45,7 +47,14 @@ const RUMINATING_HINTS = [
   "构建可执行答案中...",
 ]
 
-export function AgentDialogPanel({ sessionView, runtimeState, connecting, providerCapabilities }: AgentDialogPanelProps) {
+export function AgentDialogPanel({
+  sessionView,
+  runtimeState,
+  connecting,
+  providerCapabilities,
+  externalDraftAppend,
+  onExternalDraftAppendConsumed,
+}: AgentDialogPanelProps) {
   const [text, setText] = useState("")
   const [attachments, setAttachments] = useState<UploadedFile[]>([])
   const [sending, setSending] = useState(false)
@@ -85,6 +94,17 @@ export function AgentDialogPanel({ sessionView, runtimeState, connecting, provid
     }
     return [] as string[]
   }, [runtimeState.slashCommands, supportsSlashCommands])
+
+  useEffect(() => {
+    if (!externalDraftAppend) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setText((current) => (current ? `${current}\n${externalDraftAppend}` : externalDraftAppend))
+      onExternalDraftAppendConsumed?.()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [externalDraftAppend, onExternalDraftAppendConsumed])
 
   useEffect(() => {
     if (!showSlashMenu) {

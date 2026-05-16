@@ -1,5 +1,5 @@
 import type { AgentDialogGatewayConfig } from "../config";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { createEvent } from "../events/agent-event";
 import { writeSseEvent, writeSseHeaders } from "../events/sse-writer";
@@ -18,6 +18,14 @@ import {
 } from "../workspace/workspace-git";
 import { getWorkspaceGitStatus } from "../workspace/workspace-git-status";
 import { listWorkspaceFiles, readWorkspaceFile } from "../workspace/workspace-files";
+import {
+  createWorkspaceDirectory,
+  createWorkspaceFile,
+  deleteWorkspaceEntry,
+  moveWorkspaceEntry,
+  saveWorkspaceUpload,
+  writeWorkspaceTextFile
+} from "../workspace/workspace-file-mutations";
 import { readWorkspaceRawFile } from "../workspace/workspace-raw-files";
 
 const createSessionSchema = z.object({
@@ -67,6 +75,36 @@ const workspaceFileListQuerySchema = workspaceFileVisibilityQuerySchema.extend({
 function toIncludeHidden(query: z.infer<typeof workspaceFileVisibilityQuerySchema>): boolean {
   return query.showHidden === "true" || query.includeHidden === "true";
 }
+
+const workspaceTextFileWriteSchema = z.object({
+  path: z.string().min(1),
+  content: z.string(),
+  encoding: z.literal("utf-8").optional()
+});
+
+const workspaceFileCreateSchema = workspaceTextFileWriteSchema.extend({
+  overwrite: z.boolean().optional()
+});
+
+const workspaceDirectoryCreateSchema = z.object({
+  path: z.string().min(1)
+});
+
+const workspaceFileMoveSchema = z.object({
+  fromPath: z.string().min(1),
+  toPath: z.string().min(1),
+  overwrite: z.boolean().optional()
+});
+
+const workspaceFileDeleteSchema = z.object({
+  path: z.string().min(1),
+  recursive: z.boolean().optional()
+});
+
+const workspaceFileUploadQuerySchema = workspaceFileVisibilityQuerySchema.extend({
+  directory: z.string().optional(),
+  overwrite: z.enum(["true", "false"]).optional()
+});
 
 const modeSchema = z.object({
   permissionMode: z.enum(["default", "acceptEdits", "plan", "bypassPermissions"])
@@ -309,6 +347,165 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
         });
       }
       return reply.code(400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.put("/v1/sessions/:sessionId/workspace/files", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    const query = workspaceFileVisibilityQuerySchema.parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const body = workspaceTextFileWriteSchema.parse(request.body);
+      const result = writeWorkspaceTextFile({
+        workspacePath: process.view.workspacePath,
+        path: body.path,
+        content: body.content,
+        includeHidden: toIncludeHidden(query)
+      });
+      process.recordWorkspaceFileMutation({
+        path: result.path,
+        changeType: "updated",
+        sizeBytes: result.sizeBytes,
+        modifiedAt: result.modifiedAt
+      });
+      return result;
+    } catch (error) {
+      return sendWorkspaceMutationError(reply, error, "write workspace file failed");
+    }
+  });
+
+  app.post("/v1/sessions/:sessionId/workspace/files", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    const query = workspaceFileVisibilityQuerySchema.parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const body = workspaceFileCreateSchema.parse(request.body);
+      const result = createWorkspaceFile({
+        workspacePath: process.view.workspacePath,
+        path: body.path,
+        content: body.content,
+        overwrite: body.overwrite,
+        includeHidden: toIncludeHidden(query)
+      });
+      process.recordWorkspaceFileMutation({
+        path: result.path,
+        changeType: body.overwrite ? "updated" : "created",
+        sizeBytes: result.sizeBytes,
+        modifiedAt: result.modifiedAt
+      });
+      return result;
+    } catch (error) {
+      return sendWorkspaceMutationError(reply, error, "create workspace file failed");
+    }
+  });
+
+  app.post("/v1/sessions/:sessionId/workspace/directories", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    const query = workspaceFileVisibilityQuerySchema.parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const body = workspaceDirectoryCreateSchema.parse(request.body);
+      const result = createWorkspaceDirectory({
+        workspacePath: process.view.workspacePath,
+        path: body.path,
+        includeHidden: toIncludeHidden(query)
+      });
+      process.recordWorkspaceFileMutation({
+        path: result.path,
+        changeType: "created",
+        sizeBytes: result.sizeBytes,
+        modifiedAt: result.modifiedAt
+      });
+      return result;
+    } catch (error) {
+      return sendWorkspaceMutationError(reply, error, "create workspace directory failed");
+    }
+  });
+
+  app.patch("/v1/sessions/:sessionId/workspace/files/move", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    const query = workspaceFileVisibilityQuerySchema.parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const body = workspaceFileMoveSchema.parse(request.body);
+      const result = moveWorkspaceEntry({
+        workspacePath: process.view.workspacePath,
+        fromPath: body.fromPath,
+        toPath: body.toPath,
+        overwrite: body.overwrite,
+        includeHidden: toIncludeHidden(query)
+      });
+      process.recordWorkspaceFileMutation({
+        path: body.fromPath,
+        changeType: "deleted"
+      });
+      process.recordWorkspaceFileMutation({
+        path: result.path,
+        changeType: "created",
+        sizeBytes: result.sizeBytes,
+        modifiedAt: result.modifiedAt
+      });
+      return result;
+    } catch (error) {
+      return sendWorkspaceMutationError(reply, error, "move workspace entry failed");
+    }
+  });
+
+  app.delete("/v1/sessions/:sessionId/workspace/files", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    const query = workspaceFileVisibilityQuerySchema.parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const body = workspaceFileDeleteSchema.parse(request.body);
+      const result = deleteWorkspaceEntry({
+        workspacePath: process.view.workspacePath,
+        path: body.path,
+        recursive: body.recursive,
+        includeHidden: toIncludeHidden(query)
+      });
+      process.recordWorkspaceFileMutation({
+        path: result.path,
+        changeType: "deleted"
+      });
+      return result;
+    } catch (error) {
+      return sendWorkspaceMutationError(reply, error, "delete workspace entry failed");
+    }
+  });
+
+  app.post("/v1/sessions/:sessionId/workspace/files/upload", async (request, reply) => {
+    const params = sessionParamsSchema.parse(request.params);
+    const query = workspaceFileUploadQuerySchema.parse(request.query);
+    try {
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const files = [];
+      for await (const part of request.files()) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of part.file) {
+          chunks.push(chunk);
+        }
+        const result = saveWorkspaceUpload({
+          workspacePath: process.view.workspacePath,
+          directory: query.directory,
+          fileName: part.filename,
+          bytes: Buffer.concat(chunks),
+          overwrite: query.overwrite === "true",
+          includeHidden: toIncludeHidden(query)
+        });
+        process.recordWorkspaceFileMutation({
+          path: result.path,
+          changeType: query.overwrite === "true" ? "updated" : "created",
+          sizeBytes: result.sizeBytes,
+          modifiedAt: result.modifiedAt
+        });
+        files.push(result);
+      }
+      if (files.length === 0) {
+        throw new Error("NO_FILES_UPLOADED");
+      }
+      return { files };
+    } catch (error) {
+      return sendWorkspaceMutationError(reply, error, "upload workspace files failed");
     }
   });
 
@@ -660,6 +857,24 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
       }
     }
   });
+}
+
+function sendWorkspaceMutationError(reply: FastifyReply, error: unknown, fallback: string) {
+  const errorCode = (error as NodeJS.ErrnoException)?.code;
+  const message = error instanceof Error ? error.message : errorCode ?? fallback;
+  const code = errorCode === "ENOTEMPTY" ? "DIRECTORY_NOT_EMPTY" : message;
+  const statusCode =
+    code === "SESSION_NOT_FOUND" || code === "FILE_NOT_FOUND" ? 404 :
+    code === "WORKSPACE_FILE_EXISTS" || code === "DIRECTORY_NOT_EMPTY" ? 409 :
+    code === "WORKSPACE_FILE_TOO_LARGE" ? 413 :
+    code === "INVALID_FILE_PATH" ||
+      code === "WORKSPACE_ROOT_DELETE_FORBIDDEN" ||
+      code === "WORKSPACE_TARGET_IS_DIRECTORY" ||
+      code === "PARENT_DIRECTORY_NOT_FOUND" ||
+      code === "NO_FILES_UPLOADED"
+      ? 400
+      : 400;
+  return reply.code(statusCode).send({ error: { code, message: code } });
 }
 
 function toSessionResponse(

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Bot, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
+import { toast } from "sonner"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
@@ -26,13 +27,20 @@ import { useRunProfiles } from "@/hooks/use-run-profiles"
 import { VersionControlPanel } from "@/components/version-control/version-control-panel"
 import {
   ensureWorkspaceGitRepository,
+  createWorkspaceDirectory,
+  createWorkspaceFile,
+  deleteWorkspaceEntry,
   listRuntimeConfigs,
   getWorkspaceGitCommitDiff,
   getWorkspaceGitLog,
+  moveWorkspaceEntry,
+  previewWorkspaceFile,
   sendAgentMessage,
   syncRuntimeConfigs,
   upsertRuntimeConfig,
   updateSessionMetadata,
+  uploadWorkspaceFiles,
+  writeWorkspaceTextFile,
   type RunProfile,
   type GitRemoteConfig,
   type RuntimeConfigItem,
@@ -89,6 +97,7 @@ export function ProjectWorkspacePage() {
     content: null,
     updatedAt: null,
   })
+  const [draftAppend, setDraftAppend] = useState<string | null>(null)
   const syncedWorkspaceChangeRef = useRef<{ sessionId?: string; changeKey: string }>({ changeKey: "" })
 
   const sessionView = sessionQuery.data
@@ -212,6 +221,128 @@ export function ProjectWorkspacePage() {
   function onCloseFile(path: string) {
     setOpenedFiles((previous) => previous.filter((item) => item.path !== path))
     setActivePreviewTab((previous) => (previous === fileTabId(path) ? RUNTIME_PREVIEW_TAB : previous))
+  }
+
+  async function saveWorkspaceFile(path: string, content: string) {
+    if (!sessionView) {
+      throw new Error("session 尚未就绪")
+    }
+    const request = {
+      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+      agentDialogSessionId: sessionView.session.agentDialogSessionId,
+      accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      showHiddenFiles,
+    }
+    await writeWorkspaceTextFile({ ...request, path, content })
+    const preview = await previewWorkspaceFile({ ...request, path })
+    setOpenedFiles((previous) =>
+      previous.map((file) => (file.path === path ? { ...file, status: "ready", preview } : file)),
+    )
+    await refreshWorkspaceFacts()
+  }
+
+  function workspaceMutationRequest() {
+    if (!sessionView) {
+      throw new Error("session 尚未就绪")
+    }
+    return {
+      agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+      agentDialogSessionId: sessionView.session.agentDialogSessionId,
+      accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+      showHiddenFiles,
+    }
+  }
+
+  async function createWorkspaceFileFromPanel(directoryPath: string) {
+    const name = window.prompt("新建文件名")
+    if (!name) {
+      return
+    }
+    try {
+      await createWorkspaceFile({ ...workspaceMutationRequest(), path: joinWorkspacePath(directoryPath, name), content: "" })
+      await refreshWorkspaceFacts()
+      toast.success("文件已创建")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "文件创建失败")
+    }
+  }
+
+  async function createWorkspaceDirectoryFromPanel(directoryPath: string) {
+    const name = window.prompt("新建文件夹名")
+    if (!name) {
+      return
+    }
+    try {
+      await createWorkspaceDirectory({ ...workspaceMutationRequest(), path: joinWorkspacePath(directoryPath, name) })
+      await refreshWorkspaceFacts()
+      toast.success("文件夹已创建")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "文件夹创建失败")
+    }
+  }
+
+  async function uploadWorkspaceFilesFromPanel(directoryPath: string, files: File[]) {
+    try {
+      await uploadWorkspaceFiles({ ...workspaceMutationRequest(), directoryPath, files })
+      await refreshWorkspaceFacts()
+      toast.success("文件已上传")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "文件上传失败")
+    }
+  }
+
+  async function renameWorkspaceEntryFromPanel(path: string, type: "file" | "directory") {
+    const currentName = path.split("/").at(-1) ?? path
+    const nextName = window.prompt("新名称", currentName)
+    if (!nextName || nextName === currentName) {
+      return
+    }
+    const toPath = joinWorkspacePath(getParentWorkspacePath(path), nextName)
+    try {
+      await moveWorkspaceEntry({ ...workspaceMutationRequest(), fromPath: path, toPath })
+      setOpenedFiles((previous) =>
+        previous.map((file) =>
+          file.path === path || (type === "directory" && file.path.startsWith(`${path}/`))
+            ? { ...file, path: file.path === path ? toPath : `${toPath}/${file.path.slice(path.length + 1)}` }
+            : file,
+        ),
+      )
+      setActivePreviewTab((previous) => {
+        if (previous === fileTabId(path)) {
+          return fileTabId(toPath)
+        }
+        return previous
+      })
+      await refreshWorkspaceFacts()
+      toast.success("重命名完成")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "重命名失败")
+    }
+  }
+
+  async function deleteWorkspaceEntryFromPanel(path: string, type: "file" | "directory") {
+    const confirmed = window.confirm(type === "directory" ? "确认删除该目录及其全部内容？" : "确认删除该文件？")
+    if (!confirmed) {
+      return
+    }
+    try {
+      await deleteWorkspaceEntry({ ...workspaceMutationRequest(), path, recursive: type === "directory" })
+      setOpenedFiles((previous) => previous.filter((file) => file.path !== path && !file.path.startsWith(`${path}/`)))
+      setActivePreviewTab((previous) => (previous === fileTabId(path) ? RUNTIME_PREVIEW_TAB : previous))
+      await refreshWorkspaceFacts()
+      toast.success("删除完成")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "删除失败")
+    }
+  }
+
+  async function copyWorkspacePath(path: string) {
+    await navigator.clipboard?.writeText(path)
+    toast.success("路径已复制")
+  }
+
+  function referenceWorkspacePath(path: string, type: "file" | "directory") {
+    setDraftAppend(type === "directory" ? `引用目录：${path}` : `引用文件：${path}`)
   }
 
   function openTool(toolId: WorkspaceToolId) {
@@ -563,6 +694,8 @@ export function ProjectWorkspacePage() {
                   runtimeState={runtimeState}
                   connecting={connecting}
                   providerCapabilities={providerCapabilities}
+                  externalDraftAppend={draftAppend}
+                  onExternalDraftAppendConsumed={() => setDraftAppend(null)}
                 />
               </div>
             </div>
@@ -578,6 +711,13 @@ export function ProjectWorkspacePage() {
               loading={filesQuery.isFetching}
               onRefresh={() => void refreshWorkspaceFacts()}
               onFileOpen={onFileOpen}
+              onCreateFile={createWorkspaceFileFromPanel}
+              onCreateDirectory={createWorkspaceDirectoryFromPanel}
+              onUploadFiles={uploadWorkspaceFilesFromPanel}
+              onRenameEntry={renameWorkspaceEntryFromPanel}
+              onDeleteEntry={deleteWorkspaceEntryFromPanel}
+              onCopyPath={(path) => void copyWorkspacePath(path)}
+              onReferencePath={referenceWorkspacePath}
             />
           </ResizablePanel>
           <ResizableHandle withHandle />
@@ -603,6 +743,7 @@ export function ProjectWorkspacePage() {
                 }
                 onTabChange={changePreviewTab}
                 onCloseFile={onCloseFile}
+                onSaveFile={saveWorkspaceFile}
                 onOpenNewTab={openNewToolTab}
                 toolHubOpen={toolHubTabOpen}
                 onCloseToolHub={closeToolHubTab}
@@ -695,6 +836,8 @@ export function ProjectWorkspacePage() {
                   runtimeState={runtimeState}
                   connecting={connecting}
                   providerCapabilities={providerCapabilities}
+                  externalDraftAppend={draftAppend}
+                  onExternalDraftAppendConsumed={() => setDraftAppend(null)}
                 />
               </div>
             </div>
@@ -709,6 +852,13 @@ export function ProjectWorkspacePage() {
               loading={filesQuery.isFetching}
               onRefresh={() => void refreshWorkspaceFacts()}
               onFileOpen={onFileOpen}
+              onCreateFile={createWorkspaceFileFromPanel}
+              onCreateDirectory={createWorkspaceDirectoryFromPanel}
+              onUploadFiles={uploadWorkspaceFilesFromPanel}
+              onRenameEntry={renameWorkspaceEntryFromPanel}
+              onDeleteEntry={deleteWorkspaceEntryFromPanel}
+              onCopyPath={(path) => void copyWorkspacePath(path)}
+              onReferencePath={referenceWorkspacePath}
             />
           </TabsContent>
           <TabsContent value="preview" className="min-h-0 flex-1">
@@ -733,6 +883,7 @@ export function ProjectWorkspacePage() {
               }
               onTabChange={changePreviewTab}
               onCloseFile={onCloseFile}
+              onSaveFile={saveWorkspaceFile}
               onOpenNewTab={openNewToolTab}
               toolHubOpen={toolHubTabOpen}
               onCloseToolHub={closeToolHubTab}
@@ -861,6 +1012,17 @@ function toGitRemoteConfig(configs: RuntimeConfigItem[]): GitRemoteConfig {
 
 function toStringValue(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined
+}
+
+function joinWorkspacePath(directoryPath: string | undefined, name: string): string {
+  const cleanDirectory = (directoryPath ?? "").replace(/^\/+|\/+$/g, "")
+  const cleanName = name.replace(/^\/+|\/+$/g, "")
+  return cleanDirectory ? `${cleanDirectory}/${cleanName}` : cleanName
+}
+
+function getParentWorkspacePath(path: string): string {
+  const index = path.lastIndexOf("/")
+  return index > 0 ? path.slice(0, index) : ""
 }
 
 function maskUsername(value: string | undefined): string | null {

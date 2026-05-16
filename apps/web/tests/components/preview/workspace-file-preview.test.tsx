@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 import type { WorkspaceFilePreview as WorkspaceFilePreviewData } from "@/lib/api/agent-dialog-client"
 import { WorkspaceFilePreview } from "@/components/preview/workspace-file-preview"
 
@@ -98,5 +98,20 @@ describe("WorkspaceFilePreview", () => {
   it("renders failed state", () => {
     render(<WorkspaceFilePreview file={{ path: "missing.md", status: "failed", error: "FILE_NOT_FOUND" }} />)
     expect(screen.getByText("FILE_NOT_FOUND")).toBeInTheDocument()
+  })
+
+  it("edits and saves text-like workspace files", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<WorkspaceFilePreview file={{ path: "src/Main.java", status: "ready", preview: codePreview }} onSave={onSave} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "文件内容" }), {
+      target: { value: "class Main { int value = 1; }\n" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith("src/Main.java", "class Main { int value = 1; }\n")
+    })
   })
 })

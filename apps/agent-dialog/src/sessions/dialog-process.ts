@@ -226,6 +226,32 @@ export class DialogProcess {
     return changes;
   }
 
+  recordWorkspaceFileMutation(input: {
+    path: string;
+    changeType: FileChangedPayload["changeType"];
+    sizeBytes?: number;
+    modifiedAt?: string;
+  }): WorkspaceChangedFile | null {
+    const change = this.workspaceObservation.recordFileChange({
+      path: input.path,
+      changeType: input.changeType ?? "updated",
+      source: "observer",
+      sizeBytes: input.sizeBytes,
+      modifiedAt: input.modifiedAt
+    });
+    if (!change) {
+      return null;
+    }
+    this.appendEvent(
+      createEvent({
+        sessionId: this.view.agentDialogSessionId,
+        type: "file_changed",
+        payload: toFileChangedPayload(change)
+      })
+    );
+    return change;
+  }
+
   resolveApproval(
     approvalId: string,
     input: {

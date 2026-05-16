@@ -17,6 +17,7 @@
 | `process-queue-smoke.md` | 当前可执行 | process queue 专项 smoke：queued run 查询、取消、active run timeout 和 Web 队列面板 |
 | `skill-center-smoke.md` | 当前可执行 | Skill Center 专项 smoke：catalog、agent-dialog 列表、安装解压、index 和系统提示词 |
 | `workspace-preview-smoke.md` | 当前可执行 | 项目预览指导专项 smoke：Skill gating、Run Profile API、预览设置页和运行状态 |
+| `workspace-file-management-smoke.md` | 当前可执行 | Workspace 文件管理专项 smoke：编辑、新建、上传、重命名、删除、复制路径和引用到对话 |
 
 ## 维护规则
 

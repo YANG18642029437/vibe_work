@@ -18,6 +18,7 @@ interface RuntimePreviewPanelProps {
   activeTab?: string
   onTabChange?: (tabId: string) => void
   onCloseFile?: (path: string) => void
+  onSaveFile?: (path: string, content: string) => Promise<void>
   onOpenNewTab?: () => void
   toolHubOpen?: boolean
   toolHub?: ReactNode
@@ -46,6 +47,7 @@ export function RuntimePreviewPanel({
   activeTab = RUNTIME_PREVIEW_TAB,
   onTabChange,
   onCloseFile,
+  onSaveFile,
   onOpenNewTab,
   toolHubOpen = false,
   toolHub,
@@ -305,7 +307,7 @@ export function RuntimePreviewPanel({
             </div>
           </div>
         )) : activeFile ? (
-          <WorkspaceFilePreview file={activeFile} />
+          <WorkspaceFilePreview file={activeFile} onSave={onSaveFile} />
         ) : activeTab === WORKSPACE_TOOL_HUB_TAB && toolHub ? (
           toolHub
         ) : activeTab === VERSION_CONTROL_TAB && versionControl ? (
