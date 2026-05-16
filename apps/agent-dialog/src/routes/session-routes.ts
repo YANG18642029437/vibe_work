@@ -58,6 +58,12 @@ const workspaceFileVisibilityQuerySchema = z.object({
   includeHidden: z.enum(["true", "false"]).optional()
 });
 
+const workspaceFileListQuerySchema = workspaceFileVisibilityQuerySchema.extend({
+  path: z.string().optional(),
+  maxDepth: z.coerce.number().int().min(1).max(4).optional(),
+  maxEntries: z.coerce.number().int().min(1).max(2000).optional()
+});
+
 function toIncludeHidden(query: z.infer<typeof workspaceFileVisibilityQuerySchema>): boolean {
   return query.showHidden === "true" || query.includeHidden === "true";
 }
@@ -254,13 +260,16 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
 
   app.get("/v1/sessions/:sessionId/workspace/files", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
-    const query = workspaceFileVisibilityQuerySchema.parse(request.query);
+    const query = workspaceFileListQuerySchema.parse(request.query);
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       return {
         sessionId: params.sessionId,
         ...listWorkspaceFiles({
           workspacePath: process.view.workspacePath,
+          path: query.path,
+          maxDepth: query.maxDepth,
+          maxEntries: query.maxEntries,
           includeHidden: toIncludeHidden(query)
         })
       };

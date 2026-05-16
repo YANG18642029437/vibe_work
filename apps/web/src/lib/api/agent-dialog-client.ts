@@ -87,8 +87,10 @@ export interface WorkspaceFileEntry {
 export interface WorkspaceFileList {
   sessionId: string
   workspacePath: string
+  directoryPath?: string
   entries: WorkspaceFileEntry[]
   refreshedAt: string
+  truncated?: boolean
 }
 
 export interface WorkspaceFileRead {
@@ -798,10 +800,14 @@ export async function listWorkspaceFiles(input: {
   agentDialogSessionId: string
   accessToken?: string
   showHiddenFiles?: boolean
+  path?: string
 }): Promise<WorkspaceFileList> {
   const url = new URL(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/workspace/files`,
   )
+  if (input.path) {
+    url.searchParams.set("path", input.path)
+  }
   if (input.showHiddenFiles) {
     url.searchParams.set("showHidden", "true")
   }

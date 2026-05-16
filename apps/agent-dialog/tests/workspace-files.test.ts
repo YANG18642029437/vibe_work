@@ -17,7 +17,9 @@ describe("workspace files", () => {
     writeFileSync(join(workspace, "target", "App.class"), "hidden", "utf8");
 
     const files = listWorkspaceFiles({ workspacePath: workspace });
-    expect(files.entries.map((entry) => entry.path)).toContain("src/App.tsx");
+    expect(files.entries.map((entry) => entry.path)).toContain("src");
+    expect(files.entries.map((entry) => entry.path)).toContain("node_modules");
+    expect(files.entries.map((entry) => entry.path)).not.toContain("src/App.tsx");
     expect(files.entries.map((entry) => entry.path)).not.toContain("node_modules/hidden.js");
     expect(files.entries.map((entry) => entry.path)).not.toContain(".agent-state/uploads/hidden.md");
     expect(files.entries.map((entry) => entry.path)).not.toContain("target/App.class");
@@ -25,6 +27,39 @@ describe("workspace files", () => {
     const read = readWorkspaceFile({ workspacePath: workspace, path: "src/App.tsx" });
     expect(read.content).toContain("export function App");
     expect(read.truncated).toBe(false);
+  });
+
+  it("shows dependency and build directories without descending into them by default", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "vibe-work-workspace-"));
+    mkdirSync(join(workspace, "node_modules", "vite"), { recursive: true });
+    mkdirSync(join(workspace, "dist", "assets"), { recursive: true });
+    mkdirSync(join(workspace, "build", "classes"), { recursive: true });
+    writeFileSync(join(workspace, "node_modules", "vite", "package.json"), "{}", "utf8");
+    writeFileSync(join(workspace, "dist", "assets", "index.js"), "console.log('built')", "utf8");
+    writeFileSync(join(workspace, "build", "classes", "App.class"), "binary", "utf8");
+
+    const files = listWorkspaceFiles({ workspacePath: workspace });
+    const paths = files.entries.map((entry) => entry.path);
+    expect(paths).toContain("node_modules");
+    expect(paths).toContain("dist");
+    expect(paths).toContain("build");
+    expect(paths).not.toContain("node_modules/vite/package.json");
+    expect(paths).not.toContain("dist/assets/index.js");
+    expect(paths).not.toContain("build/classes/App.class");
+  });
+
+  it("loads one directory level for a requested workspace path", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "vibe-work-workspace-"));
+    mkdirSync(join(workspace, "node_modules", "vite", "dist"), { recursive: true });
+    writeFileSync(join(workspace, "node_modules", "vite", "package.json"), "{}", "utf8");
+    writeFileSync(join(workspace, "node_modules", "vite", "dist", "index.js"), "export {}", "utf8");
+
+    const files = listWorkspaceFiles({ workspacePath: workspace, path: "node_modules" });
+    const paths = files.entries.map((entry) => entry.path);
+    expect(files.directoryPath).toBe("node_modules");
+    expect(paths).toContain("node_modules/vite");
+    expect(paths).not.toContain("node_modules/vite/package.json");
+    expect(paths).not.toContain("node_modules/vite/dist/index.js");
   });
 
   it("includes hidden workspace files and .agent-state when requested", () => {
@@ -46,14 +81,25 @@ describe("workspace files", () => {
     const files = listWorkspaceFiles({ workspacePath: workspace, includeHidden: true });
     const paths = files.entries.map((entry) => entry.path);
     expect(paths).toContain(".agent-state");
-    expect(paths).toContain(".agent-state/uploads/note.md");
-    expect(paths).toContain(".vscode/settings.json");
+    expect(paths).toContain(".vscode");
     expect(paths).toContain(".env");
-    expect(paths).toContain("src/App.tsx");
+    expect(paths).toContain("src");
     expect(paths).not.toContain(".git/HEAD");
     expect(paths).not.toContain(".agent-state/plugins/.git/HEAD");
     expect(paths).not.toContain("node_modules/package.js");
     expect(paths.indexOf("src")).toBeLessThan(paths.indexOf(".agent-state"));
+
+    const agentStateFiles = listWorkspaceFiles({
+      workspacePath: workspace,
+      path: ".agent-state",
+      includeHidden: true,
+      maxDepth: 2
+    });
+    const agentStatePaths = agentStateFiles.entries.map((entry) => entry.path);
+    expect(agentStatePaths).toContain(".agent-state/uploads/note.md");
+
+    const vscodeFiles = listWorkspaceFiles({ workspacePath: workspace, path: ".vscode", includeHidden: true });
+    expect(vscodeFiles.entries.map((entry) => entry.path)).toContain(".vscode/settings.json");
 
     const read = readWorkspaceFile({
       workspacePath: workspace,
@@ -83,7 +129,6 @@ describe("workspace files", () => {
     const paths = files.entries.map((entry) => entry.path);
     expect(paths).toContain("README.md");
     expect(paths).toContain("src");
-    expect(paths).toContain("src/App.tsx");
     expect(paths.indexOf("README.md")).toBeLessThan(paths.indexOf(".agent-state"));
   });
 
@@ -101,15 +146,18 @@ describe("workspace files", () => {
       writeFileSync(join(workspace, ".agent-state", "codex", ".tmp", "plugins", `plugin-${index}`, "plugin.json"), "{}", "utf8");
     }
 
-    const files = listWorkspaceFiles({ workspacePath: workspace, includeHidden: true, maxEntries: 12 });
+    const files = listWorkspaceFiles({
+      workspacePath: workspace,
+      path: ".agent-state",
+      includeHidden: true,
+      maxDepth: 2,
+      maxEntries: 12
+    });
     const paths = files.entries.map((entry) => entry.path);
     expect(paths).toContain(".agent-state/session.json");
     expect(paths).toContain(".agent-state/runtime-configs");
     expect(paths).toContain(".agent-state/codex/auth.json");
     expect(paths).not.toContain(".agent-state/codex/.tmp/plugins/plugin-0/plugin.json");
-    expect(paths.indexOf(".agent-state/session.json")).toBeLessThan(
-      paths.indexOf(".agent-state/codex/.tmp/plugins")
-    );
   });
 
   it("rejects path traversal", () => {

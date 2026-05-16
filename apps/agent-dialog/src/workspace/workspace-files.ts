@@ -3,8 +3,8 @@ import { basename, extname, join, relative, sep } from "node:path";
 import { isWorkspaceObservablePath } from "./workspace-ignore";
 import { resolveWorkspacePath } from "./workspace-path";
 
-const DEFAULT_MAX_DEPTH = 8;
-const DEFAULT_MAX_ENTRIES = 1000;
+const DEFAULT_MAX_DEPTH = 1;
+const DEFAULT_MAX_ENTRIES = 500;
 const DEFAULT_MAX_BYTES = 256 * 1024;
 
 export interface WorkspaceFileEntry {
@@ -18,8 +18,10 @@ export interface WorkspaceFileEntry {
 
 export interface WorkspaceFileList {
   workspacePath: string;
+  directoryPath: string;
   entries: WorkspaceFileEntry[];
   refreshedAt: string;
+  truncated: boolean;
 }
 
 export interface WorkspaceFileRead {
@@ -88,27 +90,48 @@ const FORCE_BINARY_EXTENSIONS = new Set<string>([
 
 export function listWorkspaceFiles(input: {
   workspacePath: string;
+  path?: string;
   maxDepth?: number;
   maxEntries?: number;
   includeHidden?: boolean;
 }): WorkspaceFileList {
   const root = resolveWorkspacePath(input.workspacePath).workspaceRoot;
+  const requested = resolveWorkspacePath(input.workspacePath, input.path ?? "");
   const entries: WorkspaceFileEntry[] = [];
   const maxDepth = input.maxDepth ?? DEFAULT_MAX_DEPTH;
   const maxEntries = input.maxEntries ?? DEFAULT_MAX_ENTRIES;
   if (!existsSync(root)) {
     return {
       workspacePath: root,
+      directoryPath: requested.relativePath,
       entries,
-      refreshedAt: new Date().toISOString()
+      refreshedAt: new Date().toISOString(),
+      truncated: false
     };
   }
 
-  const directories: Array<{ absolute: string; depth: number }> = [{ absolute: root, depth: 0 }];
+  if (
+    requested.relativePath &&
+    !isWorkspaceObservablePath(requested.relativePath, {
+      includeHidden: input.includeHidden,
+      includeAgentState: input.includeHidden,
+      includeGeneratedDirs: true
+    })
+  ) {
+    throw new Error("INVALID_DIRECTORY_PATH");
+  }
+  if (!statSync(requested.target).isDirectory()) {
+    throw new Error("INVALID_DIRECTORY_PATH");
+  }
+
+  let truncated = false;
+  const baseDepth = requested.relativePath ? requested.relativePath.split("/").filter(Boolean).length : 0;
+  const maxChildDepth = baseDepth + maxDepth;
+  const directories: Array<{ absolute: string; depth: number }> = [{ absolute: requested.target, depth: baseDepth }];
   for (let directoryIndex = 0; directoryIndex < directories.length && entries.length < maxEntries; directoryIndex += 1) {
     const current = directories[directoryIndex];
     const childDepth = current.depth + 1;
-    if (childDepth > maxDepth) {
+    if (childDepth > maxChildDepth) {
       continue;
     }
 
@@ -127,12 +150,17 @@ export function listWorkspaceFiles(input: {
       if (
         !isWorkspaceObservablePath(rel, {
           includeHidden: input.includeHidden,
-          includeAgentState: input.includeHidden
+          includeAgentState: input.includeHidden,
+          includeGeneratedDirs: true
         })
       ) {
         continue;
       }
       const stat = statSync(absolute);
+      if (entries.length >= maxEntries) {
+        truncated = true;
+        break;
+      }
       entries.push({
         path: rel,
         name: basename(absolute),
@@ -142,10 +170,11 @@ export function listWorkspaceFiles(input: {
         depth: childDepth
       });
 
-      if (child.isDirectory() && childDepth < maxDepth) {
+      if (child.isDirectory() && childDepth < maxChildDepth) {
         directories.push({ absolute, depth: childDepth });
       }
       if (entries.length >= maxEntries) {
+        truncated = true;
         break;
       }
     }
@@ -153,8 +182,10 @@ export function listWorkspaceFiles(input: {
 
   return {
     workspacePath: root,
+    directoryPath: requested.relativePath,
     entries,
-    refreshedAt: new Date().toISOString()
+    refreshedAt: new Date().toISOString(),
+    truncated
   };
 }
 
@@ -197,7 +228,8 @@ export function readWorkspaceFile(input: {
   if (
     !isWorkspaceObservablePath(resolved.relativePath, {
       includeHidden: input.includeHidden,
-      includeAgentState: input.includeHidden
+      includeAgentState: input.includeHidden,
+      includeGeneratedDirs: true
     })
   ) {
     throw new Error("INVALID_FILE_PATH");
@@ -235,7 +267,8 @@ export function readWorkspaceRawFile(input: { workspacePath: string; path: strin
   if (
     !isWorkspaceObservablePath(resolved.relativePath, {
       includeHidden: input.includeHidden,
-      includeAgentState: input.includeHidden
+      includeAgentState: input.includeHidden,
+      includeGeneratedDirs: true
     })
   ) {
     throw new Error("INVALID_FILE_PATH");

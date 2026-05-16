@@ -1,8 +1,5 @@
 const HARD_IGNORED_SEGMENTS = new Set([
   ".git",
-  "node_modules",
-  "dist",
-  "build",
   "coverage",
   ".next",
   ".turbo",
@@ -10,13 +7,15 @@ const HARD_IGNORED_SEGMENTS = new Set([
   "vendor"
 ]);
 
+const GENERATED_SEGMENTS = new Set(["node_modules", "dist", "build"]);
+
 export function normalizeWorkspaceRelativePath(path: string): string {
   return path.replaceAll("\\", "/").replace(/^\/+/, "");
 }
 
 export function isWorkspaceObservablePath(
   path: string,
-  options: { includeHidden?: boolean; includeAgentState?: boolean } = {}
+  options: { includeHidden?: boolean; includeAgentState?: boolean; includeGeneratedDirs?: boolean } = {}
 ): boolean {
   const normalized = normalizeWorkspaceRelativePath(path);
   if (normalized.length === 0 || normalized.includes("\u0000")) {
@@ -27,6 +26,9 @@ export function isWorkspaceObservablePath(
     return false;
   }
   if (segments.some((segment) => HARD_IGNORED_SEGMENTS.has(segment))) {
+    return false;
+  }
+  if (!options.includeGeneratedDirs && segments.some((segment) => GENERATED_SEGMENTS.has(segment))) {
     return false;
   }
   if (segments[0] === ".agent-state" && !options.includeAgentState) {

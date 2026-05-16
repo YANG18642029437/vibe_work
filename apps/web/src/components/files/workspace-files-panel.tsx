@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import { ChevronDown, ChevronRight, File, Folder, RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
+  listWorkspaceFiles,
   previewWorkspaceFile,
   type WorkspaceFileEntry,
   type WorkspaceFileList,
@@ -47,9 +48,25 @@ export function WorkspaceFilesPanel({
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
   const [expandedDirectories, setExpandedDirectories] = useState<Set<string>>(() => new Set())
+  const [loadedDirectoryEntries, setLoadedDirectoryEntries] = useState<Map<string, WorkspaceFileEntry[]>>(() => new Map())
+  const [loadingDirectories, setLoadingDirectories] = useState<Set<string>>(() => new Set())
+  const [failedDirectories, setFailedDirectories] = useState<Map<string, string>>(() => new Map())
+  const [truncatedDirectories, setTruncatedDirectories] = useState<Set<string>>(() => new Set())
 
   const entries = useMemo(() => files?.entries ?? [], [files?.entries])
-  const treeNodes = useMemo(() => buildWorkspaceFileTree(entries), [entries])
+  const allEntries = useMemo(() => {
+    const byPath = new Map<string, WorkspaceFileEntry>()
+    for (const entry of entries) {
+      byPath.set(entry.path, entry)
+    }
+    for (const directoryEntries of loadedDirectoryEntries.values()) {
+      for (const entry of directoryEntries) {
+        byPath.set(entry.path, entry)
+      }
+    }
+    return Array.from(byPath.values())
+  }, [entries, loadedDirectoryEntries])
+  const treeNodes = useMemo(() => buildWorkspaceFileTree(allEntries), [allEntries])
   const visibleEntries = useMemo(() => flattenVisibleWorkspaceFileTree(treeNodes, expandedDirectories), [
     expandedDirectories,
     treeNodes,
@@ -57,6 +74,14 @@ export function WorkspaceFilesPanel({
 
   const selectedPathActive =
     selectedPath && visibleEntries.some((entry) => entry.path === selectedPath) ? selectedPath : null
+
+  useEffect(() => {
+    setExpandedDirectories(new Set())
+    setLoadedDirectoryEntries(new Map())
+    setLoadingDirectories(new Set())
+    setFailedDirectories(new Map())
+    setTruncatedDirectories(new Set())
+  }, [files?.workspacePath, files?.refreshedAt, showHiddenFiles])
 
   function onToggleDirectory(path: string) {
     setExpandedDirectories((previous) => {
@@ -68,6 +93,57 @@ export function WorkspaceFilesPanel({
       }
       return next
     })
+    if (!expandedDirectories.has(path)) {
+      void loadDirectory(path)
+    }
+  }
+
+  async function loadDirectory(path: string) {
+    if (!agentDialogBaseUrl || !agentDialogSessionId || loadedDirectoryEntries.has(path) || loadingDirectories.has(path)) {
+      return
+    }
+
+    setLoadingDirectories((previous) => new Set(previous).add(path))
+    setFailedDirectories((previous) => {
+      const next = new Map(previous)
+      next.delete(path)
+      return next
+    })
+    try {
+      const result = await listWorkspaceFiles({
+        agentDialogBaseUrl,
+        agentDialogSessionId,
+        path,
+        accessToken: runtimeAccessToken,
+        showHiddenFiles,
+      })
+      setLoadedDirectoryEntries((previous) => {
+        const next = new Map(previous)
+        next.set(path, result.entries)
+        return next
+      })
+      setTruncatedDirectories((previous) => {
+        const next = new Set(previous)
+        if (result.truncated) {
+          next.add(path)
+        } else {
+          next.delete(path)
+        }
+        return next
+      })
+    } catch (error) {
+      setFailedDirectories((previous) => {
+        const next = new Map(previous)
+        next.set(path, error instanceof Error ? error.message : "目录加载失败")
+        return next
+      })
+    } finally {
+      setLoadingDirectories((previous) => {
+        const next = new Set(previous)
+        next.delete(path)
+        return next
+      })
+    }
   }
 
   async function onSelectFile(path: string) {
@@ -133,9 +209,14 @@ export function WorkspaceFilesPanel({
             ) : null}
             {visibleEntries.map((entry) => {
               const collapsed = entry.type === "directory" && !expandedDirectories.has(entry.path)
+              const loadingDirectory = loadingDirectories.has(entry.path)
+              const directoryError = failedDirectories.get(entry.path)
+              const loadedChildren = loadedDirectoryEntries.get(entry.path)
+              const emptyLoadedDirectory = entry.type === "directory" && expandedDirectories.has(entry.path) && loadedChildren?.length === 0
+              const truncatedDirectory = entry.type === "directory" && expandedDirectories.has(entry.path) && truncatedDirectories.has(entry.path)
               return (
+              <Fragment key={entry.path}>
               <button
-                key={entry.path}
                 type="button"
                 className={cn(
                   "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted",
@@ -158,6 +239,27 @@ export function WorkspaceFilesPanel({
                 )}
                 <span className="truncate">{entry.name}</span>
               </button>
+              {loadingDirectory ? (
+                <div className="px-2 py-1 text-xs text-muted-foreground" style={{ paddingLeft: `${(entry.depth + 1) * 12}px` }}>
+                  正在加载目录...
+                </div>
+              ) : null}
+              {directoryError ? (
+                <div className="px-2 py-1 text-xs text-destructive" style={{ paddingLeft: `${(entry.depth + 1) * 12}px` }}>
+                  {directoryError}
+                </div>
+              ) : null}
+              {emptyLoadedDirectory ? (
+                <div className="px-2 py-1 text-xs text-muted-foreground" style={{ paddingLeft: `${(entry.depth + 1) * 12}px` }}>
+                  空目录
+                </div>
+              ) : null}
+              {truncatedDirectory ? (
+                <div className="px-2 py-1 text-xs text-muted-foreground" style={{ paddingLeft: `${(entry.depth + 1) * 12}px` }}>
+                  仅展示前一部分文件，请继续使用搜索或终端定位更深内容
+                </div>
+              ) : null}
+              </Fragment>
               )
             })}
             {reading ? (

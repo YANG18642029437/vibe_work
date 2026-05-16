@@ -125,8 +125,8 @@ describe("session routes", () => {
     expect(filesResponse.json().entries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          path: "src/App.tsx",
-          type: "file"
+          path: "src",
+          type: "directory"
         })
       ])
     );
@@ -136,7 +136,7 @@ describe("session routes", () => {
 
     const hiddenFilesResponse = await app.inject({
       method: "GET",
-      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files?showHidden=true`
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files?path=.agent-state%2Fruntime-configs&showHidden=true`
     });
     expect(hiddenFilesResponse.statusCode).toBe(200);
     expect(hiddenFilesResponse.json().entries).toEqual(

@@ -22,7 +22,8 @@ export function readWorkspaceRawFile(input: {
   if (
     !isWorkspaceObservablePath(resolved.relativePath, {
       includeHidden: input.includeHidden,
-      includeAgentState: input.includeHidden
+      includeAgentState: input.includeHidden,
+      includeGeneratedDirs: true
     })
   ) {
     throw new Error("INVALID_FILE_PATH");

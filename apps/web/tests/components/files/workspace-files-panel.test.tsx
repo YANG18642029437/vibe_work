@@ -5,17 +5,79 @@ import { WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 
 const mocks = vi.hoisted(() => ({
   previewWorkspaceFile: vi.fn<() => Promise<WorkspaceFilePreview>>(),
+  listWorkspaceFiles: vi.fn(),
 }))
 
 vi.mock("@/lib/api/agent-dialog-client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/agent-dialog-client")>()
   return {
     ...original,
+    listWorkspaceFiles: mocks.listWorkspaceFiles,
     previewWorkspaceFile: mocks.previewWorkspaceFile,
   }
 })
 
 describe("WorkspaceFilesPanel", () => {
+  it("loads a directory level only when the user expands that directory", async () => {
+    mocks.listWorkspaceFiles.mockResolvedValue({
+      sessionId: "adlg_1",
+      workspacePath: "/workspace/projects/project_1",
+      directoryPath: "node_modules",
+      entries: [
+        {
+          path: "node_modules/vite",
+          name: "vite",
+          type: "directory",
+          sizeBytes: 0,
+          modifiedAt: "2026-05-08T00:00:00Z",
+          depth: 2,
+        },
+      ],
+      refreshedAt: "2026-05-08T00:00:00Z",
+      truncated: false,
+    })
+
+    render(
+      <WorkspaceFilesPanel
+        files={{
+          sessionId: "adlg_1",
+          workspacePath: "/workspace/projects/project_1",
+          directoryPath: "",
+          refreshedAt: "2026-05-08T00:00:00Z",
+          entries: [
+            {
+              path: "node_modules",
+              name: "node_modules",
+              type: "directory",
+              sizeBytes: 0,
+              modifiedAt: "2026-05-08T00:00:00Z",
+              depth: 1,
+            },
+          ],
+          truncated: false,
+        }}
+        agentDialogBaseUrl="http://127.0.0.1:8787"
+        agentDialogSessionId="adlg_1"
+        onRefresh={() => {}}
+      />,
+    )
+
+    expect(screen.queryByRole("button", { name: "vite" })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "node_modules" }))
+
+    await waitFor(() => {
+      expect(mocks.listWorkspaceFiles).toHaveBeenCalledWith({
+        agentDialogBaseUrl: "http://127.0.0.1:8787",
+        agentDialogSessionId: "adlg_1",
+        path: "node_modules",
+        accessToken: undefined,
+        showHiddenFiles: false,
+      })
+    })
+    expect(await screen.findByRole("button", { name: "vite" })).toBeInTheDocument()
+  })
+
   it("renders descendants directly under their parent when entries are breadth-first", () => {
     render(
       <WorkspaceFilesPanel
