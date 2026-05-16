@@ -307,6 +307,64 @@ describe("WorkspaceFilesPanel", () => {
     expect(screen.getByRole("menuitem", { name: "删除" })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("menuitem", { name: "新建文件" }))
-    expect(onCreateFile).toHaveBeenCalledWith("src")
+    expect(screen.getByRole("textbox", { name: "新建文件名" })).toBeInTheDocument()
+  })
+
+  it("creates files from an inline naming row instead of a browser prompt", () => {
+    const onCreateFile = vi.fn()
+    render(
+      <WorkspaceFilesPanel
+        files={{
+          sessionId: "adlg_1",
+          workspacePath: "/workspace/projects/project_1",
+          refreshedAt: "2026-05-08T00:00:00Z",
+          entries: [
+            { path: "src", name: "src", type: "directory", sizeBytes: 0, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+            { path: "README.md", name: "README.md", type: "file", sizeBytes: 20, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+          ],
+        }}
+        onCreateFile={onCreateFile}
+        onRefresh={() => {}}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "新建文件" }))
+    const input = screen.getByRole("textbox", { name: "新建文件名" })
+    fireEvent.change(input, { target: { value: "notes.md" } })
+    fireEvent.keyDown(input, { key: "Enter" })
+
+    expect(onCreateFile).toHaveBeenCalledWith("", "notes.md")
+  })
+
+  it("shows root creation actions when right-clicking empty space in the file tree", () => {
+    const onCreateDirectory = vi.fn()
+    render(
+      <WorkspaceFilesPanel
+        files={{
+          sessionId: "adlg_1",
+          workspacePath: "/workspace/projects/project_1",
+          refreshedAt: "2026-05-08T00:00:00Z",
+          entries: [
+            { path: "README.md", name: "README.md", type: "file", sizeBytes: 20, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+          ],
+        }}
+        onCreateDirectory={onCreateDirectory}
+        onRefresh={() => {}}
+      />,
+    )
+
+    fireEvent.contextMenu(screen.getByTestId("workspace-file-tree"))
+
+    expect(screen.getByRole("menuitem", { name: "新建文件" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "新建文件夹" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "上传" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "删除" })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "新建文件夹" }))
+    const input = screen.getByRole("textbox", { name: "新建文件夹名" })
+    fireEvent.change(input, { target: { value: "docs" } })
+    fireEvent.keyDown(input, { key: "Enter" })
+
+    expect(onCreateDirectory).toHaveBeenCalledWith("", "docs")
   })
 })

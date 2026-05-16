@@ -253,11 +253,7 @@ export function ProjectWorkspacePage() {
     }
   }
 
-  async function createWorkspaceFileFromPanel(directoryPath: string) {
-    const name = window.prompt("新建文件名")
-    if (!name) {
-      return
-    }
+  async function createWorkspaceFileFromPanel(directoryPath: string, name: string) {
     try {
       await createWorkspaceFile({ ...workspaceMutationRequest(), path: joinWorkspacePath(directoryPath, name), content: "" })
       await refreshWorkspaceFacts()
@@ -267,11 +263,7 @@ export function ProjectWorkspacePage() {
     }
   }
 
-  async function createWorkspaceDirectoryFromPanel(directoryPath: string) {
-    const name = window.prompt("新建文件夹名")
-    if (!name) {
-      return
-    }
+  async function createWorkspaceDirectoryFromPanel(directoryPath: string, name: string) {
     try {
       await createWorkspaceDirectory({ ...workspaceMutationRequest(), path: joinWorkspacePath(directoryPath, name) })
       await refreshWorkspaceFacts()
@@ -291,9 +283,8 @@ export function ProjectWorkspacePage() {
     }
   }
 
-  async function renameWorkspaceEntryFromPanel(path: string, type: "file" | "directory") {
+  async function renameWorkspaceEntryFromPanel(path: string, type: "file" | "directory", nextName: string) {
     const currentName = path.split("/").at(-1) ?? path
-    const nextName = window.prompt("新名称", currentName)
     if (!nextName || nextName === currentName) {
       return
     }
@@ -321,10 +312,6 @@ export function ProjectWorkspacePage() {
   }
 
   async function deleteWorkspaceEntryFromPanel(path: string, type: "file" | "directory") {
-    const confirmed = window.confirm(type === "directory" ? "确认删除该目录及其全部内容？" : "确认删除该文件？")
-    if (!confirmed) {
-      return
-    }
     try {
       await deleteWorkspaceEntry({ ...workspaceMutationRequest(), path, recursive: type === "directory" })
       setOpenedFiles((previous) => previous.filter((file) => file.path !== path && !file.path.startsWith(`${path}/`)))

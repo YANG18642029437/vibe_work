@@ -19,6 +19,7 @@
 
 - 修改代码前先查看本文档、`README.md` 和 `docs/superpowers/specs/` 下的设计文档。
 - 实现前必须先完成设计文档和实施计划，避免边写边扩散范围。
+- 浏览器页面验证统一使用 Chrome 插件（`$chrome:Chrome`，路径 `/Users/yangyongxiang/.codex/plugins/cache/openai-bundled/chrome/0.1.7/skills/chrome/SKILL.md`）；默认不得使用 in-app browser 替代。
 - 使用 Chrome 插件查看或验证页面时，默认不得关闭用户的 Google Chrome、用户已有标签页或为验收打开的现场标签页；除非用户明确要求清理，否则只释放控制权并保留页面现场，方便用户继续查看。
 - 项目内新增长期文档时，应在 `README.md` 或相关上级索引中登记。
 - 当文档与代码不一致时，以当前代码为准，并同步修正文档；历史 spec/plan 仅作为背景，不覆盖当前源码事实。
