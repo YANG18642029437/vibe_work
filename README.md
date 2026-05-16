@@ -87,6 +87,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-16-codex-sandbox-network-listen-plan.md`：Codex sandbox 网络与端口监听修复实施计划，覆盖默认 sandbox mode、fake/local 配置说明和回归验证。
 - `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-16-agent-dialog-model-switcher-plan.md`：Agent Dialog 模型切换与展示实施计划，覆盖结构化模型目录、底部模型按钮、切换校验和协议文档更新。
+- `docs/superpowers/plans/2026-05-16-local-k8s-aliyun-deploy-plan.md`：本地 K8s + 阿里云部署实施计划，覆盖网关模型透传、镜像构建推送、K8s manifests、OpenSandbox Helm、Secret、runbook 和 smoke。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -107,6 +108,7 @@ React Web 工作台
 - `docs/runbooks/`：运行验收文档，覆盖 fake 本地调试、server01 准生产部署和 smoke tests。
 - `docs/runbooks/fake-local-dev.md`：三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收。
 - `docs/runbooks/sandbox-preprod-deploy.md`：server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke。
+- `docs/runbooks/local-k8s-aliyun-deploy.md`：本地 K8s 正式化部署、阿里云 ACR/OSS、OpenSandbox all-in-one 和 smoke。
 - `docs/runbooks/permission-mode-smoke.md`：权限模式专项 smoke（mode 切换、`mode-change` SSE、`approve_accept_edits` 联动）。
 - `docs/runbooks/workspace-observability-smoke.md`：workspace observability 专项 smoke，覆盖 git status、changed files 和 Web 最近变更面板。
 - `docs/runbooks/session-metadata-smoke.md`：session metadata 专项 smoke，覆盖项目重启、sandbox 重建和最近会话恢复。

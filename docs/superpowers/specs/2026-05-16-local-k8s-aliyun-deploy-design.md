@@ -88,14 +88,22 @@ helm upgrade --install opensandbox kubernetes/charts/opensandbox \
   -f deploy/k8s/local-prod/opensandbox-values.yaml
 ```
 
-`opensandbox-values.yaml` 至少需要覆盖：
+`opensandbox-values.yaml` 至少需要覆盖 OpenSandbox 组件 namespace 和 sandbox dataplane namespace。官方 chart 的 controller/server 默认 namespace 是 `opensandbox-system`，server 运行时默认在 `opensandbox` namespace 创建 sandbox；本项目本地正式形态统一压到 `vibe-work`。其中 `configToml` 是整体覆盖值，实施时必须保留官方默认 `[server]`、`[log]`、`[runtime]`、`[egress]` 等配置块，只把 `[kubernetes].namespace` 改为 `vibe-work`：
 
 ```yaml
+opensandbox-controller:
+  namespaceOverride: vibe-work
+
 opensandbox-server:
+  namespaceOverride: vibe-work
   server:
     gateway:
       enabled: true
       host: 127.0.0.1
+      dataplaneNamespace: vibe-work
+  configToml: |
+    [kubernetes]
+    namespace = "vibe-work"
 ```
 
 本地第一版用 `kubectl port-forward` 暴露 gateway/server；如果 OpenSandbox 返回的 sandbox endpoint 无法被宿主机浏览器访问，再调整 `server.gateway.host`、gateway route mode 或切换 `OPEN_SANDBOX_USE_SERVER_PROXY=true`。
