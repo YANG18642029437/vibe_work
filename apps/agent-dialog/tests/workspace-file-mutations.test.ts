@@ -74,4 +74,60 @@ describe("workspace file mutations", () => {
       writeWorkspaceTextFile({ workspacePath: workspace, path: ".git/config", content: "x", includeHidden: true })
     ).toThrow("INVALID_FILE_PATH");
   });
+
+  it("rejects web mutations inside protected runtime directories", () => {
+    const workspace = createWorkspace();
+    mkdirSync(join(workspace, ".agent-state"), { recursive: true });
+    mkdirSync(join(workspace, ".skills", "demo"), { recursive: true });
+    writeFileSync(join(workspace, ".agent-state", "session.json"), "{}", "utf8");
+    writeFileSync(join(workspace, ".skills", "demo", "SKILL.md"), "# Demo\n", "utf8");
+
+    expect(() =>
+      writeWorkspaceTextFile({
+        workspacePath: workspace,
+        path: ".agent-state/session.json",
+        content: "{}",
+        includeHidden: true
+      })
+    ).toThrow("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+    expect(() =>
+      createWorkspaceFile({
+        workspacePath: workspace,
+        path: ".skills/demo/notes.md",
+        content: "",
+        includeHidden: true
+      })
+    ).toThrow("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+    expect(() =>
+      createWorkspaceDirectory({ workspacePath: workspace, path: ".skills/new-skill", includeHidden: true })
+    ).toThrow("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+    expect(() =>
+      moveWorkspaceEntry({
+        workspacePath: workspace,
+        fromPath: ".skills/demo/SKILL.md",
+        toPath: "SKILL.md",
+        includeHidden: true
+      })
+    ).toThrow("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+    expect(() =>
+      moveWorkspaceEntry({
+        workspacePath: workspace,
+        fromPath: "src/App.tsx",
+        toPath: ".agent-state/App.tsx",
+        includeHidden: true
+      })
+    ).toThrow("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+    expect(() =>
+      deleteWorkspaceEntry({ workspacePath: workspace, path: ".skills/demo/SKILL.md", includeHidden: true })
+    ).toThrow("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+    expect(() =>
+      saveWorkspaceUpload({
+        workspacePath: workspace,
+        directory: ".skills/demo",
+        fileName: "upload.md",
+        bytes: Buffer.from("# Upload\n"),
+        includeHidden: true
+      })
+    ).toThrow("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+  });
 });

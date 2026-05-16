@@ -39,6 +39,11 @@ describe("workspace file preview", () => {
       kind: "binary",
       mimeType: "application/zip"
     });
+    expect(detectWorkspaceFileType(".gitignore")).toMatchObject({
+      kind: "text",
+      language: "plaintext",
+      mimeType: "text/plain"
+    });
   });
 
   it("previews Java code with language metadata", async () => {
@@ -74,6 +79,23 @@ describe("workspace file preview", () => {
       preview: {
         type: "markdown",
         content: expect.stringContaining("# Hello")
+      }
+    });
+  });
+
+  it("previews extensionless text config files", async () => {
+    const workspace = makeWorkspace();
+    writeFileSync(join(workspace, ".gitignore"), "node_modules/\n.agent-state/\n.skills/\n", "utf8");
+
+    const preview = await previewWorkspaceFile({ workspacePath: workspace, path: ".gitignore", includeHidden: true });
+
+    expect(preview).toMatchObject({
+      path: ".gitignore",
+      kind: "text",
+      language: "plaintext",
+      preview: {
+        type: "text",
+        content: expect.stringContaining("node_modules/")
       }
     });
   });

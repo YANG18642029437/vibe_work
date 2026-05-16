@@ -867,6 +867,7 @@ function sendWorkspaceMutationError(reply: FastifyReply, error: unknown, fallbac
     code === "SESSION_NOT_FOUND" || code === "FILE_NOT_FOUND" ? 404 :
     code === "WORKSPACE_FILE_EXISTS" || code === "DIRECTORY_NOT_EMPTY" ? 409 :
     code === "WORKSPACE_FILE_TOO_LARGE" ? 413 :
+    code === "WORKSPACE_WEB_MUTATION_FORBIDDEN" ? 403 :
     code === "INVALID_FILE_PATH" ||
       code === "WORKSPACE_ROOT_DELETE_FORBIDDEN" ||
       code === "WORKSPACE_TARGET_IS_DIRECTORY" ||

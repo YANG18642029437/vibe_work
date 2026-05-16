@@ -21,7 +21,13 @@ export interface WorkspaceFileTypeInfo {
 
 const FILE_NAME_TYPES: Record<string, Omit<WorkspaceFileTypeInfo, "extension" | "name">> = {
   Dockerfile: { kind: "code", language: "dockerfile", mimeType: "text/x-dockerfile" },
-  Makefile: { kind: "code", language: "makefile", mimeType: "text/x-makefile" }
+  Makefile: { kind: "code", language: "makefile", mimeType: "text/x-makefile" },
+  ".babelrc": { kind: "code", language: "json", mimeType: "application/json" },
+  ".env": { kind: "text", language: "plaintext", mimeType: "text/plain" },
+  ".env.example": { kind: "text", language: "plaintext", mimeType: "text/plain" },
+  ".gitignore": { kind: "text", language: "plaintext", mimeType: "text/plain" },
+  ".npmrc": { kind: "text", language: "plaintext", mimeType: "text/plain" },
+  ".yarnrc": { kind: "text", language: "plaintext", mimeType: "text/plain" }
 };
 
 const EXTENSION_TYPES: Record<string, Omit<WorkspaceFileTypeInfo, "extension" | "name">> = {

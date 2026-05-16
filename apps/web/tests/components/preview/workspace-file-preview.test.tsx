@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import type { WorkspaceFilePreview as WorkspaceFilePreviewData } from "@/lib/api/agent-dialog-client"
 import { WorkspaceFilePreview } from "@/components/preview/workspace-file-preview"
 
@@ -17,6 +17,10 @@ const codePreview: WorkspaceFilePreviewData = {
 }
 
 describe("WorkspaceFilePreview", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("renders code preview with language and line numbers", () => {
     render(<WorkspaceFilePreview file={{ path: "src/Main.java", status: "ready", preview: codePreview }} />)
     expect(screen.getByText("java")).toBeInTheDocument()
@@ -100,18 +104,116 @@ describe("WorkspaceFilePreview", () => {
     expect(screen.getByText("FILE_NOT_FOUND")).toBeInTheDocument()
   })
 
-  it("edits and saves text-like workspace files", async () => {
+  it("auto-saves text-like workspace files without manual edit or save buttons", async () => {
+    vi.useFakeTimers()
     const onSave = vi.fn().mockResolvedValue(undefined)
-    render(<WorkspaceFilePreview file={{ path: "src/Main.java", status: "ready", preview: codePreview }} onSave={onSave} />)
+    const { container } = render(<WorkspaceFilePreview file={{ path: "src/Main.java", status: "ready", preview: codePreview }} onSave={onSave} />)
 
-    fireEvent.click(screen.getByRole("button", { name: "编辑" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "文件内容" }), {
-      target: { value: "class Main { int value = 1; }\n" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+    expect(screen.queryByRole("button", { name: "编辑" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "保存" })).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "文件内容" })).toHaveTextContent("class Main {}")
+    expect(screen.getByText("java")).toBeInTheDocument()
+    expect(screen.getByText("1")).toBeInTheDocument()
 
-    await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith("src/Main.java", "class Main { int value = 1; }\n")
+    const editorHost = container.querySelector("[data-testid='workspace-code-editor']") as
+      | (HTMLDivElement & {
+          __workspaceEditorView?: {
+            state: { doc: { length: number } }
+            dispatch: (transaction: { changes: { from: number; to: number; insert: string } }) => void
+          }
+        })
+      | null
+    expect(editorHost?.__workspaceEditorView).toBeDefined()
+    act(() => {
+      const view = editorHost?.__workspaceEditorView
+      view?.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: "class Main {} // edited\n" },
+      })
     })
+    expect(onSave).not.toHaveBeenCalled()
+
+    await act(async () => {
+      vi.advanceTimersByTime(900)
+      await Promise.resolve()
+    })
+
+    expect(onSave).toHaveBeenCalledWith("src/Main.java", "class Main {} // edited\n")
+  })
+
+  it("keeps syntax highlighting visible while editing code files", () => {
+    const { container } = render(
+      <WorkspaceFilePreview
+        file={{
+          path: "index.html",
+          status: "ready",
+          preview: {
+            ...codePreview,
+            path: "index.html",
+            name: "index.html",
+            extension: ".html",
+            kind: "code",
+            language: "html",
+            preview: { type: "code", content: "<!doctype html>\n<html></html>\n", encoding: "utf-8", maxBytes: 262144 },
+          },
+        }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+      />,
+    )
+
+    expect(screen.getAllByText("html").length).toBeGreaterThan(0)
+    expect(screen.getByRole("textbox", { name: "文件内容" })).toHaveTextContent("<!doctype html>")
+    expect(container.querySelector(".cm-content")).toBeInTheDocument()
+    expect(container.querySelector(".cm-line")).toBeInTheDocument()
+  })
+
+  it("shows editable markdown source next to rendered markdown preview", () => {
+    render(
+      <WorkspaceFilePreview
+        file={{
+          path: "README.md",
+          status: "ready",
+          preview: {
+            ...codePreview,
+            path: "README.md",
+            name: "README.md",
+            extension: ".md",
+            kind: "markdown",
+            language: "markdown",
+            preview: { type: "markdown", content: "# Hello\n", encoding: "utf-8", maxBytes: 262144 },
+          },
+        }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+      />,
+    )
+
+    expect(screen.getByRole("textbox", { name: "文件内容" })).toHaveTextContent("# Hello")
+    expect(screen.getAllByTestId("workspace-code-editor")).toHaveLength(1)
+    expect(screen.getByRole("heading", { name: "Hello" })).toBeInTheDocument()
+    expect(screen.getByText("Markdown 预览")).toBeInTheDocument()
+  })
+
+  it("renders protected runtime files as read-only even when saving is available", () => {
+    render(
+      <WorkspaceFilePreview
+        file={{
+          path: ".skills/demo/SKILL.md",
+          status: "ready",
+          preview: {
+            ...codePreview,
+            path: ".skills/demo/SKILL.md",
+            name: "SKILL.md",
+            extension: ".md",
+            kind: "markdown",
+            language: "markdown",
+            preview: { type: "markdown", content: "# Skill\n", encoding: "utf-8", maxBytes: 262144 },
+          },
+        }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+      />,
+    )
+
+    expect(screen.getByText("受保护目录只读")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "文件内容" })).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Skill" })).toBeInTheDocument()
   })
 })

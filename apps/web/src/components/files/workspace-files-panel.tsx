@@ -11,6 +11,7 @@ import {
   type WorkspaceFilePreview,
 } from "@/lib/api/agent-dialog-client"
 import { cn } from "@/lib/utils"
+import { isWorkspaceWebMutationProtectedPath } from "@/lib/workspace-path-policy"
 
 interface WorkspaceFilesPanelProps {
   files?: WorkspaceFileList
@@ -272,6 +273,9 @@ export function WorkspaceFilesPanel({
   }
 
   function openUploadPicker(directoryPath: string) {
+    if (isWorkspaceWebMutationProtectedPath(directoryPath)) {
+      return
+    }
     uploadDirectoryRef.current = directoryPath
     uploadInputRef.current?.click()
   }
@@ -285,18 +289,27 @@ export function WorkspaceFilesPanel({
   }
 
   function startCreateFile(directoryPath: string) {
+    if (isWorkspaceWebMutationProtectedPath(directoryPath)) {
+      return
+    }
     setMenu(null)
     expandDirectory(directoryPath)
     setEditDraft({ mode: "create-file", directoryPath, depth: directoryChildDepth(directoryPath), value: "" })
   }
 
   function startCreateDirectory(directoryPath: string) {
+    if (isWorkspaceWebMutationProtectedPath(directoryPath)) {
+      return
+    }
     setMenu(null)
     expandDirectory(directoryPath)
     setEditDraft({ mode: "create-directory", directoryPath, depth: directoryChildDepth(directoryPath), value: "" })
   }
 
   function startRename(entry: WorkspaceFileEntry) {
+    if (isWorkspaceWebMutationProtectedPath(entry.path)) {
+      return
+    }
     setMenu(null)
     setSelectedPath(entry.path)
     setEditDraft({
@@ -348,6 +361,9 @@ export function WorkspaceFilesPanel({
     const files = Array.from(event.target.files ?? [])
     event.target.value = ""
     if (files.length === 0) {
+      return
+    }
+    if (isWorkspaceWebMutationProtectedPath(uploadDirectoryRef.current)) {
       return
     }
     await onUploadFiles?.(uploadDirectoryRef.current, files)
@@ -428,13 +444,31 @@ export function WorkspaceFilesPanel({
         </div>
         <div className="flex items-center gap-1">
           <input ref={uploadInputRef} type="file" multiple className="hidden" onChange={(event) => void onUploadInputChange(event)} />
-          <Button variant="ghost" size="icon" onClick={() => openUploadPicker(selectedDirectoryPath())} disabled={loading} aria-label="上传文件">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => openUploadPicker(selectedDirectoryPath())}
+            disabled={loading || isWorkspaceWebMutationProtectedPath(selectedDirectoryPath())}
+            aria-label="上传文件"
+          >
             <Upload />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => startCreateFile(selectedDirectoryPath())} disabled={loading} aria-label="新建文件">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => startCreateFile(selectedDirectoryPath())}
+            disabled={loading || isWorkspaceWebMutationProtectedPath(selectedDirectoryPath())}
+            aria-label="新建文件"
+          >
             <FilePlus2 />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => startCreateDirectory(selectedDirectoryPath())} disabled={loading} aria-label="新建文件夹">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => startCreateDirectory(selectedDirectoryPath())}
+            disabled={loading || isWorkspaceWebMutationProtectedPath(selectedDirectoryPath())}
+            aria-label="新建文件夹"
+          >
             <FolderPlus />
           </Button>
           <Button variant="ghost" size="icon" onClick={onRefresh} disabled={loading} aria-label="刷新文件">
@@ -578,22 +612,28 @@ export function WorkspaceFilesPanel({
                       label="引用到对话"
                       onClick={() => closeMenuAndRun(() => onReferencePath?.(menu.entry.path, menu.entry.type as "file" | "directory"))}
                     />
-                    {menu.entry.type === "directory" ? (
+                    {menu.entry.type === "directory" && !isWorkspaceWebMutationProtectedPath(menu.entry.path) ? (
                       <>
                         <MenuAction label="新建文件" onClick={() => closeMenuAndRun(() => startCreateFile(menu.entry.path))} />
                         <MenuAction label="新建文件夹" onClick={() => closeMenuAndRun(() => startCreateDirectory(menu.entry.path))} />
                         <MenuAction label="上传" onClick={() => closeMenuAndRun(() => openUploadPicker(menu.entry.path))} />
                       </>
                     ) : null}
-                    <MenuAction label="重命名" onClick={() => closeMenuAndRun(() => startRename(menu.entry))} />
+                    {!isWorkspaceWebMutationProtectedPath(menu.entry.path) ? (
+                      <MenuAction label="重命名" onClick={() => closeMenuAndRun(() => startRename(menu.entry))} />
+                    ) : null}
                     <MenuAction icon={<Copy className="size-4" />} label="复制路径" onClick={() => closeMenuAndRun(() => onCopyPath?.(menu.entry.path))} />
-                    <div className="my-1 border-t" />
-                    <MenuAction
-                      icon={<Trash2 className="size-4" />}
-                      label="删除"
-                      destructive
-                      onClick={() => setMenu({ kind: "delete", entry: menu.entry, x: menu.x, y: menu.y })}
-                    />
+                    {!isWorkspaceWebMutationProtectedPath(menu.entry.path) ? (
+                      <>
+                        <div className="my-1 border-t" />
+                        <MenuAction
+                          icon={<Trash2 className="size-4" />}
+                          label="删除"
+                          destructive
+                          onClick={() => setMenu({ kind: "delete", entry: menu.entry, x: menu.x, y: menu.y })}
+                        />
+                      </>
+                    ) : null}
                   </>
                 )}
               </div>

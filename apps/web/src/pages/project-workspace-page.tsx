@@ -51,6 +51,7 @@ import {
 } from "@/lib/api/agent-dialog-client"
 import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 import { buildWorkspaceToolAvailability, isWorkspaceToolAvailable } from "@/lib/workspace-tool-availability"
+import { isWorkspaceWebMutationProtectedPath } from "@/lib/workspace-path-policy"
 
 type WorkspaceToolTab = "tool-hub" | "version-control" | "agent-dialog-settings" | "workspace-preview-settings" | "terminal" | null
 const AGENT_DIALOG_WORKSPACE_CONFIG_TYPE = "agent-dialog.workspace"
@@ -226,6 +227,9 @@ export function ProjectWorkspacePage() {
   async function saveWorkspaceFile(path: string, content: string) {
     if (!sessionView) {
       throw new Error("session 尚未就绪")
+    }
+    if (isWorkspaceWebMutationProtectedPath(path)) {
+      throw new Error(".agent-state 和 .skills 由运行时维护，不能通过 Web 修改")
     }
     const request = {
       agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,

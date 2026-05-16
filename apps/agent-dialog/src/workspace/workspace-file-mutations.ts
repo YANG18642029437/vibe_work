@@ -4,6 +4,7 @@ import { isWorkspaceObservablePath } from "./workspace-ignore";
 import { resolveWorkspacePath } from "./workspace-path";
 
 export const MAX_WORKSPACE_TEXT_WRITE_BYTES = 512 * 1024;
+const WEB_PROTECTED_WORKSPACE_ROOTS = new Set([".agent-state", ".skills"]);
 
 export interface WorkspaceMutationResult {
   path: string;
@@ -137,7 +138,15 @@ function resolveMutableWorkspacePath(workspacePath: string, path: string, includ
   ) {
     throw new Error("INVALID_FILE_PATH");
   }
+  if (isWebProtectedWorkspacePath(resolved.relativePath)) {
+    throw new Error("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+  }
   return resolved;
+}
+
+export function isWebProtectedWorkspacePath(path: string): boolean {
+  const firstSegment = path.replaceAll("\\", "/").replace(/^\/+/, "").split("/").filter(Boolean)[0];
+  return firstSegment ? WEB_PROTECTED_WORKSPACE_ROOTS.has(firstSegment) : false;
 }
 
 function assertTextSize(content: string) {

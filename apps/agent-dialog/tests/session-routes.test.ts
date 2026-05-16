@@ -451,6 +451,16 @@ describe("session routes", () => {
     expect(traversal.statusCode).toBe(400);
     expect(traversal.json().error.code).toBe("INVALID_FILE_PATH");
 
+    mkdirSync(join(workspaceDir, ".agent-state"), { recursive: true });
+    writeFileSync(join(workspaceDir, ".agent-state", "session.json"), "{}", "utf8");
+    const protectedWrite = await app.inject({
+      method: "PUT",
+      url: `/v1/sessions/${created.agentDialogSessionId}/workspace/files?showHidden=true`,
+      payload: { path: ".agent-state/session.json", content: "{\"dirty\":true}" }
+    });
+    expect(protectedWrite.statusCode).toBe(403);
+    expect(protectedWrite.json().error.code).toBe("WORKSPACE_WEB_MUTATION_FORBIDDEN");
+
     const changes = await app.inject({
       method: "GET",
       url: `/v1/sessions/${created.agentDialogSessionId}/workspace/changes`

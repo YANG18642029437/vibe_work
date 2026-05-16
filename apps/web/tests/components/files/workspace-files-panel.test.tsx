@@ -310,6 +310,34 @@ describe("WorkspaceFilesPanel", () => {
     expect(screen.getByRole("textbox", { name: "新建文件名" })).toBeInTheDocument()
   })
 
+  it("keeps protected runtime directories read-only in the web context menu", () => {
+    render(
+      <WorkspaceFilesPanel
+        files={{
+          sessionId: "adlg_1",
+          workspacePath: "/workspace/projects/project_1",
+          refreshedAt: "2026-05-08T00:00:00Z",
+          entries: [
+            { path: ".agent-state", name: ".agent-state", type: "directory", sizeBytes: 0, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+            { path: ".skills", name: ".skills", type: "directory", sizeBytes: 0, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+            { path: "src", name: "src", type: "directory", sizeBytes: 0, modifiedAt: "2026-05-08T00:00:00Z", depth: 1 },
+          ],
+        }}
+        onRefresh={() => {}}
+      />,
+    )
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: ".agent-state" }))
+
+    expect(screen.getByRole("menuitem", { name: "引用到对话" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "复制路径" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "新建文件" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "新建文件夹" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "上传" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "重命名" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "删除" })).not.toBeInTheDocument()
+  })
+
   it("creates files from an inline naming row instead of a browser prompt", () => {
     const onCreateFile = vi.fn()
     render(
