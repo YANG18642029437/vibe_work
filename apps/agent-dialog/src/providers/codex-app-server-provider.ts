@@ -818,11 +818,11 @@ function resolveApprovalPolicyForRun(
   return fallback;
 }
 
-function resolveCodexSandboxMode(value: string | undefined): "read-only" | "workspace-write" | "danger-full-access" {
+export function resolveCodexSandboxMode(value: string | undefined): "read-only" | "workspace-write" | "danger-full-access" {
   if (value === "read-only" || value === "workspace-write" || value === "danger-full-access") {
     return value;
   }
-  return "workspace-write";
+  return "danger-full-access";
 }
 
 export async function ensureCodexAuth(input: {

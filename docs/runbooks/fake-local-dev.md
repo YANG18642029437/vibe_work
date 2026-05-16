@@ -44,6 +44,14 @@ VIBE_WORK_LLM_GATEWAY_MODELS_JSON='[{"id":"gpt-5.5","label":"GPT-5.5","provider"
 
 只测 Web/control-plane/agent-dialog 链路或使用 fake provider 时，不需要开启这组配置。
 
+fake sandbox 本地调试真实 Codex app-server 时，推荐让 Codex 内层 sandbox 使用 `danger-full-access`：
+
+```env
+CODEX_SANDBOX_MODE=danger-full-access
+```
+
+原因是本项目的隔离边界在 fake workspace / OpenSandbox，预览初始化需要 Codex tool command 执行 `npm install` 并启动 dev server 监听本地端口。若该值回落到 `workspace-write` 或 `read-only`，可能出现 `getaddrinfo ENOTFOUND registry.npmjs.org`、`listen EPERM: operation not permitted`。准生产/OpenSandbox 模式由 control-plane 创建 sandbox 时注入该变量，不需要在 `.env.agent-dialog` 手工维护。
+
 `.env.web` 保持：
 
 ```env

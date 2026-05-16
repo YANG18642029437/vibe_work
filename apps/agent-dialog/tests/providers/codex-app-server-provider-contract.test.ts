@@ -6,6 +6,7 @@ import {
   buildCodexGatewayEnv,
   CodexAppServerProvider,
   ensureCodexAuth,
+  resolveCodexSandboxMode,
   type CodexAppServerRunner
 } from "../../src/providers/codex-app-server-provider";
 
@@ -35,6 +36,16 @@ describe("CodexAppServerProvider", () => {
       OPENAI_API_KEY: "sk-test",
       OPENAI_REQUEST_TIMEOUT_MS: "90000"
     });
+  });
+
+  it("defaults codex app-server sandbox to danger-full-access for sandbox runtime", () => {
+    expect(resolveCodexSandboxMode(undefined)).toBe("danger-full-access");
+  });
+
+  it("keeps explicit codex sandbox mode overrides", () => {
+    expect(resolveCodexSandboxMode("read-only")).toBe("read-only");
+    expect(resolveCodexSandboxMode("workspace-write")).toBe("workspace-write");
+    expect(resolveCodexSandboxMode("danger-full-access")).toBe("danger-full-access");
   });
 
   it("normalizes codex app-server events into agent events", async () => {
