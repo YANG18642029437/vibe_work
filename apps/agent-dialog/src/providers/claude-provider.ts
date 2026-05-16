@@ -245,6 +245,9 @@ export class ClaudeProvider implements ProviderAdapter {
       prependWorkspaceSystemPrompt(input.text, input.workspaceSystemPrompt),
       input.attachments
     );
+    const requestApproval = input.requestApproval
+      ? createClaudeApprovalAdapter(permissionMode, input.requestApproval)
+      : undefined;
     if (this.options.queryFactory) {
       return this.options.queryFactory({
         prompt,
@@ -253,7 +256,7 @@ export class ClaudeProvider implements ProviderAdapter {
         abortController,
         permissionMode,
         resumeSessionId,
-        requestApproval: input.requestApproval
+        requestApproval
       });
     }
 
@@ -267,8 +270,8 @@ export class ClaudeProvider implements ProviderAdapter {
         abortController,
         includePartialMessages: true,
         permissionMode,
-        canUseTool: input.requestApproval
-          ? createClaudeCanUseToolCallback(input.requestApproval)
+        canUseTool: requestApproval
+          ? createClaudeCanUseToolCallback(requestApproval)
           : undefined,
         env: {
           ...process.env,
@@ -744,6 +747,28 @@ function createClaudeCanUseToolCallback(
       decisionClassification: "user_reject"
     };
   };
+}
+
+function createClaudeApprovalAdapter(
+  permissionMode: PermissionMode,
+  requestApproval: (input: ProviderApprovalRequest) => Promise<ProviderApprovalDecision>
+): (input: ProviderApprovalRequest) => Promise<ProviderApprovalDecision> {
+  return async (approval) => {
+    if (shouldAutoApproveClaudeTool(permissionMode, approval)) {
+      return "approved";
+    }
+    return requestApproval(approval);
+  };
+}
+
+function shouldAutoApproveClaudeTool(permissionMode: PermissionMode, approval: ProviderApprovalRequest): boolean {
+  if (permissionMode === "bypassPermissions") {
+    return true;
+  }
+  if (permissionMode === "acceptEdits") {
+    return approval.kind === "file_change";
+  }
+  return false;
 }
 
 function inferApprovalKind(toolName: string): ProviderApprovalRequest["kind"] {

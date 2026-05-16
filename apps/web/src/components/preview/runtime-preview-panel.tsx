@@ -1,8 +1,9 @@
-import { Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
-import type { ReactNode } from "react"
+import { ArrowLeftRight, Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
+import { buildRuntimePreviewTargets, type RuntimePreviewTarget } from "./runtime-preview-targets"
 import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
 import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
 
@@ -10,6 +11,7 @@ export type { OpenedPreviewFile } from "./workspace-file-preview"
 
 interface RuntimePreviewPanelProps {
   preview?: ProjectPreviewView
+  previewTargets?: RuntimePreviewTarget[]
   loading: boolean
   onRefresh: () => void
   openedFiles?: OpenedPreviewFile[]
@@ -37,6 +39,7 @@ interface RuntimePreviewPanelProps {
 
 export function RuntimePreviewPanel({
   preview,
+  previewTargets,
   loading,
   onRefresh,
   openedFiles = [],
@@ -61,9 +64,40 @@ export function RuntimePreviewPanel({
   bottomTerminal,
   onCloseTerminalTab,
 }: RuntimePreviewPanelProps) {
-  const status = preview?.status ?? "not_configured"
-  const ready = status === "ready" && !!preview?.url
+  const legacyPreviewTargets = useMemo(() => buildRuntimePreviewTargets({ preview }).targets, [preview])
+  const availablePreviewTargets = previewTargets ?? legacyPreviewTargets
+  const [selectedPreviewTargetId, setSelectedPreviewTargetId] = useState<string>()
+  const [previewReloadKey, setPreviewReloadKey] = useState(0)
+  const selectedPreviewTarget =
+    availablePreviewTargets.find((target) => target.id === selectedPreviewTargetId) ?? availablePreviewTargets[0]
+  const status = selectedPreviewTarget?.status ?? preview?.status ?? "not_configured"
+  const ready = !!selectedPreviewTarget?.url
+  const canSwitchPreview = availablePreviewTargets.length > 1
   const activeFile = toActiveFile(openedFiles, activeTab)
+
+  useEffect(() => {
+    if (availablePreviewTargets.length === 0) {
+      setSelectedPreviewTargetId(undefined)
+      return
+    }
+    if (!selectedPreviewTargetId || !availablePreviewTargets.some((target) => target.id === selectedPreviewTargetId)) {
+      setSelectedPreviewTargetId(availablePreviewTargets[0].id)
+    }
+  }, [availablePreviewTargets, selectedPreviewTargetId])
+
+  function refreshPreview() {
+    setPreviewReloadKey((current) => current + 1)
+    onRefresh()
+  }
+
+  function switchPreviewTarget() {
+    if (availablePreviewTargets.length < 2) {
+      return
+    }
+    const currentIndex = availablePreviewTargets.findIndex((target) => target.id === selectedPreviewTarget?.id)
+    const nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % availablePreviewTargets.length
+    setSelectedPreviewTargetId(availablePreviewTargets[nextIndex].id)
+  }
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-card">
@@ -212,7 +246,7 @@ export function RuntimePreviewPanel({
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <Button type="button" size="icon" variant="ghost" aria-label="刷新预览" onClick={onRefresh} disabled={loading}>
+            <Button type="button" size="icon" variant="ghost" aria-label="刷新预览" onClick={refreshPreview} disabled={loading}>
               <RefreshCw className={loading ? "animate-spin" : undefined} />
             </Button>
             <Button type="button" size="sm" variant="secondary" disabled>
@@ -229,19 +263,29 @@ export function RuntimePreviewPanel({
             ready ? (
               <div className="flex h-full min-h-0 flex-col">
             <div className="flex items-center gap-2 border-b px-3 py-2">
-              <div className="min-w-0 flex-1 truncate rounded-md border bg-muted px-3 py-1.5 text-xs text-muted-foreground">
-                {preview.url}
+              <div className="min-w-0 flex-1 rounded-md border bg-muted px-3 py-1.5 text-xs text-muted-foreground">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 font-medium text-foreground">{selectedPreviewTarget.label}</span>
+                  <span className="min-w-0 truncate">{selectedPreviewTarget.url}</span>
+                </div>
               </div>
+              {canSwitchPreview ? (
+                <Button type="button" size="sm" variant="outline" onClick={switchPreviewTarget}>
+                  <ArrowLeftRight data-icon="inline-start" />
+                  切换预览
+                </Button>
+              ) : null}
               <Button type="button" size="sm" variant="outline" asChild>
-                <a href={preview.url!} target="_blank" rel="noreferrer">
+                <a href={selectedPreviewTarget.url} target="_blank" rel="noreferrer">
                   <ExternalLink data-icon="inline-start" />
                   打开预览
                 </a>
               </Button>
             </div>
             <iframe
+              key={`${selectedPreviewTarget.id}:${previewReloadKey}`}
               title="runtime-preview"
-              src={preview.url!}
+              src={selectedPreviewTarget.url}
               className="min-h-0 flex-1 bg-black"
               referrerPolicy="no-referrer"
               sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
@@ -260,12 +304,12 @@ export function RuntimePreviewPanel({
             </div>
             <div>
               <div className="font-medium">
-                {status === "starting" ? "预览服务启动中" : status === "failed" ? "预览连接失败" : "预览能力暂未配置"}
+                {status === "starting" ? "预览服务启动中" : status === "failed" ? "预览连接失败" : "预览暂未启动"}
               </div>
               <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
                 {preview?.message ??
                   (status === "not_configured"
-                    ? "未检测到可用 preview 端口，可通过 VIBE_WORK_PREVIEW_PORT 设置默认端口。"
+                    ? "启动默认预览后，这里会自动显示运行中的页面。"
                     : "当前阶段只打通项目、session、agent-dialog SSE 和 workspace 文件能力。")}
               </p>
             </div>

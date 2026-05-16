@@ -375,6 +375,93 @@ describe("ClaudeProvider", () => {
     );
   });
 
+  it("allows claude Bash tools without external approval in bypassPermissions mode", async () => {
+    const approvals: string[] = [];
+    const queryFactory: ClaudeQueryFactory = async function* (input) {
+      const decision = input.requestApproval
+        ? await input.requestApproval({
+            title: "请求执行 Bash",
+            kind: "command_execution",
+            metadata: { toolName: "Bash", input: { command: "pwd" } },
+          })
+        : "denied";
+
+      yield {
+        type: "assistant",
+        session_id: "claude_bypass_bash",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: decision === "approved" ? "bash allowed" : "bash denied" }],
+        },
+      } as never;
+    };
+    const provider = new ClaudeProvider({ queryFactory });
+
+    const events = [];
+    for await (const event of provider.run({
+      messageId: "msg_bypass",
+      runId: "run_bypass",
+      sessionId: "adlg_bypass",
+      text: "运行 pwd",
+      workspacePath: "/tmp/project",
+      permissionMode: "bypassPermissions",
+      requestApproval: async (approval) => {
+        approvals.push(approval.title);
+        return "denied";
+      },
+    })) {
+      events.push(event);
+    }
+
+    expect(approvals).toEqual([]);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "assistant.message",
+        payload: expect.objectContaining({ text: "bash allowed" }),
+      }),
+    );
+  });
+
+  it("still asks external approval for claude Bash tools in acceptEdits mode", async () => {
+    const approvals: string[] = [];
+    const queryFactory: ClaudeQueryFactory = async function* (input) {
+      const decision = input.requestApproval
+        ? await input.requestApproval({
+            title: "请求执行 Bash",
+            kind: "command_execution",
+            metadata: { toolName: "Bash", input: { command: "pwd" } },
+          })
+        : "denied";
+
+      yield {
+        type: "assistant",
+        session_id: "claude_accept_bash",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: decision === "approved" ? "bash allowed" : "bash denied" }],
+        },
+      } as never;
+    };
+    const provider = new ClaudeProvider({ queryFactory });
+
+    for await (const _event of provider.run({
+      messageId: "msg_accept",
+      runId: "run_accept",
+      sessionId: "adlg_accept",
+      text: "运行 pwd",
+      workspacePath: "/tmp/project",
+      permissionMode: "acceptEdits",
+      requestApproval: async (approval) => {
+        approvals.push(approval.title);
+        return "approved";
+      },
+    })) {
+      // drain
+    }
+
+    expect(approvals).toEqual(["请求执行 Bash"]);
+  });
+
   it("emits thinking and tool events from claude stream messages", async () => {
     const queryFactory: ClaudeQueryFactory = () =>
       messages([

@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react"
+import { fireEvent, render, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -8,6 +8,9 @@ import { ProjectWorkspacePage } from "@/pages/project-workspace-page"
 const mocks = vi.hoisted(() => ({
   filesRefetch: vi.fn(() => Promise.resolve()),
   changesRefetch: vi.fn(() => Promise.resolve()),
+  previewRefetch: vi.fn(() => Promise.resolve()),
+  runProfilesRefetch: vi.fn(() => Promise.resolve()),
+  runtimePreviewPanelProps: [] as Array<{ previewTargets?: unknown[]; onRefresh?: () => void }>,
 }))
 
 vi.mock("@/hooks/use-project-workspace-session", () => ({
@@ -78,7 +81,7 @@ vi.mock("@/hooks/use-project-workspace-session", () => ({
     previewQuery: {
       data: undefined,
       isFetching: false,
-      refetch: vi.fn(),
+      refetch: mocks.previewRefetch,
     },
     changesQuery: {
       data: {
@@ -114,6 +117,51 @@ vi.mock("@/hooks/use-agent-provider-catalog", () => ({
   useAgentProviderCatalog: () => ({ data: { providers: [] } }),
 }))
 
+vi.mock("@/hooks/use-run-profiles", () => ({
+  useRunProfiles: () => ({
+    index: {
+      schemaVersion: 1,
+      generatedBy: "workspace-preview",
+      updatedAt: "2026-05-16T00:00:00.000Z",
+      profiles: [
+        {
+          profileId: "web",
+          name: "Web 前端",
+          type: "frontend",
+          cwd: "apps/web",
+          primaryPreview: true,
+          startCommand: "pnpm dev --host 0.0.0.0 --port 3000",
+          ports: [{ containerPort: 3000, protocol: "http", preview: true, path: "/" }],
+          healthCheck: { type: "http", url: "http://127.0.0.1:3000/", expectedStatus: 200 },
+          runMode: "manual",
+        },
+      ],
+    },
+    runtimeState: {
+      schemaVersion: 1,
+      updatedAt: "2026-05-16T00:00:00.000Z",
+      profiles: {
+        web: {
+          profileId: "web",
+          status: "running",
+          updatedAt: "2026-05-16T00:00:00.000Z",
+          url: "http://127.0.0.1:3000/",
+          logs: [],
+        },
+      },
+    },
+    isFetching: false,
+    isSaving: false,
+    isStarting: false,
+    isStopping: false,
+    error: null,
+    refetch: mocks.runProfilesRefetch,
+    startProfile: vi.fn(),
+    stopProfile: vi.fn(),
+    saveProfiles: vi.fn(),
+  }),
+}))
+
 vi.mock("@/components/chat/agent-dialog-panel", () => ({
   AgentDialogPanel: () => <div data-testid="agent-dialog-panel" />,
 }))
@@ -123,7 +171,14 @@ vi.mock("@/components/files/workspace-files-panel", () => ({
 }))
 
 vi.mock("@/components/preview/runtime-preview-panel", () => ({
-  RuntimePreviewPanel: () => <div data-testid="runtime-preview-panel" />,
+  RuntimePreviewPanel: (props: { previewTargets?: unknown[]; onRefresh?: () => void }) => {
+    mocks.runtimePreviewPanelProps.push(props)
+    return (
+      <button type="button" data-testid="runtime-preview-panel" onClick={props.onRefresh}>
+        runtime preview
+      </button>
+    )
+  },
 }))
 
 vi.mock("@/components/ui/resizable", () => ({
@@ -136,6 +191,9 @@ describe("ProjectWorkspacePage", () => {
   it("refreshes workspace files once for the same changed file snapshot", async () => {
     mocks.filesRefetch.mockClear()
     mocks.changesRefetch.mockClear()
+    mocks.previewRefetch.mockClear()
+    mocks.runProfilesRefetch.mockClear()
+    mocks.runtimePreviewPanelProps.length = 0
 
     const view = renderWorkspacePage()
 
@@ -148,6 +206,32 @@ describe("ProjectWorkspacePage", () => {
     await waitFor(() => {
       expect(mocks.filesRefetch).toHaveBeenCalledTimes(1)
       expect(mocks.changesRefetch).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it("passes running preview targets and refreshes preview facts together", async () => {
+    mocks.previewRefetch.mockClear()
+    mocks.runProfilesRefetch.mockClear()
+    mocks.runtimePreviewPanelProps.length = 0
+
+    renderWorkspacePage()
+
+    await waitFor(() => {
+      expect(mocks.runtimePreviewPanelProps.at(-1)?.previewTargets).toEqual([
+        expect.objectContaining({
+          id: "run-profile:web",
+          label: "Web 前端",
+          url: "http://127.0.0.1:3000/",
+          primary: true,
+        }),
+      ])
+    })
+
+    fireEvent.click(document.querySelector('[data-testid="runtime-preview-panel"]')!)
+
+    await waitFor(() => {
+      expect(mocks.previewRefetch).toHaveBeenCalledTimes(1)
+      expect(mocks.runProfilesRefetch).toHaveBeenCalledTimes(1)
     })
   })
 })

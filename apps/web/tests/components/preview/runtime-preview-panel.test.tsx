@@ -31,8 +31,8 @@ describe("RuntimePreviewPanel", () => {
 
   it("renders not configured state", () => {
     render(<RuntimePreviewPanel loading={false} onRefresh={() => {}} />)
-    expect(screen.getByText("预览能力暂未配置")).toBeInTheDocument()
-    expect(screen.getByText(/VIBE_WORK_PREVIEW_PORT/)).toBeInTheDocument()
+    expect(screen.getByText("预览暂未启动")).toBeInTheDocument()
+    expect(screen.getByText("启动默认预览后，这里会自动显示运行中的页面。")).toBeInTheDocument()
   })
 
   it("does not render a duplicate file header above workspace previews", () => {

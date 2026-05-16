@@ -59,6 +59,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-15-agent-dialog-skills-center-design.md`：Agent Dialog Skills Center 设计，定义 control-plane 官方 Skill 管理、对象存储制品、Skill 版本发布和 agent-dialog 下载更新协议。
 - `docs/superpowers/specs/2026-05-15-workspace-preview-skill-and-settings-design.md`：Workspace Preview Skill 与预览设置页设计，定义 `workspace-preview` Skill、Run Profile 配置模型、三栏设置页和长期运行监管策略。
 - `docs/superpowers/specs/2026-05-16-codex-sandbox-network-listen-design.md`：Codex sandbox 网络与端口监听修复设计，定义 fake/local 与 OpenSandbox 下 `CODEX_SANDBOX_MODE` 的默认边界。
+- `docs/superpowers/specs/2026-05-16-workbench-permission-files-preview-polish-design.md`：工作台权限、文件刷新与预览默认态修复设计，定义 Claude bypass、文件树刷新和多预览切换边界。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -82,6 +83,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-15-agent-dialog-skills-center-plan.md`：Agent Dialog Skills Center 实施计划，覆盖 control-plane Skill 管理、Aliyun OSS 制品、agent-dialog 安装同步和 Web 技能列表。
 - `docs/superpowers/plans/2026-05-15-workspace-preview-skill-and-settings-plan.md`：Workspace Preview Skill 与预览设置页实施计划，覆盖官方 Skill、Run Profile store/API、预览入口 gating、三栏设置页和基础监管。
 - `docs/superpowers/plans/2026-05-16-codex-sandbox-network-listen-plan.md`：Codex sandbox 网络与端口监听修复实施计划，覆盖默认 sandbox mode、fake/local 配置说明和回归验证。
+- `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。

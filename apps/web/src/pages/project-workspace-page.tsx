@@ -8,6 +8,7 @@ import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/file
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
 import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
+import { buildRuntimePreviewTargets } from "@/components/preview/runtime-preview-targets"
 import { WorkspacePreviewSettingsPanel } from "@/components/preview/workspace-preview-settings-panel"
 import { TerminalPanel } from "@/components/terminal/terminal-panel"
 import { TerminalSessionProvider } from "@/components/terminal/terminal-session-provider"
@@ -96,6 +97,8 @@ export function ProjectWorkspacePage() {
   const agentDialogSessionId = sessionView?.session.agentDialogSessionId
   const refetchWorkspaceFiles = filesQuery.refetch
   const refetchWorkspaceChanges = changesQuery.refetch
+  const refetchPreview = previewQuery.refetch
+  const refetchRunProfiles = runProfiles.refetch
   const providerCapabilities = providerCatalogQuery.data?.providers.find(
     (provider) => provider.id === sessionView?.session.provider,
   )?.capabilities
@@ -106,6 +109,21 @@ export function ProjectWorkspacePage() {
     () => workspaceChangeSyncKey(runtimeState.changedFiles),
     [runtimeState.changedFiles],
   )
+  const runtimePreviewTargets = useMemo(
+    () =>
+      buildRuntimePreviewTargets({
+        preview: previewQuery.data,
+        index: runProfiles.index,
+        runtimeState: runProfiles.runtimeState,
+      }),
+    [previewQuery.data, runProfiles.index, runProfiles.runtimeState],
+  )
+  const refreshWorkspaceFacts = useCallback(async () => {
+    await Promise.all([refetchWorkspaceFiles(), refetchWorkspaceChanges()])
+  }, [refetchWorkspaceChanges, refetchWorkspaceFiles])
+  const refreshPreviewFacts = useCallback(async () => {
+    await Promise.all([refetchPreview(), refetchRunProfiles()])
+  }, [refetchPreview, refetchRunProfiles])
   const sessionMetadataMutation = useMutation({
     mutationFn: async (input: { sessionId: string; patch: UpdateSessionMetadataPatch }) => {
       if (!sessionView) {
@@ -170,9 +188,8 @@ export function ProjectWorkspacePage() {
     }
 
     syncedWorkspaceChangeRef.current = { sessionId: agentDialogSessionId, changeKey: runtimeChangedFilesKey }
-    void refetchWorkspaceFiles()
-    void refetchWorkspaceChanges()
-  }, [agentDialogSessionId, refetchWorkspaceChanges, refetchWorkspaceFiles, runtimeChangedFilesKey])
+    void refreshWorkspaceFacts()
+  }, [agentDialogSessionId, refreshWorkspaceFacts, runtimeChangedFilesKey])
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {
@@ -544,7 +561,7 @@ export function ProjectWorkspacePage() {
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
               showHiddenFiles={showHiddenFiles}
               loading={filesQuery.isFetching}
-              onRefresh={() => filesQuery.refetch()}
+              onRefresh={() => void refreshWorkspaceFacts()}
               onFileOpen={onFileOpen}
             />
           </ResizablePanel>
@@ -552,8 +569,9 @@ export function ProjectWorkspacePage() {
           <ResizablePanel defaultSize={50} minSize={30}>
               <RuntimePreviewPanel
                 preview={previewQuery.data}
+                previewTargets={runtimePreviewTargets.targets}
                 loading={previewQuery.isFetching}
-                onRefresh={() => previewQuery.refetch()}
+                onRefresh={() => void refreshPreviewFacts()}
                 openedFiles={openedFiles}
                 activeTab={
                   activeToolTab === "tool-hub"
@@ -674,15 +692,16 @@ export function ProjectWorkspacePage() {
               runtimeAccessToken={sessionView?.runtimeAccess.accessToken ?? undefined}
               showHiddenFiles={showHiddenFiles}
               loading={filesQuery.isFetching}
-              onRefresh={() => filesQuery.refetch()}
+              onRefresh={() => void refreshWorkspaceFacts()}
               onFileOpen={onFileOpen}
             />
           </TabsContent>
           <TabsContent value="preview" className="min-h-0 flex-1">
             <RuntimePreviewPanel
               preview={previewQuery.data}
+              previewTargets={runtimePreviewTargets.targets}
               loading={previewQuery.isFetching}
-              onRefresh={() => previewQuery.refetch()}
+              onRefresh={() => void refreshPreviewFacts()}
               openedFiles={openedFiles}
               activeTab={
                 activeToolTab === "tool-hub"
