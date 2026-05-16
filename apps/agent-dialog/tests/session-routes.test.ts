@@ -398,6 +398,83 @@ describe("session routes", () => {
     rmSync(sandboxDir, { recursive: true, force: true });
   });
 
+  it("refreshes restored session model catalog from current gateway config", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-restore-models-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const oldGateway = {
+      enabled: true,
+      baseUrl: "http://gateway.local",
+      apiKey: "secret",
+      timeoutMs: 60000,
+      models: [
+        { id: "gpt-5.5", label: "GPT-5.5", provider: "codex" as const, runnerMode: "codex_app_server" as const },
+        { id: "deepseek-chat", label: "DeepSeek Chat", provider: "codex" as const, runnerMode: "codex_app_server" as const }
+      ]
+    };
+    const newGateway = {
+      ...oldGateway,
+      models: [
+        { id: "gpt-5.5", label: "GPT-5.5", provider: "codex" as const, runnerMode: "codex_app_server" as const },
+        { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex" as const, runnerMode: "codex_app_server" as const }
+      ]
+    };
+
+    const appA = await buildServer({ gateway: oldGateway });
+    const createA = await appA.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_restore_models",
+        agentSessionId: "as_restore_models",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath: workspaceDir,
+        stateRoot,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
+      }
+    });
+    expect(createA.statusCode).toBe(200);
+    expect(createA.json().availableModels).toEqual(["gpt-5.5", "deepseek-chat"]);
+    const firstSessionId = createA.json().agentDialogSessionId;
+    await appA.close();
+
+    const appB = await buildServer({ gateway: newGateway });
+    const restoreB = await appB.inject({
+      method: "POST",
+      url: "/v1/sessions",
+      payload: {
+        projectId: "project_restore_models",
+        agentSessionId: "as_restore_models",
+        provider: "codex",
+        runnerMode: "codex_app_server",
+        workspacePath: workspaceDir,
+        stateRoot,
+        requestedSessionId: firstSessionId,
+        restorePolicy: "restore_or_create",
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true
+        }
+      }
+    });
+    expect(restoreB.statusCode).toBe(200);
+    expect(restoreB.json().availableModels).toEqual(["gpt-5.5", "kimi-k2.6"]);
+    expect(restoreB.json().availableModelOptions).toEqual([
+      { id: "gpt-5.5", label: "GPT-5.5", provider: "codex", runnerMode: "codex_app_server" },
+      { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" }
+    ]);
+
+    await appB.close();
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
   it("mutates workspace files through session routes", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-file-mutations-"));
     const workspaceDir = join(sandboxDir, "workspace");

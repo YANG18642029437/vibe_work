@@ -156,12 +156,21 @@ export class SessionSupervisor {
     const fallbackModelOptions = resolveAvailableModelOptions(stored.provider as ProviderName, stored.runnerMode as RunnerMode, {
       gateway: this.options.gateway
     });
+    const shouldRefreshModelCatalog = hasConfiguredModelsFor(
+      this.options.gateway,
+      stored.provider as ProviderName,
+      stored.runnerMode as RunnerMode
+    );
     const restoredAvailableModels =
-      Array.isArray(stored.availableModels) && stored.availableModels.length > 0
+      shouldRefreshModelCatalog
+        ? fallbackModelOptions.map((model) => model.id)
+        : Array.isArray(stored.availableModels) && stored.availableModels.length > 0
         ? stored.availableModels
         : fallbackModelOptions.map((model) => model.id);
     const restoredAvailableModelOptions =
-      Array.isArray(stored.availableModelOptions) && stored.availableModelOptions.length > 0
+      shouldRefreshModelCatalog
+        ? fallbackModelOptions
+        : Array.isArray(stored.availableModelOptions) && stored.availableModelOptions.length > 0
         ? stored.availableModelOptions
         : restoredAvailableModels.map((id) => {
             const configured = fallbackModelOptions.find((model) => model.id === id);
@@ -229,6 +238,24 @@ function summarizeGateway(gateway: AgentDialogGatewayConfig | undefined) {
     source: gateway.enabled ? "cliproxy" : "disabled",
     ...(gateway.baseUrl ? { baseUrl: gateway.baseUrl } : {})
   };
+}
+
+function hasConfiguredModelsFor(
+  gateway: AgentDialogGatewayConfig | undefined,
+  provider: ProviderName,
+  runnerMode: RunnerMode
+) {
+  return (
+    gateway?.models.some((model) => {
+      if (model.provider && model.provider !== provider) {
+        return false;
+      }
+      if (model.runnerMode && model.runnerMode !== runnerMode) {
+        return false;
+      }
+      return model.id.trim().length > 0;
+    }) ?? false
+  );
 }
 
 function upsertSessionMetadata(view: ReturnType<DialogProcess["snapshot"]>) {
