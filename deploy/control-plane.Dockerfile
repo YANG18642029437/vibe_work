@@ -1,4 +1,4 @@
-FROM docker.io/library/maven:3.9.9-eclipse-temurin-21 AS build
+FROM public.ecr.aws/docker/library/maven:3.9.9-eclipse-temurin-21 AS build
 
 WORKDIR /workspace
 COPY apps/control-plane/pom.xml apps/control-plane/pom.xml
@@ -13,7 +13,7 @@ RUN mvn -f apps/control-plane/pom.xml -pl control-plane-app -am dependency:go-of
 COPY apps/control-plane apps/control-plane
 RUN mvn -f apps/control-plane/pom.xml -pl control-plane-app -am package -DskipTests
 
-FROM docker.io/library/eclipse-temurin:21-jre
+FROM public.ecr.aws/docker/library/eclipse-temurin:21-jre
 
 WORKDIR /app
 COPY --from=build /workspace/apps/control-plane/control-plane-app/target/control-plane-app-0.1.0.jar /app/control-plane-app.jar
