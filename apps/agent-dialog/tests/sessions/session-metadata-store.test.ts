@@ -66,6 +66,33 @@ describe("session metadata store", () => {
     });
   });
 
+  it("keeps an existing title when a restored session only provides a fallback title", () => {
+    const stateRoot = mkStateRoot("vibe-work-session-metadata-title-");
+    const store = new SessionMetadataStore(stateRoot);
+
+    store.upsertSession(record({
+      agentDialogSessionId: "adlg_1",
+      title: "创建两个 React 项目",
+      titleSource: "first_user_message",
+      updatedAt: "2026-05-11T12:00:00.000Z",
+      lastSeenAt: "2026-05-11T12:00:00.000Z"
+    }));
+    store.upsertSession(record({
+      agentDialogSessionId: "adlg_1",
+      title: "New session 2026-05-17 08:04",
+      titleSource: "fallback",
+      updatedAt: "2026-05-17T08:04:00.000Z",
+      lastSeenAt: "2026-05-17T08:04:00.000Z"
+    }));
+
+    expect(store.getSession("adlg_1")).toMatchObject({
+      title: "创建两个 React 项目",
+      titleSource: "first_user_message",
+      updatedAt: "2026-05-17T08:04:00.000Z",
+      lastSeenAt: "2026-05-17T08:04:00.000Z"
+    });
+  });
+
   it("sorts starred sessions before recent normal sessions", () => {
     const stateRoot = mkStateRoot("vibe-work-session-metadata-sort-");
     const store = new SessionMetadataStore(stateRoot);

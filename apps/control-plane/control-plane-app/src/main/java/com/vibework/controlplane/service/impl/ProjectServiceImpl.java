@@ -67,6 +67,7 @@ public class ProjectServiceImpl implements ProjectService {
   private final int defaultPreviewPort;
   private final WorkspaceProvisioner workspaceProvisioner;
   private final boolean provisionWorkspaceBeforeSession;
+  private final boolean singleWorkspaceRoot;
 
   public ProjectServiceImpl(
       ProjectMapper projectMapper,
@@ -90,6 +91,7 @@ public class ProjectServiceImpl implements ProjectService {
         AgentSessionDefaults.DEFAULT_STATE_ROOT,
         AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
         WorkspaceProvisioner.NOOP,
+        false,
         false
     );
   }
@@ -118,6 +120,7 @@ public class ProjectServiceImpl implements ProjectService {
         defaultStateRoot,
         AgentSessionDefaults.DEFAULT_PREVIEW_PORT,
         WorkspaceProvisioner.NOOP,
+        false,
         false
     );
   }
@@ -138,6 +141,42 @@ public class ProjectServiceImpl implements ProjectService {
       WorkspaceProvisioner workspaceProvisioner,
       boolean provisionWorkspaceBeforeSession
   ) {
+    this(
+        projectMapper,
+        gitCredentialMapper,
+        agentSessionMapper,
+        sandboxBindingMapper,
+        sandboxRuntimeConfigMapper,
+        sandboxGateway,
+        agentDialogClient,
+        secretCipher,
+        clock,
+        defaultWorkspaceRoot,
+        defaultStateRoot,
+        defaultPreviewPort,
+        workspaceProvisioner,
+        provisionWorkspaceBeforeSession,
+        false
+    );
+  }
+
+  public ProjectServiceImpl(
+      ProjectMapper projectMapper,
+      GitCredentialMapper gitCredentialMapper,
+      AgentSessionMapper agentSessionMapper,
+      SandboxBindingMapper sandboxBindingMapper,
+      SandboxRuntimeConfigMapper sandboxRuntimeConfigMapper,
+      SandboxGateway sandboxGateway,
+      AgentDialogClient agentDialogClient,
+      SecretCipher secretCipher,
+      Clock clock,
+      String defaultWorkspaceRoot,
+      String defaultStateRoot,
+      int defaultPreviewPort,
+      WorkspaceProvisioner workspaceProvisioner,
+      boolean provisionWorkspaceBeforeSession,
+      boolean singleWorkspaceRoot
+  ) {
     this.projectMapper = projectMapper;
     this.gitCredentialMapper = gitCredentialMapper;
     this.agentSessionMapper = agentSessionMapper;
@@ -152,6 +191,7 @@ public class ProjectServiceImpl implements ProjectService {
     this.defaultPreviewPort = normalizePreviewPort(defaultPreviewPort);
     this.workspaceProvisioner = workspaceProvisioner == null ? WorkspaceProvisioner.NOOP : workspaceProvisioner;
     this.provisionWorkspaceBeforeSession = provisionWorkspaceBeforeSession;
+    this.singleWorkspaceRoot = singleWorkspaceRoot;
   }
 
   @Override
@@ -774,6 +814,9 @@ public class ProjectServiceImpl implements ProjectService {
   private String resolveWorkspacePath(Project project, String requestedWorkspacePath) {
     if (requestedWorkspacePath != null && !requestedWorkspacePath.isBlank()) {
       return requestedWorkspacePath;
+    }
+    if (singleWorkspaceRoot) {
+      return defaultWorkspaceRoot;
     }
     return defaultWorkspaceRoot + "/" + resolveWorkspaceKey(project);
   }

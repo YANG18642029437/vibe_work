@@ -30,7 +30,10 @@ public record OpenSandboxProperties(
     String workspaceVolumeStorage,
     String workspaceVolumeAccessModes,
     String gatewayTimeoutMs,
-    String gatewayModelsJson
+    String gatewayModelsJson,
+    String controlPlaneBaseUrl,
+    String controlPlaneCallbackUrl,
+    String controlPlaneCallbackToken
 ) {
   public ConnectionConfig toConnectionConfig() {
     URI uri = URI.create(baseUrl);

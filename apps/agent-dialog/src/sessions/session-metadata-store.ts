@@ -210,13 +210,16 @@ function mergeSessionRecord(
   if (!current) {
     return incoming;
   }
-  const preserveManualTitle = current.titleSource === "manual" && incoming.titleSource !== "manual";
+  const hasConversationSummary = current.summary.messageCount > 0 || Boolean(current.summary.lastMessageAt);
+  const preserveExistingTitle =
+    (incoming.titleSource === "fallback" && (current.titleSource !== "fallback" || hasConversationSummary)) ||
+    (current.titleSource === "manual" && incoming.titleSource !== "manual");
   return {
     ...current,
     ...incoming,
     createdAt: current.createdAt,
-    title: preserveManualTitle ? current.title : incoming.title,
-    titleSource: preserveManualTitle ? current.titleSource : incoming.titleSource,
+    title: preserveExistingTitle ? current.title : incoming.title,
+    titleSource: preserveExistingTitle ? current.titleSource : incoming.titleSource,
     summary: {
       ...current.summary,
       ...incoming.summary,

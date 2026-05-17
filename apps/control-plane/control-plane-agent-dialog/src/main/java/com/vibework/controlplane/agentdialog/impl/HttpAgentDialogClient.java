@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,9 +22,14 @@ public class HttpAgentDialogClient implements AgentDialogClient {
       .connectTimeout(Duration.ofSeconds(3))
       .build();
   private final ObjectMapper objectMapper;
+  private final String relativeEndpointBaseUrl;
 
-  public HttpAgentDialogClient(ObjectMapper objectMapper) {
+  public HttpAgentDialogClient(
+      ObjectMapper objectMapper,
+      @Value("${vibe-work.agent-dialog.relative-endpoint-base-url:}") String relativeEndpointBaseUrl
+  ) {
     this.objectMapper = objectMapper;
+    this.relativeEndpointBaseUrl = relativeEndpointBaseUrl == null ? "" : relativeEndpointBaseUrl;
   }
 
   @Override
@@ -73,7 +79,7 @@ public class HttpAgentDialogClient implements AgentDialogClient {
     }
     String requestBody = objectMapper.writeValueAsString(body);
     HttpRequest request = HttpRequest.newBuilder()
-        .uri(URI.create(input.agentDialogBaseUrl() + "/v1/sessions"))
+        .uri(resolveCreateSessionUri(input.agentDialogBaseUrl()))
         .version(HttpClient.Version.HTTP_1_1)
         .timeout(Duration.ofSeconds(5))
         .header("Content-Type", "application/json; charset=utf-8")
@@ -95,6 +101,29 @@ public class HttpAgentDialogClient implements AgentDialogClient {
     return new AgentDialogSessionResult(agentDialogSessionId, externalSessionId);
   }
 
+  URI resolveCreateSessionUri(String agentDialogBaseUrl) {
+    String normalizedBaseUrl = trimTrailingSlash(agentDialogBaseUrl);
+    if (normalizedBaseUrl == null || normalizedBaseUrl.isBlank()) {
+      throw new IllegalStateException("AGENT_DIALOG_BASE_URL_MISSING");
+    }
+    URI endpoint = URI.create(normalizedBaseUrl);
+    if (endpoint.getScheme() != null && !endpoint.getScheme().isBlank()) {
+      return URI.create(normalizedBaseUrl + "/v1/sessions");
+    }
+    if (!normalizedBaseUrl.startsWith("/")) {
+      throw new IllegalStateException("AGENT_DIALOG_BASE_URL_INVALID:" + normalizedBaseUrl);
+    }
+    String baseUrl = trimTrailingSlash(relativeEndpointBaseUrl);
+    if (baseUrl == null || baseUrl.isBlank()) {
+      throw new IllegalStateException("AGENT_DIALOG_RELATIVE_ENDPOINT_BASE_URL_MISSING");
+    }
+    URI base = URI.create(baseUrl);
+    if (base.getScheme() == null || base.getScheme().isBlank()) {
+      throw new IllegalStateException("AGENT_DIALOG_RELATIVE_ENDPOINT_BASE_URL_INVALID:" + baseUrl);
+    }
+    return URI.create(baseUrl + normalizedBaseUrl + "/v1/sessions");
+  }
+
   private boolean shouldRetry(Exception error, int attempt) {
     if (attempt >= 30) {
       return false;
@@ -110,5 +139,16 @@ public class HttpAgentDialogClient implements AgentDialogClient {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("AGENT_DIALOG_UNAVAILABLE", error);
     }
+  }
+
+  private String trimTrailingSlash(String value) {
+    if (value == null || value.isBlank()) {
+      return value;
+    }
+    String normalized = value.trim();
+    while (normalized.endsWith("/")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    return normalized;
   }
 }

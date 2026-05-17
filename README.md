@@ -14,7 +14,7 @@ React Web 工作台
         -> agent-dialog
           -> Codex CLI / Codex app-server
           -> Claude Code / Claude Agent SDK
-        -> /workspace/projects/<projectId>
+        -> /workspace
 ```
 
 `agent-dialog` 参考 yepanywhere 的 provider、session、process、stream、approval 和 replay 思路，但由本项目自研，只实现容器内 Codex/Claude 通信所需的最小闭环。
@@ -209,7 +209,7 @@ VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects \
 ./scripts/dev/start-web.sh
 ```
 
-该覆盖只用于本地 provider 调试；OpenSandbox 容器内正式 workspace 仍是 `/workspace/projects/<projectId>`。
+该覆盖只用于本地 provider 调试；OpenSandbox 容器内正式 workspace 默认直接使用 `/workspace`。
 
 `scripts/dev/start-web.sh` 默认会把 `VITE_AGENT_DIALOG_BASE_URL` 指向 `http://127.0.0.1:${AGENT_DIALOG_PORT:-8787}`，让项目创建弹窗在 session 创建前读取本地 `agent-dialog` 的 provider catalog。需要覆盖时可额外设置：
 
@@ -367,7 +367,7 @@ AGENT_DIALOG_PORT=8080 \
 bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
-真实 OpenSandbox 模式默认开启 workspace 持久化。`OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX` 会和项目 ID 组合成 OpenSandbox `pvc.claimName`；Docker runtime 下对应 Docker named volume，Kubernetes runtime 下对应 PVC。`.agent-state` 位于 `<workspacePath>/.agent-state`，会随 workspace 一起保留。
+真实 OpenSandbox 模式默认开启 workspace 持久化。`OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX` 会和项目 ID 组合成 OpenSandbox `pvc.claimName`；Docker runtime 下对应 Docker named volume，Kubernetes runtime 下对应 PVC。默认 `workspacePath=/workspace`，`.agent-state` 位于 `/workspace/.agent-state`，会随 workspace 一起保留。
 
 另开终端执行完整 smoke：
 

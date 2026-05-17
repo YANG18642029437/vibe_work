@@ -52,7 +52,7 @@ class AbstractOpenSandboxGatewayTest {
 
   @Test
   @SuppressWarnings("unchecked")
-  void injectsOnlyUnifiedGatewayEnvIntoSandbox() throws Exception {
+  void injectsGatewayAndControlPlaneEnvIntoSandbox() throws Exception {
     OpenSandboxGateway gateway = new OpenSandboxGateway(propertiesWithGateway(), Clock.systemUTC());
     var method = AbstractOpenSandboxGateway.class.getDeclaredMethod("agentDialogEnv");
     method.setAccessible(true);
@@ -66,6 +66,11 @@ class AbstractOpenSandboxGatewayTest {
     assertEquals(
         "[{\"id\":\"kimi-k2.6\",\"label\":\"Kimi K2.6\",\"provider\":\"codex\",\"runnerMode\":\"codex_app_server\"}]",
         env.get("VIBE_WORK_LLM_GATEWAY_MODELS_JSON")
+    );
+    assertEquals("http://control-plane.vibe-work.svc.cluster.local:8080", env.get("CONTROL_PLANE_BASE_URL"));
+    assertEquals(
+        "http://control-plane.vibe-work.svc.cluster.local:8080/internal/agent-dialog/events",
+        env.get("CONTROL_PLANE_CALLBACK_URL")
     );
     assertFalse(env.containsKey("OPENAI_BASE_URL"));
     assertFalse(env.containsKey("OPENAI_API_KEY"));
@@ -138,6 +143,9 @@ class AbstractOpenSandboxGatewayTest {
         "10Gi",
         "ReadWriteOnce,ReadWriteMany",
         "",
+        "",
+        "",
+        "",
         ""
     );
   }
@@ -165,7 +173,10 @@ class AbstractOpenSandboxGatewayTest {
         "10Gi",
         "ReadWriteOnce,ReadWriteMany",
         "60000",
-        "[{\"id\":\"kimi-k2.6\",\"label\":\"Kimi K2.6\",\"provider\":\"codex\",\"runnerMode\":\"codex_app_server\"}]"
+        "[{\"id\":\"kimi-k2.6\",\"label\":\"Kimi K2.6\",\"provider\":\"codex\",\"runnerMode\":\"codex_app_server\"}]",
+        "http://control-plane.vibe-work.svc.cluster.local:8080/",
+        "http://control-plane.vibe-work.svc.cluster.local:8080/internal/agent-dialog/events",
+        ""
     );
   }
 
@@ -191,6 +202,9 @@ class AbstractOpenSandboxGatewayTest {
         "fast-ssd",
         "10Gi",
         "ReadWriteOnce,ReadWriteMany",
+        "",
+        "",
+        "",
         "",
         ""
     );

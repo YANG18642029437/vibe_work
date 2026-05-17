@@ -2,6 +2,9 @@ server:
   port: ${CONTROL_PLANE_PORT:8080}
 
 vibe-work:
+  agent-dialog:
+    # control-plane 在 K8s 内调用浏览器相对 endpoint 时使用的内部入口。
+    relative-endpoint-base-url: ${VIBE_WORK_AGENT_DIALOG_RELATIVE_ENDPOINT_BASE_URL:}
   fake-sandbox: ${VIBE_WORK_FAKE_SANDBOX:}
   sandbox:
     mode: ${VIBE_WORK_SANDBOX_MODE:}
@@ -26,6 +29,9 @@ vibe-work:
       openai-base-url: ${VIBE_WORK_LLM_GATEWAY_BASE_URL:${OPENAI_BASE_URL:}}
       gateway-timeout-ms: ${VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS:60000}
       gateway-models-json: ${VIBE_WORK_LLM_GATEWAY_MODELS_JSON:}
+      control-plane-base-url: ${OPEN_SANDBOX_CONTROL_PLANE_BASE_URL:}
+      control-plane-callback-url: ${OPEN_SANDBOX_CONTROL_PLANE_CALLBACK_URL:}
+      control-plane-callback-token: ${CONTROL_PLANE_CALLBACK_TOKEN:}
       workspace-persistence-enabled: ${OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED:true}
       workspace-volume-name: ${OPEN_SANDBOX_WORKSPACE_VOLUME_NAME:project-workspace}
       workspace-volume-claim-prefix: ${OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX:vibe-work}
@@ -34,6 +40,15 @@ vibe-work:
       workspace-volume-storage-class: ${OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE_CLASS:}
       workspace-volume-storage: ${OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE:5Gi}
       workspace-volume-access-modes: ${OPEN_SANDBOX_WORKSPACE_VOLUME_ACCESS_MODES:ReadWriteOnce}
+  session:
+    # fake/local 模式需要在宿主机上按 workspaceKey 隔离多个项目。
+    local-workspace-root: ${VIBE_WORK_SESSION_LOCAL_WORKSPACE_ROOT:/tmp/vibe-work-web-projects}
+    local-state-root: ${VIBE_WORK_SESSION_LOCAL_STATE_ROOT:/tmp/vibe-work-web-projects/.agent-state}
+    # 真实 OpenSandbox 每个 sandbox 已经是独立容器/PVC，默认直接把项目根目录挂到 /workspace。
+    sandbox-workspace-root: ${VIBE_WORK_SESSION_SANDBOX_WORKSPACE_ROOT:/workspace}
+    sandbox-state-root: ${VIBE_WORK_SESSION_SANDBOX_STATE_ROOT:/workspace/.agent-state}
+    # true 表示真实 sandbox 直接使用 sandbox-workspace-root，不再追加 /<workspaceKey>。
+    sandbox-single-workspace: ${VIBE_WORK_SESSION_SANDBOX_SINGLE_WORKSPACE:true}
   skill-storage:
     provider: ${VIBE_WORK_SKILL_STORAGE_PROVIDER:aliyun_oss}
     aliyun-endpoint: ${VIBE_WORK_SKILL_STORAGE_ALIYUN_ENDPOINT:}

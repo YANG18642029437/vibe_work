@@ -290,6 +290,9 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
     env.put("AGENT_DIALOG_HOST", "0.0.0.0");
     env.put("AGENT_DIALOG_PORT", String.valueOf(properties.agentDialogPort()));
     putIfPresent(env, "CODEX_SANDBOX_MODE", properties.codexSandboxMode());
+    putIfPresent(env, "CONTROL_PLANE_BASE_URL", trimTrailingSlash(properties.controlPlaneBaseUrl()));
+    putIfPresent(env, "CONTROL_PLANE_CALLBACK_URL", properties.controlPlaneCallbackUrl());
+    putIfPresent(env, "CONTROL_PLANE_CALLBACK_TOKEN", properties.controlPlaneCallbackToken());
     String openaiBaseUrl = trimTrailingSlash(properties.openaiBaseUrl());
     if (openaiBaseUrl != null && !openaiBaseUrl.isBlank()
         && properties.openaiApiKey() != null && !properties.openaiApiKey().isBlank()) {

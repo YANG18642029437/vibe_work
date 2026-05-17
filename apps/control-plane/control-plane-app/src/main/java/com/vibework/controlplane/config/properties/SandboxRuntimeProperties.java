@@ -127,6 +127,12 @@ public class SandboxRuntimeProperties {
     private String gatewayTimeoutMs;
     /** 注入 sandbox 的结构化模型目录 JSON。 */
     private String gatewayModelsJson;
+    /** 注入 agent-dialog 的 control-plane 内网地址，用于 Skill catalog、resolve 和下载。 */
+    private String controlPlaneBaseUrl;
+    /** 注入 agent-dialog 的回调地址，用于运行时配置变更同步。 */
+    private String controlPlaneCallbackUrl;
+    /** agent-dialog 回调 control-plane 时携带的 token，禁止写入仓库。 */
+    private String controlPlaneCallbackToken;
     /** 是否启用 OpenSandbox workspace volume 持久化。 */
     private Boolean workspacePersistenceEnabled;
     /** 固定 workspace volume 名称；为空时按项目生成。 */

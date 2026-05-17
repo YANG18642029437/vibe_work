@@ -10,7 +10,12 @@ data:
   CONTROL_PLANE_FLYWAY_ENABLED: "true"
   CONTROL_PLANE_FLYWAY_VALIDATE_ON_MIGRATE: "true"
   CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS: "*:missing"
+  VIBE_WORK_AGENT_DIALOG_RELATIVE_ENDPOINT_BASE_URL: http://web.vibe-work.svc.cluster.local:31080
   VIBE_WORK_SANDBOX_MODE: openSandbox
+  # 真实 sandbox 每个实例独立挂载 workspace PVC，容器内项目根目录固定使用 /workspace。
+  VIBE_WORK_SESSION_SANDBOX_WORKSPACE_ROOT: /workspace
+  VIBE_WORK_SESSION_SANDBOX_STATE_ROOT: /workspace/.agent-state
+  VIBE_WORK_SESSION_SANDBOX_SINGLE_WORKSPACE: "true"
   OPEN_SANDBOX_BASE_URL: http://opensandbox-server.vibe-work.svc.cluster.local
   OPEN_SANDBOX_USE_SERVER_PROXY: "true"
   OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL: /opensandbox
@@ -18,6 +23,8 @@ data:
   OPEN_SANDBOX_CODEX_SANDBOX_MODE: danger-full-access
   OPEN_SANDBOX_RESOURCE_CPU: 1000m
   OPEN_SANDBOX_RESOURCE_MEMORY: 1Gi
+  OPEN_SANDBOX_CONTROL_PLANE_BASE_URL: http://control-plane.vibe-work.svc.cluster.local:8080
+  OPEN_SANDBOX_CONTROL_PLANE_CALLBACK_URL: http://control-plane.vibe-work.svc.cluster.local:8080/internal/agent-dialog/events
   OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED: "true"
   OPEN_SANDBOX_WORKSPACE_VOLUME_NAME: project-workspace
   OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX: vibe-work
@@ -26,7 +33,7 @@ data:
   OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE_CLASS: standard
   OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE: 5Gi
   OPEN_SANDBOX_WORKSPACE_VOLUME_ACCESS_MODES: ReadWriteOnce
-  AGENT_DIALOG_IMAGE: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/agent-dialog:terminal-polish-20260517144722
+  AGENT_DIALOG_IMAGE: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/agent-dialog:session-title-20260517161019
   AGENT_DIALOG_PORT: "8787"
   VIBE_WORK_LLM_GATEWAY_ENABLED: "true"
   VIBE_WORK_LLM_GATEWAY_BASE_URL: http://61.184.12.127:31317/v1

@@ -84,7 +84,10 @@ public class ControlPlaneBeans {
         defaultString(resolved.getWorkspaceVolumeStorage(), "5Gi"),
         defaultString(resolved.getWorkspaceVolumeAccessModes(), "ReadWriteOnce"),
         defaultString(resolved.getGatewayTimeoutMs(), "60000"),
-        defaultString(resolved.getGatewayModelsJson(), "")
+        defaultString(resolved.getGatewayModelsJson(), ""),
+        defaultString(resolved.getControlPlaneBaseUrl(), ""),
+        defaultString(resolved.getControlPlaneCallbackUrl(), ""),
+        defaultString(resolved.getControlPlaneCallbackToken(), "")
     );
     return new OpenSandboxGateway(properties, clock);
   }
@@ -122,9 +125,10 @@ public class ControlPlaneBeans {
       SandboxRuntimeProperties runtimeProperties,
       WorkspaceProvisioner workspaceProvisioner,
       @org.springframework.beans.factory.annotation.Value("${vibe-work.session.local-workspace-root:/tmp/vibe-work-web-projects}") String localWorkspaceRoot,
-      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-workspace-root:/workspace/projects}") String sandboxWorkspaceRoot,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-workspace-root:/workspace}") String sandboxWorkspaceRoot,
       @org.springframework.beans.factory.annotation.Value("${vibe-work.session.local-state-root:/tmp/vibe-work-web-projects/.agent-state}") String localStateRoot,
-      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-state-root:/workspace/.agent-state}") String sandboxStateRoot
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-state-root:/workspace/.agent-state}") String sandboxStateRoot,
+      @org.springframework.beans.factory.annotation.Value("${vibe-work.session.sandbox-single-workspace:true}") boolean sandboxSingleWorkspace
   ) {
     SandboxMode mode = runtimeProperties.resolvedMode();
     boolean fakeSandbox = mode == SandboxMode.FAKE_SANDBOX;
@@ -133,6 +137,7 @@ public class ControlPlaneBeans {
         : 0;
     String workspaceRoot = fakeSandbox ? localWorkspaceRoot : sandboxWorkspaceRoot;
     String stateRoot = fakeSandbox ? localStateRoot : sandboxStateRoot;
+    boolean singleWorkspaceRoot = !fakeSandbox && sandboxSingleWorkspace;
     return new ProjectServiceImpl(
         projectMapper,
         gitCredentialMapper,
@@ -147,7 +152,8 @@ public class ControlPlaneBeans {
         stateRoot,
         defaultPreviewPort,
         workspaceProvisioner,
-        fakeSandbox
+        fakeSandbox,
+        singleWorkspaceRoot
     );
   }
 
