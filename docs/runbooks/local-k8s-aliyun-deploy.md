@@ -72,7 +72,11 @@ OpenSandbox server Service 暴露的是集群内 `80` 端口，control-plane 配
 
 ```text
 OPEN_SANDBOX_BASE_URL=http://opensandbox-server.vibe-work.svc.cluster.local
+OPEN_SANDBOX_USE_SERVER_PROXY=true
+OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL=same-origin
 ```
+
+本地 K8s 使用 OpenSandbox server proxy endpoint shape，并由 web nginx 同源代理 `/sandboxes/...` 到 `opensandbox-ingress-gateway`。nginx 会从路径派生 `OpenSandbox-Ingress-To` header，这样浏览器无需直接访问集群内域名，也不需要接触 OpenSandbox API key。
 
 ## 排查
 

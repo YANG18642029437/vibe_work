@@ -5,10 +5,14 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 
+/**
+ * OpenSandbox SDK connection and sandbox runtime settings.
+ */
 public record OpenSandboxProperties(
     String baseUrl,
     String apiKey,
     boolean useServerProxy,
+    String publicEndpointBaseUrl,
     String sandboxImage,
     String startupCommand,
     String codexSandboxMode,

@@ -103,6 +103,8 @@ public class SandboxRuntimeProperties {
     private String apiKey;
     /** 是否通过 OpenSandbox server proxy 暴露 agent-dialog。 */
     private Boolean useServerProxy;
+    /** 返回给浏览器的 endpoint base；`same-origin` 表示返回同源相对路径。 */
+    private String publicEndpointBaseUrl;
     /** sandbox 容器镜像。 */
     private String sandboxImage;
     /** sandbox 启动后执行的 agent-dialog 入口命令。 */

@@ -14,6 +14,7 @@ vibe-work:
       base-url: ${OPEN_SANDBOX_BASE_URL:http://127.0.0.1:8081}
       api-key: ${OPEN_SANDBOX_API_KEY:}
       use-server-proxy: ${OPEN_SANDBOX_USE_SERVER_PROXY:false}
+      public-endpoint-base-url: ${OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL:}
       sandbox-image: ${AGENT_DIALOG_IMAGE:sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2}
       startup-command: ${OPEN_SANDBOX_STARTUP_COMMAND:}
       codex-sandbox-mode: ${OPEN_SANDBOX_CODEX_SANDBOX_MODE:danger-full-access}

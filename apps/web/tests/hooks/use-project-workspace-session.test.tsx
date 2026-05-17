@@ -44,6 +44,11 @@ const mocks = vi.hoisted(() => ({
         permissionMode: "acceptEdits",
         thinkingEnabled: true,
       },
+      availableModels: ["gpt-5.5", "kimi-k2.6"],
+      availableModelOptions: [
+        { id: "gpt-5.5", label: "GPT-5.5", provider: "codex", runnerMode: "codex_app_server" },
+        { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+      ],
     }),
   ),
   listWorkspaceFiles: vi.fn(() => Promise.resolve({ workspacePath: "/workspace/projects/project_1", entries: [] })),
@@ -104,6 +109,47 @@ describe("useProjectWorkspaceSession", () => {
         }),
       )
     })
+  })
+
+  it("keeps structured model options from agent-dialog session metadata", async () => {
+    const { result } = renderHook(() => useProjectWorkspaceSession("project_1"), {
+      wrapper: ({ children }) => <QueryWrapper>{children}</QueryWrapper>,
+    })
+
+    await waitFor(() => {
+      expect(result.current.sessionQuery.data?.session.availableModelOptions?.[1]?.label).toBe("Kimi K2.6")
+    })
+  })
+
+  it("retries agent-dialog session creation while the sandbox process is still starting", async () => {
+    mocks.createAgentDialogSession
+      .mockRejectedValueOnce(new Error("agent-dialog session 创建失败：HTTP 502"))
+      .mockResolvedValueOnce({
+        agentSessionId: "web_browser_test",
+        agentDialogSessionId: "adlg_retried",
+        externalSessionId: null,
+        defaults: {
+          model: "gpt-5.5",
+          permissionMode: "acceptEdits",
+          thinkingEnabled: true,
+        },
+        availableModels: ["gpt-5.5", "kimi-k2.6"],
+        availableModelOptions: [
+          { id: "gpt-5.5", label: "GPT-5.5", provider: "codex", runnerMode: "codex_app_server" },
+          { id: "kimi-k2.6", label: "Kimi K2.6", provider: "codex", runnerMode: "codex_app_server" },
+        ],
+      })
+
+    renderHook(() => useProjectWorkspaceSession("project_1"), {
+      wrapper: ({ children }) => <QueryWrapper>{children}</QueryWrapper>,
+    })
+
+    await waitFor(
+      () => {
+        expect(mocks.createAgentDialogSession).toHaveBeenCalledTimes(2)
+      },
+      { timeout: 3000 },
+    )
   })
 })
 

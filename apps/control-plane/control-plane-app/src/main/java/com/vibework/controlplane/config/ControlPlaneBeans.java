@@ -63,6 +63,7 @@ public class ControlPlaneBeans {
         resolved.getBaseUrl(),
         resolved.getApiKey(),
         Boolean.TRUE.equals(resolved.getUseServerProxy()),
+        defaultString(resolved.getPublicEndpointBaseUrl(), ""),
         resolved.getSandboxImage(),
         resolved.getStartupCommand(),
         resolved.getCodexSandboxMode(),

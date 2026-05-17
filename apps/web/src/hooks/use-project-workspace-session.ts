@@ -47,7 +47,8 @@ export function useProjectWorkspaceSession(projectId: string, options: { showHid
       return toProjectSessionView(runtime, session, browserClientId)
     },
     enabled: runtimeQuery.isSuccess,
-    retry: false,
+    retry: (failureCount, error) => failureCount < 12 && isAgentDialogStartupError(error),
+    retryDelay: (failureCount) => Math.min(500 * (failureCount + 1), 2500),
   })
 
   const filesQuery = useQuery({
@@ -103,6 +104,19 @@ export function useProjectWorkspaceSession(projectId: string, options: { showHid
   }
 }
 
+function isAgentDialogStartupError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false
+  }
+  const message = error.message.toLowerCase()
+  return (
+    message.includes("failed to fetch") ||
+    message.includes("http 502") ||
+    message.includes("http 503") ||
+    message.includes("connection refused")
+  )
+}
+
 function toProjectSessionView(
   runtime: Awaited<ReturnType<typeof createProjectRuntime>>,
   session: Awaited<ReturnType<typeof createAgentDialogSession>>,
@@ -117,6 +131,8 @@ function toProjectSessionView(
       runnerMode: runtime.project.runnerMode,
       sessionStatus: "ready",
       externalSessionId: session.externalSessionId ?? null,
+      availableModels: session.availableModels,
+      availableModelOptions: session.availableModelOptions,
       lastActiveAt: new Date().toISOString(),
     },
     sandbox: runtime.sandbox,

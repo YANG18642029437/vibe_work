@@ -73,11 +73,40 @@ class AbstractOpenSandboxGatewayTest {
     assertFalse(env.containsKey("VIBE_WORK_ANTHROPIC_AUTH_TOKEN"));
   }
 
+  @Test
+  void rewritesServerProxyEndpointToSameOriginPath() throws Exception {
+    OpenSandboxGateway gateway = new OpenSandboxGateway(propertiesWithPublicEndpoint("same-origin"), Clock.systemUTC());
+    var method = AbstractOpenSandboxGateway.class.getDeclaredMethod("normalizeEndpoint", String.class);
+    method.setAccessible(true);
+
+    String endpoint = (String) method.invoke(
+        gateway,
+        "opensandbox-server.vibe-work.svc.cluster.local/sandboxes/sandbox-1/proxy/8787"
+    );
+
+    assertEquals("/sandboxes/sandbox-1/proxy/8787", endpoint);
+  }
+
+  @Test
+  void rewritesServerProxyEndpointToConfiguredPublicBase() throws Exception {
+    OpenSandboxGateway gateway = new OpenSandboxGateway(propertiesWithPublicEndpoint("https://vibe.example.com"), Clock.systemUTC());
+    var method = AbstractOpenSandboxGateway.class.getDeclaredMethod("normalizeEndpoint", String.class);
+    method.setAccessible(true);
+
+    String endpoint = (String) method.invoke(
+        gateway,
+        "http://opensandbox-server.vibe-work.svc.cluster.local/sandboxes/sandbox-1/proxy/8787"
+    );
+
+    assertEquals("https://vibe.example.com/sandboxes/sandbox-1/proxy/8787", endpoint);
+  }
+
   private OpenSandboxProperties properties(boolean workspacePersistenceEnabled) {
     return new OpenSandboxProperties(
         "http://127.0.0.1:8081",
         "",
         false,
+        "",
         "opensandbox/code-interpreter:v1.0.2",
         "",
         "danger-full-access",
@@ -104,6 +133,7 @@ class AbstractOpenSandboxGatewayTest {
         "http://127.0.0.1:8081",
         "",
         false,
+        "",
         "opensandbox/code-interpreter:v1.0.2",
         "",
         "danger-full-access",
@@ -122,6 +152,33 @@ class AbstractOpenSandboxGatewayTest {
         "ReadWriteOnce,ReadWriteMany",
         "60000",
         "[{\"id\":\"kimi-k2.6\",\"label\":\"Kimi K2.6\",\"provider\":\"codex\",\"runnerMode\":\"codex_app_server\"}]"
+    );
+  }
+
+  private OpenSandboxProperties propertiesWithPublicEndpoint(String publicEndpointBaseUrl) {
+    return new OpenSandboxProperties(
+        "http://127.0.0.1:8081",
+        "",
+        true,
+        publicEndpointBaseUrl,
+        "opensandbox/code-interpreter:v1.0.2",
+        "",
+        "danger-full-access",
+        8787,
+        3600,
+        Map.of("cpu", "1000m", "memory", "1Gi"),
+        "",
+        "",
+        true,
+        "project-workspace",
+        "vibe-work",
+        true,
+        false,
+        "fast-ssd",
+        "10Gi",
+        "ReadWriteOnce,ReadWriteMany",
+        "",
+        ""
     );
   }
 }

@@ -14,13 +14,14 @@ import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
 import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
 import com.vibework.controlplane.sandbox.domain.vo.SandboxEndpointView;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
-import java.util.List;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -85,7 +86,7 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
   public SandboxInstance inspect(String sandboxId) {
     Sandbox sandbox = null;
     try {
-      sandbox = resumeSandbox(sandboxId);
+      sandbox = connectSandbox(sandboxId);
       SandboxInfo info = sandbox.getInfo();
       SandboxEndpoint endpoint = sandbox.getEndpoint(properties.agentDialogPort());
       Instant expiresAt = info.getExpiresAt() == null ? null : info.getExpiresAt().toInstant();
@@ -112,7 +113,7 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
   public SandboxEndpointView resolveEndpoint(String sandboxId, int port) {
     Sandbox sandbox = null;
     try {
-      sandbox = resumeSandbox(sandboxId);
+      sandbox = connectSandbox(sandboxId);
       int resolvedPort = port > 0 ? port : properties.agentDialogPort();
       SandboxEndpoint endpoint = sandbox.getEndpoint(resolvedPort);
       return new SandboxEndpointView(
@@ -148,7 +149,7 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
     }
     Sandbox sandbox = null;
     try {
-      sandbox = resumeSandbox(request.sandboxId());
+      sandbox = connectSandbox(request.sandboxId());
       SandboxEndpoint endpoint = sandbox.getEndpoint(request.port());
       return new PreviewDescriptor(
           "ready",
@@ -338,10 +339,35 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
 
   private String normalizeEndpoint(String endpoint) {
     String trimmed = trimTrailingSlash(endpoint);
+    String normalized;
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-      return trimmed;
+      normalized = trimmed;
+    } else {
+      normalized = "http://" + trimmed;
     }
-    return "http://" + trimmed;
+    return applyPublicEndpointBaseUrl(normalized);
+  }
+
+  private String applyPublicEndpointBaseUrl(String endpoint) {
+    String publicBaseUrl = trimTrailingSlash(properties.publicEndpointBaseUrl());
+    if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
+      return endpoint;
+    }
+    URI endpointUri = URI.create(endpoint);
+    String pathAndQuery = pathAndQuery(endpointUri);
+    if ("same-origin".equalsIgnoreCase(publicBaseUrl)) {
+      return pathAndQuery;
+    }
+    return publicBaseUrl + ("/".equals(pathAndQuery) ? "" : pathAndQuery);
+  }
+
+  private String pathAndQuery(URI uri) {
+    String path = uri.getRawPath();
+    if (path == null || path.isBlank()) {
+      path = "/";
+    }
+    String query = uri.getRawQuery();
+    return query == null || query.isBlank() ? path : path + "?" + query;
   }
 
   private String trimTrailingSlash(String value) {
@@ -351,11 +377,11 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
     return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
   }
 
-  private Sandbox resumeSandbox(String sandboxId) {
-    return Sandbox.resumer()
+  private Sandbox connectSandbox(String sandboxId) {
+    return Sandbox.connector()
         .connectionConfig(properties.toConnectionConfig())
         .sandboxId(sandboxId)
         .skipHealthCheck(true)
-        .resume();
+        .connect();
   }
 }

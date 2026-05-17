@@ -31,6 +31,13 @@ export interface ProjectSessionView {
     runnerMode: string
     sessionStatus: string
     externalSessionId?: string | null
+    availableModels?: string[]
+    availableModelOptions?: Array<{
+      id: string
+      label?: string
+      provider?: string
+      runnerMode?: string
+    }>
     lastActiveAt: string
   }
   sandbox: {
