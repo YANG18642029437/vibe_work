@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vibe-work-web-nginx
+  namespace: test
+data:
+  default.conf: |
+    server {
+      listen 80;
+      server_name _;
+      resolver 10.233.0.3 valid=10s ipv6=off;
+
+      root /usr/share/nginx/html;
+      index index.html;
+
+      location /api/ {
+        set $control_plane_upstream vibe-work-control-plane.test.svc.cluster.local:8080;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://$control_plane_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+      }
+
+      location /opensandbox/ {
+        set $opensandbox_server_upstream opensandbox-server.test.svc.cluster.local:80;
+        rewrite ^/opensandbox/(.*)$ /$1 break;
+        proxy_pass http://$opensandbox_server_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host opensandbox-server.test.svc.cluster.local;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+      }
+
+      location / {
+        try_files $uri $uri/ /index.html;
+      }
+    }

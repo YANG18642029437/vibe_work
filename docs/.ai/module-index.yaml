@@ -24,6 +24,7 @@ modules:
     related_support_paths:
       - deploy/opensandbox
       - deploy/local-fake/with-env.sh
+      - deploy/server01-k8s
 
   - id: agent-dialog
     path: apps/agent-dialog
@@ -52,6 +53,7 @@ modules:
       - deploy/local-fake/smoke-session-runtime.sh
       - deploy/local-fake/smoke-workbench-runtime.sh
       - deploy/local-fake/start-agent-dialog.sh
+      - deploy/server01-k8s
 
   - id: web
     path: apps/web
@@ -79,3 +81,4 @@ modules:
       - deploy/local-fake/smoke-session-runtime.sh
       - deploy/local-fake/smoke-workbench-runtime.sh
       - deploy/local-fake/start-web.sh
+      - deploy/server01-k8s

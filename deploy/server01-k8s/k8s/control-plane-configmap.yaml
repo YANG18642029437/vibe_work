@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vibe-work-control-plane-config
+  namespace: test
+data:
+  CONTROL_PLANE_PORT: "8080"
+  CONTROL_PLANE_DB_URL: jdbc:postgresql://postgres.middleware.svc.cluster.local:5432/vibe_work
+  CONTROL_PLANE_DB_USER: vibe_work
+  CONTROL_PLANE_FLYWAY_ENABLED: "true"
+  CONTROL_PLANE_FLYWAY_VALIDATE_ON_MIGRATE: "true"
+  CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS: "*:missing"
+  VIBE_WORK_AGENT_DIALOG_RELATIVE_ENDPOINT_BASE_URL: http://vibe-work-web.test.svc.cluster.local:80
+  VIBE_WORK_SANDBOX_MODE: openSandbox
+  VIBE_WORK_SESSION_SANDBOX_WORKSPACE_ROOT: /workspace
+  VIBE_WORK_SESSION_SANDBOX_STATE_ROOT: /workspace/.agent-state
+  VIBE_WORK_SESSION_SANDBOX_SINGLE_WORKSPACE: "true"
+  OPEN_SANDBOX_BASE_URL: http://opensandbox-server.test.svc.cluster.local
+  OPEN_SANDBOX_USE_SERVER_PROXY: "true"
+  OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL: /opensandbox
+  OPEN_SANDBOX_STARTUP_COMMAND: /usr/local/bin/start-agent-dialog-code-interpreter.sh
+  OPEN_SANDBOX_CODEX_SANDBOX_MODE: danger-full-access
+  OPEN_SANDBOX_RESOURCE_CPU: 1000m
+  OPEN_SANDBOX_RESOURCE_MEMORY: 1Gi
+  OPEN_SANDBOX_CONTROL_PLANE_BASE_URL: http://vibe-work-control-plane.test.svc.cluster.local:8080
+  OPEN_SANDBOX_CONTROL_PLANE_CALLBACK_URL: http://vibe-work-control-plane.test.svc.cluster.local:8080/internal/agent-dialog/events
+  OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED: "true"
+  OPEN_SANDBOX_WORKSPACE_VOLUME_NAME: project-workspace
+  OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX: vibe-work
+  OPEN_SANDBOX_WORKSPACE_VOLUME_CREATE_IF_NOT_EXISTS: "true"
+  OPEN_SANDBOX_WORKSPACE_VOLUME_DELETE_ON_SANDBOX_TERMINATION: "false"
+  OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE_CLASS: openebs-hostpath
+  OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE: 5Gi
+  OPEN_SANDBOX_WORKSPACE_VOLUME_ACCESS_MODES: ReadWriteOnce
+  AGENT_DIALOG_IMAGE: 61.184.12.127:30500/vibe-work/agent-dialog:server01-k8s
+  AGENT_DIALOG_PORT: "8787"
+  VIBE_WORK_LLM_GATEWAY_ENABLED: "true"
+  VIBE_WORK_LLM_GATEWAY_BASE_URL: http://cliproxyapi.test.svc.cluster.local:8317/v1
+  VIBE_WORK_LLM_GATEWAY_TIMEOUT_MS: "60000"
+  VIBE_WORK_LLM_GATEWAY_MODELS_JSON: >-
+    [{"id":"gpt-5.5","label":"GPT-5.5","provider":"codex","runnerMode":"codex_app_server"},{"id":"gpt-5.4","label":"GPT-5.4","provider":"codex","runnerMode":"codex_app_server"},{"id":"kimi-k2.6","label":"Kimi K2.6","provider":"codex","runnerMode":"codex_app_server"},{"id":"kimi-k2.5","label":"Kimi K2.5","provider":"codex","runnerMode":"codex_app_server"},{"id":"deepseek-v4-flash","label":"DeepSeek V4 Flash","provider":"codex","runnerMode":"codex_app_server"},{"id":"deepseek-v4-pro","label":"DeepSeek V4 Pro","provider":"codex","runnerMode":"codex_app_server"}]
+  VIBE_WORK_SKILL_STORAGE_PROVIDER: aliyun_oss
+  VIBE_WORK_SKILL_STORAGE_ALIYUN_ENDPOINT: oss-cn-beijing.aliyuncs.com
+  VIBE_WORK_SKILL_STORAGE_ALIYUN_REGION: cn-beijing
+  VIBE_WORK_SKILL_STORAGE_ALIYUN_BUCKET: vibe-work-dev
+  VIBE_WORK_SKILL_STORAGE_BASE_PATH: vibe-work/server01-k8s
+  VIBE_WORK_SKILL_MAX_UPLOAD_BYTES: "52428800"

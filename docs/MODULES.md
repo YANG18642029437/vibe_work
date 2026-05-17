@@ -23,3 +23,4 @@
 | `deploy/opensandbox/` | OpenSandbox 镜像、Dockerfile 和启动脚本 | 作为 OpenSandbox 运行支撑目录引用，不建立独立模块文档包 |
 | `deploy/local-fake/` | fake 本地调试配置、启动脚本和 smoke 脚本 | 包含 `with-env.sh`、`check-env.sh`、三服务启动脚本和 fake runtime smoke |
 | `deploy/local-k8s/` | 本地 K8s/OpenSandbox 部署配置、manifest 和 smoke 脚本 | 包含镜像构建、Secret、OpenSandbox 安装、Kustomize apply 和 local-k8s smoke |
+| `deploy/server01-k8s/` | server01/test Kubernetes 部署配置、manifest 和 smoke 脚本 | 复用 server01 `test` namespace 中的 OpenSandbox、CLIProxyAPI、registry 和 middleware PostgreSQL |
