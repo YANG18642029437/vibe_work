@@ -101,6 +101,20 @@ class AbstractOpenSandboxGatewayTest {
     assertEquals("https://vibe.example.com/sandboxes/sandbox-1/proxy/8787", endpoint);
   }
 
+  @Test
+  void rewritesServerProxyEndpointToRelativePublicBase() throws Exception {
+    OpenSandboxGateway gateway = new OpenSandboxGateway(propertiesWithPublicEndpoint("/opensandbox"), Clock.systemUTC());
+    var method = AbstractOpenSandboxGateway.class.getDeclaredMethod("normalizeEndpoint", String.class);
+    method.setAccessible(true);
+
+    String endpoint = (String) method.invoke(
+        gateway,
+        "http://opensandbox-server.vibe-work.svc.cluster.local/sandboxes/sandbox-1/proxy/8787"
+    );
+
+    assertEquals("/opensandbox/sandboxes/sandbox-1/proxy/8787", endpoint);
+  }
+
   private OpenSandboxProperties properties(boolean workspacePersistenceEnabled) {
     return new OpenSandboxProperties(
         "http://127.0.0.1:8081",

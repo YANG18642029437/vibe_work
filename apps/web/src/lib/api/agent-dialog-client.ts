@@ -1520,7 +1520,7 @@ function resolveBrowserReachableAgentDialogBaseUrl(value: string) {
     // service URL. Browser clients cannot resolve `*.svc.cluster.local`, so the
     // deployed Web app routes them through the same-origin nginx proxy.
     if (url.hostname.endsWith(".svc.cluster.local") && url.pathname.startsWith("/sandboxes/")) {
-      return `${window.location.origin}${url.pathname}`
+      return `${window.location.origin}/opensandbox${url.pathname}`
     }
   } catch {
     // Keep the original value for relative URLs or malformed values; fetch will

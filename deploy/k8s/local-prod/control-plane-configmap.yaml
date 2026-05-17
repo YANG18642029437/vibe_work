@@ -13,7 +13,7 @@ data:
   VIBE_WORK_SANDBOX_MODE: openSandbox
   OPEN_SANDBOX_BASE_URL: http://opensandbox-server.vibe-work.svc.cluster.local
   OPEN_SANDBOX_USE_SERVER_PROXY: "true"
-  OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL: same-origin
+  OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL: /opensandbox
   OPEN_SANDBOX_STARTUP_COMMAND: /usr/local/bin/start-agent-dialog-code-interpreter.sh
   OPEN_SANDBOX_CODEX_SANDBOX_MODE: danger-full-access
   OPEN_SANDBOX_RESOURCE_CPU: 1000m

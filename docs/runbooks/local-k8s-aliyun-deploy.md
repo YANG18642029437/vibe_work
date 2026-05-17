@@ -43,7 +43,7 @@ VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET
 ./scripts/deploy/smoke-local-k8s.sh
 ```
 
-`install-opensandbox-local-k8s.sh` 会临时 clone `alibaba/OpenSandbox` 并安装 all-in-one Helm chart。当前本地 values 会把 OpenSandbox controller、server、ingress gateway 和 sandbox dataplane 都放在 `vibe-work` namespace。
+`install-opensandbox-local-k8s.sh` 会临时 clone `alibaba/OpenSandbox` 并安装 all-in-one Helm chart。当前本地 values 会把 OpenSandbox controller、server 和 sandbox dataplane 放在 `vibe-work` namespace；浏览器入口由 `web` nginx 同源反代到 `opensandbox-server`，不单独启用 `opensandbox-ingress-gateway`。
 
 ## 打开 Web
 
@@ -73,10 +73,10 @@ OpenSandbox server Service 暴露的是集群内 `80` 端口，control-plane 配
 ```text
 OPEN_SANDBOX_BASE_URL=http://opensandbox-server.vibe-work.svc.cluster.local
 OPEN_SANDBOX_USE_SERVER_PROXY=true
-OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL=same-origin
+OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL=/opensandbox
 ```
 
-本地 K8s 使用 OpenSandbox server proxy endpoint shape，并由 web nginx 同源代理 `/sandboxes/...` 到 `opensandbox-ingress-gateway`。nginx 会从路径派生 `OpenSandbox-Ingress-To` header，这样浏览器无需直接访问集群内域名，也不需要接触 OpenSandbox API key。
+本地 K8s 使用 OpenSandbox server proxy endpoint shape，并由 web nginx 同源代理 `/opensandbox/sandboxes/...` 到 `opensandbox-server.vibe-work.svc.cluster.local`。这和 server01 的部署形态一致：对外只暴露 `web`，OpenSandbox server 保持 `ClusterIP`。
 
 ## 排查
 
@@ -86,6 +86,7 @@ OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL=same-origin
 kubectl -n vibe-work logs deploy/control-plane
 kubectl -n vibe-work logs deploy/web
 kubectl -n vibe-work logs statefulset/postgres
+kubectl -n vibe-work exec deploy/web -- nginx -T
 ```
 
 查看 OpenSandbox 资源：
@@ -93,7 +94,6 @@ kubectl -n vibe-work logs statefulset/postgres
 ```bash
 kubectl -n vibe-work logs deploy/opensandbox-server
 kubectl -n vibe-work logs deploy/opensandbox-controller-manager
-kubectl -n vibe-work logs deploy/opensandbox-ingress-gateway
 ```
 
 如果 `opensandbox-server` 日志提示 `server.api_key is empty in non-interactive mode`，说明 `.env.control-plane` 中 `OPEN_SANDBOX_API_KEY` 为空，补齐后重新执行：
@@ -104,4 +104,8 @@ kubectl -n vibe-work logs deploy/opensandbox-ingress-gateway
 ./scripts/deploy/apply-local-k8s.sh
 ```
 
-如果 `opensandbox-ingress-gateway` 因 `Insufficient memory` 处于 Pending，检查 `deploy/k8s/local-prod/opensandbox-values.yaml` 中 gateway 资源是否仍是本地收敛值。
+如果浏览器端无法连接 agent-dialog，优先检查 `deploy/web/nginx.conf` 是否包含 `/opensandbox/` 反代、`OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL` 是否为 `/opensandbox`，以及 `opensandbox-server` 容器内 `/etc/opensandbox/config.toml` 的 `[ingress] mode` 是否为 `direct`。如果 Helm values 已更新但运行中 Pod 仍是旧配置，执行：
+
+```bash
+kubectl -n vibe-work rollout restart deploy/opensandbox-server
+```

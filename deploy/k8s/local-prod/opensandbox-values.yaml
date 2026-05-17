@@ -21,17 +21,7 @@ opensandbox-server:
             name: vibe-work-control-plane-secret
             key: OPEN_SANDBOX_API_KEY
     gateway:
-      enabled: true
-      host: 127.0.0.1
-      dataplaneNamespace: vibe-work
-      replicaCount: 1
-      resources:
-        limits:
-          cpu: 500m
-          memory: 512Mi
-        requests:
-          cpu: 100m
-          memory: 128Mi
+      enabled: false
   configToml: |
     [server]
     host = "0.0.0.0"
