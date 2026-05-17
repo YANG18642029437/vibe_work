@@ -1,6 +1,6 @@
 import { spawn as spawnChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
-import { relative, resolve, sep } from "node:path";
+import { basename, relative, resolve, sep } from "node:path";
 import { nanoid } from "nanoid";
 import { TerminalSession, type PtyProcess } from "./terminal-session";
 
@@ -10,6 +10,11 @@ interface CreateManagedTerminalInput {
   cwd?: string;
   cols?: number;
   rows?: number;
+}
+
+interface BuildTerminalEnvironmentInput {
+  baseEnv?: NodeJS.ProcessEnv;
+  workspacePath: string;
 }
 
 export interface TerminalManagerOptions {
@@ -40,7 +45,7 @@ export class TerminalManager {
     const cols = clampNumber(input.cols, 20, 300, 120);
     const rows = clampNumber(input.rows, 8, 120, 30);
     const terminalId = `term_${nanoid(10)}`;
-    const pty = await spawnTerminalProcess({ cwd, cols, rows });
+    const pty = await spawnTerminalProcess({ cwd, cols, rows, workspacePath: input.workspacePath });
     const session = new TerminalSession({
       terminalId,
       sessionId: input.sessionId,
@@ -78,19 +83,49 @@ export class TerminalManager {
   }
 }
 
-async function spawnTerminalProcess(input: { cwd: string; cols: number; rows: number }): Promise<PtyProcess> {
+export function buildTerminalEnvironment(input: BuildTerminalEnvironmentInput): NodeJS.ProcessEnv {
+  const workspacePath = resolve(input.workspacePath);
+  const updateCwdCommand = [
+    'case "$PWD" in',
+    '"$VIBE_WORK_TERMINAL_WORKSPACE_PATH") VIBE_WORK_TERMINAL_CWD="~/project" ;;',
+    '"$VIBE_WORK_TERMINAL_WORKSPACE_PATH"/*) VIBE_WORK_TERMINAL_CWD="~/project/${PWD#"$VIBE_WORK_TERMINAL_WORKSPACE_PATH"/}" ;;',
+    '"$HOME"/*) VIBE_WORK_TERMINAL_CWD="~/${PWD#"$HOME"/}" ;;',
+    '*) VIBE_WORK_TERMINAL_CWD="$PWD" ;;',
+    "esac"
+  ].join(" ");
+  const existingPromptCommand = input.baseEnv?.PROMPT_COMMAND?.trim();
+
+  return {
+    ...input.baseEnv,
+    TERM: "xterm-256color",
+    COLORTERM: "truecolor",
+    VIBE_WORK_TERMINAL_WORKSPACE_PATH: workspacePath,
+    VIBE_WORK_TERMINAL_CWD: "~/project",
+    PROMPT_COMMAND: existingPromptCommand ? `${updateCwdCommand}; ${existingPromptCommand}` : updateCwdCommand,
+    PS1: "\\[\\e[1;32m\\]vibe-work\\[\\e[0m\\] \\[\\e[36m\\]${VIBE_WORK_TERMINAL_CWD}\\[\\e[0m\\] \\$ "
+  };
+}
+
+export function buildTerminalShellArgs(shell: string) {
+  const shellName = basename(shell);
+  if (shellName === "bash") {
+    return ["--noprofile", "--norc", "-i"];
+  }
+  return ["-i"];
+}
+
+async function spawnTerminalProcess(input: { cwd: string; cols: number; rows: number; workspacePath: string }): Promise<PtyProcess> {
   const shell = resolveShell();
+  const shellArgs = buildTerminalShellArgs(shell);
+  const env = buildTerminalEnvironment({ baseEnv: process.env, workspacePath: input.workspacePath });
   try {
     const nodePty = await import("node-pty");
-    const child = nodePty.spawn(shell, [], {
+    const child = nodePty.spawn(shell, shellArgs, {
       name: "xterm-256color",
       cols: input.cols,
       rows: input.rows,
       cwd: input.cwd,
-      env: {
-        ...process.env,
-        TERM: "xterm-256color"
-      }
+      env
     });
     return {
       pid: child.pid,
@@ -106,12 +141,9 @@ async function spawnTerminalProcess(input: { cwd: string; cols: number; rows: nu
     };
   } catch (error) {
     console.warn("[terminal] node-pty unavailable, falling back to stdio shell", error);
-    const child = spawnChildProcess(shell, ["-i"], {
+    const child = spawnChildProcess(shell, shellArgs, {
       cwd: input.cwd,
-      env: {
-        ...process.env,
-        TERM: "xterm-256color"
-      },
+      env,
       stdio: "pipe"
     });
     return {

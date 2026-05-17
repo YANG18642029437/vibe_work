@@ -18,7 +18,7 @@ export function TerminalPanel({ variant }: { variant: TerminalPanelVariant }) {
   return (
     <section
       className={cn(
-        "flex min-h-0 min-w-0 flex-col overflow-hidden bg-black text-white",
+        "flex min-h-0 min-w-0 flex-col overflow-hidden bg-[#080808] text-white",
         variant === "compact" ? "h-56 border-t" : "h-full rounded-none",
       )}
     >
@@ -32,7 +32,7 @@ export function TerminalPanel({ variant }: { variant: TerminalPanelVariant }) {
         onClear={terminal.clear}
         onCloseTerminal={() => void terminal.closeTerminal()}
       />
-      <div ref={containerRef} className="workspace-terminal__viewport min-h-0 flex-1 p-2" />
+      <div ref={containerRef} className="workspace-terminal__viewport min-h-0 flex-1" />
     </section>
   )
 }

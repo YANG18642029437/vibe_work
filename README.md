@@ -62,6 +62,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-16-workbench-permission-files-preview-polish-design.md`：工作台权限、文件刷新与预览默认态修复设计，定义 Claude bypass、文件树刷新和多预览切换边界。
 - `docs/superpowers/specs/2026-05-16-agent-dialog-model-switcher-design.md`：Agent Dialog 模型切换与展示设计，定义 Coze Code 风格底部模型按钮、结构化模型选项和下一条消息生效语义。
 - `docs/superpowers/specs/2026-05-16-local-k8s-aliyun-deploy-design.md`：本地 K8s 正式化部署设计，定义阿里云 ACR 镜像、OSS 对象存储、OpenSandbox runtime 和本地 PVC 边界。
+- `docs/superpowers/specs/2026-05-17-agent-dialog-image-optimization-design.md`：Agent Dialog 镜像优化设计，定义 runtime base 分层、ACR mirror、多阶段构建、按服务推送和节点预热策略。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。

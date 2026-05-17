@@ -1,5 +1,6 @@
 import { Maximize2, RotateCcw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { formatTerminalCwd } from "./terminal-format"
 import type { TerminalConnectionStatus, TerminalPanelVariant } from "./terminal-session-provider"
 
 interface TerminalStatusBarProps {
@@ -23,12 +24,14 @@ export function TerminalStatusBar({
   onClear,
   onCloseTerminal,
 }: TerminalStatusBarProps) {
+  const displayCwd = formatTerminalCwd(cwd)
+
   return (
-    <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-3 text-xs">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#111111] px-3 text-xs text-zinc-200">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="font-medium text-foreground">终端</span>
-        <span className="truncate text-muted-foreground">{cwd ?? "等待 sandbox session"}</span>
-        <span className="rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">
+        <span className="font-medium text-white">终端</span>
+        <span className="truncate font-mono text-[11px] text-zinc-400">{displayCwd}</span>
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
           {connectionLabel(connectionStatus)} · {processStatus}
           {exitCode !== undefined ? ` · ${exitCode}` : ""}
         </span>
@@ -36,11 +39,11 @@ export function TerminalStatusBar({
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {variant === "compact" ? <Maximize2 className="size-3.5 text-muted-foreground" /> : null}
-        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onClear}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-zinc-300 hover:bg-white/10 hover:text-white" onClick={onClear}>
           <RotateCcw className="size-3.5" />
           清屏
         </Button>
-        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onCloseTerminal}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-zinc-300 hover:bg-white/10 hover:text-white" onClick={onCloseTerminal}>
           <Trash2 className="size-3.5" />
           关闭终端
         </Button>
