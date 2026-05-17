@@ -1,6 +1,6 @@
 ---
 name: vibe-work-git-governance
-description: Use whenever code, docs, config, tests, or generated project files are modified in a git workspace. Enforces safe git hygiene, excludes runtime/private/build/dependency artifacts, and requires committing completed workspace changes and pushing when a remote is available.
+description: Use whenever code, docs, config, tests, or generated project files are modified in a workspace, including directories that are not yet git repositories.
 ---
 
 # Git 提交规范
@@ -10,11 +10,12 @@ description: Use whenever code, docs, config, tests, or generated project files 
 ## 硬性规则
 
 1. 完成任务后，只要 workspace 中存在应提交的文件变更，必须创建 git commit。
-2. 如果当前分支配置了远程仓库，并且凭证、网络和权限允许，commit 后必须 push 到远程仓库。
-3. 不得提交运行态目录、密钥文件、依赖目录、构建产物、缓存文件或本地编辑器文件。
-4. 不得使用 `git reset --hard`、`git checkout -- <file>` 等破坏性命令清理用户变更，除非用户明确要求。
-5. 提交前必须检查 diff，确认只包含本次任务相关内容。
-6. 如果存在用户已有的无关修改，不要回滚；只提交本次任务相关文件，无法区分时先说明风险。
+2. 如果当前目录不是 git 仓库，必须先在当前 workspace 根目录执行 `git init` 创建仓库，再继续检查、暂存和提交。
+3. 如果当前分支配置了远程仓库，并且凭证、网络和权限允许，commit 后必须 push 到远程仓库。
+4. 不得提交运行态目录、密钥文件、依赖目录、构建产物、缓存文件或本地编辑器文件。
+5. 不得使用 `git reset --hard`、`git checkout -- <file>` 等破坏性命令清理用户变更，除非用户明确要求。
+6. 提交前必须检查 diff，确认只包含本次任务相关内容。
+7. 如果存在用户已有的无关修改，不要回滚；只提交本次任务相关文件，无法区分时先说明风险。
 
 ## 永远不要提交
 
@@ -65,20 +66,22 @@ description: Use whenever code, docs, config, tests, or generated project files 
 
 ## 标准流程
 
-1. 查看状态：`git status --short`
-2. 检查忽略规则：`git status --ignored --short`
-3. 查看本次相关 diff：`git diff` 和 `git diff --staged`
-4. 如发现运行态、密钥、依赖或构建产物进入变更列表，先补充 `.gitignore` 或取消暂存。
-5. 运行与本次修改匹配的验证命令。验证失败时先修复；无法修复时在最终说明中明确失败原因。
-6. 只 stage 本次任务相关文件：`git add <files>`
-7. 再次确认 staged diff：`git diff --staged`
-8. 创建 commit，message 使用简洁动词开头。
-9. 如果存在远程仓库，推送当前分支；当前分支没有 upstream 时使用 `git push -u origin <branch>`。
-10. 最终回复必须说明 commit hash、是否 push 成功、未 push 的具体原因，以及验证命令和结果。
+1. 确认仓库状态：`git rev-parse --is-inside-work-tree`
+2. 如果不是 git 仓库，在当前 workspace 根目录执行：`git init`
+3. 查看状态：`git status --short`
+4. 检查忽略规则：`git status --ignored --short`
+5. 查看本次相关 diff：`git diff` 和 `git diff --staged`
+6. 如发现运行态、密钥、依赖或构建产物进入变更列表，先补充 `.gitignore` 或取消暂存。
+7. 运行与本次修改匹配的验证命令。验证失败时先修复；无法修复时在最终说明中明确失败原因。
+8. 只 stage 本次任务相关文件：`git add <files>`
+9. 再次确认 staged diff：`git diff --staged`
+10. 创建 commit，message 使用简洁动词开头。
+11. 如果存在远程仓库，推送当前分支；当前分支没有 upstream 时使用 `git push -u origin <branch>`。
+12. 最终回复必须说明 commit hash、是否 push 成功、未 push 的具体原因，以及验证命令和结果。
 
 ## 失败处理
 
-- 没有 git 仓库：说明无法提交。
+- 创建 git 仓库失败：说明 `git init` 的失败原因，不要继续暂存或提交。
 - 没有远程仓库：只做本地 commit，并说明没有 remote。
 - push 失败：保留本地 commit，说明失败原因和下一步。
 - 有未提交的无关用户变更：不要回滚；只提交可确认属于本次任务的文件。
