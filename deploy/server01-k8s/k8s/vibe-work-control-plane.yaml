@@ -26,9 +26,11 @@ spec:
       labels:
         app: vibe-work-control-plane
     spec:
+      imagePullSecrets:
+        - name: vibe-work-image-pull
       containers:
         - name: control-plane
-          image: 61.184.12.127:30500/vibe-work/control-plane:server01-k8s
+          image: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/control-plane:server01-k8s
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

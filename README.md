@@ -65,6 +65,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-17-agent-dialog-image-optimization-design.md`：Agent Dialog 镜像优化设计，定义 runtime base 分层、ACR mirror、多阶段构建、按服务推送和节点预热策略。
 - `docs/superpowers/specs/2026-05-17-deploy-shape-config-layout-design.md`：部署形态配置目录收敛设计，定义根目录 example 字典、`deploy/local-fake` 和 `deploy/local-k8s` 的配置与脚本边界。
 - `docs/superpowers/specs/2026-05-17-server01-k8s-deploy-config-design.md`：server01-k8s 部署配置设计，定义 server01/test namespace 下复用 OpenSandbox、CLIProxyAPI、registry 和 middleware PostgreSQL 的配置边界。
+- `docs/superpowers/specs/2026-05-17-zadig-api-first-build-deploy-design.md`：Zadig API-first 构建部署设计，定义通过 OpenAPI 触发 server01 构建加部署工作流、轮询状态和 dry-run 验证的边界。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -93,6 +94,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-16-local-k8s-aliyun-deploy-plan.md`：本地 K8s + 阿里云部署实施计划，覆盖网关模型透传、镜像构建推送、K8s manifests、OpenSandbox Helm、Secret、runbook 和 smoke。
 - `docs/superpowers/plans/2026-05-17-deploy-shape-config-layout-plan.md`：部署形态配置目录收敛实施计划，覆盖 env、启动脚本、部署脚本、smoke 和文档引用迁移。
 - `docs/superpowers/plans/2026-05-17-server01-k8s-deploy-config-plan.md`：server01-k8s 部署配置实施计划，覆盖 env、manifest、脚本和验证。
+- `docs/superpowers/plans/2026-05-17-zadig-api-first-build-deploy-plan.md`：Zadig API-first 构建部署实施计划，覆盖 payload 生成、工作流触发、任务轮询、文档和验证。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -143,6 +145,7 @@ React Web 工作台
 - `deploy/local-fake/`：fake 本地调试配置、启动脚本和 smoke 脚本。
 - `deploy/local-k8s/`：本地 K8s/OpenSandbox 配置、manifest、部署脚本和 smoke 脚本。
 - `deploy/server01-k8s/`：server01/test Kubernetes 部署配置、manifest、部署脚本和 smoke 脚本。
+- `deploy/zadig/`：Zadig API-first 构建部署脚本，用于通过 OpenAPI 触发 `server01-build-deploy` 工作流并轮询任务状态。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
 ## 本地环境检查

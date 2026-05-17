@@ -5,6 +5,27 @@ metadata:
   namespace: test
 data:
   default.conf: |
+    map $http_referer $opensandbox_preview_referer_prefix {
+      default "";
+      "~^https?://[^/]+/opensandbox/(sandboxes/[^/]+/proxy/[0-9]+)(?:/|[?#]|$)" "/$1";
+    }
+
+    map $cookie_vw_preview_prefix $opensandbox_preview_cookie_prefix {
+      default "";
+      "~^(/sandboxes/[^/]+/proxy/[0-9]+)$" "$1";
+    }
+
+    map $uri $opensandbox_preview_cookie {
+      default "";
+      "~^(?:/opensandbox)?/(sandboxes/[^/]+/proxy/[0-9]+)(?:/|$)" "vw_preview_prefix=/$1; Path=/; SameSite=Lax";
+    }
+
+    map "$opensandbox_preview_referer_prefix|$opensandbox_preview_cookie_prefix" $opensandbox_preview_prefix {
+      default "";
+      "~^([^|]+)\|" "$1";
+      "~^\|([^|]+)$" "$1";
+    }
+
     server {
       listen 80;
       server_name _;
@@ -27,6 +48,7 @@ data:
       location /opensandbox/ {
         set $opensandbox_server_upstream opensandbox-server.test.svc.cluster.local:80;
         rewrite ^/opensandbox/(.*)$ /$1 break;
+        add_header Set-Cookie $opensandbox_preview_cookie always;
         proxy_pass http://$opensandbox_server_upstream;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -39,7 +61,34 @@ data:
         proxy_send_timeout 3600s;
       }
 
+      location @opensandbox_preview_request {
+        set $opensandbox_server_upstream opensandbox-server.test.svc.cluster.local:80;
+        rewrite ^ $opensandbox_preview_prefix$uri break;
+        proxy_pass http://$opensandbox_server_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host opensandbox-server.test.svc.cluster.local;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+      }
+
+      location ~ ^/(?:@vite|src|node_modules)(?:/|$) {
+        error_page 418 = @opensandbox_preview_request;
+        if ($opensandbox_preview_prefix != "") {
+          return 418;
+        }
+        try_files $uri $uri/ /index.html;
+      }
+
       location / {
+        error_page 418 = @opensandbox_preview_request;
+        if ($opensandbox_preview_referer_prefix != "") {
+          return 418;
+        }
         try_files $uri $uri/ /index.html;
       }
     }
