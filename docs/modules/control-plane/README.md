@@ -45,9 +45,9 @@ Java 后台控制面，负责项目、session、sandbox 生命周期，并向 We
 
 ## Commands
 
-- Run app: `bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run`
-- Test: `bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml test`
-- Package: `bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml package`
+- Run app: `bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run`
+- Test: `bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml test`
+- Package: `bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml package`
 
 ## Runtime Modes
 
@@ -55,7 +55,7 @@ Java 后台控制面，负责项目、session、sandbox 生命周期，并向 We
 
 ```bash
 VIBE_WORK_SANDBOX_MODE=fakeSandbox \
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
 ### openSandbox（真实 OpenSandbox）
@@ -68,7 +68,7 @@ AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
 Docker/Kubernetes 是 OpenSandbox server 的 runtime 后端配置，control-plane 只连接一个 OpenSandbox server，不再区分 `dockerOpenSandbox` / `kubernetesOpenSandbox` 两套模式。旧模式字符串仍作为过渡别名映射到 `openSandbox`。

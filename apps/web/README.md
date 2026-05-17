@@ -16,14 +16,14 @@
 先启动 agent-dialog 和 control-plane：
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
-./scripts/dev/start-control-plane.sh
+./deploy/local-fake/start-agent-dialog.sh
+./deploy/local-fake/start-control-plane.sh
 ```
 
 再启动 Web：
 
 ```bash
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-web.sh
 ```
 
 浏览器打开：

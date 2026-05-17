@@ -9,20 +9,20 @@
 终端 A（agent-dialog）：
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
+./deploy/local-fake/start-agent-dialog.sh
 ```
 
 终端 B（control-plane）：
 
 ```bash
 VIBE_WORK_FAKE_SANDBOX=true \
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
 终端 C（web）：
 
 ```bash
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-web.sh
 ```
 
 浏览器打开：

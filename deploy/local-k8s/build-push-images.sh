@@ -2,10 +2,11 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 set -a
-[[ -f "${ROOT_DIR}/.env.control-plane" ]] && source "${ROOT_DIR}/.env.control-plane"
-[[ -f "${ROOT_DIR}/.env.agent-dialog" ]] && source "${ROOT_DIR}/.env.agent-dialog"
+[[ -f "${SCRIPT_DIR}/.env.control-plane" ]] && source "${SCRIPT_DIR}/.env.control-plane"
+[[ -f "${SCRIPT_DIR}/.env.agent-dialog" ]] && source "${SCRIPT_DIR}/.env.agent-dialog"
 set +a
 
 : "${ACR_REGISTRY:?ACR_REGISTRY is required}"

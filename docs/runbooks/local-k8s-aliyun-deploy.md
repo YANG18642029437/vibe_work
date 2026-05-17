@@ -17,7 +17,7 @@ helm version
 
 ## 本机 env
 
-敏感值只写入被 `.gitignore` 忽略的 `.env.control-plane` 和 `.env.agent-dialog`。部署脚本会读取：
+敏感值只写入被 `.gitignore` 忽略的 `deploy/local-k8s/.env.control-plane` 和 `deploy/local-k8s/.env.agent-dialog`。部署脚本会读取：
 
 ```text
 ACR_REGISTRY
@@ -36,14 +36,14 @@ VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET
 ## 部署步骤
 
 ```bash
-./scripts/deploy/build-push-local-k8s-images.sh
-./scripts/deploy/create-local-k8s-secrets.sh
-./scripts/deploy/install-opensandbox-local-k8s.sh
-./scripts/deploy/apply-local-k8s.sh
-./scripts/deploy/smoke-local-k8s.sh
+./deploy/local-k8s/build-push-images.sh
+./deploy/local-k8s/create-secrets.sh
+./deploy/local-k8s/install-opensandbox.sh
+./deploy/local-k8s/apply.sh
+./deploy/local-k8s/smoke.sh
 ```
 
-`install-opensandbox-local-k8s.sh` 会临时 clone `alibaba/OpenSandbox` 并安装 all-in-one Helm chart。当前本地 values 会把 OpenSandbox controller、server 和 sandbox dataplane 放在 `vibe-work` namespace；浏览器入口由 `web` nginx 同源反代到 `opensandbox-server`，不单独启用 `opensandbox-ingress-gateway`。
+`deploy/local-k8s/install-opensandbox.sh` 会临时 clone `alibaba/OpenSandbox` 并安装 all-in-one Helm chart。当前本地 values 会把 OpenSandbox controller、server 和 sandbox dataplane 放在 `vibe-work` namespace；浏览器入口由 `web` nginx 同源反代到 `opensandbox-server`，不单独启用 `opensandbox-ingress-gateway`。
 
 ## 打开 Web
 
@@ -78,6 +78,8 @@ OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL=/opensandbox
 
 本地 K8s 使用 OpenSandbox server proxy endpoint shape，并由 web nginx 同源代理 `/opensandbox/sandboxes/...` 到 `opensandbox-server.vibe-work.svc.cluster.local`。这和 server01 的部署形态一致：对外只暴露 `web`，OpenSandbox server 保持 `ClusterIP`。
 
+Run Profile 预览不要把 sandbox 内部的 `127.0.0.1:<port>` 直接暴露给浏览器。Web 会根据 `agentDialogPublicBaseUrl=/opensandbox/sandboxes/<sandboxId>/proxy/8787` 把预览地址改写为 `http://vw-<sandboxId>-p<port>.localhost:31080/`，再由 web nginx 按 Host 转发到 `/sandboxes/<sandboxId>/proxy/<port>`。这样 Vite 一类 dev server 生成的 `/@vite/client`、`/@react-refresh` 等根路径资源也会继续落到同一个 sandbox 端口。
+
 ## 排查
 
 查看应用日志：
@@ -96,12 +98,12 @@ kubectl -n vibe-work logs deploy/opensandbox-server
 kubectl -n vibe-work logs deploy/opensandbox-controller-manager
 ```
 
-如果 `opensandbox-server` 日志提示 `server.api_key is empty in non-interactive mode`，说明 `.env.control-plane` 中 `OPEN_SANDBOX_API_KEY` 为空，补齐后重新执行：
+如果 `opensandbox-server` 日志提示 `server.api_key is empty in non-interactive mode`，说明 `deploy/local-k8s/.env.control-plane` 中 `OPEN_SANDBOX_API_KEY` 为空，补齐后重新执行：
 
 ```bash
-./scripts/deploy/create-local-k8s-secrets.sh
-./scripts/deploy/install-opensandbox-local-k8s.sh
-./scripts/deploy/apply-local-k8s.sh
+./deploy/local-k8s/create-secrets.sh
+./deploy/local-k8s/install-opensandbox.sh
+./deploy/local-k8s/apply.sh
 ```
 
 如果浏览器端无法连接 agent-dialog，优先检查 `deploy/web/nginx.conf` 是否包含 `/opensandbox/` 反代、`OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL` 是否为 `/opensandbox`，以及 `opensandbox-server` 容器内 `/etc/opensandbox/config.toml` 的 `[ingress] mode` 是否为 `direct`。如果 Helm values 已更新但运行中 Pod 仍是旧配置，执行：

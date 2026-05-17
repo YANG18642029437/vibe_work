@@ -9,22 +9,22 @@
 fake runtime 常用前置：
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
-./scripts/dev/start-control-plane.sh
+./deploy/local-fake/start-agent-dialog.sh
+./deploy/local-fake/start-control-plane.sh
 ```
 
 Web 本地查看：
 
 ```bash
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-web.sh
 ```
 
 ## Session runtime smoke
 
-脚本：`examples/smoke-session-runtime.sh`
+脚本：`deploy/local-fake/smoke-session-runtime.sh`
 
 ```bash
-bash ./examples/smoke-session-runtime.sh
+bash ./deploy/local-fake/smoke-session-runtime.sh
 ```
 
 验证内容：
@@ -37,10 +37,10 @@ bash ./examples/smoke-session-runtime.sh
 
 ## Workbench runtime smoke
 
-脚本：`examples/smoke-workbench-runtime.sh`
+脚本：`deploy/local-fake/smoke-workbench-runtime.sh`
 
 ```bash
-bash ./examples/smoke-workbench-runtime.sh
+bash ./deploy/local-fake/smoke-workbench-runtime.sh
 ```
 
 验证内容：
@@ -52,7 +52,7 @@ bash ./examples/smoke-workbench-runtime.sh
 
 ## OpenSandbox smoke
 
-脚本：`examples/smoke-opensandbox.sh`
+脚本：`deploy/local-k8s/smoke-opensandbox.sh`
 
 ```bash
 docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
@@ -65,12 +65,12 @@ AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh control-plane ./examples/smoke-opensandbox.sh --require-agent-dialog
+bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
 ```
 
 ## CLIProxy 网关 smoke
 
-当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，用户侧只维护统一 gateway 配置。fake 本地如果是单独启动本机 `agent-dialog`，需要写入 `.env.agent-dialog`；OpenSandbox/准生产则写入 `.env.control-plane`，由 control-plane 创建 sandbox 时注入：
+当 `agent-dialog` 需要统一通过 CLIProxy 访问模型时，用户侧只维护统一 gateway 配置。fake 本地如果是单独启动本机 `agent-dialog`，需要写入 `deploy/local-fake/.env.agent-dialog`；OpenSandbox/准生产则写入 `deploy/local-k8s/.env.control-plane`，由 control-plane 创建 sandbox 时注入：
 
 ```bash
 VIBE_WORK_LLM_GATEWAY_ENABLED=true
@@ -92,7 +92,7 @@ VIBE_WORK_LLM_GATEWAY_MODELS_JSON='[{"id":"gpt-5.5","provider":"codex","runnerMo
 ## 常见失败点
 
 - `agent-dialog` 未启动或端口不匹配。
-- control-plane 没有通过 `scripts/with-env.sh` 加载 JDK 21 和环境变量。
+- control-plane 没有通过 `deploy/local-fake/with-env.sh` 加载 JDK 21 和环境变量。
 - OpenSandbox server 未启动或镜像未构建。
 - 真实 Codex/Claude provider 缺少必要 API key 环境变量。
 - CLIProxy 返回 `401 invalid api key`：先确认 `agent-dialog` 启动日志里 `gateway config loaded.enabled=true`，再检查 `VIBE_WORK_LLM_GATEWAY_API_KEY`。

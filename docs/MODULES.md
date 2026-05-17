@@ -4,9 +4,9 @@
 
 | 模块 | 路径 | 语言 | 类型 | 职责 | 入口 | 常用命令 | 文档 |
 |---|---|---|---|---|---|---|---|
-| `control-plane` | `apps/control-plane` | Java | backend control-plane | 管理项目、session、sandbox 生命周期；通过 OpenSandbox 官方 JVM SDK 管理 sandbox；向 Web 下发 agent-dialog endpoint 和 runtime 信息 | `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/ControlPlaneApplication.java` | `bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml test` | `docs/modules/control-plane/README.md` |
-| `agent-dialog` | `apps/agent-dialog` | TypeScript | runtime service | 容器内 Agent Dialog；对接 Codex app-server、Claude SDK、fake provider；输出统一事件流并提供 workspace 文件、transcript、approval API | `apps/agent-dialog/src/index.ts` | `./scripts/dev/start-agent-dialog.sh`; `pnpm --dir apps/agent-dialog test`; `pnpm --dir apps/agent-dialog typecheck` | `docs/modules/agent-dialog/README.md` |
-| `web` | `apps/web` | TypeScript / React | frontend workbench | 项目管理首页和项目工作台；直连 control-plane 与 agent-dialog；展示 chat、文件树、preview、approval | `apps/web/src/main.tsx` | `./scripts/dev/start-web.sh`; `pnpm --dir apps/web test`; `pnpm --dir apps/web typecheck`; `pnpm --dir apps/web build` | `docs/modules/web/README.md` |
+| `control-plane` | `apps/control-plane` | Java | backend control-plane | 管理项目、session、sandbox 生命周期；通过 OpenSandbox 官方 JVM SDK 管理 sandbox；向 Web 下发 agent-dialog endpoint 和 runtime 信息 | `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/ControlPlaneApplication.java` | `bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml test` | `docs/modules/control-plane/README.md` |
+| `agent-dialog` | `apps/agent-dialog` | TypeScript | runtime service | 容器内 Agent Dialog；对接 Codex app-server、Claude SDK、fake provider；输出统一事件流并提供 workspace 文件、transcript、approval API | `apps/agent-dialog/src/index.ts` | `./deploy/local-fake/start-agent-dialog.sh`; `pnpm --dir apps/agent-dialog test`; `pnpm --dir apps/agent-dialog typecheck` | `docs/modules/agent-dialog/README.md` |
+| `web` | `apps/web` | TypeScript / React | frontend workbench | 项目管理首页和项目工作台；直连 control-plane 与 agent-dialog；展示 chat、文件树、preview、approval | `apps/web/src/main.tsx` | `./deploy/local-fake/start-web.sh`; `pnpm --dir apps/web test`; `pnpm --dir apps/web typecheck`; `pnpm --dir apps/web build` | `docs/modules/web/README.md` |
 
 ## 模块依赖
 
@@ -21,5 +21,5 @@
 | 路径 | 用途 | 说明 |
 |---|---|---|
 | `deploy/opensandbox/` | OpenSandbox 镜像、Dockerfile 和启动脚本 | 作为 OpenSandbox 运行支撑目录引用，不建立独立模块文档包 |
-| `examples/` | smoke 脚本和端到端验收 | 作为验收支撑目录引用，不建立独立模块文档包 |
-| `scripts/` | 本地环境检查和命令包装 | 包含 `scripts/with-env.sh`、`scripts/dev/check-env.sh`、`scripts/dev/start-agent-dialog.sh`、`scripts/dev/start-web.sh` |
+| `deploy/local-fake/` | fake 本地调试配置、启动脚本和 smoke 脚本 | 包含 `with-env.sh`、`check-env.sh`、三服务启动脚本和 fake runtime smoke |
+| `deploy/local-k8s/` | 本地 K8s/OpenSandbox 部署配置、manifest 和 smoke 脚本 | 包含镜像构建、Secret、OpenSandbox 安装、Kustomize apply 和 local-k8s smoke |

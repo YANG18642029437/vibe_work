@@ -58,6 +58,7 @@ describe("WorkspacePreviewSettingsPanel", () => {
     expect(screen.getAllByText("Web 前端").length).toBeGreaterThan(0)
     expect(screen.getByDisplayValue("apps/web")).toBeInTheDocument()
     expect(screen.getByDisplayValue("pnpm dev --host 0.0.0.0 --port 3000")).toBeInTheDocument()
+    expect(screen.getByText("内部地址")).toBeInTheDocument()
     expect(screen.getByText("http://127.0.0.1:3000/")).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "保存 Profile" }))
@@ -68,5 +69,26 @@ describe("WorkspacePreviewSettingsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "让 AI 诊断" }))
     expect(onAskAiDiagnose).toHaveBeenCalledWith("web")
+  })
+
+  it("shows both internal and external preview links for sandbox run profiles", () => {
+    render(
+      <WorkspacePreviewSettingsPanel
+        index={index}
+        runtimeState={runtimeState}
+        agentDialogBaseUrl="/opensandbox/sandboxes/sandbox-1/proxy/8787"
+        previewHost="127.0.0.1:31080"
+        previewProtocol="http:"
+        onSaveProfile={() => {}}
+        onStartProfile={() => {}}
+        onAskAiAnalyze={() => {}}
+        onAskAiDiagnose={() => {}}
+      />,
+    )
+
+    expect(screen.getByText("内部地址")).toBeInTheDocument()
+    expect(screen.getByText("外部访问")).toBeInTheDocument()
+    expect(screen.getByText("http://127.0.0.1:3000/")).toBeInTheDocument()
+    expect(screen.getByText("http://vw-sandbox-1-p3000.localhost:31080/")).toBeInTheDocument()
   })
 })

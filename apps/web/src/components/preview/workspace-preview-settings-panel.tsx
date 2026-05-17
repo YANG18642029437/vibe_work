@@ -3,6 +3,7 @@ import { Bot, Plus, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { RunProfileForm } from "./run-profile-form"
 import { RunProfileStatusPanel } from "./run-profile-status-panel"
+import { resolveRunProfileExternalUrl } from "./runtime-preview-targets"
 import type { RunProfile, RunProfileIndex, RunProfileRuntimeState } from "@/lib/api/agent-dialog-client"
 
 const EMPTY_PROFILES: RunProfile[] = []
@@ -10,6 +11,9 @@ const EMPTY_PROFILES: RunProfile[] = []
 interface WorkspacePreviewSettingsPanelProps {
   index?: RunProfileIndex
   runtimeState?: RunProfileRuntimeState
+  agentDialogBaseUrl?: string
+  previewHost?: string | null
+  previewProtocol?: string
   loading?: boolean
   saving?: boolean
   starting?: boolean
@@ -26,6 +30,9 @@ interface WorkspacePreviewSettingsPanelProps {
 export function WorkspacePreviewSettingsPanel({
   index,
   runtimeState,
+  agentDialogBaseUrl,
+  previewHost,
+  previewProtocol,
   loading = false,
   saving = false,
   starting = false,
@@ -44,6 +51,15 @@ export function WorkspacePreviewSettingsPanel({
     () => profiles.find((profile) => profile.profileId === (selectedProfileId ?? profiles[0]?.profileId)) ?? null,
     [profiles, selectedProfileId],
   )
+  const selectedState = selectedProfile ? runtimeState?.profiles[selectedProfile.profileId] : undefined
+  const selectedPreviewPort = selectedProfile?.ports.find((port) => port.preview) ?? selectedProfile?.ports[0]
+  const externalUrl = resolveRunProfileExternalUrl({
+    internalUrl: selectedState?.url,
+    port: selectedPreviewPort?.containerPort,
+    agentDialogBaseUrl,
+    previewHost,
+    previewProtocol,
+  })
 
   return (
     <section className="grid h-full min-h-0 grid-cols-[240px_minmax(360px,1fr)_320px] bg-card">
@@ -118,7 +134,8 @@ export function WorkspacePreviewSettingsPanel({
       {selectedProfile ? (
         <RunProfileStatusPanel
           profile={selectedProfile}
-          state={runtimeState?.profiles[selectedProfile.profileId]}
+          state={selectedState}
+          externalUrl={externalUrl}
           starting={starting}
           stopping={stopping}
           onStartProfile={onStartProfile}

@@ -127,8 +127,11 @@ export function ProjectWorkspacePage() {
         preview: previewQuery.data,
         index: runProfiles.index,
         runtimeState: runProfiles.runtimeState,
+        agentDialogBaseUrl: sessionView?.sandbox.agentDialogPublicBaseUrl,
+        previewHost: typeof window === "undefined" ? null : window.location.host,
+        previewProtocol: typeof window === "undefined" ? "http:" : window.location.protocol,
       }),
-    [previewQuery.data, runProfiles.index, runProfiles.runtimeState],
+    [previewQuery.data, runProfiles.index, runProfiles.runtimeState, sessionView?.sandbox.agentDialogPublicBaseUrl],
   )
   const refreshWorkspaceFacts = useCallback(async () => {
     await Promise.all([refetchWorkspaceFiles(), refetchWorkspaceChanges()])
@@ -764,6 +767,9 @@ export function ProjectWorkspacePage() {
                   <WorkspacePreviewSettingsPanel
                     index={runProfiles.index}
                     runtimeState={runProfiles.runtimeState}
+                    agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
+                    previewHost={typeof window === "undefined" ? null : window.location.host}
+                    previewProtocol={typeof window === "undefined" ? "http:" : window.location.protocol}
                     loading={runProfiles.isFetching}
                     saving={runProfiles.isSaving}
                     starting={runProfiles.isStarting}
@@ -904,6 +910,9 @@ export function ProjectWorkspacePage() {
                 <WorkspacePreviewSettingsPanel
                   index={runProfiles.index}
                   runtimeState={runProfiles.runtimeState}
+                  agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
+                  previewHost={typeof window === "undefined" ? null : window.location.host}
+                  previewProtocol={typeof window === "undefined" ? "http:" : window.location.protocol}
                   loading={runProfiles.isFetching}
                   saving={runProfiles.isSaving}
                   starting={runProfiles.isStarting}

@@ -77,6 +77,61 @@ describe("buildRuntimePreviewTargets", () => {
     expect(result.defaultTargetId).toBe("control-plane-preview")
     expect(result.targets.map((target) => target.label)).toEqual(["默认预览", "文档站点"])
   })
+
+  it("rewrites sandbox-local profile urls to the OpenSandbox proxy port", () => {
+    const index: RunProfileIndex = {
+      schemaVersion: 1,
+      generatedBy: "vibe-work-workspace-preview",
+      updatedAt: checkedAt,
+      profiles: [profile("snake", "Snake React 前端", 5175)],
+    }
+    const runtimeState: RunProfileRuntimeState = {
+      schemaVersion: 1,
+      updatedAt: checkedAt,
+      profiles: {
+        snake: running("snake", "http://127.0.0.1:5175/"),
+      },
+    }
+
+    const result = buildRuntimePreviewTargets({
+      index,
+      runtimeState,
+      agentDialogBaseUrl: "/opensandbox/sandboxes/sandbox-1/proxy/8787",
+    })
+
+    expect(result.targets[0]).toEqual(
+      expect.objectContaining({
+        label: "Snake React 前端",
+        url: "/opensandbox/sandboxes/sandbox-1/proxy/5175/",
+      }),
+    )
+  })
+
+  it("uses a local preview host so absolute dev-server assets stay inside the sandbox proxy", () => {
+    const index: RunProfileIndex = {
+      schemaVersion: 1,
+      generatedBy: "vibe-work-workspace-preview",
+      updatedAt: checkedAt,
+      profiles: [profile("tetris", "Tetris React 前端", 5174)],
+    }
+    const runtimeState: RunProfileRuntimeState = {
+      schemaVersion: 1,
+      updatedAt: checkedAt,
+      profiles: {
+        tetris: running("tetris", "http://127.0.0.1:5174/"),
+      },
+    }
+
+    const result = buildRuntimePreviewTargets({
+      index,
+      runtimeState,
+      agentDialogBaseUrl: "/opensandbox/sandboxes/sandbox-1/proxy/8787",
+      previewHost: "127.0.0.1:31080",
+      previewProtocol: "http:",
+    })
+
+    expect(result.targets[0]?.url).toBe("http://vw-sandbox-1-p5174.localhost:31080/")
+  })
 })
 
 function profile(profileId: string, name: string, port: number, primaryPreview = false): RunProfileIndex["profiles"][number] {

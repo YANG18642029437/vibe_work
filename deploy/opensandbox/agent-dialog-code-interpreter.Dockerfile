@@ -8,7 +8,7 @@ ENV AGENT_DIALOG_PORT=8787
 COPY apps/agent-dialog/package.json ./package.json
 COPY apps/agent-dialog/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY apps/agent-dialog/tsconfig.json ./tsconfig.json
-COPY scripts/dev/fix-node-pty-permissions.sh /opt/scripts/dev/fix-node-pty-permissions.sh
+COPY deploy/local-fake/fix-node-pty-permissions.sh /opt/scripts/dev/fix-node-pty-permissions.sh
 
 RUN npm install -g pnpm@10.33.0 node-gyp@11.4.2 @openai/codex@0.128.0 \
   && pnpm install --frozen-lockfile

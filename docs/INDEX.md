@@ -37,9 +37,9 @@
 
 ## 支撑目录
 
+- `deploy/local-fake/`：fake 本地调试配置、启动脚本和 smoke 脚本。
+- `deploy/local-k8s/`：本地 K8s/OpenSandbox 配置、manifest、部署脚本和 smoke 脚本。
 - `deploy/opensandbox/`：OpenSandbox 镜像和启动脚本，不单独建立模块文档包。
-- `examples/`：端到端 smoke 和验收脚本，不单独建立模块文档包。
-- `scripts/`：本地环境和命令包装脚本。
 - `skills/ai-project-docs/`：项目内 AI 文档维护 skill。
 
 ## 文档分类

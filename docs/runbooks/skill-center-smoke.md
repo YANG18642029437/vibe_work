@@ -7,19 +7,19 @@
 终端 A：
 
 ```bash
-./scripts/dev/start-control-plane.sh
+./deploy/local-fake/start-control-plane.sh
 ```
 
 终端 B：
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
+./deploy/local-fake/start-agent-dialog.sh
 ```
 
 终端 C：
 
 ```bash
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-web.sh
 ```
 
 ## 准备会话

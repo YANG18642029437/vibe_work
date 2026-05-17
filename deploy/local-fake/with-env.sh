@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 SERVICE_NAME=""
 if [[ "${1:-}" == "control-plane" || "${1:-}" == "agent-dialog" || "${1:-}" == "web" ]]; then
@@ -11,7 +11,7 @@ fi
 
 ENV_FILE=""
 if [[ -n "${SERVICE_NAME}" ]]; then
-  ENV_FILE="${ROOT_DIR}/.env.${SERVICE_NAME}"
+  ENV_FILE="${SCRIPT_DIR}/.env.${SERVICE_NAME}"
 fi
 
 if [[ -n "${ENV_FILE}" && -f "${ENV_FILE}" ]]; then

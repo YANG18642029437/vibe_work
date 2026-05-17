@@ -17,13 +17,13 @@ repository: agent-dialog
 tag: preprod
 ```
 
-本地 `.env.agent-dialog` 可保存 ACR 用户名和本机私有密码，但不要提交 `.env.agent-dialog`。LLM gateway 不在准生产 `.env.agent-dialog` 中手工维护；只有 fake sandbox 本地单独启动 `agent-dialog` 且要调真实模型时才需要把 `VIBE_WORK_LLM_GATEWAY_*` 写到 `.env.agent-dialog`。
+本地 `deploy/local-k8s/.env.agent-dialog` 可保存 ACR 用户名和本机私有密码，但不要提交 `deploy/local-k8s/.env.agent-dialog`。LLM gateway 不在准生产 `deploy/local-k8s/.env.agent-dialog` 中手工维护；只有 fake sandbox 本地单独启动 `agent-dialog` 且要调真实模型时才需要把 `VIBE_WORK_LLM_GATEWAY_*` 写到 `deploy/local-fake/.env.agent-dialog`。
 
 ## 构建与推送 agent-dialog 镜像
 
 ```bash
 set -a
-source .env.agent-dialog
+source deploy/local-k8s/.env.agent-dialog
 set +a
 
 IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/${AGENT_DIALOG_IMAGE_REPOSITORY}:preprod"
@@ -111,7 +111,7 @@ kubectl -n vibe-work create secret generic vibe-work-control-plane-env \
 部署完成后，在能访问 control-plane 的环境执行：
 
 ```bash
-bash ./scripts/with-env.sh control-plane examples/smoke-opensandbox.sh --require-agent-dialog
+bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
 ```
 
 预期：

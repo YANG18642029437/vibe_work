@@ -11,19 +11,19 @@ modules:
       - apps/control-plane/control-plane-agent-dialog/src/main/java/com/vibework/controlplane/agentdialog/AgentDialogClient.java
     run:
       cwd: .
-      command: bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+      command: bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
     test:
       cwd: .
-      command: bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml test
+      command: bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml test
     build:
       cwd: .
-      command: bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml package
+      command: bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml package
     depends_on:
       - agent-dialog
       - opensandbox
     related_support_paths:
       - deploy/opensandbox
-      - scripts/with-env.sh
+      - deploy/local-fake/with-env.sh
 
   - id: agent-dialog
     path: apps/agent-dialog
@@ -37,7 +37,7 @@ modules:
       - apps/agent-dialog/src/sessions/session-supervisor.ts
     run:
       cwd: .
-      command: ./scripts/dev/start-agent-dialog.sh
+      command: ./deploy/local-fake/start-agent-dialog.sh
     test:
       cwd: apps/agent-dialog
       command: pnpm test
@@ -49,9 +49,9 @@ modules:
       - claude-sdk
     related_support_paths:
       - deploy/opensandbox
-      - examples/smoke-session-runtime.sh
-      - examples/smoke-workbench-runtime.sh
-      - scripts/dev/start-agent-dialog.sh
+      - deploy/local-fake/smoke-session-runtime.sh
+      - deploy/local-fake/smoke-workbench-runtime.sh
+      - deploy/local-fake/start-agent-dialog.sh
 
   - id: web
     path: apps/web
@@ -65,7 +65,7 @@ modules:
       - apps/web/src/pages/project-workspace-page.tsx
     run:
       cwd: .
-      command: ./scripts/dev/start-web.sh
+      command: ./deploy/local-fake/start-web.sh
     test:
       cwd: apps/web
       command: pnpm test
@@ -76,6 +76,6 @@ modules:
       - control-plane
       - agent-dialog
     related_support_paths:
-      - examples/smoke-session-runtime.sh
-      - examples/smoke-workbench-runtime.sh
-      - scripts/dev/start-web.sh
+      - deploy/local-fake/smoke-session-runtime.sh
+      - deploy/local-fake/smoke-workbench-runtime.sh
+      - deploy/local-fake/start-web.sh

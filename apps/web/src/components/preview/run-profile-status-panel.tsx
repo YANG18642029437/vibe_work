@@ -6,6 +6,7 @@ import type { RunProfile, RunProfileRuntimeStateRecord } from "@/lib/api/agent-d
 interface RunProfileStatusPanelProps {
   profile: RunProfile
   state?: RunProfileRuntimeStateRecord
+  externalUrl?: string | null
   starting?: boolean
   stopping?: boolean
   onStartProfile: (profileId: string) => void
@@ -16,6 +17,7 @@ interface RunProfileStatusPanelProps {
 export function RunProfileStatusPanel({
   profile,
   state,
+  externalUrl,
   starting = false,
   stopping = false,
   onStartProfile,
@@ -72,12 +74,8 @@ export function RunProfileStatusPanel({
       <div className="space-y-4 p-4 text-sm">
         <StatusRow label="PID" value={state?.pid ? String(state.pid) : "-"} />
         <StatusRow label="更新时间" value={state?.updatedAt ?? "-"} />
-        {state?.url ? (
-          <a className="flex items-center gap-2 text-xs text-primary underline-offset-4 hover:underline" href={state.url} target="_blank" rel="noreferrer">
-            <ExternalLink className="size-3.5" />
-            <span className="truncate">{state.url}</span>
-          </a>
-        ) : null}
+        {state?.url ? <PreviewLink label="内部地址" url={state.url} /> : null}
+        {externalUrl ? <PreviewLink label="外部访问" url={externalUrl} /> : null}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col border-t">
@@ -90,6 +88,23 @@ export function RunProfileStatusPanel({
         </pre>
       </div>
     </aside>
+  )
+}
+
+function PreviewLink({ label, url }: { label: string; url: string }) {
+  return (
+    <div className="space-y-1">
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <a
+        className="flex items-center gap-2 text-xs text-primary underline-offset-4 hover:underline"
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <ExternalLink className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate font-mono">{url}</span>
+      </a>
+    </div>
   )
 }
 

@@ -130,10 +130,10 @@
 ### Fake runtime
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
-bash ./examples/smoke-session-runtime.sh
-bash ./examples/smoke-workbench-runtime.sh
+./deploy/local-fake/start-agent-dialog.sh
+bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+bash ./deploy/local-fake/smoke-session-runtime.sh
+bash ./deploy/local-fake/smoke-workbench-runtime.sh
 ```
 
 ### OpenSandbox runtime
@@ -149,7 +149,7 @@ AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh ./examples/smoke-opensandbox.sh --require-agent-dialog
+bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
 ```
 
 ### Notes

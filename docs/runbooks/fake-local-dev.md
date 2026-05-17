@@ -7,20 +7,20 @@
 ## 前置条件
 
 - 已安装 JDK 21、Maven、Node.js、pnpm。
-- 仓库根目录存在三份本地配置：`.env.control-plane`、`.env.agent-dialog`、`.env.web`。
+- `deploy/local-fake/` 存在三份本地配置：`.env.control-plane`、`.env.agent-dialog`、`.env.web`。
 - `VIBE_WORK_JAVA_HOME` 不写入 `.env.<service>`。如本机不使用默认 JDK 21 路径，在 shell 中临时导出。
 
 首次准备：
 
 ```bash
-cp .env.control-plane.example .env.control-plane
-cp .env.agent-dialog.example .env.agent-dialog
-cp .env.web.example .env.web
+cp .env.control-plane.example deploy/local-fake/.env.control-plane
+cp .env.agent-dialog.example deploy/local-fake/.env.agent-dialog
+cp .env.web.example deploy/local-fake/.env.web
 ```
 
 ## 配置要点
 
-`.env.control-plane`：
+`deploy/local-fake/.env.control-plane`：
 
 ```env
 VIBE_WORK_SANDBOX_MODE=fakeSandbox
@@ -30,9 +30,9 @@ VIBE_WORK_FAKE_PREVIEW_PORT=0
 
 `VIBE_WORK_FAKE_PREVIEW_PORT=0` 表示 fake sandbox 不默认声明预览端口。只有用户或 agent 明确启动服务后，预览才应该按指定端口检查。
 
-`.env.agent-dialog` 本地默认只需要服务端口和可选 token。统一 LLM gateway、callback URL、callback token 在准生产 sandbox 中由 control-plane 注入。
+`deploy/local-fake/.env.agent-dialog` 本地默认只需要服务端口和可选 token。统一 LLM gateway、callback URL、callback token 在准生产 sandbox 中由 control-plane 注入。
 
-只有一种例外：**fake sandbox 模式下，如果本机单独启动的 `agent-dialog` 要调真实 Codex/Claude provider，就需要在 `.env.agent-dialog` 里配置统一 LLM gateway**。原因是 fake 模式不会真的创建 sandbox 容器，control-plane 没有机会把 env 注入给本机 `agent-dialog`。
+只有一种例外：**fake sandbox 模式下，如果本机单独启动的 `agent-dialog` 要调真实 Codex/Claude provider，就需要在 `deploy/local-fake/.env.agent-dialog` 里配置统一 LLM gateway**。原因是 fake 模式不会真的创建 sandbox 容器，control-plane 没有机会把 env 注入给本机 `agent-dialog`。
 
 ```env
 VIBE_WORK_LLM_GATEWAY_ENABLED=true
@@ -50,9 +50,9 @@ fake sandbox 本地调试真实 Codex app-server 时，推荐让 Codex 内层 sa
 CODEX_SANDBOX_MODE=danger-full-access
 ```
 
-原因是本项目的隔离边界在 fake workspace / OpenSandbox，预览初始化需要 Codex tool command 执行 `npm install` 并启动 dev server 监听本地端口。若该值回落到 `workspace-write` 或 `read-only`，可能出现 `getaddrinfo ENOTFOUND registry.npmjs.org`、`listen EPERM: operation not permitted`。准生产/OpenSandbox 模式由 control-plane 创建 sandbox 时注入该变量，不需要在 `.env.agent-dialog` 手工维护。
+原因是本项目的隔离边界在 fake workspace / OpenSandbox，预览初始化需要 Codex tool command 执行 `npm install` 并启动 dev server 监听本地端口。若该值回落到 `workspace-write` 或 `read-only`，可能出现 `getaddrinfo ENOTFOUND registry.npmjs.org`、`listen EPERM: operation not permitted`。准生产/OpenSandbox 模式由 control-plane 创建 sandbox 时注入该变量，不需要在 `deploy/local-fake/.env.agent-dialog` 手工维护。
 
-`.env.web` 保持：
+`deploy/local-fake/.env.web` 保持：
 
 ```env
 VITE_CONTROL_PLANE_BASE_URL=/api
@@ -66,19 +66,19 @@ VITE_AGENT_DIALOG_BASE_URL=http://127.0.0.1:8787
 终端 A 启动 `agent-dialog`：
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
+./deploy/local-fake/start-agent-dialog.sh
 ```
 
 终端 B 启动 `control-plane`：
 
 ```bash
-./scripts/dev/start-control-plane.sh
+./deploy/local-fake/start-control-plane.sh
 ```
 
 终端 C 启动 `web`：
 
 ```bash
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-web.sh
 ```
 
 浏览器访问：
@@ -133,6 +133,6 @@ curl -fsS -X POST "http://127.0.0.1:8080/projects/${project_id}/runtime" \
 
 ## 常见问题
 
-- `control-plane` 启动失败并提示数据库连接错误：检查 `.env.control-plane` 的 `CONTROL_PLANE_DB_*`。
+- `control-plane` 启动失败并提示数据库连接错误：检查 `deploy/local-fake/.env.control-plane` 的 `CONTROL_PLANE_DB_*`。
 - 工作台卡在运行环境创建：检查 `POST /projects/{projectId}/runtime` 是否返回 `ready`。
 - agent-dialog 请求 404：确认 Web 拿到的是当前 runtime 返回的 `agentDialogPublicBaseUrl`。

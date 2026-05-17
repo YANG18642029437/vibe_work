@@ -8,9 +8,9 @@
 启动 `agent-dialog`、`control-plane` 和 `web`：
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-agent-dialog.sh
+bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+./deploy/local-fake/start-web.sh
 ```
 
 ## API 验收

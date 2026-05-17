@@ -51,8 +51,9 @@
 - 后续计划新增：
   - `apps/control-plane/`：Java 后台控制面。
   - `apps/agent-dialog/`：容器内 Agent Dialog 服务，用于和 Codex、Claude 通信。
+  - `deploy/local-fake/`：fake 本地调试配置、启动脚本和 smoke 脚本。
+  - `deploy/local-k8s/`：本地 K8s/OpenSandbox 配置、manifest、部署脚本和 smoke 脚本。
   - `deploy/opensandbox/`：OpenSandbox 本地和容器运行配置。
-  - `examples/`：端到端演示脚本和样例任务。
 
 ## 目录记录
 

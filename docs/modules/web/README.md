@@ -53,7 +53,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 
 ## Commands
 
-- Run: `./scripts/dev/start-web.sh`
+- Run: `./deploy/local-fake/start-web.sh`
 - Test: `pnpm --dir apps/web test`
 - Typecheck: `pnpm --dir apps/web typecheck`
 - Lint: `pnpm --dir apps/web lint`

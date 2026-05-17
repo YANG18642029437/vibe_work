@@ -10,9 +10,9 @@
 ## 前置服务
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
-bash ./scripts/with-env.sh mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-agent-dialog.sh
+bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+./deploy/local-fake/start-web.sh
 ```
 
 浏览器打开：

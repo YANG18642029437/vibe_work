@@ -63,6 +63,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-16-agent-dialog-model-switcher-design.md`：Agent Dialog 模型切换与展示设计，定义 Coze Code 风格底部模型按钮、结构化模型选项和下一条消息生效语义。
 - `docs/superpowers/specs/2026-05-16-local-k8s-aliyun-deploy-design.md`：本地 K8s 正式化部署设计，定义阿里云 ACR 镜像、OSS 对象存储、OpenSandbox runtime 和本地 PVC 边界。
 - `docs/superpowers/specs/2026-05-17-agent-dialog-image-optimization-design.md`：Agent Dialog 镜像优化设计，定义 runtime base 分层、ACR mirror、多阶段构建、按服务推送和节点预热策略。
+- `docs/superpowers/specs/2026-05-17-deploy-shape-config-layout-design.md`：部署形态配置目录收敛设计，定义根目录 example 字典、`deploy/local-fake` 和 `deploy/local-k8s` 的配置与脚本边界。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
@@ -89,6 +90,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-16-agent-dialog-model-switcher-plan.md`：Agent Dialog 模型切换与展示实施计划，覆盖结构化模型目录、底部模型按钮、切换校验和协议文档更新。
 - `docs/superpowers/plans/2026-05-16-local-k8s-aliyun-deploy-plan.md`：本地 K8s + 阿里云部署实施计划，覆盖网关模型透传、镜像构建推送、K8s manifests、OpenSandbox Helm、Secret、runbook 和 smoke。
+- `docs/superpowers/plans/2026-05-17-deploy-shape-config-layout-plan.md`：部署形态配置目录收敛实施计划，覆盖 env、启动脚本、部署脚本、smoke 和文档引用迁移。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
@@ -136,6 +138,8 @@ React Web 工作台
 - `apps/agent-dialog/`：容器内 Agent Dialog 服务（Codex app-server / Claude SDK / fake provider）。
 - `apps/control-plane/`：Java control-plane 第一版 fake sandbox API runtime。
 - `apps/web/`：React + Vite + shadcn/ui 项目管理首页和项目工作台第一版。
+- `deploy/local-fake/`：fake 本地调试配置、启动脚本和 smoke 脚本。
+- `deploy/local-k8s/`：本地 K8s/OpenSandbox 配置、manifest、部署脚本和 smoke 脚本。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
 
 ## 本地环境检查
@@ -143,13 +147,13 @@ React Web 工作台
 第一阶段先提供本地环境检查脚本：
 
 ```bash
-cp .env.control-plane.example .env.control-plane
-cp .env.agent-dialog.example .env.agent-dialog
-cp .env.web.example .env.web
-bash scripts/dev/check-env.sh
+cp .env.control-plane.example deploy/local-fake/.env.control-plane
+cp .env.agent-dialog.example deploy/local-fake/.env.agent-dialog
+cp .env.web.example deploy/local-fake/.env.web
+bash deploy/local-fake/check-env.sh
 ```
 
-脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。启动命令统一通过 `scripts/with-env.sh <service> ...` 加载仓库根目录 `.env.<service>`，不再读取根 `.env`。
+脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。启动命令统一通过 `deploy/local-fake/with-env.sh <service> ...` 加载 `deploy/local-fake/.env.<service>`，不再读取根 `.env`。
 
 Java 控制面固定使用 JDK 21。本地默认优先使用：
 
@@ -157,7 +161,7 @@ Java 控制面固定使用 JDK 21。本地默认优先使用：
 /Users/yangyongxiang/Desktop/dev/zulu21.50.19-ca-jdk21.0.11-macosx_aarch64/Contents/Home
 ```
 
-`VIBE_WORK_JAVA_HOME` 不写入 `.env.<service>`。如果当前 shell 没有配置 `VIBE_WORK_JAVA_HOME`，`scripts/with-env.sh` 和 `scripts/dev/check-env.sh` 会在该路径存在时自动切换到 JDK 21，并覆盖当前 shell 里已有的 Java 17 `JAVA_HOME`。
+`VIBE_WORK_JAVA_HOME` 不写入 `.env.<service>`。如果当前 shell 没有配置 `VIBE_WORK_JAVA_HOME`，`deploy/local-fake/with-env.sh` 和 `deploy/local-fake/check-env.sh` 会在该路径存在时自动切换到 JDK 21，并覆盖当前 shell 里已有的 Java 17 `JAVA_HOME`。
 
 `control-plane` 数据库表结构由 Flyway 管理。默认开启 Flyway（`CONTROL_PLANE_FLYWAY_ENABLED=true`），历史库接管场景默认允许忽略缺失的旧 migration 记录（`CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS=*:missing`）。
 
@@ -166,13 +170,13 @@ Java 控制面固定使用 JDK 21。本地默认优先使用：
 终端 A：
 
 ```bash
-./scripts/dev/start-agent-dialog.sh
+./deploy/local-fake/start-agent-dialog.sh
 ```
 
 终端 B：
 
 ```bash
-./scripts/dev/start-control-plane.sh
+./deploy/local-fake/start-control-plane.sh
 ```
 
 终端 C：
@@ -199,19 +203,19 @@ curl -s -X POST http://127.0.0.1:8080/projects/<projectId>/runtime \
 在 agent-dialog 和 control-plane 启动后，启动 Web：
 
 ```bash
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-web.sh
 ```
 
 如果临时让 Web 连接宿主机本地 `agent-dialog` 来调试真实 Codex/Claude provider，而不是连接 OpenSandbox 容器内服务，Web 需要覆盖 workspace root：
 
 ```bash
 VITE_AGENT_WORKSPACE_ROOT=/tmp/vibe-work-web-projects \
-./scripts/dev/start-web.sh
+./deploy/local-fake/start-web.sh
 ```
 
 该覆盖只用于本地 provider 调试；OpenSandbox 容器内正式 workspace 默认直接使用 `/workspace`。
 
-`scripts/dev/start-web.sh` 默认会把 `VITE_AGENT_DIALOG_BASE_URL` 指向 `http://127.0.0.1:${AGENT_DIALOG_PORT:-8787}`，让项目创建弹窗在 session 创建前读取本地 `agent-dialog` 的 provider catalog。需要覆盖时可额外设置：
+`deploy/local-fake/start-web.sh` 默认会把 `VITE_AGENT_DIALOG_BASE_URL` 指向 `http://127.0.0.1:${AGENT_DIALOG_PORT:-8787}`，让项目创建弹窗在 session 创建前读取本地 `agent-dialog` 的 provider catalog。需要覆盖时可额外设置：
 
 ```bash
 VITE_AGENT_DIALOG_BASE_URL=http://127.0.0.1:8787
@@ -260,7 +264,7 @@ VIBE_WORK_LLM_GATEWAY_MODELS_JSON=[{"id":"gpt-5.5","provider":"codex","runnerMod
 
 `OPENAI_*`、`ANTHROPIC_*` 和 `VIBE_WORK_ANTHROPIC_*` 是 provider 兼容层变量，由 agent-dialog 在容器内根据统一 gateway 配置派生，不建议手工维护。
 
-fake sandbox 本地调试有一个例外：如果 `agent-dialog` 是通过 `./scripts/dev/start-agent-dialog.sh` 在本机单独启动，并且项目选择 `codex` / `claude` 真实 provider，则需要把 `VIBE_WORK_LLM_GATEWAY_*` 同步写入 `.env.agent-dialog`。准生产/OpenSandbox 模式不需要这么做，因为 control-plane 会在创建 sandbox 时注入这些变量。
+fake sandbox 本地调试有一个例外：如果 `agent-dialog` 是通过 `./deploy/local-fake/start-agent-dialog.sh` 在本机单独启动，并且项目选择 `codex` / `claude` 真实 provider，则需要把 `VIBE_WORK_LLM_GATEWAY_*` 同步写入 `deploy/local-fake/.env.agent-dialog`。准生产/OpenSandbox 模式不需要这么做，因为 control-plane 会在创建 sandbox 时注入这些变量。
 
 更多启动和部署步骤见：
 
@@ -269,7 +273,7 @@ fake sandbox 本地调试有一个例外：如果 `agent-dialog` 是通过 `./sc
 
 说明：
 
-1. 本地启动 `agent-dialog` 必须使用 `./scripts/dev/start-agent-dialog.sh` 或 `bash ./scripts/with-env.sh agent-dialog pnpm --dir apps/agent-dialog dev`，否则 `.env.agent-dialog` 不会加载。
+1. 本地启动 `agent-dialog` 必须使用 `./deploy/local-fake/start-agent-dialog.sh` 或 `bash ./deploy/local-fake/with-env.sh agent-dialog pnpm --dir apps/agent-dialog dev`，否则 `deploy/local-fake/.env.agent-dialog` 不会加载。
 2. `codex` provider 使用 OpenAI-compatible 网关路径。
 3. `claude` provider 使用 Claude-compatible `/v1/messages` 路径。
 4. Claude 通道不强制 `claude-*` 模型名，只要网关模型映射已配置即可。
@@ -287,7 +291,7 @@ CLIProxy smoke 最小路径：
 在 `agent-dialog` + `control-plane` 可访问时执行：
 
 ```bash
-bash ./examples/smoke-session-runtime.sh
+bash ./deploy/local-fake/smoke-session-runtime.sh
 ```
 
 可选参数：
@@ -297,7 +301,7 @@ CONTROL_PLANE_BASE_URL=http://127.0.0.1:8080 \
 PROVIDER=codex \
 TIMEOUT_SECONDS=40 \
 REQUIRE_SUCCESSFUL_ASSISTANT=false \
-bash ./examples/smoke-session-runtime.sh
+bash ./deploy/local-fake/smoke-session-runtime.sh
 ```
 
 该脚本会自动验证：
@@ -313,7 +317,7 @@ bash ./examples/smoke-session-runtime.sh
 在 `agent-dialog` + `control-plane` 可访问时执行：
 
 ```bash
-bash ./examples/smoke-workbench-runtime.sh
+bash ./deploy/local-fake/smoke-workbench-runtime.sh
 ```
 
 可选参数：
@@ -324,7 +328,7 @@ PROVIDER=codex \
 WORKSPACE_FIXTURE=/tmp/vibe-work-smoke-workspace \
 REQUIRE_PREVIEW_READY=false \
 REQUIRE_RUNTIME_TOKEN=false \
-bash ./examples/smoke-workbench-runtime.sh
+bash ./deploy/local-fake/smoke-workbench-runtime.sh
 ```
 
 该脚本会按顺序校验：
@@ -364,7 +368,7 @@ OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED=true \
 OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX=vibe-work \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
+bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml -pl control-plane-app -am spring-boot:run
 ```
 
 真实 OpenSandbox 模式默认开启 workspace 持久化。`OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX` 会和项目 ID 组合成 OpenSandbox `pvc.claimName`；Docker runtime 下对应 Docker named volume，Kubernetes runtime 下对应 PVC。默认 `workspacePath=/workspace`，`.agent-state` 位于 `/workspace/.agent-state`，会随 workspace 一起保留。
@@ -379,7 +383,7 @@ AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \
-bash ./scripts/with-env.sh control-plane ./examples/smoke-opensandbox.sh --require-agent-dialog
+bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
 ```
 
 预期返回真实 `opensandboxId`、direct `agentDialogPublicBaseUrl`，并通过 `agent-dialog /healthz`。
