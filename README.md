@@ -66,6 +66,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-17-deploy-shape-config-layout-design.md`：部署形态配置目录收敛设计，定义根目录 example 字典、`deploy/local-fake` 和 `deploy/local-k8s` 的配置与脚本边界。
 - `docs/superpowers/specs/2026-05-17-server01-k8s-deploy-config-design.md`：server01-k8s 部署配置设计，定义 server01/test namespace 下复用 OpenSandbox、CLIProxyAPI、registry 和 middleware PostgreSQL 的配置边界。
 - `docs/superpowers/specs/2026-05-17-zadig-api-first-build-deploy-design.md`：Zadig API-first 构建部署设计，定义通过 OpenAPI 触发 server01 构建加部署工作流、轮询状态和 dry-run 验证的边界。
+- `docs/superpowers/specs/2026-05-18-local-k8s-dagger-argocd-gitops-design.md`：Local K8s Dagger + Argo CD GitOps 设计，定义同仓库 GitOps、Dagger 构建发布和本地 Argo CD 同步的第一阶段边界。
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`：AI 友好项目文档初始化设计。
 - `docs/superpowers/specs/2026-05-10-ai-project-docs-self-evolution-design.md`：AI 项目文档自进化设计，划分导航、模块事实、协议、runbook、任务历史和研究参考。
 - `docs/superpowers/plans/2026-05-07-vibe-work-mvp-execution-plan.md`：MVP 分阶段执行计划，每个阶段都包含用户可核验的环境、命令和验收点。
