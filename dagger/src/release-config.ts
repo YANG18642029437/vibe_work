@@ -53,6 +53,10 @@ export function imageRef(
   return `${trimSlashes(registry)}/${trimSlashes(namespace)}/${repository}:${tag}`;
 }
 
+export function repositoryForService(service: ReleaseService): string {
+  return service;
+}
+
 function trimSlashes(value: string): string {
   return value.replace(/^\/+|\/+$/g, "");
 }

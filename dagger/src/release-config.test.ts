@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   imageRef,
   parseServices,
+  repositoryForService,
   shortShaTag,
   type ReleaseService,
 } from "./release-config.ts";
@@ -43,4 +44,10 @@ test("imageRef joins registry namespace repository and tag", () => {
     imageRef("registry.example.com", "team", "agent-dialog", "local-k8s-54dd74e"),
     "registry.example.com/team/agent-dialog:local-k8s-54dd74e",
   );
+});
+
+test("repositoryForService maps release service names", () => {
+  assert.equal(repositoryForService("control-plane"), "control-plane");
+  assert.equal(repositoryForService("web"), "web");
+  assert.equal(repositoryForService("agent-dialog"), "agent-dialog");
 });
