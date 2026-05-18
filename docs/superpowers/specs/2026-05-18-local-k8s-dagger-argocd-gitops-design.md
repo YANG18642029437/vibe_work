@@ -111,17 +111,17 @@ Dagger 第一阶段使用 TypeScript SDK，实现以下函数：
 - `build-web-image`：使用 Node build container 编译 `apps/web`，再产出 NGINX runtime container。
 - `publish-agent-dialog-base-images`：发布 agent-dialog 的两层低频基础镜像。
 - `build-agent-dialog-image`：基于项目自有 agent-dialog toolchain base 组装高频变更的 agent-dialog runtime container。
-- `publish-local-k8s`：调用三个 Dagger build function 并推送三类镜像。
-- `promote-local-k8s`：更新 `deploy/gitops/local-k8s/k8s/kustomization.yaml` 的 Kustomize `images`，以及 control-plane ConfigMap 中的 `AGENT_DIALOG_IMAGE`，可选择创建 Git commit。
+- `publish-local-k8s`：按 `services` 参数调用一个或多个 Dagger build function 并推送对应镜像。
+- `promote-local-k8s`：按 `services` 参数更新 `deploy/gitops/local-k8s/k8s/kustomization.yaml` 的 Kustomize `images`，以及 control-plane ConfigMap 中的 `AGENT_DIALOG_IMAGE`，可选择创建 Git commit。
 - `release-local-k8s`：组合 `test -> publish-local-k8s -> promote-local-k8s`，作为日常本地 K8s 发布入口。
 
 命令形态示例：
 
 ```bash
 dagger call test
-dagger call publish-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}"
-dagger call promote-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}" --commit=false
-dagger call release-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --commit=true
+dagger call publish-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}" --services=agent-dialog
+dagger call promote-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}" --services=agent-dialog --commit=false
+dagger call release-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --services=agent-dialog --commit=true
 ```
 
 Dagger 读取 registry、namespace、账号和密码时只使用参数或环境变量。密码通过 Dagger secret 注入，不进入日志或 Git。
@@ -197,11 +197,30 @@ agent-dialog 低频基础镜像使用独立 tag，不随每次应用代码提交
 - `opensandbox-code-interpreter:v1.0.2`
 - `agent-dialog-toolchain:agent-dialog-toolchain-v1`
 
-然后更新 GitOps 期望状态：
+control-plane、web、agent-dialog 是三个独立发布单元，不要求每次一起构建、推送或部署。`publish-local-k8s`、`promote-local-k8s` 和 `release-local-k8s` 必须支持 `services` 参数，允许以下取值：
+
+- `control-plane`
+- `web`
+- `agent-dialog`
+- `all`
+
+默认值建议为 `all`，但日常使用应根据实际变更范围传入更窄的服务集合。例如只修改 agent-dialog 时：
+
+```bash
+dagger call release-local-k8s \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --services=agent-dialog \
+  --commit=true
+```
+
+然后按服务更新 GitOps 期望状态：
 
 - `deploy/gitops/local-k8s/k8s/kustomization.yaml` 中的 control-plane image override。
 - `deploy/gitops/local-k8s/k8s/kustomization.yaml` 中的 web image override。
 - `deploy/gitops/local-k8s/k8s/control-plane-configmap.yaml` 中的 `AGENT_DIALOG_IMAGE`。
+
+如果 `services=agent-dialog`，只更新 `AGENT_DIALOG_IMAGE`，不得改动 control-plane/web 的 image override。如果 `services=web`，只更新 web image override。如果 `services=control-plane`，只更新 control-plane image override。`services=all` 才能同时更新三者。
 
 `control-plane.yaml` 和 `web.yaml` 中的 image 可以保留为稳定逻辑名，例如 `vibe-work-control-plane:local`、`vibe-work-web:local`。实际 registry 和 tag 由 Kustomize `images` 字段覆盖，便于 Dagger 使用 `kustomize edit set image` 进行结构化更新。
 
@@ -250,7 +269,7 @@ syncPolicy:
 5. `deploy/local-k8s/bootstrap-argocd.sh`：创建或更新 Argo CD Application。
 6. `deploy/local-k8s/smoke.sh`：端到端验收。
 
-日常发布只需要执行第 3、4、6 步；只有 secret、OpenSandbox 或 Argo CD Application 变化时才重复对应 bootstrap 步骤。
+日常发布只需要执行第 3、4、6 步，并根据变更范围选择 `--services`；只有 secret、OpenSandbox 或 Argo CD Application 变化时才重复对应 bootstrap 步骤。
 
 ## Secret 边界
 
@@ -276,6 +295,7 @@ GitOps 目录只保存非敏感资源：Namespace、ConfigMap、Deployment、Ser
 ## 错误处理
 
 - Dagger 缺少 registry、namespace 或 registry secret 时直接失败，并输出缺失变量名。
+- Dagger 收到未知 service 名称时必须失败并列出允许值；不得回退为发布全部服务。
 - Dagger build function 必须显式排除 `node_modules`、`.git`、`target`、`dagger/sdk` 等不应进入构建上下文的目录。
 - Dagger 构建成功但 GitOps 更新失败时，不提交半成品；用户可以重新运行 `promote-local-k8s`。
 - `promote-local-k8s` 如果发现 `kustomize` 不可用，必须直接失败；不得退化为脆弱的纯字符串替换。
@@ -294,14 +314,15 @@ GitOps 目录只保存非敏感资源：Namespace、ConfigMap、Deployment、Ser
 1. `dagger call test` 通过。
 2. `dagger call publish-agent-dialog-base-images` 能发布 `opensandbox-code-interpreter:v1.0.2` 和 `agent-dialog-toolchain:agent-dialog-toolchain-v1`，重复执行应可复用缓存或快速跳过无变化内容。
 3. `dagger call build-control-plane-image`、`dagger call build-web-image`、`dagger call build-agent-dialog-image` 均能生成可发布 container。
-4. `dagger call publish-local-k8s --tag="${IMAGE_TAG}"` 能推送三类应用镜像，日常发布不强制重建 agent-dialog 低频基础镜像。
-5. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --commit=false` 只修改 `deploy/gitops/local-k8s` 下的 Kustomize image override 和 `AGENT_DIALOG_IMAGE`。
-6. `deploy/local-k8s/create-secrets.sh` 能创建或更新 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，且仓库中没有 Secret YAML。
-7. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
-8. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
-9. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
-10. Argo CD Application 进入 `Synced/Healthy`，且 Deployment 引用的 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 已由本地脚本创建。
-11. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
+4. `dagger call publish-local-k8s --tag="${IMAGE_TAG}" --services=agent-dialog` 只推送 agent-dialog runtime 镜像，不推送 control-plane/web，也不强制重建 agent-dialog 低频基础镜像。
+5. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --services=agent-dialog --commit=false` 只修改 `AGENT_DIALOG_IMAGE`，不修改 control-plane/web image override。
+6. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --services=all --commit=false` 能同时更新 control-plane/web image override 和 `AGENT_DIALOG_IMAGE`。
+7. `deploy/local-k8s/create-secrets.sh` 能创建或更新 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，且仓库中没有 Secret YAML。
+8. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
+9. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
+10. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
+11. Argo CD Application 进入 `Synced/Healthy`，且 Deployment 引用的 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 已由本地脚本创建。
+12. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
 
 ## 文档迁移
 
