@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cat >&2 <<'MESSAGE'
+apply.sh has been retired.
+Use Argo CD GitOps instead:
+  ./deploy/local-k8s/bootstrap-argocd.sh
+MESSAGE
 
-set -a
-[[ -f "${SCRIPT_DIR}/.env.control-plane" ]] && source "${SCRIPT_DIR}/.env.control-plane"
-[[ -f "${SCRIPT_DIR}/.env.agent-dialog" ]] && source "${SCRIPT_DIR}/.env.agent-dialog"
-set +a
-
-NAMESPACE="${LOCAL_K8S_NAMESPACE:-vibe-work}"
-
-kubectl apply -k "${SCRIPT_DIR}/k8s"
-kubectl -n "${NAMESPACE}" rollout status statefulset/postgres --timeout=180s
-kubectl -n "${NAMESPACE}" rollout status deployment/control-plane --timeout=180s
-kubectl -n "${NAMESPACE}" rollout status deployment/web --timeout=180s
+exit 2

@@ -21,7 +21,7 @@ helm dependency build "${REPO_DIR}/kubernetes/charts/opensandbox"
 helm upgrade --install opensandbox "${REPO_DIR}/kubernetes/charts/opensandbox" \
   --namespace "${NAMESPACE}" \
   --create-namespace \
-  -f "${SCRIPT_DIR}/k8s/opensandbox-values.yaml"
+  -f "${ROOT_DIR}/deploy/gitops/local-k8s/k8s/opensandbox-values.yaml"
 
 kubectl -n "${NAMESPACE}" rollout status deployment/opensandbox-controller-manager --timeout=180s
 kubectl -n "${NAMESPACE}" rollout status deployment/opensandbox-server --timeout=180s
