@@ -96,6 +96,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-17-deploy-shape-config-layout-plan.md`：部署形态配置目录收敛实施计划，覆盖 env、启动脚本、部署脚本、smoke 和文档引用迁移。
 - `docs/superpowers/plans/2026-05-17-server01-k8s-deploy-config-plan.md`：server01-k8s 部署配置实施计划，覆盖 env、manifest、脚本和验证。
 - `docs/superpowers/plans/2026-05-17-zadig-api-first-build-deploy-plan.md`：Zadig API-first 构建部署实施计划，覆盖 payload 生成、工作流触发、任务轮询、文档和验证。
+- `docs/superpowers/plans/2026-05-19-local-k8s-dagger-argocd-gitops-plan.md`：Local K8s Dagger + Argo CD GitOps 实施计划，覆盖 Dagger 原生镜像构建、agent-dialog 三层镜像、同仓库 GitOps、Argo CD bootstrap 和本地 Secret 注入。
 - `docs/superpowers/plans/2026-05-10-ai-project-docs-self-evolution-plan.md`：AI 项目文档自进化第一版落地计划。
 - `docs/INDEX.md`：AI 友好项目文档总入口，说明当前事实边界和推荐阅读顺序。
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
