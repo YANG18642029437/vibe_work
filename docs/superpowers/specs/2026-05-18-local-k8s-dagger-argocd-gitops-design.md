@@ -27,7 +27,7 @@ Argo CD Application
 
 - 不调整 control-plane、agent-dialog、Web 的业务行为。
 - 不替换 server01/Zadig 部署链路；server01 后续可复用本次形成的 Dagger 和 GitOps 模式单独迁移。
-- 不在第一阶段引入 Argo CD Image Updater、SOPS 或 External Secrets。
+- 不在第一阶段引入 Argo CD Image Updater、SOPS、Sealed Secrets 或 External Secrets。
 - 不让 Dagger 直接执行 `kubectl apply`、`argocd app sync` 或修改集群业务资源。
 - 不把真实密钥、registry 密码、OpenSandbox token、OSS key 写入 Git。
 - 不继续维护 Dockerfile 作为镜像构建定义；Dagger module 是第一阶段完成后的唯一镜像构建入口。
@@ -69,8 +69,7 @@ deploy/
     .env.agent-dialog
     .env.web
     with-env.sh
-    install-sealed-secrets.sh
-    seal-secrets.sh
+    create-secrets.sh
     install-opensandbox.sh
     bootstrap-argocd.sh
     smoke.sh
@@ -81,7 +80,6 @@ deploy/
       application.template.yaml
       k8s/
         namespace.yaml
-        sealed-secrets.yaml
         opensandbox-values.yaml
         postgres.yaml
         control-plane-configmap.yaml
@@ -127,7 +125,7 @@ dagger call release-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NA
 
 Dagger 读取 registry、namespace、账号和密码时只使用参数或环境变量。密码通过 Dagger secret 注入，不进入日志或 Git。
 
-Argo CD 只能看到 Git remote 上的提交。`release-local-k8s --commit=true` 只负责生成本地 Git commit；第一阶段默认不自动 `git push`，由用户人工 push 或在后续 CI 中增加受控 push 步骤。runbook 必须明确：未 push 前 Argo CD 不会看到新的 image tag 或 sealed secret。
+Argo CD 只能看到 Git remote 上的提交。`release-local-k8s --commit=true` 只负责生成本地 Git commit；第一阶段默认不自动 `git push`，由用户人工 push 或在后续 CI 中增加受控 push 步骤。runbook 必须明确：未 push 前 Argo CD 不会看到新的 image tag 或 GitOps manifest。
 
 ### 镜像构建定义
 
@@ -220,49 +218,35 @@ syncPolicy:
 
 首次初始化本地 K8s 环境时按以下顺序执行：
 
-1. `deploy/local-k8s/install-sealed-secrets.sh`：安装或确认 Sealed Secrets controller Ready。
-2. `deploy/local-k8s/seal-secrets.sh`：从本地 `.env.*` 生成 `deploy/gitops/local-k8s/k8s/sealed-secrets.yaml`。
-3. `deploy/local-k8s/install-opensandbox.sh`：使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
-4. `dagger call release-local-k8s --commit=true`：构建、发布镜像并更新 GitOps image refs。
-5. `git push`：把 sealed secret、image refs 和 GitOps manifest 推到 Argo CD 可访问的 remote。
-6. `deploy/local-k8s/bootstrap-argocd.sh`：创建或更新 Argo CD Application。
-7. `deploy/local-k8s/smoke.sh`：端到端验收。
+1. `deploy/local-k8s/create-secrets.sh`：从本地 `.env.*` 创建或更新 Kubernetes Secret。
+2. `deploy/local-k8s/install-opensandbox.sh`：使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
+3. `dagger call release-local-k8s --commit=true`：构建、发布镜像并更新 GitOps image refs。
+4. `git push`：把 image refs 和 GitOps manifest 推到 Argo CD 可访问的 remote。
+5. `deploy/local-k8s/bootstrap-argocd.sh`：创建或更新 Argo CD Application。
+6. `deploy/local-k8s/smoke.sh`：端到端验收。
 
-日常发布只需要执行第 4、5、7 步；只有 secret、OpenSandbox 或 Argo CD Application 变化时才重复对应 bootstrap 步骤。
+日常发布只需要执行第 3、4、6 步；只有 secret、OpenSandbox 或 Argo CD Application 变化时才重复对应 bootstrap 步骤。
 
 ## Secret 边界
 
-第一阶段采用 Sealed Secrets，把加密后的 Secret 声明纳入同仓库 GitOps。真实密钥仍只保存在本地 `.env.*` 或本地安全配置中，用于生成 `SealedSecret`，不得提交明文 `Secret`。
+第一阶段不把 Secret 交给 Argo CD 管理，也不把 Secret 明文或密文提交进 Git。真实密钥只保存在本地 `.env.*` 或本地安全配置中，由 `create-secrets.sh` 注入当前本地 Kubernetes 集群。
 
 - `deploy/local-k8s/.env.control-plane`
 - `deploy/local-k8s/.env.agent-dialog`
 - `deploy/local-k8s/.env.web`
-- `deploy/local-k8s/install-sealed-secrets.sh`
-- `deploy/local-k8s/seal-secrets.sh`
-- `deploy/gitops/local-k8s/k8s/sealed-secrets.yaml`
+- `deploy/local-k8s/with-env.sh`
+- `deploy/local-k8s/create-secrets.sh`
 
-`install-sealed-secrets.sh` 负责在本地 `docker-desktop` 集群安装或检查 Sealed Secrets controller。该 controller 属于本地平台依赖，必须先于 Argo CD Application 同步就绪。
+`create-secrets.sh` 负责读取本地 `.env.control-plane` 和 `.env.agent-dialog`，创建或更新：
 
-`seal-secrets.sh` 负责读取本地 `.env.*`，生成临时明文 `Secret` YAML，通过 `kubeseal` 转换为 `SealedSecret`，写入 `deploy/gitops/local-k8s/k8s/sealed-secrets.yaml`。脚本必须使用临时文件并在退出时清理，不在仓库中落盘明文 Secret。
+- `Secret/vibe-work-control-plane-secret`
+- `Secret/vibe-work-image-pull`
 
-GitOps 目录允许提交以下加密资源：
+GitOps 目录只保存非敏感资源：Namespace、ConfigMap、Deployment、Service、StatefulSet、PVC、Kustomize 配置和 Argo CD Application 模板。Deployment 可以引用 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，但这些 Secret 必须由本地脚本预先创建。
 
-- `SealedSecret/vibe-work-control-plane-secret`
-- `SealedSecret/vibe-work-image-pull`
+`create-secrets.sh` 仍然是本地平台准备步骤，不是日常应用发布步骤。它可以在首次 bootstrap、密钥轮换、registry 凭据变更或本地集群重建后重复执行。脚本不得打印真实 secret value，也不得把 Secret YAML 落盘到仓库路径。
 
-`control-plane` 和 `web` Deployment 仍引用解密后生成的 Kubernetes Secret 名称，不直接感知 Sealed Secrets。Argo CD 只同步 `SealedSecret`；解密和创建普通 `Secret` 由 Sealed Secrets controller 完成。
-
-Sealed Secrets 的加密结果与目标集群 controller key 绑定。本地 `docker-desktop` 集群重建或 Sealed Secrets controller key 丢失时，需要用本地 `.env.*` 重新运行 `seal-secrets.sh` 并提交新的 `sealed-secrets.yaml`。
-
-`sealed-secrets.yaml` 中每个 `SealedSecret` 使用默认严格作用域，绑定目标 namespace 和 Secret name。生成时必须指定 `--namespace vibe-work`，并保持名称与 Deployment 引用一致。SealedSecret 资源建议添加 Argo CD sync wave 注解，确保其先于依赖 Secret 的 Deployment/StatefulSet 被应用：
-
-```yaml
-metadata:
-  annotations:
-    argocd.argoproj.io/sync-wave: "-1"
-```
-
-后续如果需要跨集群、多环境和密钥轮转平台化，可再升级到 SOPS + KMS 或 External Secrets Operator；第一阶段优先选择 Sealed Secrets，减少 Argo CD 插件和外部 Secret Manager 依赖。
+后续如果需要跨机器、跨集群、多环境和密钥轮转平台化，再评估 SOPS + KMS、Sealed Secrets 或 External Secrets Operator；第一阶段优先保持本地脚本注入 Secret，减少 GitOps 试点的外部依赖。
 
 ## 错误处理
 
@@ -271,11 +255,11 @@ metadata:
 - Dagger 构建成功但 GitOps 更新失败时，不提交半成品；用户可以重新运行 `promote-local-k8s`。
 - `promote-local-k8s` 如果发现 `kustomize` 不可用，必须直接失败；不得退化为脆弱的纯字符串替换。
 - `promote-local-k8s` 如果发现 `yq` 或项目选定的 YAML 更新工具不可用，必须直接失败；不得用 `sed` 修改 `AGENT_DIALOG_IMAGE`。
-- `seal-secrets.sh` 如果发现 `kubeseal` 不可用、Sealed Secrets controller 不存在或目标 namespace 不匹配，必须直接失败。
-- `seal-secrets.sh` 生成明文临时 Secret YAML 时必须使用 `mktemp` 和 `trap` 清理；脚本输出不得打印真实 secret value。
+- `create-secrets.sh` 如果缺少必需 `.env.*` 变量，必须直接失败并输出缺失变量名；不得输出真实 secret value。
+- `create-secrets.sh` 必须使用 `kubectl create secret --dry-run=client -o yaml | kubectl apply -f -` 这类不落盘方式创建 Secret。
 - `bootstrap-argocd.sh` 检测到非 `docker-desktop` context 时默认失败，除非用户显式传入覆盖变量。
 - 渲染后的 Argo CD Application 的 repo/branch/path 不可用时，Argo CD 应显示 OutOfSync 或 Sync failed；runbook 需要提示优先检查 Git remote、目标分支和路径。
-- Argo CD sync 后如果 Deployment 因 Secret 不存在而无法启动，优先检查 Sealed Secrets controller 是否 Ready、`sealed-secrets.yaml` 是否针对当前 controller key 生成、目标 namespace 是否为 `vibe-work`。
+- Argo CD sync 后如果 Deployment 因 Secret 不存在而无法启动，优先检查是否已在当前 context 和 `vibe-work` namespace 执行 `create-secrets.sh`。
 - smoke 失败时不回滚 Git；回滚通过 Git revert 或重新 promote 上一个 tag 完成。
 
 ## 验证
@@ -286,13 +270,12 @@ metadata:
 2. `dagger call build-control-plane-image`、`dagger call build-web-image`、`dagger call build-agent-dialog-image` 均能生成可发布 container。
 3. `dagger call publish-local-k8s --tag="${IMAGE_TAG}"` 能推送三类镜像。
 4. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --commit=false` 只修改 `deploy/gitops/local-k8s` 下的 Kustomize image override 和 `AGENT_DIALOG_IMAGE`。
-5. `deploy/local-k8s/install-sealed-secrets.sh` 能安装或确认 Sealed Secrets controller Ready。
-6. `deploy/local-k8s/seal-secrets.sh` 能生成 `deploy/gitops/local-k8s/k8s/sealed-secrets.yaml`，且仓库中没有明文 Secret YAML。
-7. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
-8. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
-9. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
-10. Argo CD Application 进入 `Synced/Healthy`，且 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 由 Sealed Secrets controller 解密创建。
-11. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
+5. `deploy/local-k8s/create-secrets.sh` 能创建或更新 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，且仓库中没有 Secret YAML。
+6. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
+7. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
+8. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
+9. Argo CD Application 进入 `Synced/Healthy`，且 Deployment 引用的 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 已由本地脚本创建。
+10. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
 
 ## 文档迁移
 
@@ -308,4 +291,4 @@ metadata:
 - 将 `server01-k8s` 从 Zadig API-first 迁移到 Dagger + Argo CD GitOps。
 - 引入 Argo CD Image Updater 的 Git write-back，减少 Dagger 对 GitOps 文件的直接修改。
 - 拆分独立 GitOps 仓库，支持 dev/staging/prod promotion。
-- 将 Sealed Secrets 升级为 SOPS + KMS 或 External Secrets Operator，支持跨集群、多环境和集中轮转。
+- 将本地 `create-secrets.sh` 模型升级为 SOPS + KMS、Sealed Secrets 或 External Secrets Operator，支持跨集群、多环境和集中轮转。
