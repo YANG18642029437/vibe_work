@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - control-plane-configmap.yaml
+  - control-plane.yaml
+  - web.yaml
+images:
+  - name: vibe-work-control-plane
+    newName: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/control-plane
+    newTag: local-k8s-bootstrap
+  - name: vibe-work-web
+    newName: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/web
+    newTag: local-k8s-bootstrap

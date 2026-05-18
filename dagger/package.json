@@ -4,15 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsx --test src/*.test.ts",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@dagger.io/dagger": "^0.18.19"
+    "@dagger.io/dagger": "^0.18.19",
+    "typescript": "^5.7.2"
   },
   "devDependencies": {
     "@types/node": "^24.12.2",
-    "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "tsx": "^4.19.2"
   }
 }

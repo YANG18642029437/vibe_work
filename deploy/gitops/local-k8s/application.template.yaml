@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vibe-work-local-k8s
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: ${VIBE_WORK_GIT_REMOTE_URL}
+    targetRevision: ${VIBE_WORK_GIT_TARGET_REVISION}
+    path: deploy/gitops/local-k8s/k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vibe-work
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -8,7 +8,7 @@ import {
   shouldRelease,
   shortShaTag,
   type ReleaseService,
-} from "./release-config.ts";
+} from "../src/release-config.ts";
 
 test("parseServices defaults to all release services", () => {
   assert.deepEqual(parseServices(undefined), [

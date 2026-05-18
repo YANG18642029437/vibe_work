@@ -1,0 +1,50 @@
+opensandbox-controller:
+  namespaceOverride: vibe-work
+  controller:
+    replicaCount: 1
+
+opensandbox-server:
+  namespaceOverride: vibe-work
+  server:
+    replicaCount: 1
+    resources:
+      limits:
+        cpu: "1"
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 256Mi
+    env:
+      - name: OPENSANDBOX_SERVER_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: vibe-work-control-plane-secret
+            key: OPEN_SANDBOX_API_KEY
+    gateway:
+      enabled: false
+  configToml: |
+    [server]
+    host = "0.0.0.0"
+    port = 80
+    api_key = ""
+
+    [log]
+    level = "INFO"
+
+    [runtime]
+    type = "kubernetes"
+    execd_image = "sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/execd:v1.0.16"
+
+    [kubernetes]
+    kubeconfig_path = ""
+    namespace = "vibe-work"
+    informer_enabled = true
+    informer_resync_seconds = 300
+    informer_watch_timeout_seconds = 60
+    snapshot_create_timeout_seconds = 900
+    workload_provider = "batchsandbox"
+    batchsandbox_template_file = "/etc/opensandbox/example.batchsandbox-template.yaml"
+
+    [egress]
+    image = "sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/egress:v1.0.11"
+    mode = "dns+nft"

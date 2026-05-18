@@ -200,6 +200,51 @@ export class VibeWork {
     return published.join("\n");
   }
 
+  @func()
+  async promoteLocalK8s(
+    source: Directory,
+    registry: string,
+    namespace: string,
+    tag: string,
+    services = "all",
+    commit = false,
+  ): Promise<string> {
+    parseServices(services);
+    const workspace = dag
+      .container()
+      .from("public.ecr.aws/docker/library/node:24-alpine")
+      .withDirectory("/workspace", source, {
+        exclude: this.promotionExcludedPaths(),
+      })
+      .withWorkdir("/workspace")
+      .withExec(["apk", "add", "--no-cache", "bash", "git", "kustomize", "yq"])
+      .withEnvVariable("ACR_REGISTRY", registry)
+      .withEnvVariable("ACR_NAMESPACE", namespace)
+      .withEnvVariable("IMAGE_TAG", tag)
+      .withEnvVariable("SERVICES", services)
+      .withExec(["bash", "deploy/local-k8s/promote-images.sh"]);
+
+    if (!commit) {
+      return await workspace
+        .withExec(["git", "diff", "--", "deploy/gitops/local-k8s"])
+        .stdout();
+    }
+
+    return await workspace
+      .withExec(["git", "add", "deploy/gitops/local-k8s"])
+      .withExec([
+        "git",
+        "-c",
+        "user.name=vibe-work-dagger",
+        "-c",
+        "user.email=vibe-work-dagger@example.invalid",
+        "commit",
+        "-m",
+        `chore: promote local k8s ${services} ${tag}`,
+      ])
+      .stdout();
+  }
+
   private buildServiceImage(
     source: Directory,
     registry: string,
@@ -244,5 +289,9 @@ export class VibeWork {
       "node_modules",
       "target",
     ];
+  }
+
+  private promotionExcludedPaths(): string[] {
+    return this.excludedPaths().filter((path) => path !== ".git");
   }
 }
