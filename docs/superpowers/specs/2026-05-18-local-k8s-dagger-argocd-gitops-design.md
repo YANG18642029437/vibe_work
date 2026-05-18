@@ -6,14 +6,15 @@
 
 ## 目标
 
-把本地 Kubernetes 部署从“本机脚本直接 `kubectl apply`”重构为“Dagger 构建发布 + 同仓库 GitOps 配置 + Argo CD 自动同步”。第一阶段只替换 `local-k8s` 部署入口，不迁移 `server01-k8s` 和 `deploy/zadig`。
+把本地 Kubernetes 部署从“Dockerfile + 本机脚本直接 `kubectl apply`”重构为“Dagger 原生镜像构建发布 + 同仓库 GitOps 配置 + Argo CD 自动同步”。第一阶段只替换 `local-k8s` 部署入口，不迁移 `server01-k8s` 和 `deploy/zadig`。
 
 目标链路：
 
 ```text
 Dagger pipeline
-  -> test/build/publish control-plane、web、agent-dialog images
-  -> 更新 deploy/gitops/local-k8s 中的镜像引用
+  -> test
+  -> build/publish control-plane、web、agent-dialog images
+  -> 更新 deploy/gitops/local-k8s 中的 Kustomize images
   -> 提交 GitOps 变更到当前仓库
 
 Argo CD Application
@@ -28,23 +29,26 @@ Argo CD Application
 - 不在第一阶段引入 Argo CD Image Updater、SOPS、Sealed Secrets 或 External Secrets。
 - 不让 Dagger 直接执行 `kubectl apply`、`argocd app sync` 或修改集群业务资源。
 - 不把真实密钥、registry 密码、OpenSandbox token、OSS key 写入 Git。
+- 不继续维护 Dockerfile 作为镜像构建定义；Dagger module 是第一阶段完成后的唯一镜像构建入口。
 
 ## 设计取舍
 
-本项目当前处于本地实验和单仓库快速迭代阶段，`apps/`、Dockerfile、K8s manifest 和 runbook 都在同一个仓库内。第一阶段采用同仓库 GitOps，而不是拆独立 deploy repo。
+本项目当前处于本地实验和单仓库快速迭代阶段，`apps/`、K8s manifest 和 runbook 都在同一个仓库内。第一阶段采用同仓库 GitOps，而不是拆独立 deploy repo。
 
 这样做的收益：
 
 - 能直接复用当前 `deploy/local-k8s/k8s` manifest，迁移成本低。
 - 代码变更、镜像构建和部署期望状态可在同一个 commit/PR 中审查。
-- Dagger 可以在本地和后续 CI 环境复用同一套 pipeline。
+- Dagger 可以在本地和后续 CI 环境复用同一套 pipeline，并用 TypeScript 代码统一表达测试、构建、发布、GitOps 推进。
 - Argo CD 只负责从 Git 同步期望状态，避免 CI/CD pipeline 持有集群发布控制权。
 
 后续如果出现多环境 promotion、多人权限隔离、生产审计或平台模板复用需求，再拆独立 GitOps 仓库。
 
+本次参考 `/Users/yangyongxiang/Desktop/code/github/dagger-argo-demo-app` 和 `/Users/yangyongxiang/Desktop/code/github/dagger-argo-gitops` 的最小闭环，但不照搬双仓库结构。可吸收的模式包括：Dagger module 放仓库根目录、Argo CD Application 使用 `CreateNamespace=true`、GitOps 镜像版本通过 Kustomize `images` 字段推进，以及更新镜像时优先使用 `kustomize edit set image` 这类结构化工具。
+
 ## 目录布局
 
-新增 Dagger 模块放在仓库根目录，原因是 pipeline 横跨三个服务、Dockerfile 和部署目录：
+新增 Dagger 模块放在仓库根目录，原因是 pipeline 横跨三个服务、运行辅助脚本和部署目录：
 
 ```text
 dagger.json
@@ -84,13 +88,24 @@ deploy/
 
 `deploy/local-k8s/apply.sh` 不再作为日常部署入口。实施时可删除，或改为只提示使用 Argo CD，避免绕过 GitOps。
 
+以下 Dockerfile 在迁移完成后不再作为构建入口，可删除或保留一小段迁移说明后删除：
+
+```text
+deploy/control-plane.Dockerfile
+deploy/web.Dockerfile
+deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile
+```
+
 ## Dagger 职责
 
 Dagger 第一阶段使用 TypeScript SDK，实现以下函数：
 
 - `test`：运行本地发布前最小验证，覆盖 control-plane Maven test、agent-dialog test，以及 web 的 typecheck/test/build。
-- `publish-local-k8s`：基于现有 Dockerfile 构建并推送三类镜像。
-- `promote-local-k8s`：更新 `deploy/gitops/local-k8s` 的镜像引用，可选择创建 Git commit。
+- `build-control-plane-image`：使用 Maven build container 编译 `control-plane-app`，再产出 JRE runtime container。
+- `build-web-image`：使用 Node build container 编译 `apps/web`，再产出 NGINX runtime container。
+- `build-agent-dialog-image`：基于 OpenSandbox `code-interpreter` base image 组装 agent-dialog runtime container。
+- `publish-local-k8s`：调用三个 Dagger build function 并推送三类镜像。
+- `promote-local-k8s`：更新 `deploy/gitops/local-k8s/k8s/kustomization.yaml` 的 Kustomize `images`，以及 control-plane ConfigMap 中的 `AGENT_DIALOG_IMAGE`，可选择创建 Git commit。
 - `release-local-k8s`：组合 `test -> publish-local-k8s -> promote-local-k8s`，作为日常本地 K8s 发布入口。
 
 命令形态示例：
@@ -103,6 +118,37 @@ dagger call release-local-k8s --registry="${ACR_REGISTRY}" --namespace="${ACR_NA
 ```
 
 Dagger 读取 registry、namespace、账号和密码时只使用参数或环境变量。密码通过 Dagger secret 注入，不进入日志或 Git。
+
+### 镜像构建定义
+
+`control-plane` 镜像由 Dagger 直接表达当前 Dockerfile 语义：
+
+- build base：`public.ecr.aws/docker/library/maven:3.9.9-eclipse-temurin-21`
+- runtime base：`public.ecr.aws/docker/library/eclipse-temurin:21-jre`
+- build command：`mvn -f apps/control-plane/pom.xml -pl control-plane-app -am package -DskipTests`
+- runtime entrypoint：`java -jar /app/control-plane-app.jar`
+- exposed port：`8080`
+
+`web` 镜像由 Dagger 直接表达当前 Dockerfile 语义：
+
+- build base：`public.ecr.aws/docker/library/node:24-alpine`
+- runtime base：`public.ecr.aws/docker/library/nginx:1.27-alpine`
+- install：`pnpm@10.33.0`
+- build env：`VITE_CONTROL_PLANE_BASE_URL=/api`
+- build command：`pnpm --dir apps/web build`
+- runtime files：`apps/web/dist` 和 `deploy/web/nginx.conf`
+- exposed port：`80`
+
+`agent-dialog` 镜像由 Dagger 直接表达当前 Dockerfile 语义：
+
+- base：`sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2`
+- install：`pnpm@10.33.0`、`node-gyp@11.4.2`、`@openai/codex@0.128.0`
+- build command：`pnpm build`
+- runtime files：`apps/agent-dialog`、`deploy/opensandbox/start-agent-dialog-code-interpreter.sh`、`deploy/local-fake/fix-node-pty-permissions.sh`
+- entrypoint：`/usr/local/bin/start-agent-dialog-code-interpreter.sh`
+- exposed ports：`8080`、`8787`
+
+`agent-dialog` 继续依赖 OpenSandbox 官方 `code-interpreter` base image。该依赖属于运行时基础镜像，不再通过 Dockerfile 维护。
 
 ## 镜像版本推进
 
@@ -120,9 +166,11 @@ Dagger 构建并推送：
 
 然后更新 GitOps 期望状态：
 
-- `deploy/gitops/local-k8s/k8s/control-plane.yaml` 中的 control-plane image。
-- `deploy/gitops/local-k8s/k8s/web.yaml` 中的 web image。
+- `deploy/gitops/local-k8s/k8s/kustomization.yaml` 中的 control-plane image override。
+- `deploy/gitops/local-k8s/k8s/kustomization.yaml` 中的 web image override。
 - `deploy/gitops/local-k8s/k8s/control-plane-configmap.yaml` 中的 `AGENT_DIALOG_IMAGE`。
+
+`control-plane.yaml` 和 `web.yaml` 中的 image 可以保留为稳定逻辑名，例如 `vibe-work-control-plane:local`、`vibe-work-web:local`。实际 registry 和 tag 由 Kustomize `images` 字段覆盖，便于 Dagger 使用 `kustomize edit set image` 进行结构化更新。
 
 不使用固定 `local-k8s` tag 作为第一阶段发布版本，因为固定 tag 对 Argo CD diff、Kubernetes rollout 排查和 Git 回滚都不够清晰。
 
@@ -148,6 +196,8 @@ syncPolicy:
   automated:
     prune: true
     selfHeal: true
+  syncOptions:
+    - CreateNamespace=true
 ```
 
 如果当前仓库没有 Argo CD 可访问的 Git remote，bootstrap 脚本必须明确失败并提示补充 remote，不做本地文件系统同步或隐式 workaround。
@@ -168,7 +218,9 @@ GitOps 目录只保存非敏感 ConfigMap、Deployment、Service、StatefulSet�
 ## 错误处理
 
 - Dagger 缺少 registry、namespace 或 registry secret 时直接失败，并输出缺失变量名。
+- Dagger build function 必须显式排除 `node_modules`、`.git`、`target`、`dagger/sdk` 等不应进入构建上下文的目录。
 - Dagger 构建成功但 GitOps 更新失败时，不提交半成品；用户可以重新运行 `promote-local-k8s`。
+- `promote-local-k8s` 如果发现 `kustomize` 不可用，必须直接失败；不得退化为脆弱的纯字符串替换。
 - `bootstrap-argocd.sh` 检测到非 `docker-desktop` context 时默认失败，除非用户显式传入覆盖变量。
 - `application.yaml` 的 repo/branch/path 不可用时，Argo CD 应显示 OutOfSync 或 Sync failed；runbook 需要提示优先检查 Git remote、目标分支和路径。
 - smoke 失败时不回滚 Git；回滚通过 Git revert 或重新 promote 上一个 tag 完成。
@@ -178,12 +230,13 @@ GitOps 目录只保存非敏感 ConfigMap、Deployment、Service、StatefulSet�
 实施完成后的最小验证：
 
 1. `dagger call test` 通过。
-2. `dagger call publish-local-k8s --tag="${IMAGE_TAG}"` 能推送三类镜像。
-3. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --commit=false` 只修改 `deploy/gitops/local-k8s` 下的镜像引用。
-4. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
-5. `deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application。
-6. Argo CD Application 进入 `Synced/Healthy`。
-7. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
+2. `dagger call build-control-plane-image`、`dagger call build-web-image`、`dagger call build-agent-dialog-image` 均能生成可发布 container。
+3. `dagger call publish-local-k8s --tag="${IMAGE_TAG}"` 能推送三类镜像。
+4. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --commit=false` 只修改 `deploy/gitops/local-k8s` 下的 Kustomize image override 和 `AGENT_DIALOG_IMAGE`。
+5. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
+6. `deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application。
+7. Argo CD Application 进入 `Synced/Healthy`。
+8. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
 
 ## 后续演进
 
