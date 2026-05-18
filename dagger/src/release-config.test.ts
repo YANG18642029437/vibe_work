@@ -5,6 +5,7 @@ import {
   imageRef,
   parseServices,
   repositoryForService,
+  shouldRelease,
   shortShaTag,
   type ReleaseService,
 } from "./release-config.ts";
@@ -50,4 +51,10 @@ test("repositoryForService maps release service names", () => {
   assert.equal(repositoryForService("control-plane"), "control-plane");
   assert.equal(repositoryForService("web"), "web");
   assert.equal(repositoryForService("agent-dialog"), "agent-dialog");
+});
+
+test("shouldRelease matches selected services", () => {
+  assert.equal(shouldRelease("agent-dialog", ["agent-dialog"]), true);
+  assert.equal(shouldRelease("web", ["agent-dialog"]), false);
+  assert.equal(shouldRelease("control-plane", ["control-plane", "web"]), true);
 });

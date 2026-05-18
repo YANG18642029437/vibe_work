@@ -6,7 +6,12 @@ import {
   func,
 } from "@dagger.io/dagger";
 
-import { imageRef } from "./release-config.ts";
+import {
+  imageRef,
+  parseServices,
+  repositoryForService,
+  type ReleaseService,
+} from "./release-config.ts";
 
 const npmRegistry = "https://registry.npmmirror.com";
 const toolchainTag = "agent-dialog-toolchain-v1";
@@ -129,6 +134,85 @@ export class VibeWork {
       .withExposedPort(8080)
       .withExposedPort(8787)
       .withEntrypoint(["/usr/local/bin/start-agent-dialog-code-interpreter.sh"]);
+  }
+
+  @func()
+  async publishAgentDialogBaseImages(
+    registry: string,
+    namespace: string,
+  ): Promise<string> {
+    const mirroredBase = imageRef(
+      registry,
+      namespace,
+      "opensandbox-code-interpreter",
+      "v1.0.2",
+    );
+    const toolchain = imageRef(
+      registry,
+      namespace,
+      "agent-dialog-toolchain",
+      toolchainTag,
+    );
+
+    const baseDigest = await dag
+      .container()
+      .from(
+        "sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2",
+      )
+      .publish(mirroredBase);
+
+    const toolchainDigest = await this
+      .buildAgentDialogToolchainImage(registry, namespace)
+      .publish(toolchain);
+
+    return [`${mirroredBase}@${baseDigest}`, `${toolchain}@${toolchainDigest}`].join(
+      "\n",
+    );
+  }
+
+  @func()
+  async publishLocalK8s(
+    source: Directory,
+    registry: string,
+    namespace: string,
+    tag: string,
+    services = "all",
+  ): Promise<string> {
+    const selected = parseServices(services);
+    const published: string[] = [];
+
+    for (const service of selected) {
+      const image = imageRef(
+        registry,
+        namespace,
+        repositoryForService(service),
+        tag,
+      );
+      const digest = await this.buildServiceImage(
+        source,
+        registry,
+        namespace,
+        service,
+      ).publish(image);
+      published.push(`${image}@${digest}`);
+    }
+
+    return published.join("\n");
+  }
+
+  private buildServiceImage(
+    source: Directory,
+    registry: string,
+    namespace: string,
+    service: ReleaseService,
+  ): Container {
+    if (service === "control-plane") {
+      return this.buildControlPlaneImage(source);
+    }
+    if (service === "web") {
+      return this.buildWebImage(source);
+    }
+    return this.buildAgentDialogImage(source, registry, namespace);
   }
 
   private controlPlaneBuilder(source: Directory): Container {

@@ -57,6 +57,13 @@ export function repositoryForService(service: ReleaseService): string {
   return service;
 }
 
+export function shouldRelease(
+  service: ReleaseService,
+  selectedServices: ReleaseService[],
+): boolean {
+  return selectedServices.includes(service);
+}
+
 function trimSlashes(value: string): string {
   return value.replace(/^\/+|\/+$/g, "");
 }
