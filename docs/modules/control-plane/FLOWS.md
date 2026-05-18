@@ -139,13 +139,18 @@ bash ./deploy/local-fake/smoke-workbench-runtime.sh
 ### OpenSandbox runtime
 
 ```bash
-docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
-  -t vibe-work/agent-dialog-code-interpreter:local .
+IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
+dagger call publish-local-k-8-s \
+  --source=. \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --tag="${IMAGE_TAG}" \
+  --services=agent-dialog
 
 VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
-AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+AGENT_DIALOG_IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog:${IMAGE_TAG}" \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \

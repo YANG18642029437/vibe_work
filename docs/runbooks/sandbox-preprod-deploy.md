@@ -26,22 +26,19 @@ set -a
 source deploy/local-k8s/.env.agent-dialog
 set +a
 
-IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/${AGENT_DIALOG_IMAGE_REPOSITORY}:preprod"
+dagger call publish-agent-dialog-base-images \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}"
 
-printf '%s' "${ACR_PASSWORD}" | docker login \
-  --username="${ACR_USERNAME}" \
-  --password-stdin \
-  "${ACR_REGISTRY}"
-
-docker build \
-  -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
-  -t "${IMAGE}" \
-  .
-
-docker push "${IMAGE}"
+dagger call publish-local-k-8-s \
+  --source=. \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --tag=preprod \
+  --services=agent-dialog
 ```
 
-`agent-dialog-code-interpreter.Dockerfile` 基于 OpenSandbox code-interpreter 镜像，内置 `agent-dialog`、Codex CLI 和启动脚本，更适合准生产 sandbox。
+Dagger 会先把 OpenSandbox code-interpreter 依赖镜像镜像化到自有仓库，再生成 `agent-dialog-toolchain` 和最终 `agent-dialog` runtime 镜像，避免准生产手工维护 Dockerfile。
 
 ## control-plane 配置
 

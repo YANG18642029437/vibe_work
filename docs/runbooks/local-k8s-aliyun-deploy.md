@@ -9,11 +9,12 @@
 ```bash
 kubectl config current-context
 kubectl get namespace vibe-work
-docker info
+dagger version
 helm version
+git status --short
 ```
 
-预期 Kubernetes context 为 `docker-desktop`，`vibe-work` namespace 可创建或已存在，Docker 与 Helm 可用。
+预期 Kubernetes context 为 `docker-desktop`，`vibe-work` namespace 可创建或已存在，Dagger、Helm、Git 可用。
 
 ## 本机 env
 
@@ -36,14 +37,52 @@ VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET
 ## 部署步骤
 
 ```bash
-./deploy/local-k8s/build-push-images.sh
 ./deploy/local-k8s/create-secrets.sh
 ./deploy/local-k8s/install-opensandbox.sh
-./deploy/local-k8s/apply.sh
+dagger call publish-agent-dialog-base-images \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}"
+IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
+dagger call publish-local-k-8-s \
+  --source=. \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --tag="${IMAGE_TAG}" \
+  --services=all
+ACR_REGISTRY="${ACR_REGISTRY}" \
+ACR_NAMESPACE="${ACR_NAMESPACE}" \
+IMAGE_TAG="${IMAGE_TAG}" \
+SERVICES=all \
+./deploy/local-k8s/promote-images.sh
+git add deploy/gitops/local-k8s
+git commit -m "chore: promote local k8s ${IMAGE_TAG}"
+git push
+./deploy/local-k8s/bootstrap-argocd.sh
 ./deploy/local-k8s/smoke.sh
 ```
 
-`deploy/local-k8s/install-opensandbox.sh` 会临时 clone `alibaba/OpenSandbox` 并安装 all-in-one Helm chart。当前本地 values 会把 OpenSandbox controller、server 和 sandbox dataplane 放在 `vibe-work` namespace；浏览器入口由 `web` nginx 同源反代到 `opensandbox-server`，不单独启用 `opensandbox-ingress-gateway`。
+`deploy/local-k8s/install-opensandbox.sh` 会临时 clone `alibaba/OpenSandbox` 并安装 all-in-one Helm chart。当前本地 values 来自 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml`，会把 OpenSandbox controller、server 和 sandbox dataplane 放在 `vibe-work` namespace；浏览器入口由 `web` nginx 同源反代到 `opensandbox-server`，不单独启用 `opensandbox-ingress-gateway`。
+
+只发布 `agent-dialog` 时，不需要重建或重发 `control-plane` / `web`：
+
+```bash
+IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
+dagger call publish-local-k-8-s \
+  --source=. \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --tag="${IMAGE_TAG}" \
+  --services=agent-dialog
+ACR_REGISTRY="${ACR_REGISTRY}" \
+ACR_NAMESPACE="${ACR_NAMESPACE}" \
+IMAGE_TAG="${IMAGE_TAG}" \
+SERVICES=agent-dialog \
+./deploy/local-k8s/promote-images.sh
+git add deploy/gitops/local-k8s
+git commit -m "chore: promote local k8s agent-dialog ${IMAGE_TAG}"
+git push
+./deploy/local-k8s/smoke.sh
+```
 
 ## 打开 Web
 
@@ -103,7 +142,7 @@ kubectl -n vibe-work logs deploy/opensandbox-controller-manager
 ```bash
 ./deploy/local-k8s/create-secrets.sh
 ./deploy/local-k8s/install-opensandbox.sh
-./deploy/local-k8s/apply.sh
+./deploy/local-k8s/bootstrap-argocd.sh
 ```
 
 如果浏览器端无法连接 agent-dialog，优先检查 `deploy/web/nginx.conf` 是否包含 `/opensandbox/` 反代、`OPEN_SANDBOX_PUBLIC_ENDPOINT_BASE_URL` 是否为 `/opensandbox`，以及 `opensandbox-server` 容器内 `/etc/opensandbox/config.toml` 的 `[ingress] mode` 是否为 `direct`。如果 Helm values 已更新但运行中 Pod 仍是旧配置，执行：

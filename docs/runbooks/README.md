@@ -9,7 +9,7 @@
 | 文档 | 状态 | 用途 |
 |---|---|---|
 | `fake-local-dev.md` | 当前可执行 | 三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收 |
-| `local-k8s-aliyun-deploy.md` | 当前可执行 | 本地 K8s 正式化部署：ACR 镜像、OSS 对象存储、OpenSandbox all-in-one 和 smoke |
+| `local-k8s-aliyun-deploy.md` | 当前可执行 | 本地 K8s 正式化部署：Dagger 镜像、同仓库 GitOps、Argo CD、ACR/OSS、OpenSandbox all-in-one 和 smoke |
 | `sandbox-preprod-deploy.md` | 当前可执行 | server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke |
 | `smoke-tests.md` | 当前可执行 | fake runtime、workbench runtime、OpenSandbox runtime 的 smoke 验收入口 |
 | `permission-mode-smoke.md` | 当前可执行 | yepanywhere 权限模式对齐 smoke：mode 切换、SSE 同步、审批联动 |

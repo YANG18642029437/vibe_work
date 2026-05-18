@@ -141,11 +141,13 @@ React Web 工作台
 - `docs/handover/2026-05-07-task-6-provider-real-chain-handover.md`：Task 6 Codex/Claude provider 本地验收和后续交接说明。
 - `docs/assets/web/2026-05-07-web-project-management-home-reference.png`：`apps/web` 第一版项目管理首页视觉参考图。
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
+- `dagger/`：Dagger TypeScript 模块，负责本地 K8s 三服务镜像构建、agent-dialog 分层镜像发布和 GitOps promotion dry-run。
 - `apps/agent-dialog/`：容器内 Agent Dialog 服务（Codex app-server / Claude SDK / fake provider）。
 - `apps/control-plane/`：Java control-plane 第一版 fake sandbox API runtime。
 - `apps/web/`：React + Vite + shadcn/ui 项目管理首页和项目工作台第一版。
 - `deploy/local-fake/`：fake 本地调试配置、启动脚本和 smoke 脚本。
-- `deploy/local-k8s/`：本地 K8s/OpenSandbox 配置、manifest、部署脚本和 smoke 脚本。
+- `deploy/gitops/local-k8s/`：Argo CD 监听的本地 K8s GitOps manifest 和 Application 模板。
+- `deploy/local-k8s/`：本地 K8s/OpenSandbox 平台辅助脚本、Secret 注入、Argo CD bootstrap、GitOps promotion 和 smoke 脚本。
 - `deploy/server01-k8s/`：server01/test Kubernetes 部署配置、manifest、部署脚本和 smoke 脚本。
 - `deploy/zadig/`：Zadig API-first 构建部署脚本，用于通过 OpenAPI 触发 `server01-build-deploy` 工作流并轮询任务状态。
 - `docs/`：其他目录仅保留基础结构，等待后续设计、计划、总结和 handover 补充。
@@ -357,11 +359,20 @@ bash ./deploy/local-fake/smoke-workbench-runtime.sh
 sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2
 ```
 
-构建包含 `agent-dialog` 的本地派生镜像：
+发布包含 `agent-dialog` 的 OpenSandbox runtime 镜像：
 
 ```bash
-docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
-  -t vibe-work/agent-dialog-code-interpreter:local .
+dagger call publish-agent-dialog-base-images \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}"
+
+IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
+dagger call publish-local-k-8-s \
+  --source=. \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --tag="${IMAGE_TAG}" \
+  --services=agent-dialog
 ```
 
 启动 OpenSandbox server 后，启动 control-plane：
@@ -370,7 +381,7 @@ docker build -f deploy/opensandbox/agent-dialog-code-interpreter.Dockerfile \
 VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
-AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+AGENT_DIALOG_IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog:${IMAGE_TAG}" \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 OPEN_SANDBOX_WORKSPACE_PERSISTENCE_ENABLED=true \
@@ -387,7 +398,7 @@ bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom
 VIBE_WORK_SANDBOX_MODE=openSandbox \
 OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
 OPEN_SANDBOX_USE_SERVER_PROXY=false \
-AGENT_DIALOG_IMAGE=vibe-work/agent-dialog-code-interpreter:local \
+AGENT_DIALOG_IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog:${IMAGE_TAG}" \
 OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
 OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
 AGENT_DIALOG_PORT=8080 \

@@ -20,7 +20,9 @@
 
 | 路径 | 用途 | 说明 |
 |---|---|---|
-| `deploy/opensandbox/` | OpenSandbox 镜像、Dockerfile 和启动脚本 | 作为 OpenSandbox 运行支撑目录引用，不建立独立模块文档包 |
+| `dagger/` | Dagger 镜像构建与发布模块 | 负责三服务镜像、agent-dialog 分层镜像、local-k8s 选择性发布和 GitOps promotion dry-run |
+| `deploy/opensandbox/` | OpenSandbox 容器启动脚本 | 保留 `start-agent-dialog-code-interpreter.sh` 等 runtime 启动资产，不再维护 Dockerfile 构建入口 |
 | `deploy/local-fake/` | fake 本地调试配置、启动脚本和 smoke 脚本 | 包含 `with-env.sh`、`check-env.sh`、三服务启动脚本和 fake runtime smoke |
-| `deploy/local-k8s/` | 本地 K8s/OpenSandbox 部署配置、manifest 和 smoke 脚本 | 包含镜像构建、Secret、OpenSandbox 安装、Kustomize apply 和 local-k8s smoke |
+| `deploy/gitops/local-k8s/` | 本地 K8s GitOps manifest | Argo CD 监听路径，包含 Kustomize 资源和 Application 模板 |
+| `deploy/local-k8s/` | 本地 K8s/OpenSandbox 平台辅助脚本和 smoke 脚本 | 包含 Secret 注入、OpenSandbox 安装、Argo CD bootstrap、GitOps promotion 和 local-k8s smoke |
 | `deploy/server01-k8s/` | server01/test Kubernetes 部署配置、manifest 和 smoke 脚本 | 复用 server01 `test` namespace 中的 OpenSandbox、CLIProxyAPI、registry 和 middleware PostgreSQL |

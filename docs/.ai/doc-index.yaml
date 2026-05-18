@@ -45,6 +45,7 @@ categories:
     docs:
       - docs/runbooks/README.md
       - docs/runbooks/smoke-tests.md
+      - docs/runbooks/local-k8s-aliyun-deploy.md
       - docs/runbooks/permission-mode-smoke.md
       - docs/runbooks/workspace-observability-smoke.md
       - docs/runbooks/session-metadata-smoke.md
