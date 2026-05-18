@@ -109,7 +109,8 @@ Dagger 第一阶段使用 TypeScript SDK，实现以下函数：
 - `test`：运行本地发布前最小验证，覆盖 control-plane Maven test、agent-dialog test，以及 web 的 typecheck/test/build。
 - `build-control-plane-image`：使用 Maven build container 编译 `control-plane-app`，再产出 JRE runtime container。
 - `build-web-image`：使用 Node build container 编译 `apps/web`，再产出 NGINX runtime container。
-- `build-agent-dialog-image`：基于 OpenSandbox `code-interpreter` base image 组装 agent-dialog runtime container。
+- `publish-agent-dialog-base-images`：发布 agent-dialog 的两层低频基础镜像。
+- `build-agent-dialog-image`：基于项目自有 agent-dialog toolchain base 组装高频变更的 agent-dialog runtime container。
 - `publish-local-k8s`：调用三个 Dagger build function 并推送三类镜像。
 - `promote-local-k8s`：更新 `deploy/gitops/local-k8s/k8s/kustomization.yaml` 的 Kustomize `images`，以及 control-plane ConfigMap 中的 `AGENT_DIALOG_IMAGE`，可选择创建 Git commit。
 - `release-local-k8s`：组合 `test -> publish-local-k8s -> promote-local-k8s`，作为日常本地 K8s 发布入口。
@@ -147,16 +148,35 @@ Argo CD 只能看到 Git remote 上的提交。`release-local-k8s --commit=true`
 - runtime files：`apps/web/dist` 和 `deploy/web/nginx.conf`
 - exposed port：`80`
 
-`agent-dialog` 镜像由 Dagger 直接表达当前 Dockerfile 语义：
+`agent-dialog` 镜像拆成三层，由 Dagger 直接表达当前 Dockerfile 语义。拆分原因是 agent-dialog 应用代码变更频繁，但 OpenSandbox code-interpreter、系统工具、Codex CLI、pnpm 和 node-gyp 这类依赖变化较少；分层后可以减少日常构建时间、镜像推送体积和基础镜像不可控风险。
 
-- base：`sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2`
+第一层是受控 OpenSandbox base mirror：
+
+- upstream：`sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2`
+- target：`${ACR_REGISTRY}/${ACR_NAMESPACE}/opensandbox-code-interpreter:v1.0.2`
+- 职责：把外部 OpenSandbox base image 上传到本项目可控镜像仓库，减少外部 registry 可用性、权限、网络和供应链漂移对日常发布的影响。
+- 更新频率：仅当 OpenSandbox base image 升级或需要安全修复时更新。
+
+第二层是 agent-dialog toolchain base：
+
+- base：`${ACR_REGISTRY}/${ACR_NAMESPACE}/opensandbox-code-interpreter:v1.0.2`
 - install：`pnpm@10.33.0`、`node-gyp@11.4.2`、`@openai/codex@0.128.0`
-- build command：`pnpm build`
-- runtime files：`apps/agent-dialog`、`deploy/opensandbox/start-agent-dialog-code-interpreter.sh`、`deploy/local-fake/fix-node-pty-permissions.sh`
+- runtime files：`deploy/local-fake/fix-node-pty-permissions.sh`
+- target：`${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog-toolchain:agent-dialog-toolchain-v1`
+- 职责：封装 agent-dialog 之外的低频运行依赖和工具链。
+- 更新频率：仅当 Node 工具链、Codex CLI、node-gyp、pnpm 或 OpenSandbox base 变化时更新。
+
+第三层是 agent-dialog runtime：
+
+- base：`${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog-toolchain:agent-dialog-toolchain-v1`
+- build command：复制 `apps/agent-dialog/package.json`、`pnpm-lock.yaml`、`tsconfig.json` 后安装依赖，再复制 `apps/agent-dialog/src` 并执行 `pnpm build`
+- runtime files：`apps/agent-dialog`、`deploy/opensandbox/start-agent-dialog-code-interpreter.sh`
+- target：`${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog:local-k8s-${GIT_SHORT_SHA}`
 - entrypoint：`/usr/local/bin/start-agent-dialog-code-interpreter.sh`
 - exposed ports：`8080`、`8787`
+- 职责：只承载高频变化的 agent-dialog 应用代码。
 
-`agent-dialog` 继续依赖 OpenSandbox 官方 `code-interpreter` base image。该依赖属于运行时基础镜像，不再通过 Dockerfile 维护。
+Dagger 需要提供独立函数发布低频基础镜像，日常 `release-local-k8s` 默认只构建并发布第三层 runtime；当低频依赖变化时，先显式执行 `publish-agent-dialog-base-images`，再执行日常 release。toolchain tag 第一阶段可使用 `agent-dialog-toolchain-v1`，后续随依赖组合变化递增。
 
 ## 镜像版本推进
 
@@ -171,6 +191,11 @@ Dagger 构建并推送：
 - `control-plane:local-k8s-${GIT_SHORT_SHA}`
 - `web:local-k8s-${GIT_SHORT_SHA}`
 - `agent-dialog:local-k8s-${GIT_SHORT_SHA}`
+
+agent-dialog 低频基础镜像使用独立 tag，不随每次应用代码提交变化：
+
+- `opensandbox-code-interpreter:v1.0.2`
+- `agent-dialog-toolchain:agent-dialog-toolchain-v1`
 
 然后更新 GitOps 期望状态：
 
@@ -267,15 +292,16 @@ GitOps 目录只保存非敏感资源：Namespace、ConfigMap、Deployment、Ser
 实施完成后的最小验证：
 
 1. `dagger call test` 通过。
-2. `dagger call build-control-plane-image`、`dagger call build-web-image`、`dagger call build-agent-dialog-image` 均能生成可发布 container。
-3. `dagger call publish-local-k8s --tag="${IMAGE_TAG}"` 能推送三类镜像。
-4. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --commit=false` 只修改 `deploy/gitops/local-k8s` 下的 Kustomize image override 和 `AGENT_DIALOG_IMAGE`。
-5. `deploy/local-k8s/create-secrets.sh` 能创建或更新 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，且仓库中没有 Secret YAML。
-6. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
-7. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
-8. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
-9. Argo CD Application 进入 `Synced/Healthy`，且 Deployment 引用的 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 已由本地脚本创建。
-10. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
+2. `dagger call publish-agent-dialog-base-images` 能发布 `opensandbox-code-interpreter:v1.0.2` 和 `agent-dialog-toolchain:agent-dialog-toolchain-v1`，重复执行应可复用缓存或快速跳过无变化内容。
+3. `dagger call build-control-plane-image`、`dagger call build-web-image`、`dagger call build-agent-dialog-image` 均能生成可发布 container。
+4. `dagger call publish-local-k8s --tag="${IMAGE_TAG}"` 能推送三类应用镜像，日常发布不强制重建 agent-dialog 低频基础镜像。
+5. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --commit=false` 只修改 `deploy/gitops/local-k8s` 下的 Kustomize image override 和 `AGENT_DIALOG_IMAGE`。
+6. `deploy/local-k8s/create-secrets.sh` 能创建或更新 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，且仓库中没有 Secret YAML。
+7. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
+8. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
+9. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
+10. Argo CD Application 进入 `Synced/Healthy`，且 Deployment 引用的 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 已由本地脚本创建。
+11. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
 
 ## 文档迁移
 
