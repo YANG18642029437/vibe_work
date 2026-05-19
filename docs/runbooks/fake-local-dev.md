@@ -30,7 +30,7 @@ VIBE_WORK_FAKE_PREVIEW_PORT=0
 
 `VIBE_WORK_FAKE_PREVIEW_PORT=0` 表示 fake sandbox 不默认声明预览端口。只有用户或 agent 明确启动服务后，预览才应该按指定端口检查。
 
-`deploy/local-fake/.env.agent-dialog` 本地默认只需要服务端口和可选 token。统一 LLM gateway、callback URL、callback token 在准生产 sandbox 中由 control-plane 注入。
+`deploy/local-fake/.env.agent-dialog` 本地默认只需要服务端口。fake sandbox 是浏览器直连本机 `agent-dialog` 的测试链路，`AGENT_DIALOG_TOKEN` 必须保持为空；否则 control-plane 仍返回 `runtimeAccess.authMode=none`，Web 不会携带 Bearer token，创建 agent-dialog session 会得到 `UNAUTHORIZED`。统一 LLM gateway、callback URL、callback token 在准生产 sandbox 中由 control-plane 注入。
 
 只有一种例外：**fake sandbox 模式下，如果本机单独启动的 `agent-dialog` 要调真实 Codex/Claude provider，就需要在 `deploy/local-fake/.env.agent-dialog` 里配置统一 LLM gateway**。原因是 fake 模式不会真的创建 sandbox 容器，control-plane 没有机会把 env 注入给本机 `agent-dialog`。
 

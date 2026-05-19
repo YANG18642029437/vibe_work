@@ -64,4 +64,4 @@
 - session 状态必须落在 `stateRoot`，当前 control-plane 默认按 workspace 解析为 `<workspacePath>/.agent-state`。
 - workspace 文件访问必须经过 `workspace-path` 的路径约束，不能允许逃逸 workspace root。
 - provider adapter 只能输出统一 `AgentEvent`，不要让 Web 直接依赖 provider 私有事件。
-- `AGENT_DIALOG_TOKEN` 只保护 control-plane 创建/恢复 session 的内部请求；浏览器 runtime token 仍是后置项，当前本地开发由 control-plane 返回 `authMode=none`。
+- `AGENT_DIALOG_TOKEN` 只保护 control-plane 创建/恢复 session 的内部请求；fake 本地测试链路必须保持为空，因为浏览器直连 agent-dialog 且 control-plane 返回 `authMode=none`。浏览器 runtime token 仍是后置项。

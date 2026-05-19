@@ -89,4 +89,4 @@ src/
 - pending approval 会驱动 `processState=waiting_approval`。
 - permission mode 切换会发独立 `mode-change` 事件，同时保留 `status.permissionMode` 兼容字段。
 - `externalSessionId` 从 provider 事件 payload 捕获并持久化，供后续恢复使用。
-- `AGENT_DIALOG_TOKEN` 只在 `POST /v1/sessions` 校验 control-plane 内部请求；浏览器 runtime API 当前仍依赖 control-plane 返回的 `authMode=none` 本地开发语义。
+- `AGENT_DIALOG_TOKEN` 只在 `POST /v1/sessions` 校验 control-plane 内部请求；fake 本地测试链路必须保持为空，因为浏览器 runtime API 当前仍依赖 control-plane 返回的 `authMode=none`。
