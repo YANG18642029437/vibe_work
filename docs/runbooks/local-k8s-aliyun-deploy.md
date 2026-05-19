@@ -65,6 +65,16 @@ git push
 ./deploy/local-k8s/smoke.sh
 ```
 
+`publish-agent-dialog-base-images` 是低频步骤，会发布自有 ACR 里的 OpenSandbox base mirror 和 `agent-dialog-toolchain:agent-dialog-toolchain-v1`。如果 base mirror 已存在，只需要重跑 toolchain 层，使用：
+
+```bash
+dagger call publish-agent-dialog-toolchain-image \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD
+```
+
 `deploy/local-k8s/install-opensandbox.sh` 会临时 clone `alibaba/OpenSandbox` 并安装 all-in-one Helm chart。当前本地 values 来自 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml`，会把 OpenSandbox controller、server 和 sandbox dataplane 放在 `vibe-work` namespace；浏览器入口由 `web` nginx 同源反代到 `opensandbox-server`，不单独启用 `opensandbox-ingress-gateway`。
 
 只发布 `agent-dialog` 时，不需要重建或重发 `control-plane` / `web`：

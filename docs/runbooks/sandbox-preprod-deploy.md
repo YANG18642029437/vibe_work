@@ -42,7 +42,15 @@ dagger call publish-local-k-8-s \
   --services=agent-dialog
 ```
 
-Dagger 会先把 OpenSandbox code-interpreter 依赖镜像镜像化到自有仓库，再生成 `agent-dialog-toolchain` 和最终 `agent-dialog` runtime 镜像，避免准生产手工维护 Dockerfile。
+Dagger 会先把 OpenSandbox code-interpreter 依赖镜像镜像化到自有仓库，再生成 `agent-dialog-toolchain` 和最终 `agent-dialog` runtime 镜像，避免准生产手工维护 Dockerfile。低频基础层一般只在首次初始化、OpenSandbox base 升级、Codex CLI、pnpm 或 node-gyp 版本变化时发布；如果 base mirror 已存在，只需要重试 toolchain 层，可单独执行：
+
+```bash
+dagger call publish-agent-dialog-toolchain-image \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD
+```
 
 ## control-plane 配置
 

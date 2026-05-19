@@ -104,6 +104,7 @@ export class VibeWork {
       .from(imageRef(registry, namespace, "opensandbox-code-interpreter", "v1.0.2"))
       .withWorkdir("/opt/vibe-work/agent-dialog")
       .withEnvVariable("npm_config_registry", npmRegistry)
+      .withEntrypoint([])
       .withExec([
         "npm",
         "install",
@@ -168,6 +169,32 @@ export class VibeWork {
     return [`${mirroredBase}@${baseDigest}`, `${toolchain}@${toolchainDigest}`].join(
       "\n",
     );
+  }
+
+  @func()
+  async publishAgentDialogToolchainImage(
+    registry: string,
+    namespace: string,
+    registryUsername: string,
+    registryPassword: Secret,
+  ): Promise<string> {
+    const toolchain = imageRef(
+      registry,
+      namespace,
+      "agent-dialog-toolchain",
+      toolchainTag,
+    );
+    const digest = await this
+      .buildAgentDialogToolchainImageWithAuth(
+        registry,
+        namespace,
+        registryUsername,
+        registryPassword,
+      )
+      .withRegistryAuth(registry, registryUsername, registryPassword)
+      .publish(toolchain);
+
+    return `${toolchain}@${digest}`;
   }
 
   @func()

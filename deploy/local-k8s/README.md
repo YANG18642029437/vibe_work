@@ -18,6 +18,12 @@ git push
 ./deploy/local-k8s/smoke.sh
 ```
 
+`publish-agent-dialog-base-images` 只在首次初始化、OpenSandbox base 升级或 agent-dialog 工具链依赖变化时执行。若 `opensandbox-code-interpreter:v1.0.2` 已经在自有 ACR 中存在，只需要重试或更新 toolchain 层，可单独执行：
+
+```bash
+dagger call publish-agent-dialog-toolchain-image --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --registry-username="${ACR_USERNAME}" --registry-password=env://ACR_PASSWORD
+```
+
 只发布 `agent-dialog`：
 
 ```bash

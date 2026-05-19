@@ -379,6 +379,16 @@ dagger call publish-local-k-8-s \
   --services=agent-dialog
 ```
 
+`publish-agent-dialog-base-images` 是低频步骤。若 OpenSandbox base mirror 已经存在，只需要重试或更新工具链层，可单独执行：
+
+```bash
+dagger call publish-agent-dialog-toolchain-image \
+  --registry="${ACR_REGISTRY}" \
+  --namespace="${ACR_NAMESPACE}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD
+```
+
 启动 OpenSandbox server 后，启动 control-plane：
 
 ```bash

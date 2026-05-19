@@ -176,7 +176,7 @@ Argo CD 只能看到 Git remote 上的提交。`release-local-k8s --commit=true`
 - exposed ports：`8080`、`8787`
 - 职责：只承载高频变化的 agent-dialog 应用代码。
 
-Dagger 需要提供独立函数发布低频基础镜像，日常 `release-local-k8s` 默认只构建并发布第三层 runtime；当低频依赖变化时，先显式执行 `publish-agent-dialog-base-images`，再执行日常 release。toolchain tag 第一阶段可使用 `agent-dialog-toolchain-v1`，后续随依赖组合变化递增。
+Dagger 需要提供独立函数发布低频基础镜像，日常 `release-local-k8s` 默认只构建并发布第三层 runtime；当低频依赖变化时，先显式执行 `publish-agent-dialog-base-images`，再执行日常 release。若 OpenSandbox base mirror 已存在但 toolchain 层需要重试或更新，可执行 `publish-agent-dialog-toolchain-image` 单独发布第二层。toolchain tag 第一阶段可使用 `agent-dialog-toolchain-v1`，后续随依赖组合变化递增。
 
 ## 镜像版本推进
 
@@ -313,16 +313,17 @@ GitOps 目录只保存非敏感资源：Namespace、ConfigMap、Deployment、Ser
 
 1. `dagger call test` 通过。
 2. `dagger call publish-agent-dialog-base-images` 能发布 `opensandbox-code-interpreter:v1.0.2` 和 `agent-dialog-toolchain:agent-dialog-toolchain-v1`，重复执行应可复用缓存或快速跳过无变化内容。
-3. `dagger call build-control-plane-image`、`dagger call build-web-image`、`dagger call build-agent-dialog-image` 均能生成可发布 container。
-4. `dagger call publish-local-k8s --tag="${IMAGE_TAG}" --services=agent-dialog` 只推送 agent-dialog runtime 镜像，不推送 control-plane/web，也不强制重建 agent-dialog 低频基础镜像。
-5. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --services=agent-dialog --commit=false` 只修改 `AGENT_DIALOG_IMAGE`，不修改 control-plane/web image override。
-6. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --services=all --commit=false` 能同时更新 control-plane/web image override 和 `AGENT_DIALOG_IMAGE`。
-7. `deploy/local-k8s/create-secrets.sh` 能创建或更新 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，且仓库中没有 Secret YAML。
-8. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
-9. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
-10. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
-11. Argo CD Application 进入 `Synced/Healthy`，且 Deployment 引用的 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 已由本地脚本创建。
-12. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
+3. `dagger call publish-agent-dialog-toolchain-image` 能在 base mirror 已存在时单独重建并发布 `agent-dialog-toolchain:agent-dialog-toolchain-v1`，不重新推送 OpenSandbox base mirror。
+4. `dagger call build-control-plane-image`、`dagger call build-web-image`、`dagger call build-agent-dialog-image` 均能生成可发布 container。
+5. `dagger call publish-local-k8s --tag="${IMAGE_TAG}" --services=agent-dialog` 只推送 agent-dialog runtime 镜像，不推送 control-plane/web，也不强制重建 agent-dialog 低频基础镜像。
+6. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --services=agent-dialog --commit=false` 只修改 `AGENT_DIALOG_IMAGE`，不修改 control-plane/web image override。
+7. `dagger call promote-local-k8s --tag="${IMAGE_TAG}" --services=all --commit=false` 能同时更新 control-plane/web image override 和 `AGENT_DIALOG_IMAGE`。
+8. `deploy/local-k8s/create-secrets.sh` 能创建或更新 `vibe-work-control-plane-secret`、`vibe-work-image-pull`，且仓库中没有 Secret YAML。
+9. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
+10. `deploy/local-k8s/install-opensandbox.sh` 能使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
+11. `git push` 后，`deploy/local-k8s/bootstrap-argocd.sh` 能创建或更新 Argo CD Application，且渲染后的 Application 中不存在 `${...}` 占位符。
+12. Argo CD Application 进入 `Synced/Healthy`，且 Deployment 引用的 `vibe-work-control-plane-secret`、`vibe-work-image-pull` 已由本地脚本创建。
+13. `deploy/local-k8s/smoke.sh` 通过，Web、control-plane、OpenSandbox runtime 和 agent-dialog 基本链路可用。
 
 ## 文档迁移
 
