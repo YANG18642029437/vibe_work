@@ -33,7 +33,7 @@ data:
   OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE_CLASS: standard
   OPEN_SANDBOX_WORKSPACE_VOLUME_STORAGE: 5Gi
   OPEN_SANDBOX_WORKSPACE_VOLUME_ACCESS_MODES: ReadWriteOnce
-  AGENT_DIALOG_IMAGE: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/agent-dialog:session-title-20260517161019
+  AGENT_DIALOG_IMAGE: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/agent-dialog:local-k8s-4253f22
   AGENT_DIALOG_PORT: "8787"
   VIBE_WORK_LLM_GATEWAY_ENABLED: "true"
   VIBE_WORK_LLM_GATEWAY_BASE_URL: http://61.184.12.127:31317/v1
