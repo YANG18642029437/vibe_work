@@ -64,3 +64,12 @@ Run Profile 保存到 `.agent-state/run-profiles/index.json`。
 6. 本地 fake 模式下不得默认使用 Vibe Work 控制台端口，特别是 `5173`、`8080`、`8787`；如检测到端口占用，必须改用空闲端口并同步更新 `ports`、`healthCheck.url` 和 `startCommand`。
 7. `stopCommand` 不是进程发现机制；默认停止由 agent-dialog Run Profile 管理器按启动句柄和进程组完成，不要求 AI 调用 `ps`、`pkill` 或 `killall`。
 8. Java、Go、Python 等多版本选择应通过 `env` 落地，例如 `JAVA_HOME`、`GOROOT`、`PYENV_VERSION` 或 `PATH`。如果当前环境找不到所需版本，最终摘要必须列出缺少的运行环境。
+
+## 策略字段语义
+
+1. `runMode=long_running`：进入工作台后可以被托管为长期预览服务；`manual`：只在用户或 AI 明确触发时运行。
+2. `autoRestart=true`：只在进入工作台时对非 `running` / `starting` 的 long-running profile 做一次 ensure-start；不代表崩溃后持续后台拉起。
+3. `watchChanges=true`：只在 AI run 完成后检查该 run 的变更文件；命中后提示或执行一次验证，不监听用户手动文件修改。
+4. `watchScopes`：用于区分多项目归属。为空时默认使用 `cwd`；多项目仓库应填项目根目录，例如 `app/snake`、`app/gomoku`。
+5. `changeRedeployPolicy=ask_validate` 是 MVP 默认值；不要默认自动重启命中的 profile。
+6. `aiRepairPolicy=code_and_config` 表示允许 AI 修复代码和配置；如果 profile 涉及数据库、生产配置或 secret，改用更保守策略并向用户说明。

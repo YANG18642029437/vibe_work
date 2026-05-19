@@ -10,6 +10,8 @@
 
 Web 工具入口统一通过 `workspace-tool-availability` 按 Skill 安装状态 gating；后续类似版本控制、预览、部署等工具都应在同一映射中声明依赖的官方 Skill。
 
+所有预览自动行为也必须受同一 Skill gating 约束：未安装 `vibe-work-workspace-preview` 时，不自动启动 `autoRestart` profile，不在 AI run 完成后触发 `watchChanges` 验证提示，也不发送预览分析或诊断指令。
+
 ## Run Profile 文件
 
 ```text
@@ -36,6 +38,7 @@ Web 不直接执行命令，只调用 agent-dialog API 或向当前 AI 对话发
 2. 点击 `预览` 打开 `预览设置` tab，而不是静默启动项目。
 3. 预览设置页左侧展示 Run Profiles，中间编辑当前 profile，右侧展示状态、预览 URL、日志和诊断入口。
 4. `AI 分析` 和 `让 AI 诊断` 都通过当前 session 的 `/messages` 发送普通用户消息，方便用户观察 AI 处理步骤。
+5. 进入工作台的 `autoRestart` 和 AI 完成后的 `watchChanges` 只在 `vibe-work-workspace-preview` 已安装时生效。
 
 ## 安全规则
 

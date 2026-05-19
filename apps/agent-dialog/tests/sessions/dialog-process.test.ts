@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEvent } from "../../src/events/agent-event";
 import type { ProviderAdapter, ProviderUserMessage } from "../../src/providers/provider-adapter";
+import { SkillRegistryStore } from "../../src/skills/skill-registry-store";
 import { DialogProcess } from "../../src/sessions/dialog-process";
 import { SessionMetadataStore } from "../../src/sessions/session-metadata-store";
 
@@ -1055,6 +1057,106 @@ describe("DialogProcess", () => {
 
     rmSync(sandboxDir, { recursive: true, force: true });
   });
+
+  it("queues git governance after a normal run leaves workspace changes", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-git-governance-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    createDirtyGitWorkspace(workspacePath);
+    await installSkill(stateRoot, "vibe-work-git-governance");
+    const inputs: ProviderUserMessage[] = [];
+    const provider = completingProvider((input) => inputs.push(input));
+    const process = createDialogProcess({ stateRoot, workspacePath, provider });
+
+    await process.queueMessage({
+      messageId: "msg_feature",
+      input: {
+        text: "实现一个功能"
+      }
+    });
+
+    await waitFor(() => inputs.length === 2);
+
+    expect(inputs[0]?.text).toBe("实现一个功能");
+    expect(inputs[1]?.text).toContain("$vibe-work-git-governance");
+    expect(inputs[1]?.text).toContain("本轮 AI 会话结束后的 workspace Git 状态");
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("does not queue git governance after a git governance run completes", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-git-governance-once-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    createDirtyGitWorkspace(workspacePath);
+    await installSkill(stateRoot, "vibe-work-git-governance");
+    const inputs: ProviderUserMessage[] = [];
+    const provider = completingProvider((input) => inputs.push(input));
+    const process = createDialogProcess({ stateRoot, workspacePath, provider });
+
+    await process.queueMessage({
+      messageId: "msg_feature",
+      input: {
+        text: "实现一个功能"
+      }
+    });
+
+    await waitFor(() => inputs.length === 2);
+    await waitFor(() => process.snapshot().processState === "idle");
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(inputs).toHaveLength(2);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("does not queue git governance when the workspace is clean", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-git-clean-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    createCleanGitWorkspace(workspacePath);
+    const inputs: ProviderUserMessage[] = [];
+    const provider = completingProvider((input) => inputs.push(input));
+    const process = createDialogProcess({ stateRoot, workspacePath, provider });
+
+    await process.queueMessage({
+      messageId: "msg_no_change",
+      input: {
+        text: "只回答问题"
+      }
+    });
+
+    await waitFor(() => process.snapshot().processState === "idle");
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(inputs).toHaveLength(1);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
+
+  it("does not queue git governance when the git governance skill is not installed", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "vibe-work-agent-dialog-git-no-skill-"));
+    const stateRoot = join(sandboxDir, ".agent-state");
+    const workspacePath = join(sandboxDir, "project");
+    createDirtyGitWorkspace(workspacePath);
+    const inputs: ProviderUserMessage[] = [];
+    const provider = completingProvider((input) => inputs.push(input));
+    const process = createDialogProcess({ stateRoot, workspacePath, provider });
+
+    await process.queueMessage({
+      messageId: "msg_feature",
+      input: {
+        text: "实现一个功能"
+      }
+    });
+
+    await waitFor(() => process.snapshot().processState === "idle");
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(inputs).toHaveLength(1);
+
+    rmSync(sandboxDir, { recursive: true, force: true });
+  });
 });
 
 function readJsonFile(path: string): any {
@@ -1098,6 +1200,59 @@ function createDialogProcess(input: {
       activeRunTimeoutMs: input.activeRunTimeoutMs ?? 0
     }
   );
+}
+
+function completingProvider(onRun?: (message: ProviderUserMessage) => void): ProviderAdapter {
+  return {
+    name: "fake",
+    runnerMode: "fake",
+    async *run(message) {
+      onRun?.(message);
+      yield createEvent({
+        sessionId: message.sessionId,
+        runId: message.runId,
+        type: "turn.completed",
+        payload: {
+          status: "completed"
+        }
+      });
+    }
+  };
+}
+
+function createDirtyGitWorkspace(workspacePath: string): void {
+  createCleanGitWorkspace(workspacePath);
+  writeFileSync(join(workspacePath, "README.md"), "# demo\nchanged\n", "utf8");
+}
+
+function createCleanGitWorkspace(workspacePath: string): void {
+  mkdirSync(workspacePath, { recursive: true });
+  execFileSync("git", ["init", "-b", "main"], { cwd: workspacePath, stdio: "ignore" });
+  execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: workspacePath, stdio: "ignore" });
+  execFileSync("git", ["config", "user.name", "Test User"], { cwd: workspacePath, stdio: "ignore" });
+  writeFileSync(join(workspacePath, "README.md"), "# demo\n", "utf8");
+  execFileSync("git", ["add", "README.md"], { cwd: workspacePath, stdio: "ignore" });
+  execFileSync("git", ["commit", "-m", "init"], { cwd: workspacePath, stdio: "ignore" });
+}
+
+async function installSkill(stateRoot: string, skillCode: string): Promise<void> {
+  await new SkillRegistryStore(stateRoot).upsert({
+    skillCode,
+    displayName: skillCode,
+    description: "test skill",
+    sourceType: "official",
+    category: {
+      categoryCode: "development",
+      displayName: "开发功能"
+    },
+    versionName: "1.0.0",
+    artifactId: 1,
+    sha256: "sha256",
+    installPath: `.skills/${skillCode}`,
+    entryPath: `.skills/${skillCode}/SKILL.md`,
+    source: "control_plane",
+    installedAt: new Date().toISOString()
+  });
 }
 
 function blockingProvider(input: { onRun?: (message: ProviderUserMessage) => void } = {}): ProviderAdapter {

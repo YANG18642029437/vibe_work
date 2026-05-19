@@ -17,6 +17,24 @@
 
 `vibe-work-git-governance` 的职责是约束 AI 在修改 workspace 后检查 Git 状态、排除运行态/密钥/依赖/构建产物、提交应提交变更，并在远程仓库可用时推送。Web 只展示状态和发送当前会话消息，不直接执行 commit 或 push。
 
+## AI Run 结束后的强制治理
+
+每次普通 AI run 完成后，`agent-dialog` 先确认当前 session 已安装 `vibe-work-git-governance` Skill；未安装时不执行 Git status、不会自动排队治理消息，只发送 `gitGovernance.status=skipped`。已安装时才读取当前 workspace Git status。若 workspace 是 Git 仓库且存在变更文件，`agent-dialog` 会在同一会话自动排队一条内部 Git 治理消息，要求 provider 使用 `$vibe-work-git-governance` 执行标准流程。
+
+内部 Git 治理消息带运行时标记，不会在完成后再次触发 Git 治理，避免无限循环。若 Git 不可用、workspace 不是 Git 仓库或 status 读取失败，`agent-dialog` 不阻塞后续消息，但会发送 `status` 事件：
+
+```json
+{
+  "processState": "idle",
+  "gitGovernance": {
+    "status": "skipped",
+    "reason": "WORKSPACE_NOT_GIT_REPO"
+  }
+}
+```
+
+当自动治理任务已排队时，`status` 事件包含 `gitGovernance.status=queued` 和治理 runId。Web 可直接消费该状态，也可继续依赖消息流展示治理过程。commit、push 和冲突处理仍由 AI 根据 Skill 执行，Web 不直接写 Git。
+
 ## Agent-dialog Runtime Config API
 
 ### `GET /v1/sessions/{sessionId}/runtime-configs`
@@ -97,3 +115,4 @@ callback 缺失或失败不影响 sandbox 内 runtime config 使用。
 - 用户选择 changed file 后，Web 请求单文件 diff，并使用 `diff2html` 渲染。
 - 用户保存 remote 后，Web 直接写入 agent-dialog runtime config；用户点击“同步配置”后才批量回调 control-plane。
 - “提交当前变更”和“推送到远端”只发送 Agent Dialog 消息，不直接执行 Git 写操作。
+- 普通 AI run 结束后如有 Git 变更，agent-dialog 自动排队 Git 治理消息；Web 不需要额外提醒 AI 记得执行 Git Skill。

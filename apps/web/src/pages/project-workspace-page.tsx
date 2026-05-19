@@ -120,6 +120,7 @@ export function ProjectWorkspacePage() {
     () => buildWorkspaceToolAvailability(skillState.skills),
     [skillState.skills],
   )
+  const previewToolAvailable = isWorkspaceToolAvailable(workspaceToolAvailability, "preview")
   const runtimeChangedFilesKey = useMemo(
     () => workspaceChangeSyncKey(runtimeState.changedFiles),
     [runtimeState.changedFiles],
@@ -216,7 +217,7 @@ export function ProjectWorkspacePage() {
   }, [agentDialogSessionId, refreshWorkspaceFacts, runtimeChangedFilesKey])
 
   useEffect(() => {
-    if (!agentDialogSessionId || !runProfiles.index) {
+    if (!agentDialogSessionId || !previewToolAvailable || !runProfiles.index) {
       return
     }
 
@@ -238,11 +239,11 @@ export function ProjectWorkspacePage() {
         }),
       ),
     ).then(() => refreshPreviewFacts())
-  }, [agentDialogSessionId, refreshPreviewFacts, runProfiles])
+  }, [agentDialogSessionId, previewToolAvailable, refreshPreviewFacts, runProfiles])
 
   useEffect(() => {
     const runId = runtimeState.lastCompletedRunId
-    if (!runId || handledAiValidationRunRef.current === runId || !runProfiles.index) {
+    if (!runId || !previewToolAvailable || handledAiValidationRunRef.current === runId || !runProfiles.index) {
       return
     }
     handledAiValidationRunRef.current = runId
@@ -273,7 +274,7 @@ export function ProjectWorkspacePage() {
         },
       },
     )
-  }, [refreshPreviewFacts, runProfiles, runtimeState.changedFiles, runtimeState.lastCompletedRunId])
+  }, [previewToolAvailable, refreshPreviewFacts, runProfiles, runtimeState.changedFiles, runtimeState.lastCompletedRunId])
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {

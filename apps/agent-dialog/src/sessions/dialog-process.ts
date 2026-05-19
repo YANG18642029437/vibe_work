@@ -13,8 +13,10 @@ import type {
   RunnerMode
 } from "../providers/provider-adapter";
 import type { ProviderModelOption } from "../providers/provider-registry";
+import { SkillRegistryStore } from "../skills/skill-registry-store";
 import { resolveUploadedFiles, type ResolvedUploadedFile, type UploadedFile } from "../uploads/uploaded-file";
 import { WorkspaceObservationStore, type WorkspaceChangedFile } from "../workspace/workspace-observation";
+import { getWorkspaceGitStatus } from "../workspace/workspace-git-status";
 import type { WorkspaceGitStatusFile } from "../workspace/workspace-git-status";
 import { EventBus } from "./event-bus";
 import { MessageQueue } from "./message-queue";
@@ -51,7 +53,15 @@ type QueuedMessage = Omit<QueueMessageInput, "input"> & {
   messageId: string;
   effective: RuntimeDefaults;
   queuedAt: string;
+  isGitGovernance?: boolean;
 };
+
+const GIT_GOVERNANCE_MESSAGE = [
+  "请使用 $vibe-work-git-governance 处理本轮 AI 会话结束后的 workspace Git 状态。",
+  "必须检查 git status 和 diff，排除运行态、密钥、依赖和构建产物，只提交可确认属于本次任务的变更；如果远程可用且权限允许，请 push。",
+  "如果无法提交或 push，请说明具体原因。"
+].join("\n");
+const GIT_GOVERNANCE_SKILL_CODE = "vibe-work-git-governance";
 
 export interface DialogProcessView {
   agentDialogSessionId: string;
@@ -513,6 +523,7 @@ export class DialogProcess {
         this.activeRun = this.activeRun ? { ...this.activeRun, status: "waiting_approval" } : null;
         this.setProcessState("waiting_approval", input.runId, input.messageId, this.activeRun ?? undefined);
       } else {
+        await this.maybeQueueGitGovernanceAfterRun(input);
         this.markLastRun(input, "completed");
         this.setProcessState("idle");
       }
@@ -572,6 +583,95 @@ export class DialogProcess {
       return;
     }
     await this.runProvider(queued);
+  }
+
+  private async maybeQueueGitGovernanceAfterRun(input: QueuedMessage): Promise<void> {
+    if (input.isGitGovernance) {
+      return;
+    }
+    if (this.hasQueuedGitGovernance()) {
+      return;
+    }
+    if (!(await this.hasInstalledSkill(GIT_GOVERNANCE_SKILL_CODE))) {
+      this.emitGitGovernanceStatus("skipped", "GIT_GOVERNANCE_SKILL_NOT_INSTALLED");
+      return;
+    }
+
+    try {
+      const status = await getWorkspaceGitStatus({ workspacePath: this.view.workspacePath });
+      if (!status.git.available) {
+        this.emitGitGovernanceStatus("skipped", "GIT_NOT_AVAILABLE");
+        return;
+      }
+      if (!status.git.isRepo) {
+        this.emitGitGovernanceStatus("skipped", "WORKSPACE_NOT_GIT_REPO");
+        return;
+      }
+      if (status.files.length === 0) {
+        return;
+      }
+      this.queueGitGovernanceMessage();
+    } catch (error) {
+      this.emitGitGovernanceStatus(
+        "skipped",
+        error instanceof Error ? error.message : "WORKSPACE_GIT_STATUS_FAILED"
+      );
+    }
+  }
+
+  private queueGitGovernanceMessage(): void {
+    const queued: QueuedMessage = {
+      messageId: `msg_git_${nanoid(10)}`,
+      runId: `run_git_${nanoid(10)}`,
+      input: {
+        text: GIT_GOVERNANCE_MESSAGE,
+        attachments: []
+      },
+      effective: { ...this.defaults },
+      queuedAt: new Date().toISOString(),
+      isGitGovernance: true
+    };
+
+    this.stateStore.appendHistoryInput({
+      messageId: queued.messageId,
+      runId: queued.runId,
+      text: queued.input.text,
+      attachments: [],
+      effective: queued.effective,
+      queuedAt: queued.queuedAt
+    });
+    this.queue.push(queued);
+    this.persistQueueState();
+    this.emitQueueChanged();
+    this.emitGitGovernanceStatus("queued", "WORKSPACE_HAS_GIT_CHANGES", queued.runId);
+    this.providerChain = this.providerChain.then(() => this.runQueuedProvider(queued.runId));
+    void this.providerChain;
+  }
+
+  private hasQueuedGitGovernance(): boolean {
+    return this.queue.snapshot().some((message) => message.isGitGovernance);
+  }
+
+  private async hasInstalledSkill(skillCode: string): Promise<boolean> {
+    const installed = await new SkillRegistryStore(this.view.stateRoot).list();
+    return installed.some((skill) => skill.skillCode === skillCode);
+  }
+
+  private emitGitGovernanceStatus(status: "queued" | "skipped", reason: string, runId?: string): void {
+    this.appendEvent(
+      createEvent({
+        sessionId: this.view.agentDialogSessionId,
+        type: "status",
+        payload: {
+          processState: this.processState,
+          gitGovernance: {
+            status,
+            reason,
+            runId
+          }
+        }
+      })
+    );
   }
 
   private recordProviderFileChange(payload: unknown): void {

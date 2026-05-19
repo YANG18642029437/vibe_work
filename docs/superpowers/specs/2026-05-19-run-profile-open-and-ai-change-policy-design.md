@@ -1,7 +1,7 @@
 # Run Profile 进入工作台与 AI 变更验证设计
 
 日期：2026-05-19
-状态：已确认，待实施
+状态：已实施
 关联模块：`apps/web`、`apps/agent-dialog`
 
 ## 背景

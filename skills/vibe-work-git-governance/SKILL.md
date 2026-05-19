@@ -17,6 +17,12 @@ description: Use whenever code, docs, config, tests, or generated project files 
 6. 提交前必须检查 diff，确认只包含本次任务相关内容。
 7. 如果存在用户已有的无关修改，不要回滚；只提交本次任务相关文件，无法区分时先说明风险。
 
+## 强制触发场景
+
+当系统或用户消息说明“本轮 AI 会话结束后的 workspace Git 状态”需要处理，或消息中显式引用 `$vibe-work-git-governance` 时，必须立即执行本 Skill 的标准流程。不要因为用户没有再次手动说“提交”而跳过，也不要只回复建议用户去版本控制页查看。
+
+如果检查后没有应提交变更，必须说明 workspace 已干净或剩余变更为何不应提交。如果无法 commit 或 push，必须说明具体阻塞原因和下一步。
+
 ## 永远不要提交
 
 至少排除以下内容：

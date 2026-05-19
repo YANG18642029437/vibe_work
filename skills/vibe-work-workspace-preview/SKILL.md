@@ -32,6 +32,16 @@ description: Use when a workspace project needs to be run, previewed, monitored,
 7. 失败时读取日志，按权限修复代码或配置，再重新验证。
 8. 验证完成后写回 Run Profile 和验证摘要。
 
+## 初始化摘要
+
+1. Profile 必须可被用户后续编辑；不要把枚举字段写成任意字符串习惯，`type`、`runMode`、端口 `protocol`、布尔策略和 `aiRepairPolicy` 必须使用 schema 允许值。
+2. 不再生成独立 Java/Python/Go 运行环境展示字段，也不要预置空环境变量行或 `添加 JAVA_HOME`、`添加 GOROOT`、`添加 PYENV_VERSION` 等专用按钮；只有确实找到需要注入的变量时才写入 `env`。
+3. `env` 用于真正影响进程启动的环境覆盖；命令中的 `JAVA_HOME=... mvn ...`、`PYENV_VERSION=... python ...` 应迁移到 `env`，命令本身保持可读。
+4. `runMode=long_running` 用于需要常驻预览的服务；`manual` 用于一次性验证、构建、脚本或不应自动进入工作台启动的服务。
+5. `autoRestart=true` 只表示进入工作台时确保 long-running profile 启动一次；不要理解为进程崩溃后的常驻后台守护。
+6. `watchChanges=true` 只表示 AI run 完成后按本轮变更路径匹配 `watchScopes` 或默认 `cwd`，命中后提示验证；不要创建常驻文件 watcher，也不要因用户手动改文件自动触发。
+7. `watchScopes` 应尽量指向该 profile 负责的项目目录，例如 `app/gomoku`；多项目仓库不要把所有 profile 都设置成仓库根目录。
+
 ## 运行环境查找
 
 1. Java：先读取 `JAVA_HOME`，再查 `java -XshowSettings:properties -version`、`/usr/libexec/java_home -V`、常见 JDK 安装目录。需要固定 JDK 时写入 `env: [{ "name": "JAVA_HOME", "value": "...", "source": "ai_detected" }]`，必要时补 `PATH=$JAVA_HOME/bin:$PATH`。
@@ -45,7 +55,8 @@ description: Use when a workspace project needs to be run, previewed, monitored,
 1. `installCommand` 应使用可观察、可超时、可重试的命令；长时间无输出时先报告网络、registry 或代理状态，不使用 `pkill` 清理。
 2. `startCommand` 必须绑定固定端口和 `0.0.0.0`，并确认该端口未被控制台、agent-dialog、control-plane 或其他 profile 占用。
 3. 长期运行的 `runMode=long_running` profile 只能通过预览设置页或 Run Profile API 启动、停止、重启；AI 不直接在 shell 里后台化进程。
-4. 如果端口冲突，优先修改 Run Profile 的端口、健康检查和启动命令，再重新启动托管 profile。
+4. 状态以 agent-dialog Run Profile 管理器为准：启动后先进入 `starting`，健康检查或端口检查通过后才是 `running`；停止由管理器按启动句柄、进程组和持久化 PID 清理。
+5. 如果端口冲突，优先修改 Run Profile 的端口、健康检查和启动命令，再重新启动托管 profile。
 
 ## 需要时读取
 
