@@ -42,6 +42,39 @@ describe("RunProfileProcessManager", () => {
     }
   });
 
+  it("keeps a profile starting until the HTTP health check succeeds", async () => {
+    const workspacePath = await mkdtemp(join(tmpdir(), "run-profile-health-"));
+    const stateRoot = join(workspacePath, ".agent-state");
+    const manager = new RunProfileProcessManager();
+    const port = 38123;
+
+    try {
+      const started = await manager.start({
+        sessionId: "session_health",
+        workspacePath,
+        stateRoot,
+        profile: {
+          profileId: "api",
+          name: "API",
+          type: "backend",
+          cwd: ".",
+          startCommand: `${JSON.stringify(process.execPath)} -e "const http = require('node:http'); setTimeout(() => http.createServer((req, res) => res.end('ok')).listen(${port}, '127.0.0.1'), 250); setInterval(() => {}, 1000)"`,
+          ports: [{ containerPort: port, protocol: "http", preview: true, path: "/" }],
+          healthCheck: { type: "http", url: `http://127.0.0.1:${port}/`, expectedStatus: 200, intervalSeconds: 1, failureThreshold: 5 },
+          runMode: "manual"
+        }
+      });
+
+      expect(started.status).toBe("starting");
+
+      const running = await waitForProfileStatus(manager, "session_health", "api", "running");
+      expect(running.url).toBe(`http://127.0.0.1:${port}/`);
+    } finally {
+      await manager.stop("session_health", "api").catch(() => undefined);
+      await rm(workspacePath, { recursive: true, force: true });
+    }
+  });
+
   it("stops child processes without relying on ps or pkill", async () => {
     const workspacePath = await mkdtemp(join(tmpdir(), "run-profile-process-group-"));
     const stateRoot = join(workspacePath, ".agent-state");
@@ -87,7 +120,104 @@ setInterval(() => appendFileSync(${JSON.stringify(ticksPath)}, "."), 50);
       await rm(workspacePath, { recursive: true, force: true });
     }
   });
+
+  it("kills a process group when the profile process ignores SIGTERM", async () => {
+    const workspacePath = await mkdtemp(join(tmpdir(), "run-profile-sigkill-"));
+    const stateRoot = join(workspacePath, ".agent-state");
+    const ticksPath = join(workspacePath, "term-ignore-ticks.log");
+    const manager = new RunProfileProcessManager({ stopGraceMs: 100 });
+
+    try {
+      await manager.start({
+        sessionId: "session_sigkill",
+        workspacePath,
+        stateRoot,
+        profile: {
+          profileId: "worker",
+          name: "Worker",
+          type: "worker",
+          cwd: ".",
+          startCommand: `${JSON.stringify(process.execPath)} -e 'const { appendFileSync } = require("node:fs"); process.on("SIGTERM", () => {}); setInterval(() => appendFileSync(${JSON.stringify(ticksPath)}, "."), 40)'`,
+          ports: [{ containerPort: 3000, protocol: "tcp", preview: false, path: "/" }],
+          healthCheck: { type: "command", command: "true" },
+          runMode: "manual"
+        }
+      });
+
+      await waitForFileGrowth(ticksPath);
+      await manager.stop("session_sigkill", "worker");
+      const afterStop = await fileLength(ticksPath);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+
+      expect(await fileLength(ticksPath)).toBe(afterStop);
+    } finally {
+      await manager.stop("session_sigkill", "worker").catch(() => undefined);
+      await rm(workspacePath, { recursive: true, force: true });
+    }
+  });
+
+  it("stops a persisted process group after the manager loses its in-memory handle", async () => {
+    const workspacePath = await mkdtemp(join(tmpdir(), "run-profile-persisted-stop-"));
+    const stateRoot = join(workspacePath, ".agent-state");
+    const ticksPath = join(workspacePath, "persisted-ticks.log");
+    const firstManager = new RunProfileProcessManager();
+    const restartedManager = new RunProfileProcessManager({ stopGraceMs: 100 });
+
+    try {
+      const started = await firstManager.start({
+        sessionId: "session_restarted_manager",
+        workspacePath,
+        stateRoot,
+        profile: {
+          profileId: "web",
+          name: "Web 前端",
+          type: "frontend",
+          cwd: ".",
+          startCommand: `${JSON.stringify(process.execPath)} -e 'const { appendFileSync } = require("node:fs"); setInterval(() => appendFileSync(${JSON.stringify(ticksPath)}, "."), 40)'`,
+          ports: [{ containerPort: 3000, protocol: "tcp", preview: false, path: "/" }],
+          healthCheck: { type: "command", command: "true" },
+          runMode: "manual"
+        }
+      });
+
+      expect(started.status).toBe("running");
+      await waitForFileGrowth(ticksPath);
+
+      const beforeStop = await fileLength(ticksPath);
+      const stopped = await restartedManager.stop("session_restarted_manager", "web", { stateRoot });
+      expect(stopped.status).toBe("stopped");
+      expect(stopped.pid).toBe(started.pid);
+
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      const afterStop = await fileLength(ticksPath);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+
+      expect(await fileLength(ticksPath)).toBe(afterStop);
+      expect(afterStop).toBeGreaterThanOrEqual(beforeStop);
+    } finally {
+      await firstManager.stop("session_restarted_manager", "web").catch(() => undefined);
+      await restartedManager.stop("session_restarted_manager", "web", { stateRoot }).catch(() => undefined);
+      await rm(workspacePath, { recursive: true, force: true });
+    }
+  });
 });
+
+async function waitForProfileStatus(
+  manager: RunProfileProcessManager,
+  sessionId: string,
+  profileId: string,
+  status: "starting" | "running" | "stopped" | "failed"
+) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < 2500) {
+    const state = manager.getState(sessionId, profileId);
+    if (state?.status === status) {
+      return state;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`profile did not reach ${status}`);
+}
 
 async function waitForFileGrowth(path: string): Promise<void> {
   const startedAt = Date.now();

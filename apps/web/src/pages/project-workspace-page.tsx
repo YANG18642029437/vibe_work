@@ -9,6 +9,7 @@ import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/file
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
 import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
+import { matchProfilesForChangedPaths, profilesToStartOnWorkspaceOpen } from "@/components/preview/run-profile-policies"
 import { buildRuntimePreviewTargets } from "@/components/preview/runtime-preview-targets"
 import { WorkspacePreviewSettingsPanel } from "@/components/preview/workspace-preview-settings-panel"
 import { TerminalPanel } from "@/components/terminal/terminal-panel"
@@ -100,6 +101,8 @@ export function ProjectWorkspacePage() {
   })
   const [draftAppend, setDraftAppend] = useState<string | null>(null)
   const syncedWorkspaceChangeRef = useRef<{ sessionId?: string; changeKey: string }>({ changeKey: "" })
+  const workspaceOpenStartAttemptRef = useRef<Set<string>>(new Set())
+  const handledAiValidationRunRef = useRef<string | undefined>(undefined)
 
   const sessionView = sessionQuery.data
   const project = sessionView?.project ?? projectQuery.data
@@ -194,6 +197,8 @@ export function ProjectWorkspacePage() {
   useEffect(() => {
     if (!agentDialogSessionId) {
       syncedWorkspaceChangeRef.current = { changeKey: "" }
+      workspaceOpenStartAttemptRef.current.clear()
+      handledAiValidationRunRef.current = undefined
       return
     }
 
@@ -209,6 +214,66 @@ export function ProjectWorkspacePage() {
     syncedWorkspaceChangeRef.current = { sessionId: agentDialogSessionId, changeKey: runtimeChangedFilesKey }
     void refreshWorkspaceFacts()
   }, [agentDialogSessionId, refreshWorkspaceFacts, runtimeChangedFilesKey])
+
+  useEffect(() => {
+    if (!agentDialogSessionId || !runProfiles.index) {
+      return
+    }
+
+    const candidates = profilesToStartOnWorkspaceOpen(runProfiles.index.profiles, runProfiles.runtimeState)
+      .filter((profile) => !workspaceOpenStartAttemptRef.current.has(`${agentDialogSessionId}:${profile.profileId}`))
+
+    if (candidates.length === 0) {
+      return
+    }
+
+    for (const profile of candidates) {
+      workspaceOpenStartAttemptRef.current.add(`${agentDialogSessionId}:${profile.profileId}`)
+    }
+
+    void Promise.all(
+      candidates.map((profile) =>
+        runProfiles.startProfile(profile.profileId).catch((error: unknown) => {
+          toast.error(error instanceof Error ? error.message : `${profile.name} 启动失败`)
+        }),
+      ),
+    ).then(() => refreshPreviewFacts())
+  }, [agentDialogSessionId, refreshPreviewFacts, runProfiles])
+
+  useEffect(() => {
+    const runId = runtimeState.lastCompletedRunId
+    if (!runId || handledAiValidationRunRef.current === runId || !runProfiles.index) {
+      return
+    }
+    handledAiValidationRunRef.current = runId
+
+    const changedPaths = runtimeState.changedFiles
+      .filter((file) => file.runId === runId)
+      .map((file) => file.path)
+    const matchedProfiles = matchProfilesForChangedPaths(runProfiles.index.profiles, changedPaths)
+
+    if (matchedProfiles.length === 0) {
+      return
+    }
+
+    toast.info(
+      `AI 修改了 ${matchedProfiles.map((profile) => profile.name).join("、")} 相关文件，建议验证预览。`,
+      {
+        action: {
+          label: "验证",
+          onClick: () => {
+            void Promise.all(
+              matchedProfiles.map((profile) =>
+                runProfiles.startProfile(profile.profileId).catch((error: unknown) => {
+                  toast.error(error instanceof Error ? error.message : `${profile.name} 验证启动失败`)
+                }),
+              ),
+            ).then(() => refreshPreviewFacts())
+          },
+        },
+      },
+    )
+  }, [refreshPreviewFacts, runProfiles, runtimeState.changedFiles, runtimeState.lastCompletedRunId])
 
   function onFileOpen(file: OpenedWorkspaceFile) {
     setOpenedFiles((previous) => {
@@ -776,9 +841,21 @@ export function ProjectWorkspacePage() {
                     stopping={runProfiles.isStopping}
                     error={runProfiles.error instanceof Error ? runProfiles.error.message : null}
                     onRefresh={() => void runProfiles.refetch()}
-                    onSaveProfile={(profile) => void saveRunProfile(profile)}
-                    onStartProfile={(profileId) => void runProfiles.startProfile(profileId)}
-                    onStopProfile={(profileId) => void runProfiles.stopProfile(profileId)}
+                    onSaveProfile={(profile) =>
+                      void saveRunProfile(profile).catch((error: unknown) =>
+                        toast.error(error instanceof Error ? error.message : "Run Profile 保存失败"),
+                      )
+                    }
+                    onStartProfile={(profileId) =>
+                      void runProfiles.startProfile(profileId).catch((error: unknown) =>
+                        toast.error(error instanceof Error ? error.message : "Run Profile 启动失败"),
+                      )
+                    }
+                    onStopProfile={(profileId) =>
+                      void runProfiles.stopProfile(profileId).catch((error: unknown) =>
+                        toast.error(error instanceof Error ? error.message : "Run Profile 停止失败"),
+                      )
+                    }
                     onAskAiAnalyze={() => void askWorkspacePreviewAi("analyze")}
                     onAskAiDiagnose={(profileId) => void askWorkspacePreviewAi("diagnose", profileId)}
                   />
@@ -919,9 +996,21 @@ export function ProjectWorkspacePage() {
                   stopping={runProfiles.isStopping}
                   error={runProfiles.error instanceof Error ? runProfiles.error.message : null}
                   onRefresh={() => void runProfiles.refetch()}
-                  onSaveProfile={(profile) => void saveRunProfile(profile)}
-                  onStartProfile={(profileId) => void runProfiles.startProfile(profileId)}
-                  onStopProfile={(profileId) => void runProfiles.stopProfile(profileId)}
+                  onSaveProfile={(profile) =>
+                    void saveRunProfile(profile).catch((error: unknown) =>
+                      toast.error(error instanceof Error ? error.message : "Run Profile 保存失败"),
+                    )
+                  }
+                  onStartProfile={(profileId) =>
+                    void runProfiles.startProfile(profileId).catch((error: unknown) =>
+                      toast.error(error instanceof Error ? error.message : "Run Profile 启动失败"),
+                    )
+                  }
+                  onStopProfile={(profileId) =>
+                    void runProfiles.stopProfile(profileId).catch((error: unknown) =>
+                      toast.error(error instanceof Error ? error.message : "Run Profile 停止失败"),
+                    )
+                  }
                   onAskAiAnalyze={() => void askWorkspacePreviewAi("analyze")}
                   onAskAiDiagnose={(profileId) => void askWorkspacePreviewAi("diagnose", profileId)}
                 />

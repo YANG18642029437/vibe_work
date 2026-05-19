@@ -38,3 +38,10 @@ Cargo.toml
 8. `docker-compose.yml` 或 `compose.yaml`：依赖服务优先标记为 `database` 或 `custom`，第一版不自动启动破坏性依赖。
 
 识别后必须向用户说明每个 profile 的来源证据，例如命中了哪个配置文件、脚本或 README 命令。
+
+## 运行环境落地规则
+
+1. 如果项目声明了特定 Java、Go、Python 或 Node 版本，不要只写入展示字段；先在当前环境查找可用版本和安装目录。
+2. 能找到路径或版本管理器配置时，把实际会影响进程的配置写入 Run Profile `env`，例如 `JAVA_HOME`、`GOROOT`、`PYENV_VERSION`、`PATH`。
+3. 找不到时不要猜路径，在最终输出中列出缺少的运行环境、项目证据和建议安装方式。
+4. 命令前缀中的 `JAVA_HOME=... mvn ...`、`PYENV_VERSION=... python ...` 可以迁移到 `env`，让 install/build/start 命令保持可读。

@@ -23,11 +23,9 @@ need java
 need mvn
 need node
 need pnpm
-need docker
 
 echo "java: $(java -version 2>&1 | head -n 1)"
 echo "mvn: $(mvn -version | head -n 1)"
 echo "node: $(node --version)"
 echo "pnpm: $(pnpm --version)"
-echo "docker: $(docker --version)"
 echo "ok"

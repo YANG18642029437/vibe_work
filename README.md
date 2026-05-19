@@ -58,6 +58,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-14-runtime-boundary-and-deploy-simplification-design.md`：Runtime 边界与部署简化设计，定义 control-plane 退出 agent session 管理、统一 sandbox runtime config、agent-dialog 回调、三服务 env 拆分和 fake/server01 准生产启动手册方向。
 - `docs/superpowers/specs/2026-05-15-agent-dialog-skills-center-design.md`：Agent Dialog Skills Center 设计，定义 control-plane 官方 Skill 管理、对象存储制品、Skill 版本发布和 agent-dialog 下载更新协议。
 - `docs/superpowers/specs/2026-05-15-workspace-preview-skill-and-settings-design.md`：项目预览指导 Skill 与预览设置页设计，定义 `vibe-work-workspace-preview` Skill、Run Profile 配置模型、三栏设置页和长期运行监管策略。
+- `docs/superpowers/specs/2026-05-19-run-profile-open-and-ai-change-policy-design.md`：Run Profile 进入工作台与 AI 变更验证设计，定义 `自动重启` 和 `监听变更` 的轻量 MVP 语义。
 - `docs/superpowers/specs/2026-05-16-codex-sandbox-network-listen-design.md`：Codex sandbox 网络与端口监听修复设计，定义 fake/local 与 OpenSandbox 下 `CODEX_SANDBOX_MODE` 的默认边界。
 - `docs/superpowers/specs/2026-05-16-workbench-permission-files-preview-polish-design.md`：工作台权限、文件刷新与预览默认态修复设计，定义 Claude bypass、文件树刷新和多预览切换边界。
 - `docs/superpowers/specs/2026-05-16-agent-dialog-model-switcher-design.md`：Agent Dialog 模型切换与展示设计，定义 Coze Code 风格底部模型按钮、结构化模型选项和下一条消息生效语义。
@@ -89,6 +90,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-14-runtime-boundary-and-deploy-simplification-plan.md`：Runtime 边界与部署简化实施计划，覆盖 `/runtime` 启动接口、sandbox runtime config、agent-dialog 回调、LLM 网关注入边界、三服务 env 和 runbook。
 - `docs/superpowers/plans/2026-05-15-agent-dialog-skills-center-plan.md`：Agent Dialog Skills Center 实施计划，覆盖 control-plane Skill 管理、Aliyun OSS 制品、agent-dialog 安装同步和 Web 技能列表。
 - `docs/superpowers/plans/2026-05-15-workspace-preview-skill-and-settings-plan.md`：项目预览指导 Skill 与预览设置页实施计划，覆盖官方 Skill、Run Profile store/API、预览入口 gating、三栏设置页和基础监管。
+- `docs/superpowers/plans/2026-05-19-run-profile-open-and-ai-change-policy-plan.md`：Run Profile 进入工作台与 AI 变更验证实施计划，覆盖策略纯函数、事件 run 归属和工作台接入。
 - `docs/superpowers/plans/2026-05-16-codex-sandbox-network-listen-plan.md`：Codex sandbox 网络与端口监听修复实施计划，覆盖默认 sandbox mode、fake/local 配置说明和回归验证。
 - `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-16-agent-dialog-model-switcher-plan.md`：Agent Dialog 模型切换与展示实施计划，覆盖结构化模型目录、底部模型按钮、切换校验和协议文档更新。
@@ -163,7 +165,7 @@ cp .env.web.example deploy/local-fake/.env.web
 bash deploy/local-fake/check-env.sh
 ```
 
-脚本会检查 `java`、`mvn`、`node`、`pnpm` 和 `docker` 是否可用。启动命令统一通过 `deploy/local-fake/with-env.sh <service> ...` 加载 `deploy/local-fake/.env.<service>`，不再读取根 `.env`。
+脚本会检查 `java`、`mvn`、`node` 和 `pnpm` 是否可用。启动命令统一通过 `deploy/local-fake/with-env.sh <service> ...` 加载 `deploy/local-fake/.env.<service>`，不再读取根 `.env`。
 
 Java 控制面固定使用 JDK 21。本地默认优先使用：
 

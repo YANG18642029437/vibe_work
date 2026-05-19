@@ -19,16 +19,26 @@ description: Use when a workspace project needs to be run, previewed, monitored,
 6. 高风险操作，例如 migration、删除数据、重置仓库、强制覆盖配置，必须先询问用户。
 7. 禁止依赖 `ps`、`pkill`、`killall` 或按进程名猜 PID 来停止安装、构建或预览进程；启动、停止、重启长期预览必须交给 Run Profile 托管。
 8. 本地 fake 模式下避免占用 Vibe Work 自身端口，尤其是 `5173`、`8080`、`8787`；前端预览优先选择空闲固定端口，例如 `4173`、`5174`、`3000`。
+9. Java、Go、Python 等多版本运行环境不得只写成说明字段；如果项目需要特定版本，先在当前环境中查找可用路径，找到后写入 Run Profile 的 `env`，例如 `JAVA_HOME`、`GOROOT`、`PYENV_VERSION` 或补充 `PATH`。找不到时不要伪造路径，最终输出“缺少运行环境”清单。
 
 ## 工作流
 
 1. 读取项目入口文件：`README.md`、`package.json`、workspace 配置、框架配置、Docker/Compose、`.env.example`、构建文件。
 2. 识别可运行目标：frontend、backend、docs、worker、database、custom。
-3. 生成 Run Profile：名称、类型、cwd、运行环境、命令、env、端口、健康检查、依赖、监管策略。
-4. 向用户说明识别结果和推荐主预览目标。
-5. 用户确认后安装依赖、启动服务并执行健康检查。
-6. 失败时读取日志，按权限修复代码或配置，再重新验证。
-7. 验证完成后写回 Run Profile 和验证摘要。
+3. 识别运行环境需求：从配置文件、构建脚本和 README 判断是否需要特定 Java、Go、Python、Node 或系统依赖；需要时优先在当前环境查找对应可执行文件或安装目录。
+4. 生成 Run Profile：名称、类型、cwd、命令、env、端口、健康检查、依赖、监管策略。运行环境版本覆盖应落到 `env`，不要依赖不可执行的说明字段。
+5. 向用户说明识别结果、已注入的环境变量、缺失运行环境和推荐主预览目标。
+6. 用户确认后安装依赖、启动服务并执行健康检查。
+7. 失败时读取日志，按权限修复代码或配置，再重新验证。
+8. 验证完成后写回 Run Profile 和验证摘要。
+
+## 运行环境查找
+
+1. Java：先读取 `JAVA_HOME`，再查 `java -XshowSettings:properties -version`、`/usr/libexec/java_home -V`、常见 JDK 安装目录。需要固定 JDK 时写入 `env: [{ "name": "JAVA_HOME", "value": "...", "source": "ai_detected" }]`，必要时补 `PATH=$JAVA_HOME/bin:$PATH`。
+2. Go：先读取 `GOROOT` 和 `go env GOROOT`，再查 `which go`。需要固定版本时写入 `GOROOT` 或补充对应 bin 目录到 `PATH`。
+3. Python：先读取 `.python-version`、`pyproject.toml`、`runtime.txt`、`PYENV_VERSION`，再查 `python3 --version`、`pyenv versions`。需要固定 pyenv 版本时写入 `PYENV_VERSION`；需要虚拟环境时优先记录激活/创建命令，不写真实 secret。
+4. Node：优先通过项目 lockfile 和 package manager 判断；如果需要固定 Node 版本，记录 `.nvmrc`、`.node-version` 或当前 `node --version` 证据。第一版不自动切换 nvm/asdf，除非当前环境已有明确命令且用户确认。
+5. 未找到所需环境时，Run Profile 仍可保存，但最终必须列出缺少项、证据和建议安装方式。
 
 ## 运行监管
 

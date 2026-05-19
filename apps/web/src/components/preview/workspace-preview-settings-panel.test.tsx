@@ -58,6 +58,11 @@ describe("WorkspacePreviewSettingsPanel", () => {
     expect(screen.getAllByText("Web 前端").length).toBeGreaterThan(0)
     expect(screen.getByDisplayValue("apps/web")).toBeInTheDocument()
     expect(screen.getByDisplayValue("pnpm dev --host 0.0.0.0 --port 3000")).toBeInTheDocument()
+    expect(screen.queryByText("运行环境")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Java")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Python")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Go")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("环境变量名 1")).not.toBeInTheDocument()
     expect(screen.getByText("内部地址")).toBeInTheDocument()
     expect(screen.getByText("http://127.0.0.1:3000/")).toBeInTheDocument()
 
@@ -90,5 +95,55 @@ describe("WorkspacePreviewSettingsPanel", () => {
     expect(screen.getByText("外部访问")).toBeInTheDocument()
     expect(screen.getByText("http://127.0.0.1:3000/")).toBeInTheDocument()
     expect(screen.getByText("http://vw-sandbox-1-p3000.localhost:31080/")).toBeInTheDocument()
+  })
+
+  it("adds a custom profile and saves manually entered environment variables", () => {
+    const onSaveProfile = vi.fn()
+
+    render(
+      <WorkspacePreviewSettingsPanel
+        index={{ ...index, profiles: [] }}
+        runtimeState={{ schemaVersion: 1, updatedAt: index.updatedAt, profiles: {} }}
+        onSaveProfile={onSaveProfile}
+        onStartProfile={() => {}}
+        onAskAiAnalyze={() => {}}
+        onAskAiDiagnose={() => {}}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "添加自定义 Profile" }))
+
+    expect(screen.getByDisplayValue("自定义 Profile")).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText("类型"), { target: { value: "backend" } })
+    fireEvent.change(screen.getByLabelText("运行模式"), { target: { value: "long_running" } })
+    fireEvent.change(screen.getByLabelText("协议"), { target: { value: "http" } })
+    expect(screen.queryByLabelText("环境变量名 1")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "添加 JAVA_HOME" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "添加 GOROOT" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "添加 PYENV_VERSION" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "添加 PATH" })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "添加变量" }))
+    fireEvent.change(screen.getByLabelText("环境变量名 1"), {
+      target: { value: "JAVA_HOME" },
+    })
+    fireEvent.change(screen.getByLabelText("环境变量值 1"), {
+      target: { value: "/Users/yangyongxiang/Desktop/dev/java21" },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "保存 Profile" }))
+
+    expect(onSaveProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "backend",
+        runMode: "long_running",
+        env: [
+          expect.objectContaining({
+            name: "JAVA_HOME",
+            value: "/Users/yangyongxiang/Desktop/dev/java21",
+          }),
+        ],
+      }),
+    )
   })
 })

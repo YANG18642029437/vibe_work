@@ -89,7 +89,7 @@ export async function registerRunProfileRoutes(app: FastifyInstance, options: Re
       return {
         sessionId: params.sessionId,
         index: await store.getIndex(),
-        runtimeState: await store.getRuntimeState()
+        runtimeState: await processManager.getRuntimeState(params.sessionId, process.view.stateRoot)
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : "run profiles list failed";
@@ -143,7 +143,8 @@ export async function registerRunProfileRoutes(app: FastifyInstance, options: Re
   app.post("/v1/sessions/:sessionId/run-profiles/:profileId/stop", async (request, reply) => {
     const params = profileParamsSchema.parse(request.params);
     try {
-      const state = await processManager.stop(params.sessionId, params.profileId);
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const state = await processManager.stop(params.sessionId, params.profileId, { stateRoot: process.view.stateRoot });
       return { sessionId: params.sessionId, profileId: params.profileId, state };
     } catch (error) {
       const message = error instanceof Error ? error.message : "run profile stop failed";

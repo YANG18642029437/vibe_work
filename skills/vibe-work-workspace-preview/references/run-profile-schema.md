@@ -25,14 +25,6 @@ Run Profile 保存到 `.agent-state/run-profiles/index.json`。
   "type": "frontend",
   "cwd": "apps/web",
   "primaryPreview": true,
-  "runtimeRequirements": {
-    "node": "20",
-    "packageManager": "pnpm",
-    "java": null,
-    "python": null,
-    "go": null,
-    "systemPackages": []
-  },
   "installCommand": "pnpm install --frozen-lockfile=false",
   "buildCommand": "pnpm build",
   "startCommand": "pnpm dev --host 0.0.0.0 --port 3000",
@@ -71,3 +63,4 @@ Run Profile 保存到 `.agent-state/run-profiles/index.json`。
 5. 多 profile 之间存在依赖时，通过 `dependencies` 声明启动顺序。
 6. 本地 fake 模式下不得默认使用 Vibe Work 控制台端口，特别是 `5173`、`8080`、`8787`；如检测到端口占用，必须改用空闲端口并同步更新 `ports`、`healthCheck.url` 和 `startCommand`。
 7. `stopCommand` 不是进程发现机制；默认停止由 agent-dialog Run Profile 管理器按启动句柄和进程组完成，不要求 AI 调用 `ps`、`pkill` 或 `killall`。
+8. Java、Go、Python 等多版本选择应通过 `env` 落地，例如 `JAVA_HOME`、`GOROOT`、`PYENV_VERSION` 或 `PATH`。如果当前环境找不到所需版本，最终摘要必须列出缺少的运行环境。

@@ -71,6 +71,7 @@ export interface ReasoningBlock {
 export interface ChangedFile {
   path: string
   changeType: "created" | "updated" | "deleted"
+  runId?: string
   source?: "provider" | "observer" | "git_status"
   gitStatus?: "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "unknown"
   sizeBytes?: number
@@ -97,6 +98,7 @@ export interface SessionRuntimeState {
   permissionMode?: string
   modeVersion?: number
   activeRunId?: string
+  lastCompletedRunId?: string
   lastSeq?: number
   lastSeenAt?: string
   replayGap: boolean
@@ -277,6 +279,7 @@ export function reduceAgentEvent(
       return {
         ...completed,
         activeRunId: undefined,
+        lastCompletedRunId: event.runId ?? completed.lastCompletedRunId,
         processState: "idle",
         messages: completed.messages.map((message) => ({ ...message, streaming: false })),
         reasoningBlocks: completed.reasoningBlocks.map((block) => ({ ...block, streaming: false })),
@@ -728,6 +731,7 @@ function appendChangedFile(changedFiles: ChangedFile[], event: AgentEventEnvelop
     {
       path: payload.path,
       changeType: payload.changeType ?? "updated",
+      runId: event.runId,
       source: payload.source,
       gitStatus: payload.gitStatus,
       sizeBytes: payload.sizeBytes,

@@ -20,7 +20,7 @@ interface WorkspacePreviewSettingsPanelProps {
   stopping?: boolean
   error?: string | null
   onRefresh?: () => void
-  onSaveProfile: (profile: RunProfile) => void
+  onSaveProfile: (profile: RunProfile) => void | Promise<void>
   onStartProfile: (profileId: string) => void
   onStopProfile?: (profileId: string) => void
   onAskAiAnalyze: () => void
@@ -46,10 +46,17 @@ export function WorkspacePreviewSettingsPanel({
   onAskAiDiagnose,
 }: WorkspacePreviewSettingsPanelProps) {
   const profiles = index?.profiles ?? EMPTY_PROFILES
+  const [localProfiles, setLocalProfiles] = useState<RunProfile[]>([])
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null)
+  const visibleProfiles = useMemo(() => {
+    const persistedIds = new Set(profiles.map((profile) => profile.profileId))
+    return [...profiles, ...localProfiles.filter((profile) => !persistedIds.has(profile.profileId))]
+  }, [localProfiles, profiles])
   const selectedProfile = useMemo(
-    () => profiles.find((profile) => profile.profileId === (selectedProfileId ?? profiles[0]?.profileId)) ?? null,
-    [profiles, selectedProfileId],
+    () =>
+      visibleProfiles.find((profile) => profile.profileId === (selectedProfileId ?? visibleProfiles[0]?.profileId)) ??
+      null,
+    [selectedProfileId, visibleProfiles],
   )
   const selectedState = selectedProfile ? runtimeState?.profiles[selectedProfile.profileId] : undefined
   const selectedPreviewPort = selectedProfile?.ports.find((port) => port.preview) ?? selectedProfile?.ports[0]
@@ -80,13 +87,13 @@ export function WorkspacePreviewSettingsPanel({
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-3">
-          {profiles.length === 0 ? (
+          {visibleProfiles.length === 0 ? (
             <div className="rounded-lg border border-dashed p-4 text-xs leading-5 text-muted-foreground">
               当前还没有 Run Profile。请先让 AI 分析项目并生成启动配置。
             </div>
           ) : (
             <div className="space-y-2">
-              {profiles.map((profile) => {
+              {visibleProfiles.map((profile) => {
                 const active = selectedProfile?.profileId === profile.profileId
                 const status = runtimeState?.profiles[profile.profileId]?.status ?? "idle"
                 return (
@@ -108,14 +115,23 @@ export function WorkspacePreviewSettingsPanel({
           )}
         </div>
         <div className="border-t p-3">
-          <Button type="button" variant="outline" className="w-full" disabled>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              const profile = createCustomProfile()
+              setLocalProfiles((current) => [...current, profile])
+              setSelectedProfileId(profile.profileId)
+            }}
+          >
             <Plus data-icon="inline-start" />
             添加自定义 Profile
           </Button>
         </div>
       </aside>
 
-      <div className="min-h-0">
+      <div className="h-full min-h-0 overflow-hidden">
         {error ? <div className="border-b px-4 py-2 text-xs text-destructive">{error}</div> : null}
         {selectedProfile ? (
           <RunProfileForm
@@ -147,4 +163,31 @@ export function WorkspacePreviewSettingsPanel({
       )}
     </section>
   )
+}
+
+function createCustomProfile(): RunProfile {
+  const profileId = `custom-${Date.now().toString(36)}`
+  return {
+    profileId,
+    name: "自定义 Profile",
+    type: "custom",
+    cwd: ".",
+    description: "",
+    installCommand: "",
+    buildCommand: "",
+    startCommand: "echo \"请填写启动命令\"",
+    env: [],
+    ports: [{ containerPort: 3000, protocol: "http", preview: true, path: "/" }],
+    healthCheck: { type: "http", url: "http://127.0.0.1:3000/", expectedStatus: 200 },
+    runMode: "manual",
+    autoRestart: false,
+    watchChanges: false,
+    watchScopes: ["."],
+    watchDebounceSeconds: 2,
+    changeRedeployPolicy: "ask_validate",
+    maxRestartAttempts: 3,
+    failureAction: "ask_ai_repair",
+    aiRepairPolicy: "code_and_config",
+    logRetentionLines: 1000,
+  }
 }
