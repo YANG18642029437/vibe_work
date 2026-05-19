@@ -406,20 +406,13 @@ bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom
 
 真实 OpenSandbox 模式默认开启 workspace 持久化。`OPEN_SANDBOX_WORKSPACE_VOLUME_CLAIM_PREFIX` 会和项目 ID 组合成 OpenSandbox `pvc.claimName`；Docker runtime 下对应 Docker named volume，Kubernetes runtime 下对应 PVC。默认 `workspacePath=/workspace`，`.agent-state` 位于 `/workspace/.agent-state`，会随 workspace 一起保留。
 
-另开终端执行完整 smoke：
+local-k8s GitOps 部署完成后执行 smoke：
 
 ```bash
-VIBE_WORK_SANDBOX_MODE=openSandbox \
-OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
-OPEN_SANDBOX_USE_SERVER_PROXY=false \
-AGENT_DIALOG_IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog:${IMAGE_TAG}" \
-OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
-OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
-AGENT_DIALOG_PORT=8080 \
-bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
+./deploy/local-k8s/smoke.sh
 ```
 
-预期返回真实 `opensandboxId`、direct `agentDialogPublicBaseUrl`，并通过 `agent-dialog /healthz`。
+预期 K8s pods ready，control-plane `/healthz` 和 Web 首页可访问。
 
 说明：
 

@@ -44,28 +44,29 @@ deploy/
     smoke-workbench-runtime.sh
   local-k8s/
     .env.control-plane
-    .env.agent-dialog
-    with-env.sh
-    build-push-images.sh
     create-secrets.sh
     install-opensandbox.sh
-    apply.sh
+    bootstrap-argocd.sh
+    promote-images.sh
     smoke.sh
-    k8s/
-      namespace.yaml
-      postgres.yaml
-      control-plane-configmap.yaml
-      control-plane.yaml
-      web.yaml
-      opensandbox-values.yaml
-      kustomization.yaml
+  gitops/
+    local-k8s/
+      application.template.yaml
+      k8s/
+        namespace.yaml
+        postgres.yaml
+        control-plane-configmap.yaml
+        control-plane.yaml
+        web.yaml
+        opensandbox-values.yaml
+        kustomization.yaml
   opensandbox/
   web/
   control-plane.Dockerfile
   web.Dockerfile
 ```
 
-`deploy/local-k8s/k8s/` 替代原 `deploy/k8s/local-prod/`。`local-prod` 名称容易和真正生产混淆，新名称直接表达“本机 Kubernetes 部署形态”。
+`deploy/gitops/local-k8s/k8s/` 是 Argo CD 监听的本地 Kubernetes 期望状态目录；`deploy/local-k8s/` 只保留本机 Secret、OpenSandbox 安装、Argo CD bootstrap、GitOps promotion 和 smoke 辅助脚本。
 
 ## 5. Env 约定
 
@@ -80,7 +81,6 @@ deploy/
 
 - `deploy/local-fake/with-env.sh control-plane ...` 读取 `deploy/local-fake/.env.control-plane`。
 - `deploy/local-fake/with-env.sh agent-dialog ...` 读取 `deploy/local-fake/.env.agent-dialog`。
-- `deploy/local-k8s/with-env.sh control-plane ...` 读取 `deploy/local-k8s/.env.control-plane`。
 - `deploy/local-k8s` 不再维护 `.env.agent-dialog` / `.env.web`；agent-dialog 运行时 env 由 control-plane 创建 sandbox 时注入，Web 由 K8s manifest 和 NGINX 同源代理管理。
 
 ## 6. 验证
@@ -89,6 +89,5 @@ deploy/
 
 1. `bash -n deploy/local-fake/*.sh deploy/local-k8s/*.sh`
 2. `deploy/local-fake/with-env.sh control-plane env` 能读取 fake 目录配置，并保留外部显式覆盖优先级。
-3. `deploy/local-k8s/with-env.sh control-plane env` 能读取 K8s 目录配置。
-4. `kubectl kustomize deploy/local-k8s/k8s` 能渲染 manifest。
-5. `rg -n "scripts/|examples/|deploy/k8s/local-prod|\\.env\\.control-plane"` 不再在当前入口文档中留下错误引用。
+3. `kubectl kustomize deploy/gitops/local-k8s/k8s` 能渲染 manifest。
+4. `rg -n "scripts/|examples/|deploy/k8s/local-prod|\\.env\\.control-plane"` 不再在当前入口文档中留下错误引用。

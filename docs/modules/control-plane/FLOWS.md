@@ -139,27 +139,10 @@ bash ./deploy/local-fake/smoke-workbench-runtime.sh
 ### OpenSandbox runtime
 
 ```bash
-IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
-dagger call publish-local-k-8-s \
-  --source=. \
-  --registry="${ACR_REGISTRY}" \
-  --namespace="${ACR_NAMESPACE}" \
-  --tag="${IMAGE_TAG}" \
-  --registry-username="${ACR_USERNAME}" \
-  --registry-password=env://ACR_PASSWORD \
-  --services=agent-dialog
-
-VIBE_WORK_SANDBOX_MODE=openSandbox \
-OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
-OPEN_SANDBOX_USE_SERVER_PROXY=false \
-AGENT_DIALOG_IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog:${IMAGE_TAG}" \
-OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
-OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
-AGENT_DIALOG_PORT=8080 \
-bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
+./deploy/local-k8s/smoke.sh
 ```
 
 ### Notes
 
-- smoke 脚本依赖 agent-dialog 和 control-plane 可访问。
+- local-k8s smoke 依赖当前 Kubernetes context 中的 `postgres`、`control-plane` 和 `web` pod ready。
 - `ProjectSessionView.runtimeAccess.authMode` 当前由 control-plane 返回 `none`。

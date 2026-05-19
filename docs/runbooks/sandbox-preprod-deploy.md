@@ -120,7 +120,7 @@ kubectl -n vibe-work create secret generic vibe-work-control-plane-env \
 部署完成后，在能访问 control-plane 的环境执行：
 
 ```bash
-bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
+curl -fsS "${CONTROL_PLANE_BASE_URL}/healthz"
 ```
 
 预期：

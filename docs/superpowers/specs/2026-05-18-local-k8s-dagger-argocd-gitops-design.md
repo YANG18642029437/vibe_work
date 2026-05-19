@@ -38,7 +38,7 @@ Argo CD Application
 
 这样做的收益：
 
-- 能直接复用当前 `deploy/local-k8s/k8s` manifest，迁移成本低。
+- 能直接复用已迁入 `deploy/gitops/local-k8s/k8s` 的 manifest，迁移成本低。
 - 代码变更、镜像构建和部署期望状态可在同一个 commit/PR 中审查。
 - Dagger 可以在本地和后续 CI 环境复用同一套 pipeline，并用 TypeScript 代码统一表达测试、构建、发布、GitOps 推进。
 - Argo CD 只负责从 Git 同步期望状态，避免 CI/CD pipeline 持有集群发布控制权。
@@ -86,11 +86,11 @@ deploy/
         kustomization.yaml
 ```
 
-`deploy/local-k8s/apply.sh` 不再作为日常部署入口。实施时可删除，或改为只提示使用 Argo CD，避免绕过 GitOps。
+`deploy/local-k8s/apply.sh` 不再作为日常部署入口，迁移完成后删除，避免绕过 GitOps。
 
-`deploy/local-k8s/build-push-images.sh` 不再作为镜像构建入口。实施时应删除或改为只提示使用 `dagger call release-local-k8s`，避免 Dockerfile 与 Dagger 双构建入口并存。
+`deploy/local-k8s/build-push-images.sh` 不再作为镜像构建入口，迁移完成后删除，避免 Dockerfile 与 Dagger 双构建入口并存。
 
-`deploy/local-k8s/k8s/opensandbox-values.yaml` 迁入 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml`，由 `install-opensandbox.sh` 读取 GitOps 目录中的 values。OpenSandbox chart 本身仍由本地脚本安装，不作为本应用 Argo CD Application 的资源同步。
+`deploy/local-k8s/k8s/` 迁入 `deploy/gitops/local-k8s/k8s/` 后删除旧副本。`install-opensandbox.sh` 读取 GitOps 目录中的 `opensandbox-values.yaml`。OpenSandbox chart 本身仍由本地脚本安装，不作为本应用 Argo CD Application 的资源同步。
 
 以下 Dockerfile 在迁移完成后不再作为构建入口，可删除或保留一小段迁移说明后删除：
 
@@ -274,7 +274,6 @@ syncPolicy:
 第一阶段不把 Secret 交给 Argo CD 管理，也不把 Secret 明文或密文提交进 Git。local-k8s 的真实密钥只保存在本地 `.env.control-plane` 或本地安全配置中，由 `create-secrets.sh` 注入当前本地 Kubernetes 集群。
 
 - `deploy/local-k8s/.env.control-plane`
-- `deploy/local-k8s/with-env.sh`
 - `deploy/local-k8s/create-secrets.sh`
 
 `create-secrets.sh` 负责读取本地 `.env.control-plane`，创建或更新：
@@ -326,7 +325,7 @@ GitOps 目录只保存非敏感资源：Namespace、ConfigMap、Deployment、Ser
 实施时必须同步更新当前入口文档，避免旧脚本继续被当成主路径：
 
 - `README.md`：补充 Dagger + Argo CD GitOps 本地部署入口。
-- `docs/runbooks/local-k8s-aliyun-deploy.md`：替换 `build-push-images.sh`、`create-secrets.sh`、`apply.sh` 流程。
+- `docs/runbooks/local-k8s-aliyun-deploy.md`：替换旧 Dockerfile 构建、`create-secrets.sh`、直接 `apply` 流程。
 - `docs/runbooks/smoke-tests.md` 和 `docs/runbooks/sandbox-preprod-deploy.md`：移除本地 K8s 路径中对 Dockerfile 构建的引用，server01 专用路径保留到后续迁移。
 - `docs/.ai/doc-index.yaml` 和 `docs/.ai/module-index.yaml`：如新增 runbook 或模块入口，需要同步登记。
 

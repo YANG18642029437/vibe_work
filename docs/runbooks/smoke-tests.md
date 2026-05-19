@@ -50,30 +50,19 @@ bash ./deploy/local-fake/smoke-workbench-runtime.sh
 3. SSE、approval demo、transcript。
 4. session restore。
 
-## OpenSandbox smoke
+## Local K8s GitOps smoke
 
-脚本：`deploy/local-k8s/smoke-opensandbox.sh`
+脚本：`deploy/local-k8s/smoke.sh`
 
 ```bash
-IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
-dagger call publish-local-k-8-s \
-  --source=. \
-  --registry="${ACR_REGISTRY}" \
-  --namespace="${ACR_NAMESPACE}" \
-  --tag="${IMAGE_TAG}" \
-  --registry-username="${ACR_USERNAME}" \
-  --registry-password=env://ACR_PASSWORD \
-  --services=agent-dialog
-
-VIBE_WORK_SANDBOX_MODE=openSandbox \
-OPEN_SANDBOX_BASE_URL=http://127.0.0.1:8081 \
-OPEN_SANDBOX_USE_SERVER_PROXY=false \
-AGENT_DIALOG_IMAGE="${ACR_REGISTRY}/${ACR_NAMESPACE}/agent-dialog:${IMAGE_TAG}" \
-OPEN_SANDBOX_STARTUP_COMMAND=/usr/local/bin/start-agent-dialog-code-interpreter.sh \
-OPEN_SANDBOX_CODEX_SANDBOX_MODE=danger-full-access \
-AGENT_DIALOG_PORT=8080 \
-bash ./deploy/local-k8s/with-env.sh control-plane ./deploy/local-k8s/smoke-opensandbox.sh --require-agent-dialog
+./deploy/local-k8s/smoke.sh
 ```
+
+验证内容：
+
+1. `postgres`、`control-plane`、`web` pod ready。
+2. control-plane `/healthz` 可访问。
+3. Web 首页可访问。
 
 ## CLIProxy 网关 smoke
 
