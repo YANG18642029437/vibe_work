@@ -36,6 +36,8 @@ VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET
 
 ## 部署步骤
 
+Argo CD 默认监听远端 `dev` 分支。功能分支上的 GitOps 变更不会自动部署；需要部署时，把功能分支合并到 `dev` 并 push。
+
 ```bash
 ./deploy/local-k8s/create-secrets.sh
 ./deploy/local-k8s/install-opensandbox.sh
@@ -60,7 +62,11 @@ SERVICES=all \
 ./deploy/local-k8s/promote-images.sh
 git add deploy/gitops/local-k8s
 git commit -m "chore: promote local k8s ${IMAGE_TAG}"
-git push
+DEPLOY_BRANCH="$(git branch --show-current)"
+git checkout dev
+git merge --ff-only "${DEPLOY_BRANCH}"
+git push origin dev
+git checkout "${DEPLOY_BRANCH}"
 ./deploy/local-k8s/bootstrap-argocd.sh
 ./deploy/local-k8s/smoke.sh
 ```
@@ -98,7 +104,11 @@ SERVICES=agent-dialog \
 ./deploy/local-k8s/promote-images.sh
 git add deploy/gitops/local-k8s
 git commit -m "chore: promote local k8s agent-dialog ${IMAGE_TAG}"
-git push
+DEPLOY_BRANCH="$(git branch --show-current)"
+git checkout dev
+git merge --ff-only "${DEPLOY_BRANCH}"
+git push origin dev
+git checkout "${DEPLOY_BRANCH}"
 ./deploy/local-k8s/smoke.sh
 ```
 

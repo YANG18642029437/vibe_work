@@ -23,7 +23,7 @@ if [[ "${current_context}" != "${CONTEXT}" ]]; then
 fi
 
 remote_url="${VIBE_WORK_GIT_REMOTE_URL:-$(git -C "${ROOT_DIR}" config --get remote.origin.url || true)}"
-target_revision="${VIBE_WORK_GIT_TARGET_REVISION:-$(git -C "${ROOT_DIR}" rev-parse --abbrev-ref HEAD)}"
+target_revision="${VIBE_WORK_GIT_TARGET_REVISION:-dev}"
 argocd_ssh_key_file="${VIBE_WORK_ARGOCD_SSH_PRIVATE_KEY_FILE:-${HOME}/.ssh/id_ed25519_github}"
 
 if [[ -z "${remote_url}" ]]; then

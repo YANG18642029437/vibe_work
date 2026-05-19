@@ -254,7 +254,7 @@ syncPolicy:
 
 如果当前仓库没有 Argo CD 可访问的 Git remote，bootstrap 脚本必须明确失败并提示补充 remote，不做本地文件系统同步或隐式 workaround。
 
-`VIBE_WORK_GIT_TARGET_REVISION` 默认取当前分支。当前分支上的 GitOps 提交必须 push 到 `repoURL` 后，Argo CD 才能同步。若用户在本地分支调试但远端不存在该分支，bootstrap 必须提示先 push 分支或显式指定已存在的 target revision。
+`VIBE_WORK_GIT_TARGET_REVISION` 默认取 `dev`。本地 K8s/Argo CD 只监听远端 `dev` 分支；功能分支上的 GitOps 提交必须先合并并 push 到 `dev` 后，Argo CD 才能同步。若需要临时监听其他分支，必须显式设置 `VIBE_WORK_GIT_TARGET_REVISION`。
 
 ## 本地 Bootstrap 顺序
 
@@ -263,7 +263,7 @@ syncPolicy:
 1. `deploy/local-k8s/create-secrets.sh`：从本地 `.env.control-plane` 创建或更新 Kubernetes Secret。
 2. `deploy/local-k8s/install-opensandbox.sh`：使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
 3. `dagger call release-local-k8s --commit=true`：构建、发布镜像并更新 GitOps image refs。
-4. `git push`：把 image refs 和 GitOps manifest 推到 Argo CD 可访问的 remote。
+4. `git checkout dev && git merge <feature-branch> && git push origin dev`：把 image refs 和 GitOps manifest 推到 Argo CD 监听的 `dev` 分支。
 5. `deploy/local-k8s/bootstrap-argocd.sh`：创建或更新 Argo CD Application。
 6. `deploy/local-k8s/smoke.sh`：端到端验收。
 

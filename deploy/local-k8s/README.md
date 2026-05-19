@@ -2,6 +2,8 @@
 
 本目录只保留本地平台准备和验收脚本。应用镜像构建与发布由 Dagger 负责，应用资源同步由 Argo CD 负责，GitOps 文件位于 `deploy/gitops/local-k8s/k8s`。
 
+Argo CD 默认监听远端 `dev` 分支。日常开发可以继续在功能分支上提交；需要部署到本地 K8s 时，把功能分支合并到 `dev` 并 push，Argo CD 才会同步新的 GitOps 状态。
+
 首次初始化顺序：
 
 ```bash
@@ -13,7 +15,11 @@ dagger call publish-local-k-8-s --source=. --registry="${ACR_REGISTRY}" --namesp
 ACR_REGISTRY="${ACR_REGISTRY}" ACR_NAMESPACE="${ACR_NAMESPACE}" IMAGE_TAG="${IMAGE_TAG}" SERVICES=all ./deploy/local-k8s/promote-images.sh
 git add deploy/gitops/local-k8s
 git commit -m "chore: promote local k8s ${IMAGE_TAG}"
-git push
+DEPLOY_BRANCH="$(git branch --show-current)"
+git checkout dev
+git merge --ff-only "${DEPLOY_BRANCH}"
+git push origin dev
+git checkout "${DEPLOY_BRANCH}"
 ./deploy/local-k8s/bootstrap-argocd.sh
 ./deploy/local-k8s/smoke.sh
 ```
@@ -34,7 +40,11 @@ dagger call publish-local-k-8-s --source=. --registry="${ACR_REGISTRY}" --namesp
 ACR_REGISTRY="${ACR_REGISTRY}" ACR_NAMESPACE="${ACR_NAMESPACE}" IMAGE_TAG="${IMAGE_TAG}" SERVICES=agent-dialog ./deploy/local-k8s/promote-images.sh
 git add deploy/gitops/local-k8s
 git commit -m "chore: promote local k8s agent-dialog ${IMAGE_TAG}"
-git push
+DEPLOY_BRANCH="$(git branch --show-current)"
+git checkout dev
+git merge --ff-only "${DEPLOY_BRANCH}"
+git push origin dev
+git checkout "${DEPLOY_BRANCH}"
 ./deploy/local-k8s/smoke.sh
 ```
 
