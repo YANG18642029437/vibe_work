@@ -38,7 +38,7 @@ fi
 
 kubectl -n argocd rollout status deployment/argocd-server --timeout=240s
 kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=240s
-kubectl -n argocd rollout status deployment/argocd-application-controller --timeout=240s
+kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=240s
 
 rendered="$(mktemp "${TMPDIR:-/tmp}/vibe-work-argocd-app.XXXXXX.yaml")"
 trap 'rm -f "${rendered}"' EXIT
