@@ -38,4 +38,4 @@ git push
 ./deploy/local-k8s/smoke.sh
 ```
 
-真实密钥只写入本地 `.env.*`，由 `create-secrets.sh` 注入当前 Kubernetes 集群，不提交到 Git。
+真实密钥只写入本地 `deploy/local-k8s/.env.control-plane`，由 `create-secrets.sh` 注入当前 Kubernetes 集群，不提交到 Git。`agent-dialog` 运行时配置由 control-plane 创建 sandbox 时注入，local-k8s 不再维护 `.env.agent-dialog` 或 `.env.web`。

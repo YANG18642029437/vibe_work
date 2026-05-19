@@ -66,8 +66,6 @@ dagger/
 deploy/
   local-k8s/
     .env.control-plane
-    .env.agent-dialog
-    .env.web
     with-env.sh
     create-secrets.sh
     install-opensandbox.sh
@@ -262,7 +260,7 @@ syncPolicy:
 
 首次初始化本地 K8s 环境时按以下顺序执行：
 
-1. `deploy/local-k8s/create-secrets.sh`：从本地 `.env.*` 创建或更新 Kubernetes Secret。
+1. `deploy/local-k8s/create-secrets.sh`：从本地 `.env.control-plane` 创建或更新 Kubernetes Secret。
 2. `deploy/local-k8s/install-opensandbox.sh`：使用 `deploy/gitops/local-k8s/k8s/opensandbox-values.yaml` 安装 OpenSandbox。
 3. `dagger call release-local-k8s --commit=true`：构建、发布镜像并更新 GitOps image refs。
 4. `git push`：把 image refs 和 GitOps manifest 推到 Argo CD 可访问的 remote。
@@ -273,15 +271,13 @@ syncPolicy:
 
 ## Secret 边界
 
-第一阶段不把 Secret 交给 Argo CD 管理，也不把 Secret 明文或密文提交进 Git。真实密钥只保存在本地 `.env.*` 或本地安全配置中，由 `create-secrets.sh` 注入当前本地 Kubernetes 集群。
+第一阶段不把 Secret 交给 Argo CD 管理，也不把 Secret 明文或密文提交进 Git。local-k8s 的真实密钥只保存在本地 `.env.control-plane` 或本地安全配置中，由 `create-secrets.sh` 注入当前本地 Kubernetes 集群。
 
 - `deploy/local-k8s/.env.control-plane`
-- `deploy/local-k8s/.env.agent-dialog`
-- `deploy/local-k8s/.env.web`
 - `deploy/local-k8s/with-env.sh`
 - `deploy/local-k8s/create-secrets.sh`
 
-`create-secrets.sh` 负责读取本地 `.env.control-plane` 和 `.env.agent-dialog`，创建或更新：
+`create-secrets.sh` 负责读取本地 `.env.control-plane`，创建或更新：
 
 - `Secret/vibe-work-control-plane-secret`
 - `Secret/vibe-work-image-pull`
@@ -300,7 +296,7 @@ GitOps 目录只保存非敏感资源：Namespace、ConfigMap、Deployment、Ser
 - Dagger 构建成功但 GitOps 更新失败时，不提交半成品；用户可以重新运行 `promote-local-k8s`。
 - `promote-local-k8s` 如果发现 `kustomize` 不可用，必须直接失败；不得退化为脆弱的纯字符串替换。
 - `promote-local-k8s` 如果发现 `yq` 或项目选定的 YAML 更新工具不可用，必须直接失败；不得用 `sed` 修改 `AGENT_DIALOG_IMAGE`。
-- `create-secrets.sh` 如果缺少必需 `.env.*` 变量，必须直接失败并输出缺失变量名；不得输出真实 secret value。
+- `create-secrets.sh` 如果缺少必需 `.env.control-plane` 变量，必须直接失败并输出缺失变量名；不得输出真实 secret value。
 - `create-secrets.sh` 必须使用 `kubectl create secret --dry-run=client -o yaml | kubectl apply -f -` 这类不落盘方式创建 Secret。
 - `bootstrap-argocd.sh` 检测到非 `docker-desktop` context 时默认失败，除非用户显式传入覆盖变量。
 - 渲染后的 Argo CD Application 的 repo/branch/path 不可用时，Argo CD 应显示 OutOfSync 或 Sync failed；runbook 需要提示优先检查 Git remote、目标分支和路径。

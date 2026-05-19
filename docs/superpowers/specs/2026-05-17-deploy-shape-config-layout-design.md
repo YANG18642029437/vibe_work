@@ -81,7 +81,7 @@ deploy/
 - `deploy/local-fake/with-env.sh control-plane ...` 读取 `deploy/local-fake/.env.control-plane`。
 - `deploy/local-fake/with-env.sh agent-dialog ...` 读取 `deploy/local-fake/.env.agent-dialog`。
 - `deploy/local-k8s/with-env.sh control-plane ...` 读取 `deploy/local-k8s/.env.control-plane`。
-- `deploy/local-k8s/with-env.sh agent-dialog ...` 读取 `deploy/local-k8s/.env.agent-dialog`。
+- `deploy/local-k8s` 不再维护 `.env.agent-dialog` / `.env.web`；agent-dialog 运行时 env 由 control-plane 创建 sandbox 时注入，Web 由 K8s manifest 和 NGINX 同源代理管理。
 
 ## 6. 验证
 
@@ -92,4 +92,3 @@ deploy/
 3. `deploy/local-k8s/with-env.sh control-plane env` 能读取 K8s 目录配置。
 4. `kubectl kustomize deploy/local-k8s/k8s` 能渲染 manifest。
 5. `rg -n "scripts/|examples/|deploy/k8s/local-prod|\\.env\\.control-plane"` 不再在当前入口文档中留下错误引用。
-

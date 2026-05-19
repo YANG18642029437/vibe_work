@@ -17,13 +17,13 @@ repository: agent-dialog
 tag: preprod
 ```
 
-本地 `deploy/local-k8s/.env.agent-dialog` 可保存 ACR 用户名和本机私有密码，但不要提交 `deploy/local-k8s/.env.agent-dialog`。LLM gateway 不在准生产 `deploy/local-k8s/.env.agent-dialog` 中手工维护；只有 fake sandbox 本地单独启动 `agent-dialog` 且要调真实模型时才需要把 `VIBE_WORK_LLM_GATEWAY_*` 写到 `deploy/local-fake/.env.agent-dialog`。
+本地 `deploy/local-k8s/.env.control-plane` 可保存 ACR 用户名、本机私有密码和 control-plane 注入 sandbox 所需的敏感配置，但不要提交该文件。local-k8s 不再维护 `deploy/local-k8s/.env.agent-dialog`；只有 fake sandbox 本地单独启动 `agent-dialog` 且要调真实模型时才需要把 `VIBE_WORK_LLM_GATEWAY_*` 写到 `deploy/local-fake/.env.agent-dialog`。
 
 ## 构建与推送 agent-dialog 镜像
 
 ```bash
 set -a
-source deploy/local-k8s/.env.agent-dialog
+source deploy/local-k8s/.env.control-plane
 set +a
 
 dagger call publish-agent-dialog-base-images \

@@ -18,7 +18,7 @@ git status --short
 
 ## 本机 env
 
-敏感值只写入被 `.gitignore` 忽略的 `deploy/local-k8s/.env.control-plane` 和 `deploy/local-k8s/.env.agent-dialog`。部署脚本会读取：
+敏感值只写入被 `.gitignore` 忽略的 `deploy/local-k8s/.env.control-plane`。部署脚本会读取：
 
 ```text
 ACR_REGISTRY
