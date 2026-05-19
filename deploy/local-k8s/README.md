@@ -18,6 +18,8 @@ git push
 ./deploy/local-k8s/smoke.sh
 ```
 
+如果 Git remote 是 `git@github.com:...`，`bootstrap-argocd.sh` 会为 Argo CD 改用 `ssh://git@ssh.github.com:443/...`，避开本地容器访问 GitHub 22 端口不稳定的问题。private repo 凭证通过 Kubernetes Secret `argocd/vibe-work-repo` 注入，默认读取 `~/.ssh/id_ed25519_github`，也可以用 `VIBE_WORK_ARGOCD_SSH_PRIVATE_KEY_FILE` 指向其他本机私钥；私钥不会写入 Git。
+
 `publish-agent-dialog-base-images` 只在首次初始化、OpenSandbox base 升级或 agent-dialog 工具链依赖变化时执行。若 `opensandbox-code-interpreter:v1.0.2` 已经在自有 ACR 中存在，只需要重试或更新 toolchain 层，可单独执行：
 
 ```bash

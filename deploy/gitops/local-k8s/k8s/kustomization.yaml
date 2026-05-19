@@ -9,7 +9,7 @@ resources:
 images:
   - name: vibe-work-control-plane
     newName: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/control-plane
-    newTag: local-k8s-bootstrap
+    newTag: local-k8s-4253f22
   - name: vibe-work-web
     newName: crpi-vh9uvgyjoqa1hlek.cn-beijing.personal.cr.aliyuncs.com/yangyongxiang/web
-    newTag: local-k8s-bootstrap
+    newTag: local-k8s-4253f22

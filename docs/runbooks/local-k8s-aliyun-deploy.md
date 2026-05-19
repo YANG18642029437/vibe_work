@@ -65,6 +65,8 @@ git push
 ./deploy/local-k8s/smoke.sh
 ```
 
+private repo 场景下，`bootstrap-argocd.sh` 会把 `git@github.com:owner/repo.git` 转为 `ssh://git@ssh.github.com:443/owner/repo.git`，并用本机私钥创建 `argocd/vibe-work-repo` repository Secret。默认私钥路径是 `~/.ssh/id_ed25519_github`；如果使用其他 key，执行前设置 `VIBE_WORK_ARGOCD_SSH_PRIVATE_KEY_FILE=/path/to/key`。该 Secret 只存在于本地 Kubernetes 集群，不提交到 Git。
+
 `publish-agent-dialog-base-images` 是低频步骤，会发布自有 ACR 里的 OpenSandbox base mirror 和 `agent-dialog-toolchain:agent-dialog-toolchain-v1`。如果 base mirror 已存在，只需要重跑 toolchain 层，使用：
 
 ```bash
