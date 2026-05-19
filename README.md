@@ -364,7 +364,9 @@ sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.
 ```bash
 dagger call publish-agent-dialog-base-images \
   --registry="${ACR_REGISTRY}" \
-  --namespace="${ACR_NAMESPACE}"
+  --namespace="${ACR_NAMESPACE}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD
 
 IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
 dagger call publish-local-k-8-s \
@@ -372,6 +374,8 @@ dagger call publish-local-k-8-s \
   --registry="${ACR_REGISTRY}" \
   --namespace="${ACR_NAMESPACE}" \
   --tag="${IMAGE_TAG}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD \
   --services=agent-dialog
 ```
 

@@ -28,13 +28,17 @@ set +a
 
 dagger call publish-agent-dialog-base-images \
   --registry="${ACR_REGISTRY}" \
-  --namespace="${ACR_NAMESPACE}"
+  --namespace="${ACR_NAMESPACE}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD
 
 dagger call publish-local-k-8-s \
   --source=. \
   --registry="${ACR_REGISTRY}" \
   --namespace="${ACR_NAMESPACE}" \
   --tag=preprod \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD \
   --services=agent-dialog
 ```
 

@@ -145,6 +145,8 @@ dagger call publish-local-k-8-s \
   --registry="${ACR_REGISTRY}" \
   --namespace="${ACR_NAMESPACE}" \
   --tag="${IMAGE_TAG}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD \
   --services=agent-dialog
 
 VIBE_WORK_SANDBOX_MODE=openSandbox \

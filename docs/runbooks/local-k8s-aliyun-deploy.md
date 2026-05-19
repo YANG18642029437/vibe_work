@@ -41,13 +41,17 @@ VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET
 ./deploy/local-k8s/install-opensandbox.sh
 dagger call publish-agent-dialog-base-images \
   --registry="${ACR_REGISTRY}" \
-  --namespace="${ACR_NAMESPACE}"
+  --namespace="${ACR_NAMESPACE}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD
 IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
 dagger call publish-local-k-8-s \
   --source=. \
   --registry="${ACR_REGISTRY}" \
   --namespace="${ACR_NAMESPACE}" \
   --tag="${IMAGE_TAG}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD \
   --services=all
 ACR_REGISTRY="${ACR_REGISTRY}" \
 ACR_NAMESPACE="${ACR_NAMESPACE}" \
@@ -72,6 +76,8 @@ dagger call publish-local-k-8-s \
   --registry="${ACR_REGISTRY}" \
   --namespace="${ACR_NAMESPACE}" \
   --tag="${IMAGE_TAG}" \
+  --registry-username="${ACR_USERNAME}" \
+  --registry-password=env://ACR_PASSWORD \
   --services=agent-dialog
 ACR_REGISTRY="${ACR_REGISTRY}" \
 ACR_NAMESPACE="${ACR_NAMESPACE}" \

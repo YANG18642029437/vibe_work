@@ -2,6 +2,7 @@ import {
   dag,
   Container,
   Directory,
+  Secret,
   object,
   func,
 } from "@dagger.io/dagger";
@@ -89,8 +90,17 @@ export class VibeWork {
 
   @func()
   buildAgentDialogToolchainImage(registry: string, namespace: string): Container {
-    return dag
-      .container()
+    return this.buildAgentDialogToolchainImageWithAuth(registry, namespace);
+  }
+
+  private buildAgentDialogToolchainImageWithAuth(
+    registry: string,
+    namespace: string,
+    registryUsername?: string,
+    registryPassword?: Secret,
+  ): Container {
+    return this
+      .registryContainer(registry, registryUsername, registryPassword)
       .from(imageRef(registry, namespace, "opensandbox-code-interpreter", "v1.0.2"))
       .withWorkdir("/opt/vibe-work/agent-dialog")
       .withEnvVariable("npm_config_registry", npmRegistry)
@@ -111,35 +121,18 @@ export class VibeWork {
     registry: string,
     namespace: string,
   ): Container {
-    return this.buildAgentDialogToolchainImage(registry, namespace)
-      .withWorkdir("/opt/vibe-work/agent-dialog")
-      .withEnvVariable("AGENT_DIALOG_HOST", "0.0.0.0")
-      .withEnvVariable("AGENT_DIALOG_PORT", "8787")
-      .withFile("package.json", source.file("apps/agent-dialog/package.json"))
-      .withFile("pnpm-lock.yaml", source.file("apps/agent-dialog/pnpm-lock.yaml"))
-      .withFile("tsconfig.json", source.file("apps/agent-dialog/tsconfig.json"))
-      .withFile(
-        "/opt/scripts/dev/fix-node-pty-permissions.sh",
-        source.file("deploy/local-fake/fix-node-pty-permissions.sh"),
-      )
-      .withExec(["pnpm", "config", "set", "registry", npmRegistry])
-      .withExec(["pnpm", "install", "--frozen-lockfile"])
-      .withDirectory("src", source.directory("apps/agent-dialog/src"))
-      .withFile(
-        "/usr/local/bin/start-agent-dialog-code-interpreter.sh",
-        source.file("deploy/opensandbox/start-agent-dialog-code-interpreter.sh"),
-      )
-      .withExec(["pnpm", "build"])
-      .withExec(["chmod", "+x", "/usr/local/bin/start-agent-dialog-code-interpreter.sh"])
-      .withExposedPort(8080)
-      .withExposedPort(8787)
-      .withEntrypoint(["/usr/local/bin/start-agent-dialog-code-interpreter.sh"]);
+    return this.configureAgentDialogRuntime(
+      this.buildAgentDialogToolchainImage(registry, namespace),
+      source,
+    );
   }
 
   @func()
   async publishAgentDialogBaseImages(
     registry: string,
     namespace: string,
+    registryUsername: string,
+    registryPassword: Secret,
   ): Promise<string> {
     const mirroredBase = imageRef(
       registry,
@@ -156,13 +149,20 @@ export class VibeWork {
 
     const baseDigest = await dag
       .container()
+      .withRegistryAuth(registry, registryUsername, registryPassword)
       .from(
         "sandbox-registry.cn-zhangjiakou.cr.aliyuncs.com/opensandbox/code-interpreter:v1.0.2",
       )
       .publish(mirroredBase);
 
     const toolchainDigest = await this
-      .buildAgentDialogToolchainImage(registry, namespace)
+      .buildAgentDialogToolchainImageWithAuth(
+        registry,
+        namespace,
+        registryUsername,
+        registryPassword,
+      )
+      .withRegistryAuth(registry, registryUsername, registryPassword)
       .publish(toolchain);
 
     return [`${mirroredBase}@${baseDigest}`, `${toolchain}@${toolchainDigest}`].join(
@@ -176,6 +176,8 @@ export class VibeWork {
     registry: string,
     namespace: string,
     tag: string,
+    registryUsername: string,
+    registryPassword: Secret,
     services = "all",
   ): Promise<string> {
     const selected = parseServices(services);
@@ -193,7 +195,11 @@ export class VibeWork {
         registry,
         namespace,
         service,
-      ).publish(image);
+        registryUsername,
+        registryPassword,
+      )
+        .withRegistryAuth(registry, registryUsername, registryPassword)
+        .publish(image);
       published.push(`${image}@${digest}`);
     }
 
@@ -250,6 +256,8 @@ export class VibeWork {
     registry: string,
     namespace: string,
     service: ReleaseService,
+    registryUsername?: string,
+    registryPassword?: Secret,
   ): Container {
     if (service === "control-plane") {
       return this.buildControlPlaneImage(source);
@@ -257,7 +265,54 @@ export class VibeWork {
     if (service === "web") {
       return this.buildWebImage(source);
     }
-    return this.buildAgentDialogImage(source, registry, namespace);
+    return this.configureAgentDialogRuntime(
+      this.buildAgentDialogToolchainImageWithAuth(
+        registry,
+        namespace,
+        registryUsername,
+        registryPassword,
+      ),
+      source,
+    );
+  }
+
+  private configureAgentDialogRuntime(base: Container, source: Directory): Container {
+    return base
+      .withWorkdir("/opt/vibe-work/agent-dialog")
+      .withEnvVariable("AGENT_DIALOG_HOST", "0.0.0.0")
+      .withEnvVariable("AGENT_DIALOG_PORT", "8787")
+      .withFile("package.json", source.file("apps/agent-dialog/package.json"))
+      .withFile("pnpm-lock.yaml", source.file("apps/agent-dialog/pnpm-lock.yaml"))
+      .withFile("tsconfig.json", source.file("apps/agent-dialog/tsconfig.json"))
+      .withFile(
+        "/opt/scripts/dev/fix-node-pty-permissions.sh",
+        source.file("deploy/local-fake/fix-node-pty-permissions.sh"),
+      )
+      .withExec(["pnpm", "config", "set", "registry", npmRegistry])
+      .withExec(["pnpm", "install", "--frozen-lockfile"])
+      .withDirectory("src", source.directory("apps/agent-dialog/src"))
+      .withFile(
+        "/usr/local/bin/start-agent-dialog-code-interpreter.sh",
+        source.file("deploy/opensandbox/start-agent-dialog-code-interpreter.sh"),
+      )
+      .withExec(["pnpm", "build"])
+      .withExec(["chmod", "+x", "/usr/local/bin/start-agent-dialog-code-interpreter.sh"])
+      .withExposedPort(8080)
+      .withExposedPort(8787)
+      .withEntrypoint(["/usr/local/bin/start-agent-dialog-code-interpreter.sh"]);
+  }
+
+  private registryContainer(
+    registry: string,
+    registryUsername?: string,
+    registryPassword?: Secret,
+  ): Container {
+    if (registryUsername === undefined || registryPassword === undefined) {
+      return dag.container();
+    }
+    return dag
+      .container()
+      .withRegistryAuth(registry, registryUsername, registryPassword);
   }
 
   private controlPlaneBuilder(source: Directory): Container {

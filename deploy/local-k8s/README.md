@@ -7,9 +7,9 @@
 ```bash
 ./deploy/local-k8s/create-secrets.sh
 ./deploy/local-k8s/install-opensandbox.sh
-dagger call publish-agent-dialog-base-images --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}"
+dagger call publish-agent-dialog-base-images --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --registry-username="${ACR_USERNAME}" --registry-password=env://ACR_PASSWORD
 IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
-dagger call publish-local-k-8-s --source=. --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}" --services=all
+dagger call publish-local-k-8-s --source=. --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}" --registry-username="${ACR_USERNAME}" --registry-password=env://ACR_PASSWORD --services=all
 ACR_REGISTRY="${ACR_REGISTRY}" ACR_NAMESPACE="${ACR_NAMESPACE}" IMAGE_TAG="${IMAGE_TAG}" SERVICES=all ./deploy/local-k8s/promote-images.sh
 git add deploy/gitops/local-k8s
 git commit -m "chore: promote local k8s ${IMAGE_TAG}"
@@ -22,7 +22,7 @@ git push
 
 ```bash
 IMAGE_TAG="local-k8s-$(git rev-parse --short=7 HEAD)"
-dagger call publish-local-k-8-s --source=. --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}" --services=agent-dialog
+dagger call publish-local-k-8-s --source=. --registry="${ACR_REGISTRY}" --namespace="${ACR_NAMESPACE}" --tag="${IMAGE_TAG}" --registry-username="${ACR_USERNAME}" --registry-password=env://ACR_PASSWORD --services=agent-dialog
 ACR_REGISTRY="${ACR_REGISTRY}" ACR_NAMESPACE="${ACR_NAMESPACE}" IMAGE_TAG="${IMAGE_TAG}" SERVICES=agent-dialog ./deploy/local-k8s/promote-images.sh
 git add deploy/gitops/local-k8s
 git commit -m "chore: promote local k8s agent-dialog ${IMAGE_TAG}"
