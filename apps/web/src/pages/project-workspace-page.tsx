@@ -7,7 +7,7 @@ import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
-import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, EDITOR_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
 import { matchProfilesForChangedPaths, profilesToStartOnWorkspaceOpen } from "@/components/preview/run-profile-policies"
 import { buildRuntimePreviewTargets } from "@/components/preview/runtime-preview-targets"
@@ -54,7 +54,7 @@ import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 import { buildWorkspaceToolAvailability, isWorkspaceToolAvailable } from "@/lib/workspace-tool-availability"
 import { isWorkspaceWebMutationProtectedPath } from "@/lib/workspace-path-policy"
 
-type WorkspaceToolTab = "tool-hub" | "version-control" | "agent-dialog-settings" | "workspace-preview-settings" | "terminal" | null
+type WorkspaceToolTab = "tool-hub" | "editor" | "version-control" | "agent-dialog-settings" | "workspace-preview-settings" | "terminal" | null
 const AGENT_DIALOG_WORKSPACE_CONFIG_TYPE = "agent-dialog.workspace"
 const WORKSPACE_FILES_CONFIG_KEY = "workspace-files"
 
@@ -82,6 +82,7 @@ export function ProjectWorkspacePage() {
   const [activePreviewTab, setActivePreviewTab] = useState(RUNTIME_PREVIEW_TAB)
   const [activeToolTab, setActiveToolTab] = useState<WorkspaceToolTab>(null)
   const [toolHubTabOpen, setToolHubTabOpen] = useState(false)
+  const [editorTabOpen, setEditorTabOpen] = useState(false)
   const [versionControlTabOpen, setVersionControlTabOpen] = useState(false)
   const [agentDialogSettingsTabOpen, setAgentDialogSettingsTabOpen] = useState(false)
   const [workspacePreviewSettingsTabOpen, setWorkspacePreviewSettingsTabOpen] = useState(false)
@@ -284,6 +285,7 @@ export function ProjectWorkspacePage() {
       }
       return previous.map((item, current) => (current === index ? { ...item, ...file } : item))
     })
+    setEditorTabOpen(false)
     setActiveToolTab(null)
     setActivePreviewTab(fileTabId(file.path))
   }
@@ -410,32 +412,39 @@ export function ProjectWorkspacePage() {
       return
     }
     if (toolId === "version-control") {
+      setEditorTabOpen(false)
       setVersionControlTabOpen(true)
       setActiveToolTab("version-control")
       return
     }
     if (toolId === "agent-dialog-settings") {
+      setEditorTabOpen(false)
       setAgentDialogSettingsTabOpen(true)
       setActiveToolTab("agent-dialog-settings")
       return
     }
     if (toolId === "terminal") {
+      setEditorTabOpen(false)
       setTerminalTabOpen(true)
       setActiveToolTab("terminal")
       return
     }
     if (toolId === "preview") {
+      setEditorTabOpen(false)
       setWorkspacePreviewSettingsTabOpen(true)
       setActiveToolTab("workspace-preview-settings")
       return
     }
-    setActiveToolTab(null)
     if (toolId === "editor") {
-      setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+      setEditorTabOpen(true)
+      setActiveToolTab("editor")
+      return
     }
+    setActiveToolTab(null)
   }
 
   function openNewToolTab() {
+    setEditorTabOpen(false)
     setToolHubTabOpen(true)
     setActiveToolTab("tool-hub")
   }
@@ -443,6 +452,12 @@ export function ProjectWorkspacePage() {
   function closeToolHubTab() {
     setToolHubTabOpen(false)
     setActiveToolTab((previous) => (previous === "tool-hub" ? null : previous))
+    setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+  }
+
+  function closeEditorTab() {
+    setEditorTabOpen(false)
+    setActiveToolTab((previous) => (previous === "editor" ? null : previous))
     setActivePreviewTab(RUNTIME_PREVIEW_TAB)
   }
 
@@ -472,24 +487,33 @@ export function ProjectWorkspacePage() {
 
   function changePreviewTab(tabId: string) {
     if (tabId === WORKSPACE_TOOL_HUB_TAB) {
+      setEditorTabOpen(false)
       setToolHubTabOpen(true)
       setActiveToolTab("tool-hub")
+      return
+    }
+    if (tabId === EDITOR_TAB) {
+      setEditorTabOpen(true)
+      setActiveToolTab("editor")
       return
     }
     if (tabId === VERSION_CONTROL_TAB) {
       if (!canOpenWorkspaceTool("version-control")) {
         return
       }
+      setEditorTabOpen(false)
       setVersionControlTabOpen(true)
       setActiveToolTab("version-control")
       return
     }
     if (tabId === AGENT_DIALOG_SETTINGS_TAB) {
+      setEditorTabOpen(false)
       setAgentDialogSettingsTabOpen(true)
       setActiveToolTab("agent-dialog-settings")
       return
     }
     if (tabId === TERMINAL_TAB) {
+      setEditorTabOpen(false)
       setTerminalTabOpen(true)
       setActiveToolTab("terminal")
       return
@@ -498,10 +522,12 @@ export function ProjectWorkspacePage() {
       if (!canOpenWorkspaceTool("preview")) {
         return
       }
+      setEditorTabOpen(false)
       setWorkspacePreviewSettingsTabOpen(true)
       setActiveToolTab("workspace-preview-settings")
       return
     }
+    setEditorTabOpen(false)
     setActiveToolTab(null)
     setActivePreviewTab(tabId)
   }
@@ -683,6 +709,21 @@ export function ProjectWorkspacePage() {
     })
   }
 
+  const runtimePreviewActiveTab =
+    activeToolTab === "tool-hub"
+      ? WORKSPACE_TOOL_HUB_TAB
+      : activeToolTab === "editor"
+        ? EDITOR_TAB
+        : activeToolTab === "version-control"
+          ? VERSION_CONTROL_TAB
+          : activeToolTab === "agent-dialog-settings"
+            ? AGENT_DIALOG_SETTINGS_TAB
+            : activeToolTab === "workspace-preview-settings"
+              ? WORKSPACE_PREVIEW_SETTINGS_TAB
+              : activeToolTab === "terminal"
+                ? TERMINAL_TAB
+                : activePreviewTab
+
   return (
     <main className="flex h-svh min-h-[720px] flex-col overflow-hidden bg-background">
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4">
@@ -788,19 +829,7 @@ export function ProjectWorkspacePage() {
                 loading={previewQuery.isFetching}
                 onRefresh={() => void refreshPreviewFacts()}
                 openedFiles={openedFiles}
-                activeTab={
-                  activeToolTab === "tool-hub"
-                    ? WORKSPACE_TOOL_HUB_TAB
-                    : activeToolTab === "version-control"
-                      ? VERSION_CONTROL_TAB
-                      : activeToolTab === "agent-dialog-settings"
-                        ? AGENT_DIALOG_SETTINGS_TAB
-                        : activeToolTab === "workspace-preview-settings"
-                          ? WORKSPACE_PREVIEW_SETTINGS_TAB
-                          : activeToolTab === "terminal"
-                            ? TERMINAL_TAB
-                            : activePreviewTab
-                }
+                activeTab={runtimePreviewActiveTab}
                 onTabChange={changePreviewTab}
                 onCloseFile={onCloseFile}
                 onSaveFile={saveWorkspaceFile}
@@ -813,6 +842,8 @@ export function ProjectWorkspacePage() {
                     toolAvailability={workspaceToolAvailability}
                   />
                 }
+                editorOpen={editorTabOpen}
+                onCloseEditor={closeEditorTab}
                 versionControlOpen={versionControlTabOpen}
                 onCloseVersionControl={closeVersionControlTab}
                 agentDialogSettingsOpen={agentDialogSettingsTabOpen}
@@ -943,19 +974,7 @@ export function ProjectWorkspacePage() {
               loading={previewQuery.isFetching}
               onRefresh={() => void refreshPreviewFacts()}
               openedFiles={openedFiles}
-              activeTab={
-                activeToolTab === "tool-hub"
-                  ? WORKSPACE_TOOL_HUB_TAB
-                  : activeToolTab === "version-control"
-                    ? VERSION_CONTROL_TAB
-                    : activeToolTab === "agent-dialog-settings"
-                      ? AGENT_DIALOG_SETTINGS_TAB
-                      : activeToolTab === "workspace-preview-settings"
-                        ? WORKSPACE_PREVIEW_SETTINGS_TAB
-                        : activeToolTab === "terminal"
-                          ? TERMINAL_TAB
-                          : activePreviewTab
-              }
+              activeTab={runtimePreviewActiveTab}
               onTabChange={changePreviewTab}
               onCloseFile={onCloseFile}
               onSaveFile={saveWorkspaceFile}
@@ -968,6 +987,8 @@ export function ProjectWorkspacePage() {
                   toolAvailability={workspaceToolAvailability}
                 />
               }
+              editorOpen={editorTabOpen}
+              onCloseEditor={closeEditorTab}
               versionControlOpen={versionControlTabOpen}
               onCloseVersionControl={closeVersionControlTab}
               agentDialogSettingsOpen={agentDialogSettingsTabOpen}

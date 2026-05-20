@@ -1,10 +1,10 @@
-import { ArrowLeftRight, Cloud, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
+import { ArrowLeftRight, Cloud, Code2, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
 import { buildRuntimePreviewTargets, type RuntimePreviewTarget } from "./runtime-preview-targets"
-import { AGENT_DIALOG_SETTINGS_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, EDITOR_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
 import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
 
 export type { OpenedPreviewFile } from "./workspace-file-preview"
@@ -23,6 +23,9 @@ interface RuntimePreviewPanelProps {
   toolHubOpen?: boolean
   toolHub?: ReactNode
   onCloseToolHub?: () => void
+  editorOpen?: boolean
+  editor?: ReactNode
+  onCloseEditor?: () => void
   versionControlOpen?: boolean
   versionControl?: ReactNode
   onCloseVersionControl?: () => void
@@ -52,6 +55,9 @@ export function RuntimePreviewPanel({
   toolHubOpen = false,
   toolHub,
   onCloseToolHub,
+  editorOpen = false,
+  editor,
+  onCloseEditor,
   versionControlOpen = false,
   versionControl,
   onCloseVersionControl,
@@ -152,6 +158,27 @@ export function RuntimePreviewPanel({
                 <Plus className="size-3.5" />
                 新标签页
               </button>
+            ) : null}
+            {editorOpen ? (
+              <TabButton
+                active={activeTab === EDITOR_TAB}
+                label="编辑器"
+                icon={<Code2 className="size-3.5" />}
+                onClick={() => onTabChange?.(EDITOR_TAB)}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseEditor?.()
+                    }}
+                    aria-label="关闭编辑器"
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
             ) : null}
             {versionControlOpen ? (
               <TabButton
@@ -308,6 +335,8 @@ export function RuntimePreviewPanel({
           </div>
         )) : activeFile ? (
           <WorkspaceFilePreview file={activeFile} onSave={onSaveFile} />
+        ) : activeTab === EDITOR_TAB ? (
+          editor ?? <EditorGuide />
         ) : activeTab === WORKSPACE_TOOL_HUB_TAB && toolHub ? (
           toolHub
         ) : activeTab === VERSION_CONTROL_TAB && versionControl ? (
@@ -327,6 +356,22 @@ export function RuntimePreviewPanel({
         {activeTab !== TERMINAL_TAB ? bottomTerminal : null}
       </div>
     </section>
+  )
+}
+
+function EditorGuide() {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 bg-muted/20 p-6 text-center">
+      <div className="flex size-16 items-center justify-center rounded-lg border bg-background">
+        <Code2 className="size-7 text-muted-foreground" />
+      </div>
+      <div>
+        <div className="font-medium">编辑器</div>
+        <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+          点击左侧文件列表中的文件进行预览和修改
+        </p>
+      </div>
+    </div>
   )
 }
 

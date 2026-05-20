@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { RuntimePreviewPanel } from "./runtime-preview-panel"
+import { EDITOR_TAB } from "./runtime-preview-tabs"
 import type { RuntimePreviewTarget } from "./runtime-preview-targets"
 
 describe("RuntimePreviewPanel", () => {
@@ -29,6 +30,20 @@ describe("RuntimePreviewPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "刷新预览" }))
     expect(onRefresh).toHaveBeenCalledOnce()
+  })
+
+  it("shows the editor guide tab when editor is opened", () => {
+    render(
+      <RuntimePreviewPanel
+        loading={false}
+        onRefresh={() => {}}
+        editorOpen
+        activeTab={EDITOR_TAB}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "编辑器" })).toBeInTheDocument()
+    expect(screen.getByText("点击左侧文件列表中的文件进行预览和修改")).toBeInTheDocument()
   })
 })
 
