@@ -63,7 +63,8 @@ export function ProjectWorkspacePage() {
   const [showHiddenFiles, setShowHiddenFiles] = useState(false)
   const { projectQuery, runtimeQuery, sessionQuery, filesQuery, previewQuery, changesQuery, sessionHistoryQuery } =
     useProjectWorkspaceSession(projectId, { showHiddenFiles })
-  const runtimeState = useAgentSessionStream(sessionQuery.data)
+  const runtimeStream = useAgentSessionStream(sessionQuery.data)
+  const runtimeState = runtimeStream.state
   const providerCatalogQuery = useAgentProviderCatalog({
     agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
     accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
@@ -797,6 +798,9 @@ export function ProjectWorkspacePage() {
                   providerCapabilities={providerCapabilities}
                   externalDraftAppend={draftAppend}
                   onExternalDraftAppendConsumed={() => setDraftAppend(null)}
+                  historyLoadingOlder={runtimeStream.history.loadingOlder}
+                  historyHasMoreBefore={runtimeStream.history.hasMoreBefore}
+                  onLoadOlderHistory={runtimeStream.loadOlderTranscript}
                 />
               </div>
             </div>
@@ -944,6 +948,9 @@ export function ProjectWorkspacePage() {
                   providerCapabilities={providerCapabilities}
                   externalDraftAppend={draftAppend}
                   onExternalDraftAppendConsumed={() => setDraftAppend(null)}
+                  historyLoadingOlder={runtimeStream.history.loadingOlder}
+                  historyHasMoreBefore={runtimeStream.history.hasMoreBefore}
+                  onLoadOlderHistory={runtimeStream.loadOlderTranscript}
                 />
               </div>
             </div>

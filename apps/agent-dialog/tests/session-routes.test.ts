@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server";
@@ -279,6 +279,34 @@ describe("session routes", () => {
         expect.objectContaining({ type: "turn.completed" })
       ])
     );
+    expect(existsSync(join(sandboxDir, ".agent-state", "history", "index.json"))).toBe(true);
+    expect(existsSync(join(sandboxDir, ".agent-state", "transcript-events.jsonl"))).toBe(false);
+    const latestTranscriptResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/transcript?direction=backward&limit=2`
+    });
+    expect(latestTranscriptResponse.statusCode).toBe(200);
+    expect(latestTranscriptResponse.json()).toMatchObject({
+      sessionId: created.agentDialogSessionId,
+      page: expect.objectContaining({
+        hasMoreBefore: expect.any(Boolean),
+        hasMoreAfter: false
+      })
+    });
+    expect(latestTranscriptResponse.json().events.length).toBeLessThanOrEqual(2);
+
+    const latestSeq = latestTranscriptResponse.json().latestSeq;
+    const forwardTranscriptResponse = await app.inject({
+      method: "GET",
+      url: `/v1/sessions/${created.agentDialogSessionId}/transcript?direction=forward&afterSeq=${latestSeq}&limit=2`
+    });
+    expect(forwardTranscriptResponse.statusCode).toBe(200);
+    expect(forwardTranscriptResponse.json()).toMatchObject({
+      events: [],
+      page: expect.objectContaining({
+        hasMoreAfter: false
+      })
+    });
 
     const interruptResponse = await app.inject({
       method: "POST",
@@ -1134,7 +1162,7 @@ async function waitForTranscriptEvents(
   for (let attempt = 0; attempt < 40; attempt += 1) {
     lastResponse = await app.inject({
       method: "GET",
-      url: `/v1/sessions/${sessionId}/transcript?afterSeq=0&limit=500`
+      url: `/v1/sessions/${sessionId}/transcript?afterSeq=0&limit=200`
     });
     if (lastResponse.statusCode === 200 && predicate(lastResponse.json().events)) {
       return lastResponse;

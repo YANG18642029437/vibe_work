@@ -157,7 +157,7 @@ export class DialogProcess {
     return envelope;
   }
 
-  loadTranscript(input: { afterSeq?: number; limit?: number }) {
+  loadTranscript(input: { direction?: "backward" | "forward"; beforeSeq?: number; afterSeq?: number; limit?: number }) {
     const transcript = this.stateStore.loadTranscript({
       ...input,
       sessionId: this.view.agentDialogSessionId

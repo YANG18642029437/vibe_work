@@ -40,6 +40,9 @@ interface AgentDialogPanelProps {
   providerCapabilities?: ProviderCapabilities
   externalDraftAppend?: string | null
   onExternalDraftAppendConsumed?: () => void
+  historyLoadingOlder?: boolean
+  historyHasMoreBefore?: boolean
+  onLoadOlderHistory?: () => Promise<void> | void
 }
 
 const RUMINATING_HINTS = [
@@ -56,6 +59,9 @@ export function AgentDialogPanel({
   providerCapabilities,
   externalDraftAppend,
   onExternalDraftAppendConsumed,
+  historyLoadingOlder = false,
+  historyHasMoreBefore = false,
+  onLoadOlderHistory,
 }: AgentDialogPanelProps) {
   const [text, setText] = useState("")
   const [attachments, setAttachments] = useState<UploadedFile[]>([])
@@ -147,15 +153,27 @@ export function AgentDialogPanel({
       return
     }
 
-    const onScroll = () => {
+    const updateStickyState = () => {
       shouldStickToBottomRef.current = isNearBottom(viewport)
     }
-    onScroll()
+    const onScroll = () => {
+      updateStickyState()
+      if (viewport.scrollTop > 48 || !historyHasMoreBefore || historyLoadingOlder) {
+        return
+      }
+      const previousHeight = viewport.scrollHeight
+      const previousTop = viewport.scrollTop
+      void Promise.resolve(onLoadOlderHistory?.()).finally(() => {
+        window.requestAnimationFrame(() => {
+          viewport.scrollTop = viewport.scrollHeight - previousHeight + previousTop
+        })
+      })
+    }
     viewport.addEventListener("scroll", onScroll, { passive: true })
     return () => {
       viewport.removeEventListener("scroll", onScroll)
     }
-  }, [])
+  }, [historyHasMoreBefore, historyLoadingOlder, onLoadOlderHistory])
 
   useEffect(() => {
     const viewport = getScrollViewport(scrollHostRef.current)
@@ -434,6 +452,10 @@ export function AgentDialogPanel({
       <div ref={scrollHostRef} className="min-h-0 min-w-0 flex-1">
         <ScrollArea className="min-h-0 h-full">
           <div className="flex min-w-0 flex-col gap-3 p-4">
+          {historyLoadingOlder ? (
+            <div className="text-center text-xs text-muted-foreground">正在加载更早记录</div>
+          ) : null}
+
           {connecting ? (
             <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted p-3 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />

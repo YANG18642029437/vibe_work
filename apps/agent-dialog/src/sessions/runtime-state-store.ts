@@ -1,9 +1,10 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentEventEnvelope } from "../events/agent-event";
 import type { RuntimeDefaults } from "../providers/provider-adapter";
 import type { ProviderModelOption } from "../providers/provider-registry";
 import type { UploadedFile } from "../uploads/uploaded-file";
+import { ChunkedTranscriptStore, type LoadTranscriptPageOutput } from "./chunked-transcript-store";
 import type { LastRunSnapshot } from "./process-queue-state";
 import { SessionMetadataStore } from "./session-metadata-store";
 
@@ -59,16 +60,14 @@ interface HistoryInputItem {
 }
 
 interface TranscriptInput {
+  direction?: "backward" | "forward";
+  beforeSeq?: number;
   afterSeq?: number;
   limit?: number;
   sessionId?: string;
 }
 
-interface TranscriptOutput {
-  events: AgentEventEnvelope[];
-  latestSeq: number;
-  hasMore: boolean;
-}
+type TranscriptOutput = LoadTranscriptPageOutput;
 
 export interface PendingApprovalRecord {
   approvalId: string;
@@ -103,12 +102,7 @@ export class RuntimeStateStore {
     if (!existsSync(this.pathOf("history-inputs.json"))) {
       this.writeJson("history-inputs.json", withTimestamp({ items: [] as HistoryInputItem[] }));
     }
-    if (!existsSync(this.pathOf("transcript-index.json"))) {
-      this.writeJson("transcript-index.json", withTimestamp({ items: [] as unknown[] }));
-    }
-    if (!existsSync(this.pathOf("transcript-events.jsonl"))) {
-      writeFileSync(this.pathOf("transcript-events.jsonl"), "", "utf8");
-    }
+    new ChunkedTranscriptStore(this.stateRoot).initialize();
     if (!existsSync(this.pathOf("pending-approvals.json"))) {
       this.writeJson("pending-approvals.json", withTimestamp({ items: [] as PendingApprovalRecord[] }));
     }
@@ -157,29 +151,11 @@ export class RuntimeStateStore {
     if (event.type === "heartbeat") {
       return;
     }
-    appendFileSync(this.pathOf("transcript-events.jsonl"), `${JSON.stringify(event)}\n`, "utf8");
+    new ChunkedTranscriptStore(this.stateRoot).append(event);
   }
 
   loadTranscript(input: TranscriptInput = {}): TranscriptOutput {
-    const afterSeq = input.afterSeq ?? 0;
-    const limit = Math.max(1, Math.min(input.limit ?? 500, 1000));
-    const events = this.readTranscriptFile();
-    const latestSeq = events.length > 0 ? events[events.length - 1]?.seq ?? 0 : 0;
-    const filtered = events.filter((event) => {
-      if (event.seq <= afterSeq) {
-        return false;
-      }
-      if (input.sessionId && event.sessionId !== input.sessionId) {
-        return false;
-      }
-      return true;
-    });
-    const sliced = filtered.slice(0, limit);
-    return {
-      events: sliced,
-      latestSeq,
-      hasMore: filtered.length > sliced.length
-    };
+    return new ChunkedTranscriptStore(this.stateRoot).load(input);
   }
 
   loadPendingApprovals(): PendingApprovalRecord[] {
@@ -206,23 +182,6 @@ export class RuntimeStateStore {
       return JSON.parse(raw) as T;
     } catch {
       return fallback;
-    }
-  }
-
-  private readTranscriptFile(): AgentEventEnvelope[] {
-    const filePath = this.pathOf("transcript-events.jsonl");
-    try {
-      const raw = readFileSync(filePath, "utf8");
-      if (!raw.trim()) {
-        return [];
-      }
-      return raw
-        .split("\n")
-        .filter((line) => line.trim().length > 0)
-        .map((line) => JSON.parse(line) as AgentEventEnvelope)
-        .sort((a, b) => a.seq - b.seq);
-    } catch {
-      return [];
     }
   }
 }

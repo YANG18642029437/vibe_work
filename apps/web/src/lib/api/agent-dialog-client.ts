@@ -262,11 +262,21 @@ export type TerminalServerFrame =
   | { type: "error"; message: string }
   | { type: "closed" }
 
+export interface AgentTranscriptPage {
+  fromSeq: number | null
+  toSeq: number | null
+  prevCursor: string | null
+  nextCursor: string | null
+  hasMoreBefore: boolean
+  hasMoreAfter: boolean
+}
+
 export interface AgentTranscript {
   sessionId: string
   events: AgentEventEnvelope[]
   latestSeq: number
   hasMore: boolean
+  page?: AgentTranscriptPage
 }
 
 export interface SessionMetadataSummary {
@@ -1207,7 +1217,10 @@ export function buildWorkspaceTerminalWebSocketUrl(input: {
 export async function loadAgentTranscript(input: {
   agentDialogBaseUrl: string
   agentDialogSessionId: string
+  direction?: "backward" | "forward"
+  beforeSeq?: number
   afterSeq?: number
+  limit?: number
   accessToken?: string
 }): Promise<AgentTranscript> {
   const url = new URL(
@@ -1215,6 +1228,15 @@ export async function loadAgentTranscript(input: {
   )
   if (input.afterSeq !== undefined) {
     url.searchParams.set("afterSeq", String(input.afterSeq))
+  }
+  if (input.direction !== undefined) {
+    url.searchParams.set("direction", input.direction)
+  }
+  if (input.beforeSeq !== undefined) {
+    url.searchParams.set("beforeSeq", String(input.beforeSeq))
+  }
+  if (input.limit !== undefined) {
+    url.searchParams.set("limit", String(input.limit))
   }
   const response = await fetch(url, authInit(input.accessToken))
   if (!response.ok) {

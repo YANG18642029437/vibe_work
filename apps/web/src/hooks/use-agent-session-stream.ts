@@ -1,17 +1,27 @@
-import { useEffect, useReducer } from "react"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { createAgentEventSource, loadAgentTranscript, parseAgentEvent } from "@/lib/api/agent-dialog-client"
 import {
   initialSessionRuntimeState,
   reduceAgentEvent,
+  reduceAgentEvents,
   type SessionRuntimeState,
 } from "@/lib/agent-events/event-reducer"
 import { AGENT_EVENT_TYPES } from "@/lib/agent-events/event-types"
+import type { AgentEventEnvelope } from "@/lib/agent-events/event-types"
 import type { ProjectSessionView } from "@/lib/api/control-plane-client"
 
 type Action =
   | { type: "reset" }
   | { type: "event"; event: Parameters<typeof reduceAgentEvent>[1] }
+  | { type: "replace_events"; events: AgentEventEnvelope[] }
   | { type: "stream_error"; message: string }
+
+interface TranscriptHistoryState {
+  loadingInitial: boolean
+  loadingOlder: boolean
+  hasMoreBefore: boolean
+  errorMessage?: string
+}
 
 function reducer(state: SessionRuntimeState, action: Action): SessionRuntimeState {
   switch (action.type) {
@@ -19,6 +29,8 @@ function reducer(state: SessionRuntimeState, action: Action): SessionRuntimeStat
       return initialSessionRuntimeState
     case "event":
       return reduceAgentEvent(state, action.event)
+    case "replace_events":
+      return reduceAgentEvents(action.events)
     case "stream_error":
       if (state.connectionState === "closed") {
         return state
@@ -33,6 +45,65 @@ function reducer(state: SessionRuntimeState, action: Action): SessionRuntimeStat
 
 export function useAgentSessionStream(sessionView?: ProjectSessionView) {
   const [state, dispatch] = useReducer(reducer, initialSessionRuntimeState)
+  const eventsBySeqRef = useRef<Map<number, AgentEventEnvelope>>(new Map())
+  const latestSeqRef = useRef(0)
+  const beforeSeqRef = useRef<number | undefined>(undefined)
+  const hasMoreBeforeRef = useRef(false)
+  const loadingOlderRef = useRef(false)
+  const [history, setHistory] = useState<TranscriptHistoryState>({
+    loadingInitial: false,
+    loadingOlder: false,
+    hasMoreBefore: false,
+  })
+
+  const mergeEvents = useCallback((events: AgentEventEnvelope[], expectedSessionId: string) => {
+    for (const event of events) {
+      if (event.sessionId && event.sessionId !== expectedSessionId) {
+        continue
+      }
+      eventsBySeqRef.current.set(event.seq, event)
+      latestSeqRef.current = Math.max(latestSeqRef.current, event.seq ?? 0)
+    }
+    dispatch({ type: "replace_events", events: Array.from(eventsBySeqRef.current.values()) })
+  }, [])
+
+  const loadOlderTranscript = useCallback(async () => {
+    if (!sessionView?.session.agentDialogSessionId || loadingOlderRef.current || !hasMoreBeforeRef.current) {
+      return
+    }
+    const beforeSeq = beforeSeqRef.current
+    if (beforeSeq === undefined) {
+      return
+    }
+    const expectedSessionId = sessionView.session.agentDialogSessionId
+    loadingOlderRef.current = true
+    setHistory((current) => ({ ...current, loadingOlder: true, errorMessage: undefined }))
+    try {
+      const chunk = await loadAgentTranscript({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: expectedSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+        direction: "backward",
+        beforeSeq,
+        limit: 80,
+      })
+      mergeEvents(chunk.events, expectedSessionId)
+      beforeSeqRef.current = chunk.page?.fromSeq ?? beforeSeqRef.current
+      hasMoreBeforeRef.current = chunk.page?.hasMoreBefore ?? false
+      setHistory((current) => ({
+        ...current,
+        hasMoreBefore: hasMoreBeforeRef.current,
+      }))
+    } catch (error) {
+      setHistory((current) => ({
+        ...current,
+        errorMessage: error instanceof Error ? error.message : "历史记录加载失败",
+      }))
+    } finally {
+      loadingOlderRef.current = false
+      setHistory((current) => ({ ...current, loadingOlder: false }))
+    }
+  }, [mergeEvents, sessionView])
 
   useEffect(() => {
     if (!sessionView?.session.agentDialogSessionId || !sessionView.browserLease.browserClientId) {
@@ -41,9 +112,18 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
     const expectedSessionId = sessionView.session.agentDialogSessionId
 
     dispatch({ type: "reset" })
+    eventsBySeqRef.current = new Map()
+    latestSeqRef.current = 0
+    beforeSeqRef.current = undefined
+    hasMoreBeforeRef.current = false
+    loadingOlderRef.current = false
+    setHistory({
+      loadingInitial: true,
+      loadingOlder: false,
+      hasMoreBefore: false,
+    })
     let disposed = false
     let source: EventSource | undefined
-    let latestSeq = 0
 
     const handleEvent = (message: MessageEvent<string> | Event) => {
       if (!("data" in message) || typeof message.data !== "string") {
@@ -53,43 +133,59 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
       if (event.sessionId && event.sessionId !== expectedSessionId) {
         return
       }
-      latestSeq = Math.max(latestSeq, event.seq ?? 0)
-      dispatch({ type: "event", event })
+      mergeEvents([event], expectedSessionId)
       if (event.type === "browser.takeover") {
         source?.close()
       }
       if (event.type === "replay_gap") {
-        void syncTranscript(latestSeq)
+        void syncForwardTranscript()
       }
     }
 
-    const syncTranscript = async (afterSeq?: number) => {
-      let cursor = afterSeq
-      while (!disposed) {
-        const chunk = await loadAgentTranscript({
-          agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
-          agentDialogSessionId: sessionView.session.agentDialogSessionId,
-          accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
-          afterSeq: cursor,
-        })
-        for (const event of chunk.events) {
-          if (event.sessionId && event.sessionId !== expectedSessionId) {
-            continue
-          }
-          latestSeq = Math.max(latestSeq, event.seq ?? 0)
-          dispatch({ type: "event", event })
-        }
-        if (!chunk.hasMore || chunk.events.length === 0) {
-          break
-        }
-        cursor = chunk.events[chunk.events.length - 1]?.seq
+    const loadInitialTranscript = async () => {
+      const chunk = await loadAgentTranscript({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+        direction: "backward",
+        limit: 80,
+      })
+      if (disposed) {
+        return
+      }
+      mergeEvents(chunk.events, expectedSessionId)
+      beforeSeqRef.current = chunk.page?.fromSeq ?? undefined
+      hasMoreBeforeRef.current = chunk.page?.hasMoreBefore ?? false
+      setHistory((current) => ({
+        ...current,
+        loadingInitial: false,
+        hasMoreBefore: hasMoreBeforeRef.current,
+      }))
+    }
+
+    const syncForwardTranscript = async () => {
+      const chunk = await loadAgentTranscript({
+        agentDialogBaseUrl: sessionView.sandbox.agentDialogPublicBaseUrl,
+        agentDialogSessionId: sessionView.session.agentDialogSessionId,
+        accessToken: sessionView.runtimeAccess.accessToken ?? undefined,
+        direction: "forward",
+        afterSeq: latestSeqRef.current,
+        limit: 200,
+      })
+      if (!disposed) {
+        mergeEvents(chunk.events, expectedSessionId)
       }
     }
 
     const start = async () => {
       try {
-        await syncTranscript()
-      } catch {
+        await loadInitialTranscript()
+      } catch (error) {
+        setHistory((current) => ({
+          ...current,
+          loadingInitial: false,
+          errorMessage: error instanceof Error ? error.message : "历史记录加载失败",
+        }))
         // transcript preload failure should not block realtime SSE
       }
       if (disposed) {
@@ -136,7 +232,11 @@ export function useAgentSessionStream(sessionView?: ProjectSessionView) {
       }
       source.close()
     }
-  }, [sessionView])
+  }, [mergeEvents, sessionView])
 
-  return state
+  return {
+    state,
+    history,
+    loadOlderTranscript,
+  }
 }

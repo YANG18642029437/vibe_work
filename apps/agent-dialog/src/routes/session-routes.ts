@@ -768,9 +768,14 @@ export async function registerSessionRoutes(app: FastifyInstance, options: Sessi
   app.get("/v1/sessions/:sessionId/transcript", async (request, reply) => {
     const params = z.object({ sessionId: z.string() }).parse(request.params);
     const query = z.object({
+      direction: z.enum(["backward", "forward"]).optional(),
+      beforeSeq: z.coerce.number().optional(),
       afterSeq: z.coerce.number().optional(),
-      limit: z.coerce.number().min(1).max(1000).default(500)
-    }).parse(request.query);
+      limit: z.coerce.number().min(1).max(200).default(80)
+    }).transform((value) => ({
+      ...value,
+      direction: value.direction ?? (value.afterSeq !== undefined ? "forward" as const : "backward" as const)
+    })).parse(request.query);
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       return process.loadTranscript(query);

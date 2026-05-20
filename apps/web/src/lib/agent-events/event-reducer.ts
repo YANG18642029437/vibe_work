@@ -313,6 +313,13 @@ export function reduceAgentEvent(
   }
 }
 
+export function reduceAgentEvents(events: AgentEventEnvelope[]): SessionRuntimeState {
+  return events
+    .slice()
+    .sort((left, right) => left.seq - right.seq)
+    .reduce((state, event) => reduceAgentEvent(state, event), initialSessionRuntimeState)
+}
+
 function appendSystemMessage(messages: ConversationMessage[], event: AgentEventEnvelope, text: string) {
   const id = `${event.type}-${event.seq}`
   if (messages.some((message) => message.id === id)) {

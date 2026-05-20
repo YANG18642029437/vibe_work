@@ -92,6 +92,51 @@ Web ProjectWorkspacePage
 
 `PUT /v1/sessions/:sessionId/model` 只接受当前 session 模型目录内的 id。切换成功后，`DialogProcess` 更新 runtime defaults、持久化 session record，并广播 `status`，payload 包含 `model`、`availableModels` 和 `availableModelOptions`。模型切换不影响已经排队或运行中的 provider turn；新默认模型从下一条消息开始生效。Web 底部模型按钮展示 `label`，当 `label` 与 `id` 不同时在弹出项中把 `id` 作为辅助信息展示。
 
+## Chunked Transcript（当前实现）
+
+`agent-dialog` 将非 heartbeat transcript 事件写入 workspace stateRoot 下的 chunk 化历史目录：
+
+```text
+.agent-state/
+  history/
+    index.json
+    chunks/
+      000001.jsonl
+      000002.jsonl
+```
+
+`history/index.json` 记录当前 chunk、最新 seq 和每个 chunk 的 `fromSeq`、`toSeq`、`eventCount`、`byteSize`、`createdAt`、`updatedAt`。新 workspace 不再创建 `.agent-state/transcript-events.jsonl`。
+
+`GET /v1/sessions/:sessionId/transcript` 支持分页参数：
+
+| 参数 | 默认 | 说明 |
+|---|---:|---|
+| `direction` | `backward` | `backward` 读取更早历史，`forward` 读取更新事件 |
+| `beforeSeq` | 无 | backward 模式下读取小于该 seq 的事件 |
+| `afterSeq` | 无 | forward 模式下读取大于该 seq 的事件；未传 `direction` 但传了 `afterSeq` 时按 `forward` 处理 |
+| `limit` | `80` | 最大 `200` |
+
+响应包含：
+
+```json
+{
+  "sessionId": "adlg_xxx",
+  "events": [],
+  "latestSeq": 2840,
+  "hasMore": true,
+  "page": {
+    "fromSeq": 2761,
+    "toSeq": 2840,
+    "prevCursor": "beforeSeq=2761",
+    "nextCursor": "afterSeq=2840",
+    "hasMoreBefore": true,
+    "hasMoreAfter": false
+  }
+}
+```
+
+Web 进入工作台时只请求最新一页 `direction=backward&limit=80`。消息列表向上滚动到顶部时使用 `beforeSeq` 加载更早历史；SSE 断线补洞只使用 `direction=forward&afterSeq=<latestSeq>` 读取新事件，不再循环加载完整历史。
+
 ## 修改规则
 
 1. 改 `ProjectRuntimeView` 或兼容 `ProjectSessionView` 字段时，同步 Java DTO、Web `control-plane-client.ts`、页面/hook 和测试。
