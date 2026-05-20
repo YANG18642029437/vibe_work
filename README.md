@@ -62,6 +62,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-19-workspace-git-governance-after-ai-run-design.md`：AI run 结束后的 Git 强制治理设计，定义 agent-dialog 自动排队 `$vibe-work-git-governance` 的边界。
 - `docs/superpowers/specs/2026-05-20-agent-dialog-history-chunked-transcript-design.md`：Agent Dialog 历史记录 Chunk 化设计，定义 `.agent-state/history` 分片存储、分页 transcript API 和工作台按需加载策略。
 - `docs/superpowers/specs/2026-05-20-workspace-editor-tool-tab-design.md`：工作台编辑器工具 tab 设计，定义新标签页编辑器入口的提示页行为。
+- `docs/superpowers/specs/2026-05-20-agent-dialog-local-intranet-skill-design.md`：Agent Dialog 本机内网 Skill 与配置页设计，定义 `vibe-work-local-intranet`、新标签页 gating 和后续 local-connector API 边界。
 - `docs/superpowers/specs/2026-05-16-codex-sandbox-network-listen-design.md`：Codex sandbox 网络与端口监听修复设计，定义 fake/local 与 OpenSandbox 下 `CODEX_SANDBOX_MODE` 的默认边界。
 - `docs/superpowers/specs/2026-05-16-workbench-permission-files-preview-polish-design.md`：工作台权限、文件刷新与预览默认态修复设计，定义 Claude bypass、文件树刷新和多预览切换边界。
 - `docs/superpowers/specs/2026-05-16-agent-dialog-model-switcher-design.md`：Agent Dialog 模型切换与展示设计，定义 Coze Code 风格底部模型按钮、结构化模型选项和下一条消息生效语义。
