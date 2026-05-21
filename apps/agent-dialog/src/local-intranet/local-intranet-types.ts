@@ -52,3 +52,9 @@ export interface LocalIntranetCliDownloads {
   downloadBaseUrl: string | null;
   downloads: LocalIntranetCliDownloadItem[];
 }
+
+export interface LocalIntranetLeaseView {
+  pairingCode: string | null;
+  webSocketPath: string | null;
+  expiresAt: string | null;
+}

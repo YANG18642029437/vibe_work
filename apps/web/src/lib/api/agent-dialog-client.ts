@@ -70,6 +70,7 @@ export interface LocalIntranetState {
   sessionId: string
   status: LocalIntranetStatus
   pairingCode?: string | null
+  webSocketPath?: string | null
   connectorName?: string | null
   leaseExpiresAt?: string | null
   allowlist: LocalIntranetAllowlistEntry[]

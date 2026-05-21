@@ -50,6 +50,8 @@ export interface LocalIntranetCliDownloads {
 export interface LocalIntranetPanelProps {
   status?: "disabled" | "waiting" | "connected" | "expired" | "error"
   pairingCode?: string | null
+  webSocketPath?: string | null
+  agentDialogBaseUrl?: string
   connectorName?: string | null
   leaseExpiresAt?: string | null
   allowlist?: LocalIntranetAllowlistEntry[]
@@ -66,6 +68,8 @@ export interface LocalIntranetPanelProps {
 export function LocalIntranetPanel({
   status = "disabled",
   pairingCode,
+  webSocketPath,
+  agentDialogBaseUrl,
   connectorName,
   leaseExpiresAt,
   allowlist = [],
@@ -114,7 +118,19 @@ export function LocalIntranetPanel({
               撤销 Lease
             </Button>
           </div>
-          {pairingCode ? <pre className="mt-4 rounded-lg border bg-background p-3 text-xs">pairing code: {pairingCode}</pre> : null}
+          {pairingCode ? (
+            <div className="mt-4 space-y-3">
+              <pre className="rounded-lg border bg-background p-3 text-xs">pairing code: {pairingCode}</pre>
+              {webSocketPath && agentDialogBaseUrl ? (
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground">启动命令</div>
+                  <pre className="mt-2 overflow-x-auto rounded-lg border bg-background p-3 text-xs leading-relaxed">
+                    {connectorCommand(agentDialogBaseUrl, webSocketPath)}
+                  </pre>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {guide ? (
@@ -223,6 +239,18 @@ function unixInstallCommand(downloadBaseUrl: string) {
 
 function windowsInstallCommand(downloadBaseUrl: string) {
   return `Invoke-WebRequest -Uri "${downloadBaseUrl}/install.ps1" -OutFile "$env:TEMP\\install-vibe-work.ps1"\npowershell -ExecutionPolicy Bypass -File "$env:TEMP\\install-vibe-work.ps1"`
+}
+
+function connectorCommand(agentDialogBaseUrl: string, webSocketPath: string) {
+  return `vibe-work local-intranet connect \\\n  --websocket-url "${toWebSocketUrl(agentDialogBaseUrl, webSocketPath)}"`
+}
+
+function toWebSocketUrl(agentDialogBaseUrl: string, webSocketPath: string) {
+  const baseUrl = new URL(agentDialogBaseUrl)
+  baseUrl.protocol = baseUrl.protocol === "https:" ? "wss:" : "ws:"
+  const pathUrl = new URL(webSocketPath, baseUrl)
+  pathUrl.protocol = baseUrl.protocol
+  return pathUrl.toString()
 }
 
 function statusLabel(status: NonNullable<LocalIntranetPanelProps["status"]>) {

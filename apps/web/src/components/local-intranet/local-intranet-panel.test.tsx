@@ -21,6 +21,20 @@ describe("LocalIntranetPanel", () => {
     expect(onAskAiConfigure).toHaveBeenCalledTimes(1)
   })
 
+  it("renders connector start command when a lease has a websocket path", () => {
+    render(
+      <LocalIntranetPanel
+        pairingCode="123456"
+        webSocketPath="/v1/sessions/adlg_1/local-intranet/connect?leaseToken=token_1"
+        agentDialogBaseUrl="http://127.0.0.1:8787"
+      />,
+    )
+
+    expect(screen.getByText("pairing code: 123456")).toBeInTheDocument()
+    expect(screen.getByText("启动命令")).toBeInTheDocument()
+    expect(screen.getByText((_, element) => element?.textContent === 'vibe-work local-intranet connect \\\n  --websocket-url "ws://127.0.0.1:8787/v1/sessions/adlg_1/local-intranet/connect?leaseToken=token_1"')).toBeInTheDocument()
+  })
+
   it("renders CLI install and usage guide from skill-provided content", () => {
     render(
       <LocalIntranetPanel

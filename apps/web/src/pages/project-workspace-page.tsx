@@ -937,6 +937,8 @@ export function ProjectWorkspacePage() {
                   <LocalIntranetPanel
                     status={localIntranet.state?.status}
                     pairingCode={localIntranet.state?.pairingCode}
+                    webSocketPath={localIntranet.state?.webSocketPath}
+                    agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
                     connectorName={localIntranet.state?.connectorName}
                     leaseExpiresAt={localIntranet.state?.leaseExpiresAt}
                     allowlist={localIntranet.state?.allowlist}
@@ -1112,6 +1114,8 @@ export function ProjectWorkspacePage() {
                 <LocalIntranetPanel
                   status={localIntranet.state?.status}
                   pairingCode={localIntranet.state?.pairingCode}
+                  webSocketPath={localIntranet.state?.webSocketPath}
+                  agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
                   connectorName={localIntranet.state?.connectorName}
                   leaseExpiresAt={localIntranet.state?.leaseExpiresAt}
                   allowlist={localIntranet.state?.allowlist}

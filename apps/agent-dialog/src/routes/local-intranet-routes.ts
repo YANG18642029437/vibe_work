@@ -137,6 +137,14 @@ export async function registerLocalIntranetRoutes(
 
   app.get("/v1/sessions/:sessionId/local-intranet/connect", { websocket: true }, (socket, request) => {
     const params = paramsSchema.parse(request.params);
+    const lease = leases.get(params.sessionId);
+    const token = typeof request.query === "object" && request.query && "leaseToken" in request.query
+      ? String((request.query as { leaseToken?: unknown }).leaseToken ?? "")
+      : "";
+    if (!lease || token !== lease.leaseToken) {
+      socket.close(1008, "invalid lease token");
+      return;
+    }
     options.connectorManager.attach(params.sessionId, socket);
     socket.send(JSON.stringify({ type: "connected", sessionId: params.sessionId }));
   });
@@ -202,13 +210,14 @@ async function stateResponse(input: {
   workspacePath: string;
   config: { enabled: boolean; allowlist: LocalIntranetAllowlistEntry[] };
   requests: unknown[];
-  lease?: { pairingCode: string; expiresAt: string };
+  lease?: { pairingCode: string; leaseToken: string; expiresAt: string };
   cliDownloads?: LocalIntranetCliDownloads;
 }) {
   return {
     sessionId: input.sessionId,
     status: input.lease ? "waiting" : input.config.enabled ? "waiting" : "disabled",
     pairingCode: input.lease?.pairingCode ?? null,
+    webSocketPath: input.lease ? localIntranetWebSocketPath(input.sessionId, input.lease.leaseToken) : null,
     connectorName: null,
     leaseExpiresAt: input.lease?.expiresAt ?? null,
     allowlist: input.config.allowlist,
@@ -216,6 +225,12 @@ async function stateResponse(input: {
     guide: await readLocalIntranetGuide(input.workspacePath),
     ...(input.cliDownloads ? { cliDownloads: input.cliDownloads } : {})
   };
+}
+
+function localIntranetWebSocketPath(sessionId: string, leaseToken: string) {
+  const encodedSessionId = encodeURIComponent(sessionId);
+  const encodedToken = encodeURIComponent(leaseToken);
+  return `/v1/sessions/${encodedSessionId}/local-intranet/connect?leaseToken=${encodedToken}`;
 }
 
 async function readCliDownloads(controlPlane?: ControlPlaneLocalIntranetClient): Promise<LocalIntranetCliDownloads | undefined> {

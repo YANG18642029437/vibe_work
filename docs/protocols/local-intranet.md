@@ -51,6 +51,8 @@ POST   /v1/sessions/{sessionId}/local-intranet/requests
 
 ```json
 {
+  "pairingCode": "123456",
+  "webSocketPath": "/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>",
   "guide": {
     "schemaVersion": 1,
     "source": "skill",
@@ -71,6 +73,13 @@ POST   /v1/sessions/{sessionId}/local-intranet/requests
 ```
 
 读取优先级是 `<workspacePath>/.skills/vibe-work-local-intranet/references/cli-guide.json`，文件缺失或格式异常时返回 agent-dialog 内置 fallback。后续修改 CLI 安装指引或使用指引，应优先修改 Skill 的 `references/cli-guide.json` 并重新发布安装。
+
+Web 在用户点击“生成 Pairing Code”后展示 `webSocketPath` 拼出的启动命令：
+
+```bash
+vibe-work local-intranet connect \
+  --websocket-url "ws://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>"
+```
 
 `cliDownloads` 来自 control-plane 的 `vibe-work.cli.download-base-url` 配置。该 URL 已包含环境前缀和版本路径，Web 页面只展示两个安装入口：
 
