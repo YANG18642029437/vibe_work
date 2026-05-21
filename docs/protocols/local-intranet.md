@@ -1,6 +1,6 @@
 # Local Intranet Protocol
 
-本文记录 `vibe-work-local-intranet`、agent-dialog local-intranet API、状态文件和 vibe-work CLI relay 协议。当前事实以源码类型、路由和测试为准。
+本文记录 `vibe-work-local-intranet`、agent-dialog local-intranet API、状态文件和 vibe-work CLI relay 协议。当前事实以代码类型、路由和测试为准。
 
 ## Skill 依赖
 
@@ -57,8 +57,8 @@ POST   /v1/sessions/{sessionId}/local-intranet/requests
     "cliInstall": {
       "title": "CLI 安装指引",
       "description": "在当前电脑准备 vibe-work CLI。",
-      "steps": ["构建 release 产物"],
-      "commands": ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"]
+      "steps": ["下载当前系统对应的二进制文件"],
+      "commands": ["vibe-work --help"]
     },
     "usage": {
       "title": "使用指引",
@@ -123,17 +123,9 @@ vibe-work CLI returns:
 
 ## CLI 启动
 
-当前本机侧入口是 `apps/vibe-work-cli` 编译出的 `vibe-work` 命令：
+当前本机侧入口是平台分发的 `vibe-work` 命令：
 
 ```bash
 vibe-work local-intranet connect \
-  --websocket-url "ws://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>"
-```
-
-本地开发时可直接运行：
-
-```bash
-cargo run --manifest-path apps/vibe-work-cli/Cargo.toml -- \
-  local-intranet connect \
   --websocket-url "ws://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>"
 ```

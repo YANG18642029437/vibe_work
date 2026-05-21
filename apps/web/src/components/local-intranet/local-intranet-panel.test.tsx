@@ -30,8 +30,8 @@ describe("LocalIntranetPanel", () => {
           cliInstall: {
             title: "CLI 安装指引",
             description: "在当前电脑准备 vibe-work CLI。",
-            steps: ["构建 release 产物", "把 vibe-work 放入 PATH"],
-            commands: ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"],
+            steps: ["下载对应系统的安装包", "把 vibe-work 放入 PATH"],
+            commands: ["vibe-work --help"],
           },
           usage: {
             title: "使用指引",
@@ -45,7 +45,7 @@ describe("LocalIntranetPanel", () => {
 
     expect(screen.getByText("CLI 安装指引")).toBeInTheDocument()
     expect(screen.getByText("把 vibe-work 放入 PATH")).toBeInTheDocument()
-    expect(screen.getByText("cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release")).toBeInTheDocument()
+    expect(screen.getByText("vibe-work --help")).toBeInTheDocument()
     expect(screen.getByText("使用指引")).toBeInTheDocument()
     expect(screen.getByText("复制 WebSocket URL")).toBeInTheDocument()
     expect(screen.getByText('vibe-work local-intranet connect --websocket-url "<ws-url>"')).toBeInTheDocument()

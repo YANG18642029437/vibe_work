@@ -23,13 +23,13 @@ export const FALLBACK_LOCAL_INTRANET_GUIDE: LocalIntranetGuide = {
     title: "CLI 安装指引",
     description: "在当前电脑准备 vibe-work CLI，CLI 会主动连接 agent-dialog。",
     steps: [
-      "确认当前电脑可以访问目标内网 API，并已安装 Rust 工具链。",
-      "在 vibe_work 仓库中构建 release 版本的 vibe-work CLI。",
-      "把生成的 vibe-work 可执行文件放入 PATH，或直接使用完整路径启动。"
+      "确认当前电脑可以访问目标内网 API。",
+      "从平台提供的下载页获取当前系统对应的 vibe-work CLI 二进制文件。",
+      "把 vibe-work 可执行文件放入 PATH，或直接使用完整路径启动。"
     ],
     commands: [
-      "cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release",
-      "cp apps/vibe-work-cli/target/release/vibe-work /usr/local/bin/vibe-work",
+      "curl -fsSL \"<vibe-work-cli-download-url>\" -o vibe-work",
+      "chmod +x vibe-work && sudo mv vibe-work /usr/local/bin/vibe-work",
       "vibe-work --help"
     ]
   },
@@ -43,8 +43,7 @@ export const FALLBACK_LOCAL_INTRANET_GUIDE: LocalIntranetGuide = {
       "完成后回到配置页撤销 Lease，并检查最近请求日志。"
     ],
     commands: [
-      "vibe-work local-intranet connect --websocket-url \"<ws-url>\"",
-      "cargo run --manifest-path apps/vibe-work-cli/Cargo.toml -- local-intranet connect --websocket-url \"<ws-url>\""
+      "vibe-work local-intranet connect --websocket-url \"<ws-url>\""
     ]
   }
 };

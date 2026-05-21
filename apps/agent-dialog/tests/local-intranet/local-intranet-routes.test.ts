@@ -19,8 +19,12 @@ describe("local intranet routes", () => {
         sessionId,
         status: "disabled",
         allowlist: [],
-        requests: []
+        requests: [],
+        guide: { source: "fallback" }
       });
+      const guideText = JSON.stringify(response.json().guide);
+      expect(guideText).not.toContain("cargo");
+      expect(guideText).not.toContain("apps/vibe-work-cli");
     } finally {
       await app.close();
     }
@@ -37,8 +41,8 @@ describe("local intranet routes", () => {
         cliInstall: {
           title: "测试 CLI 安装指引",
           description: "从 Skill 初始化安装说明。",
-          steps: ["构建 vibe-work CLI", "放入 PATH"],
-          commands: ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"]
+          steps: ["下载对应系统的 vibe-work CLI", "放入 PATH"],
+          commands: ["vibe-work --help"]
         },
         usage: {
           title: "测试使用指引",
@@ -61,7 +65,7 @@ describe("local intranet routes", () => {
           source: "skill",
           cliInstall: {
             title: "测试 CLI 安装指引",
-            commands: ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"]
+            commands: ["vibe-work --help"]
           },
           usage: {
             title: "测试使用指引",
