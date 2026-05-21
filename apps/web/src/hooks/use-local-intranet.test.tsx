@@ -38,6 +38,67 @@ describe("useLocalIntranet", () => {
       expect.objectContaining({ method: "POST" }),
     )
   })
+
+  it("saves allowlist through agent-dialog", async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        return Promise.resolve(jsonResponse(localIntranetState({
+          allowlist: [{
+            id: "orders",
+            protocol: "https",
+            host: "intranet.company.local",
+            port: 443,
+            pathPrefix: "/api/orders",
+            methods: ["GET"],
+          }],
+        })))
+      }
+      return Promise.resolve(jsonResponse(localIntranetState()))
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const { result } = renderHook(
+      () =>
+        useLocalIntranet({
+          agentDialogBaseUrl: "http://agent-dialog.test",
+          agentDialogSessionId: "adlg_1",
+        }),
+      { wrapper: QueryWrapper },
+    )
+
+    await waitFor(() => {
+      expect(result.current.state?.status).toBe("disabled")
+    })
+
+    await result.current.saveAllowlist([
+      {
+        id: "orders",
+        protocol: "https",
+        host: "intranet.company.local",
+        port: 443,
+        pathPrefix: "/api/orders",
+        methods: ["GET"],
+      },
+    ])
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://agent-dialog.test/v1/sessions/adlg_1/local-intranet/allowlist",
+      expect.objectContaining({
+        method: "PUT",
+        headers: expect.objectContaining({ "content-type": "application/json" }),
+        body: JSON.stringify({
+          allowlist: [{
+            id: "orders",
+            protocol: "https",
+            host: "intranet.company.local",
+            port: 443,
+            pathPrefix: "/api/orders",
+            methods: ["GET"],
+          }],
+        }),
+      }),
+    )
+  })
 })
 
 function QueryWrapper({ children }: { children: ReactNode }) {

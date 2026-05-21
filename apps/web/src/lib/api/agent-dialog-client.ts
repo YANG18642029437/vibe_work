@@ -1498,6 +1498,28 @@ export async function revokeLocalIntranetLease(input: AgentDialogSessionRequest)
   return response.json() as Promise<LocalIntranetState>
 }
 
+export async function saveLocalIntranetAllowlist(
+  input: AgentDialogSessionRequest & { allowlist: LocalIntranetAllowlistEntry[] },
+): Promise<LocalIntranetState> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/local-intranet/allowlist`,
+    {
+      method: "PUT",
+      ...authInit(input.accessToken),
+      headers: {
+        ...authInit(input.accessToken).headers,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ allowlist: input.allowlist }),
+    },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `Allowlist 保存失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<LocalIntranetState>
+}
+
 export async function listRunProfiles(input: AgentDialogSessionRequest): Promise<RunProfileList> {
   const response = await fetch(
     `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/run-profiles`,

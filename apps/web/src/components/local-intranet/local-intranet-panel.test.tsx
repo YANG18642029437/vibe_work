@@ -21,6 +21,56 @@ describe("LocalIntranetPanel", () => {
     expect(onAskAiConfigure).toHaveBeenCalledTimes(1)
   })
 
+  it("allows editing and saving allowlist entries", () => {
+    const onSaveAllowlist = vi.fn()
+
+    render(<LocalIntranetPanel onSaveAllowlist={onSaveAllowlist} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "添加规则" }))
+    fireEvent.change(screen.getByLabelText("Host 1"), { target: { value: "intranet.company.local" } })
+    fireEvent.change(screen.getByLabelText("端口 1"), { target: { value: "8443" } })
+    fireEvent.change(screen.getByLabelText("路径前缀 1"), { target: { value: "/api/orders" } })
+    fireEvent.change(screen.getByLabelText("Methods 1"), { target: { value: "get, post" } })
+    fireEvent.change(screen.getByLabelText("说明 1"), { target: { value: "订单内网 API" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "保存 Allowlist" }))
+
+    expect(onSaveAllowlist).toHaveBeenCalledWith([
+      expect.objectContaining({
+        protocol: "https",
+        host: "intranet.company.local",
+        port: 8443,
+        pathPrefix: "/api/orders",
+        methods: ["GET", "POST"],
+        description: "订单内网 API",
+      }),
+    ])
+  })
+
+  it("saves immediately when deleting an existing allowlist entry", () => {
+    const onSaveAllowlist = vi.fn()
+
+    render(
+      <LocalIntranetPanel
+        onSaveAllowlist={onSaveAllowlist}
+        allowlist={[
+          {
+            id: "orders",
+            protocol: "https",
+            host: "intranet.company.local",
+            port: 443,
+            pathPrefix: "/api/orders",
+            methods: ["GET"],
+          },
+        ]}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "删除" }))
+
+    expect(onSaveAllowlist).toHaveBeenCalledWith([])
+  })
+
   it("renders connector start command when a lease has a websocket path", () => {
     render(
       <LocalIntranetPanel

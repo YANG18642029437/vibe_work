@@ -945,6 +945,7 @@ export function ProjectWorkspacePage() {
                     guide={localIntranet.state?.guide}
                     cliDownloads={localIntranet.state?.cliDownloads}
                     loading={localIntranet.isFetching}
+                    savingAllowlist={localIntranet.isSavingAllowlist}
                     error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
                     onCreateLease={() =>
                       void localIntranet.createLease().catch((error: unknown) =>
@@ -955,6 +956,13 @@ export function ProjectWorkspacePage() {
                       void localIntranet.revokeLease().catch((error: unknown) =>
                         toast.error(error instanceof Error ? error.message : "Lease 撤销失败"),
                       )
+                    }
+                    onSaveAllowlist={(allowlist) =>
+                      void localIntranet.saveAllowlist(allowlist)
+                        .then(() => toast.success("Allowlist 已保存"))
+                        .catch((error: unknown) =>
+                          toast.error(error instanceof Error ? error.message : "Allowlist 保存失败"),
+                        )
                     }
                     onAskAiConfigure={() =>
                       setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 vibe-work CLI 验证连通性。")
@@ -1121,6 +1129,7 @@ export function ProjectWorkspacePage() {
                   guide={localIntranet.state?.guide}
                   cliDownloads={localIntranet.state?.cliDownloads}
                   loading={localIntranet.isFetching}
+                  savingAllowlist={localIntranet.isSavingAllowlist}
                   error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
                   onCreateLease={() =>
                     void localIntranet.createLease().catch((error: unknown) =>
@@ -1131,6 +1140,13 @@ export function ProjectWorkspacePage() {
                     void localIntranet.revokeLease().catch((error: unknown) =>
                       toast.error(error instanceof Error ? error.message : "Lease 撤销失败"),
                     )
+                  }
+                  onSaveAllowlist={(allowlist) =>
+                    void localIntranet.saveAllowlist(allowlist)
+                      .then(() => toast.success("Allowlist 已保存"))
+                      .catch((error: unknown) =>
+                        toast.error(error instanceof Error ? error.message : "Allowlist 保存失败"),
+                      )
                   }
                   onAskAiConfigure={() =>
                     setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 vibe-work CLI 验证连通性。")

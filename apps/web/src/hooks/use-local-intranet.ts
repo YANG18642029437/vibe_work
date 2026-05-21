@@ -3,7 +3,9 @@ import {
   createLocalIntranetLease,
   getLocalIntranet,
   revokeLocalIntranetLease,
+  saveLocalIntranetAllowlist,
 } from "@/lib/api/agent-dialog-client"
+import type { LocalIntranetAllowlistEntry } from "@/lib/api/agent-dialog-client"
 
 export function useLocalIntranet(input: {
   agentDialogBaseUrl?: string
@@ -33,6 +35,10 @@ export function useLocalIntranet(input: {
     mutationFn: () => revokeLocalIntranetLease(request),
     onSuccess: async () => queryClient.invalidateQueries({ queryKey }),
   })
+  const saveAllowlist = useMutation({
+    mutationFn: (allowlist: LocalIntranetAllowlistEntry[]) => saveLocalIntranetAllowlist({ ...request, allowlist }),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey }),
+  })
 
   return {
     state: query.data,
@@ -41,7 +47,9 @@ export function useLocalIntranet(input: {
     refetch: query.refetch,
     createLease: createLease.mutateAsync,
     revokeLease: revokeLease.mutateAsync,
+    saveAllowlist: saveAllowlist.mutateAsync,
     isCreatingLease: createLease.isPending,
     isRevokingLease: revokeLease.isPending,
+    isSavingAllowlist: saveAllowlist.isPending,
   }
 }
