@@ -124,6 +124,7 @@ React Web 工作台
 - `docs/protocols/workspace-terminal.md`：Workspace Terminal 当前协议，记录底部终端、放大 terminal tab、PTY/WebSocket、输入输出和生命周期边界。
 - `docs/protocols/skill-center.md`：Skill Center 当前协议，记录 control-plane Skill 管理、agent-dialog 安装、`.skills/index.yml` 和 runtime config 同步。
 - `docs/protocols/workspace-preview.md`：项目预览指导当前协议，记录 `vibe-work-workspace-preview` Skill gating、Run Profile API、预览设置页和运行状态。
+- `docs/protocols/local-intranet.md`：Local Intranet 当前协议，记录 `vibe-work-local-intranet` Skill gating、agent-dialog API、状态文件和 local-connector relay frame。
 - `docs/runbooks/`：运行验收文档，覆盖 fake 本地调试、server01 准生产部署和 smoke tests。
 - `docs/runbooks/fake-local-dev.md`：三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收。
 - `docs/runbooks/sandbox-preprod-deploy.md`：server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke。
