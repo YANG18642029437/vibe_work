@@ -47,6 +47,31 @@ POST   /v1/sessions/{sessionId}/local-intranet/test
 POST   /v1/sessions/{sessionId}/local-intranet/requests
 ```
 
+`GET /local-intranet` 会返回由 Skill 初始化的页面指引：
+
+```json
+{
+  "guide": {
+    "schemaVersion": 1,
+    "source": "skill",
+    "cliInstall": {
+      "title": "CLI 安装指引",
+      "description": "在当前电脑准备 vibe-work CLI。",
+      "steps": ["构建 release 产物"],
+      "commands": ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"]
+    },
+    "usage": {
+      "title": "使用指引",
+      "description": "启动 CLI 连接当前 agent-dialog。",
+      "steps": ["生成 Lease", "启动 CLI"],
+      "commands": ["vibe-work local-intranet connect --websocket-url \"<ws-url>\""]
+    }
+  }
+}
+```
+
+读取优先级是 `<workspacePath>/.skills/vibe-work-local-intranet/references/cli-guide.json`，文件缺失或格式异常时返回 agent-dialog 内置 fallback。后续修改 CLI 安装指引或使用指引，应优先修改 Skill 的 `references/cli-guide.json` 并重新发布安装。
+
 ## AI 调用
 
 AI 不直接访问用户电脑，也不要求 control-plane 代理。需要调用内网 API 时，AI 先读取 `vibe-work-local-intranet` Skill，再通过 agent-dialog 的受控请求入口发起调用：

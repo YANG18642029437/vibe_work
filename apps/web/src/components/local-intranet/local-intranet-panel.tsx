@@ -21,6 +21,20 @@ export interface LocalIntranetRequestLogItem {
   errorType?: string
 }
 
+export interface LocalIntranetGuideSection {
+  title: string
+  description: string
+  steps: string[]
+  commands: string[]
+}
+
+export interface LocalIntranetGuide {
+  schemaVersion: 1
+  source: "skill" | "fallback"
+  cliInstall: LocalIntranetGuideSection
+  usage: LocalIntranetGuideSection
+}
+
 export interface LocalIntranetPanelProps {
   status?: "disabled" | "waiting" | "connected" | "expired" | "error"
   pairingCode?: string | null
@@ -28,6 +42,7 @@ export interface LocalIntranetPanelProps {
   leaseExpiresAt?: string | null
   allowlist?: LocalIntranetAllowlistEntry[]
   requests?: LocalIntranetRequestLogItem[]
+  guide?: LocalIntranetGuide
   loading?: boolean
   error?: string | null
   onCreateLease?: () => void
@@ -42,6 +57,7 @@ export function LocalIntranetPanel({
   leaseExpiresAt,
   allowlist = [],
   requests = [],
+  guide,
   loading = false,
   error,
   onCreateLease,
@@ -87,6 +103,13 @@ export function LocalIntranetPanel({
           {pairingCode ? <pre className="mt-4 rounded-lg border bg-background p-3 text-xs">pairing code: {pairingCode}</pre> : null}
         </div>
 
+        {guide ? (
+          <div className="grid gap-5 lg:grid-cols-2">
+            <GuideSection section={guide.cliInstall} />
+            <GuideSection section={guide.usage} />
+          </div>
+        ) : null}
+
         <div className="rounded-xl border bg-card p-5">
           <div className="text-sm font-medium">Allowlist</div>
           {allowlist.length === 0 ? (
@@ -118,6 +141,32 @@ export function LocalIntranetPanel({
           )}
         </div>
       </section>
+    </div>
+  )
+}
+
+function GuideSection({ section }: { section: LocalIntranetGuideSection }) {
+  return (
+    <div className="rounded-xl border bg-card p-5">
+      <div className="text-sm font-medium">{section.title}</div>
+      <p className="mt-2 text-sm text-muted-foreground">{section.description}</p>
+      <ol className="mt-4 space-y-2 text-sm text-muted-foreground">
+        {section.steps.map((step, index) => (
+          <li key={step} className="flex gap-2">
+            <span className="mt-0.5 h-5 w-5 shrink-0 rounded-full border text-center text-[11px] leading-5">
+              {index + 1}
+            </span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 space-y-2">
+        {section.commands.map((command) => (
+          <pre key={command} className="overflow-x-auto rounded-lg border bg-background p-3 text-xs leading-relaxed">
+            {command}
+          </pre>
+        ))}
+      </div>
     </div>
   )
 }

@@ -941,6 +941,7 @@ export function ProjectWorkspacePage() {
                     leaseExpiresAt={localIntranet.state?.leaseExpiresAt}
                     allowlist={localIntranet.state?.allowlist}
                     requests={localIntranet.state?.requests}
+                    guide={localIntranet.state?.guide}
                     loading={localIntranet.isFetching}
                     error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
                     onCreateLease={() =>
@@ -1114,6 +1115,7 @@ export function ProjectWorkspacePage() {
                   leaseExpiresAt={localIntranet.state?.leaseExpiresAt}
                   allowlist={localIntranet.state?.allowlist}
                   requests={localIntranet.state?.requests}
+                  guide={localIntranet.state?.guide}
                   loading={localIntranet.isFetching}
                   error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
                   onCreateLease={() =>

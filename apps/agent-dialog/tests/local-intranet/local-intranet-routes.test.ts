@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,6 +20,54 @@ describe("local intranet routes", () => {
         status: "disabled",
         allowlist: [],
         requests: []
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns CLI guide initialized from the installed skill", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-guide-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(join(workspaceDir, ".skills", "vibe-work-local-intranet", "references"), { recursive: true });
+    writeFileSync(
+      join(workspaceDir, ".skills", "vibe-work-local-intranet", "references", "cli-guide.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        cliInstall: {
+          title: "测试 CLI 安装指引",
+          description: "从 Skill 初始化安装说明。",
+          steps: ["构建 vibe-work CLI", "放入 PATH"],
+          commands: ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"]
+        },
+        usage: {
+          title: "测试使用指引",
+          description: "从 Skill 初始化使用说明。",
+          steps: ["生成 Lease", "启动 CLI"],
+          commands: ["vibe-work local-intranet connect --websocket-url \"<ws-url>\""]
+        }
+      }),
+      "utf8"
+    );
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      const response = await app.inject({ method: "GET", url: `/v1/sessions/${sessionId}/local-intranet` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        guide: {
+          schemaVersion: 1,
+          source: "skill",
+          cliInstall: {
+            title: "测试 CLI 安装指引",
+            commands: ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"]
+          },
+          usage: {
+            title: "测试使用指引",
+            commands: ["vibe-work local-intranet connect --websocket-url \"<ws-url>\""]
+          }
+        }
       });
     } finally {
       await app.close();

@@ -20,4 +20,34 @@ describe("LocalIntranetPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "让 AI 帮我配置" }))
     expect(onAskAiConfigure).toHaveBeenCalledTimes(1)
   })
+
+  it("renders CLI install and usage guide from skill-provided content", () => {
+    render(
+      <LocalIntranetPanel
+        guide={{
+          schemaVersion: 1,
+          source: "skill",
+          cliInstall: {
+            title: "CLI 安装指引",
+            description: "在当前电脑准备 vibe-work CLI。",
+            steps: ["构建 release 产物", "把 vibe-work 放入 PATH"],
+            commands: ["cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release"],
+          },
+          usage: {
+            title: "使用指引",
+            description: "启动 CLI 连接当前 agent-dialog。",
+            steps: ["生成 Lease", "复制 WebSocket URL", "保持终端运行"],
+            commands: ["vibe-work local-intranet connect --websocket-url \"<ws-url>\""],
+          },
+        }}
+      />,
+    )
+
+    expect(screen.getByText("CLI 安装指引")).toBeInTheDocument()
+    expect(screen.getByText("把 vibe-work 放入 PATH")).toBeInTheDocument()
+    expect(screen.getByText("cargo build --manifest-path apps/vibe-work-cli/Cargo.toml --release")).toBeInTheDocument()
+    expect(screen.getByText("使用指引")).toBeInTheDocument()
+    expect(screen.getByText("复制 WebSocket URL")).toBeInTheDocument()
+    expect(screen.getByText('vibe-work local-intranet connect --websocket-url "<ws-url>"')).toBeInTheDocument()
+  })
 })

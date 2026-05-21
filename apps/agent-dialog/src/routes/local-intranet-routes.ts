@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { LocalIntranetConnectorManager } from "../local-intranet/local-intranet-connector-manager";
+import { readLocalIntranetGuide } from "../local-intranet/local-intranet-guide";
 import { assertLocalIntranetRequestAllowed } from "../local-intranet/local-intranet-policy";
 import { LocalIntranetStore } from "../local-intranet/local-intranet-store";
 import type { LocalIntranetAllowlistEntry } from "../local-intranet/local-intranet-types";
@@ -41,7 +42,13 @@ export async function registerLocalIntranetRoutes(
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       const store = new LocalIntranetStore(process.view.stateRoot);
-      return stateResponse(params.sessionId, await store.readConfig(), await store.listRequestLogs(), leases.get(params.sessionId));
+      return await stateResponse({
+        sessionId: params.sessionId,
+        workspacePath: process.view.workspacePath,
+        config: await store.readConfig(),
+        requests: await store.listRequestLogs(),
+        lease: leases.get(params.sessionId)
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet state failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
@@ -55,7 +62,13 @@ export async function registerLocalIntranetRoutes(
       const process = options.supervisor.requireProcess(params.sessionId);
       const store = new LocalIntranetStore(process.view.stateRoot);
       const config = await store.saveConfig({ schemaVersion: 1, enabled: true, allowlist: body.allowlist });
-      return stateResponse(params.sessionId, config, await store.listRequestLogs(), leases.get(params.sessionId));
+      return await stateResponse({
+        sessionId: params.sessionId,
+        workspacePath: process.view.workspacePath,
+        config,
+        requests: await store.listRequestLogs(),
+        lease: leases.get(params.sessionId)
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet allowlist update failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
@@ -73,7 +86,13 @@ export async function registerLocalIntranetRoutes(
       };
       leases.set(params.sessionId, lease);
       const store = new LocalIntranetStore(process.view.stateRoot);
-      return stateResponse(params.sessionId, await store.readConfig(), await store.listRequestLogs(), lease);
+      return await stateResponse({
+        sessionId: params.sessionId,
+        workspacePath: process.view.workspacePath,
+        config: await store.readConfig(),
+        requests: await store.listRequestLogs(),
+        lease
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet lease create failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
@@ -86,7 +105,13 @@ export async function registerLocalIntranetRoutes(
       leases.delete(params.sessionId);
       const process = options.supervisor.requireProcess(params.sessionId);
       const store = new LocalIntranetStore(process.view.stateRoot);
-      return stateResponse(params.sessionId, await store.readConfig(), await store.listRequestLogs(), undefined);
+      return await stateResponse({
+        sessionId: params.sessionId,
+        workspacePath: process.view.workspacePath,
+        config: await store.readConfig(),
+        requests: await store.listRequestLogs(),
+        lease: undefined
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet lease revoke failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
@@ -167,19 +192,21 @@ export async function registerLocalIntranetRoutes(
   });
 }
 
-function stateResponse(
-  sessionId: string,
-  config: { enabled: boolean; allowlist: LocalIntranetAllowlistEntry[] },
-  requests: unknown[],
-  lease?: { pairingCode: string; expiresAt: string }
-) {
+async function stateResponse(input: {
+  sessionId: string;
+  workspacePath: string;
+  config: { enabled: boolean; allowlist: LocalIntranetAllowlistEntry[] };
+  requests: unknown[];
+  lease?: { pairingCode: string; expiresAt: string };
+}) {
   return {
-    sessionId,
-    status: lease ? "waiting" : config.enabled ? "waiting" : "disabled",
-    pairingCode: lease?.pairingCode ?? null,
+    sessionId: input.sessionId,
+    status: input.lease ? "waiting" : input.config.enabled ? "waiting" : "disabled",
+    pairingCode: input.lease?.pairingCode ?? null,
     connectorName: null,
-    leaseExpiresAt: lease?.expiresAt ?? null,
-    allowlist: config.allowlist,
-    requests
+    leaseExpiresAt: input.lease?.expiresAt ?? null,
+    allowlist: input.config.allowlist,
+    requests: input.requests,
+    guide: await readLocalIntranetGuide(input.workspacePath)
   };
 }

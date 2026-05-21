@@ -36,3 +36,7 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 ## 常用提示
 
 请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 vibe-work CLI 验证连通性。
+
+## 页面指引维护
+
+“内网穿透配置”页展示的 CLI 安装指引和使用指引来自本 Skill 的 `references/cli-guide.json`。需要调整页面文案、命令或步骤时，优先修改该 JSON 后重新发布并安装 Skill。

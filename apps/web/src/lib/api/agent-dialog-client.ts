@@ -40,6 +40,20 @@ export interface LocalIntranetRequestLogItem {
   errorType?: string
 }
 
+export interface LocalIntranetGuideSection {
+  title: string
+  description: string
+  steps: string[]
+  commands: string[]
+}
+
+export interface LocalIntranetGuide {
+  schemaVersion: 1
+  source: "skill" | "fallback"
+  cliInstall: LocalIntranetGuideSection
+  usage: LocalIntranetGuideSection
+}
+
 export interface LocalIntranetState {
   sessionId: string
   status: LocalIntranetStatus
@@ -48,6 +62,7 @@ export interface LocalIntranetState {
   leaseExpiresAt?: string | null
   allowlist: LocalIntranetAllowlistEntry[]
   requests: LocalIntranetRequestLogItem[]
+  guide?: LocalIntranetGuide
 }
 
 export interface AgentDialogSessionView {

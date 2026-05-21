@@ -39,12 +39,12 @@
 
 ## Tasks
 
-- [ ] 写入 spec、plan 和 README 索引。
-- [ ] 先写 agent-dialog 路由测试，确认缺少 guide 字段时失败。
-- [ ] 先写 Web 面板测试，确认页面缺少指引展示时失败。
-- [ ] 添加 Skill guide JSON 和 SKILL.md 维护说明。
-- [ ] 实现 agent-dialog guide 类型、读取器和 API 字段。
-- [ ] 实现 Web 类型、传参和面板展示。
-- [ ] 更新协议文档。
-- [ ] 运行 targeted tests、typecheck 和 `git diff --check`。
-- [ ] 提交并按需要推送。
+- [x] 写入 spec、plan 和 README 索引。
+- [x] 先写 agent-dialog 路由测试，确认缺少 guide 字段时失败。
+- [x] 先写 Web 面板测试，确认页面缺少指引展示时失败。
+- [x] 添加 Skill guide JSON 和 SKILL.md 维护说明。
+- [x] 实现 agent-dialog guide 类型、读取器和 API 字段。
+- [x] 实现 Web 类型、传参和面板展示。
+- [x] 更新协议文档。
+- [x] 运行 targeted tests、typecheck 和 `git diff --check`。
+- [x] 提交并按需要推送。

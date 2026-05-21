@@ -26,3 +26,17 @@ export interface LocalIntranetRequestLogItem {
   source: "ai" | "web-test";
   errorType?: string;
 }
+
+export interface LocalIntranetGuideSection {
+  title: string;
+  description: string;
+  steps: string[];
+  commands: string[];
+}
+
+export interface LocalIntranetGuide {
+  schemaVersion: 1;
+  source: "skill" | "fallback";
+  cliInstall: LocalIntranetGuideSection;
+  usage: LocalIntranetGuideSection;
+}
