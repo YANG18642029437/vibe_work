@@ -47,6 +47,16 @@ POST   /v1/sessions/{sessionId}/local-intranet/test
 POST   /v1/sessions/{sessionId}/local-intranet/requests
 ```
 
+## AI 调用
+
+AI 不直接访问用户电脑，也不要求 control-plane 代理。需要调用内网 API 时，AI 先读取 `vibe-work-local-intranet` Skill，再通过 agent-dialog 的受控请求入口发起调用：
+
+```text
+POST /v1/sessions/{sessionId}/local-intranet/requests
+```
+
+请求必须命中 allowlist，否则 agent-dialog 返回 403。
+
 ## Connector WebSocket
 
 ```text

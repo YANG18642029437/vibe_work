@@ -27,6 +27,7 @@
 - 提供 workspace 文件 preview/raw API，负责文件类型识别、路径安全、PDF/图片 raw 读取和 Office 轻量摘要。
 - 提供 workspace terminal API，负责 sandbox shell process、WebSocket 输入输出、resize 和关闭。
 - 执行 sandbox 内 Git ensure/status/diff/log，并维护 `.agent-state/git-remote.json` 的非敏感 remote 元数据。
+- 管理本机内网访问 runtime capability：local-intranet allowlist、lease、connector relay 和请求日志。
 - 持久化 transcript、history inputs、process state 和 pending approvals。
 - 提供 approval 最小闭环 API（含 `approve_accept_edits` 联动切换）。
 

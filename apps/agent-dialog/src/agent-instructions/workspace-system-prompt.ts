@@ -81,6 +81,10 @@ function renderPrompt(): string {
 - Skill 根目录：\`.skills/<skillCode>/\`
 - 当用户任务需要某个 Skill 时，先读取 \`.skills/index.yml\`，再读取对应 \`entryPath\` 的 \`SKILL.md\`
 - 不要执行 Skill 包内脚本或二进制
+
+## 本机内网访问
+
+如果当前 session 安装了 \`vibe-work-local-intranet\`，访问用户电脑内网 HTTP API 前必须读取该 Skill，并只通过 agent-dialog local-intranet API 发起请求。不得扫描网段、不得访问未在 allowlist 中的 host、不得输出 token/cookie。
 `;
 }
 

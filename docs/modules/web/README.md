@@ -29,6 +29,7 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 - 展示 control-plane 返回的 preview descriptor。
 - 展示共享 workspace terminal，底部终端是主入口，工具标签里的终端只是同一终端的放大视图。
 - 提供工具总览页和版本控制页，展示 Git 状态、diff、log 和 AI Git 任务入口。
+- 在安装 `vibe-work-local-intranet` 后展示“内网穿透”配置页，直连 agent-dialog 管理 allowlist、lease 和请求日志。
 
 ## Entry Points
 

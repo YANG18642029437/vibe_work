@@ -20,6 +20,9 @@ describe("workspace system prompt", () => {
       expect(content).toContain("# Workspace Runtime Instructions");
       expect(content).toContain("## Workspace Skills");
       expect(content).toContain("Skill 索引文件：`.skills/index.yml`");
+      expect(content).toContain("## 本机内网访问");
+      expect(content).toContain("如果当前 session 安装了 `vibe-work-local-intranet`");
+      expect(content).toContain("只通过 agent-dialog local-intranet API 发起请求");
       expect(manifest.promptFile).toBe(".agent-state/agent-instructions/workspace-system-prompt.md");
       expect(manifest.sections[0]?.sectionKey).toBe("workspace-skills");
       expect(manifest.contentSha256).toMatch(/^[a-f0-9]{64}$/);
