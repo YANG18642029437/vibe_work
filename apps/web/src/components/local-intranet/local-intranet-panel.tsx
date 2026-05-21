@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 
 export interface LocalIntranetAllowlistEntry {
   id: string
@@ -69,16 +68,14 @@ export interface LocalIntranetPanelProps {
   onAskAiConfigure?: () => void
 }
 
-interface AllowlistDraft {
+interface AllowlistTargetDraft {
   id: string
-  protocol: "http" | "https"
   host: string
   port: string
-  pathPrefix: string
-  methods: string
-  description: string
 }
 
+const ALLOWLIST_PROTOCOLS: Array<LocalIntranetAllowlistEntry["protocol"]> = ["http", "https"]
+const ALLOWLIST_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 const EMPTY_ALLOWLIST: LocalIntranetAllowlistEntry[] = []
 const EMPTY_REQUESTS: LocalIntranetRequestLogItem[] = []
 
@@ -100,10 +97,10 @@ export function LocalIntranetPanel({
   onSaveAllowlist,
   onAskAiConfigure,
 }: LocalIntranetPanelProps) {
-  const [drafts, setDrafts] = useState<AllowlistDraft[]>(() => allowlist.map(toDraft))
+  const [drafts, setDrafts] = useState<AllowlistTargetDraft[]>(() => toTargetDrafts(allowlist))
 
   useEffect(() => {
-    setDrafts(allowlist.map(toDraft))
+    setDrafts(toTargetDrafts(allowlist))
   }, [allowlist])
 
   const canSaveAllowlist = Boolean(onSaveAllowlist) && drafts.every(isDraftValid)
@@ -112,7 +109,7 @@ export function LocalIntranetPanel({
     setDrafts((current) => [...current, newAllowlistDraft()])
   }
 
-  function handleChangeAllowlistEntry(id: string, patch: Partial<AllowlistDraft>) {
+  function handleChangeAllowlistEntry(id: string, patch: Partial<AllowlistTargetDraft>) {
     setDrafts((current) => current.map((draft) => draft.id === id ? { ...draft, ...patch } : draft))
   }
 
@@ -120,7 +117,7 @@ export function LocalIntranetPanel({
     const next = drafts.filter((draft) => draft.id !== id)
     setDrafts(next)
     if (onSaveAllowlist) {
-      void onSaveAllowlist(next.map(toEntry))
+      void onSaveAllowlist(next.flatMap(toEntries))
     }
   }
 
@@ -128,7 +125,7 @@ export function LocalIntranetPanel({
     if (!canSaveAllowlist || !onSaveAllowlist) {
       return
     }
-    void onSaveAllowlist(drafts.map(toEntry))
+    void onSaveAllowlist(drafts.flatMap(toEntries))
   }
 
   return (
@@ -193,7 +190,7 @@ export function LocalIntranetPanel({
             <div>
               <div className="text-sm font-medium">Allowlist</div>
               <p className="mt-1 text-xs text-muted-foreground">
-                只允许 AI 访问这里明确授权的 HTTP/HTTPS 地址。
+                只允许 AI 访问这里明确授权的域名或 IP 和端口。
               </p>
             </div>
             <Button type="button" variant="outline" onClick={handleAddAllowlistEntry}>
@@ -206,29 +203,14 @@ export function LocalIntranetPanel({
             <div className="mt-4 space-y-3">
               {drafts.map((entry, index) => (
                 <div key={entry.id} className="rounded-lg border bg-background p-3">
-                  <div className="grid gap-3 md:grid-cols-[110px_1fr_120px]">
-                    <label className="text-xs font-medium text-muted-foreground" htmlFor={`${entry.id}-protocol`}>
-                      协议
-                      <select
-                        id={`${entry.id}-protocol`}
-                        aria-label={`协议 ${index + 1}`}
-                        className="mt-1 h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                        value={entry.protocol}
-                        onChange={(event) =>
-                          handleChangeAllowlistEntry(entry.id, { protocol: event.target.value as "http" | "https" })
-                        }
-                      >
-                        <option value="https">https</option>
-                        <option value="http">http</option>
-                      </select>
-                    </label>
+                  <div className="grid gap-3 md:grid-cols-[1fr_120px]">
                     <label className="text-xs font-medium text-muted-foreground" htmlFor={`${entry.id}-host`}>
-                      Host
+                      域名或 IP
                       <Input
                         id={`${entry.id}-host`}
-                        aria-label={`Host ${index + 1}`}
+                        aria-label={`域名或 IP ${index + 1}`}
                         className="mt-1"
-                        placeholder="dev-api.internal"
+                        placeholder="dev-api.internal 或 192.168.1.10"
                         value={entry.host}
                         onChange={(event) => handleChangeAllowlistEntry(entry.id, { host: event.target.value })}
                       />
@@ -246,44 +228,9 @@ export function LocalIntranetPanel({
                       />
                     </label>
                   </div>
-                  <div className="mt-3 grid gap-3 md:grid-cols-[1fr_180px]">
-                    <label className="text-xs font-medium text-muted-foreground" htmlFor={`${entry.id}-path`}>
-                      路径前缀
-                      <Input
-                        id={`${entry.id}-path`}
-                        aria-label={`路径前缀 ${index + 1}`}
-                        className="mt-1"
-                        placeholder="/api"
-                        value={entry.pathPrefix}
-                        onChange={(event) => handleChangeAllowlistEntry(entry.id, { pathPrefix: event.target.value })}
-                      />
-                    </label>
-                    <label className="text-xs font-medium text-muted-foreground" htmlFor={`${entry.id}-methods`}>
-                      Methods
-                      <Input
-                        id={`${entry.id}-methods`}
-                        aria-label={`Methods ${index + 1}`}
-                        className="mt-1"
-                        placeholder="GET,POST"
-                        value={entry.methods}
-                        onChange={(event) => handleChangeAllowlistEntry(entry.id, { methods: event.target.value })}
-                      />
-                    </label>
-                  </div>
-                  <label className="mt-3 block text-xs font-medium text-muted-foreground" htmlFor={`${entry.id}-description`}>
-                    说明
-                    <Textarea
-                      id={`${entry.id}-description`}
-                      aria-label={`说明 ${index + 1}`}
-                      className="mt-1 min-h-12"
-                      placeholder="这个地址用于..."
-                      value={entry.description}
-                      onChange={(event) => handleChangeAllowlistEntry(entry.id, { description: event.target.value })}
-                    />
-                  </label>
                   <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
                     <span>
-                      {isDraftValid(entry) ? previewAllowlistDraft(entry) : "请填写 Host、端口和以 / 开头的路径前缀"}
+                      {isDraftValid(entry) ? previewAllowlistDraft(entry) : "请填写域名或 IP，以及 1-65535 的端口"}
                     </span>
                     <Button
                       type="button"
@@ -329,70 +276,61 @@ export function LocalIntranetPanel({
   )
 }
 
-function toDraft(entry: LocalIntranetAllowlistEntry): AllowlistDraft {
-  return {
-    id: entry.id,
-    protocol: entry.protocol,
-    host: entry.host,
-    port: String(entry.port),
-    pathPrefix: entry.pathPrefix,
-    methods: entry.methods.join(","),
-    description: entry.description ?? "",
+function toTargetDrafts(allowlist: LocalIntranetAllowlistEntry[]): AllowlistTargetDraft[] {
+  const grouped = new Map<string, AllowlistTargetDraft>()
+  for (const entry of allowlist) {
+    const host = entry.host.trim()
+    const port = entry.port
+    if (!host || !Number.isInteger(port)) {
+      continue
+    }
+    const key = `${host.toLowerCase()}:${port}`
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        id: targetId(host, port),
+        host,
+        port: String(port),
+      })
+    }
   }
+  return Array.from(grouped.values())
 }
 
-function newAllowlistDraft(): AllowlistDraft {
+function newAllowlistDraft(): AllowlistTargetDraft {
   return {
     id: `allow_${Date.now().toString(36)}`,
-    protocol: "https",
     host: "",
     port: "443",
-    pathPrefix: "/",
-    methods: "GET",
-    description: "",
   }
 }
 
-function toEntry(draft: AllowlistDraft): LocalIntranetAllowlistEntry {
-  return {
-    id: draft.id,
-    protocol: draft.protocol,
+function toEntries(draft: AllowlistTargetDraft): LocalIntranetAllowlistEntry[] {
+  const host = draft.host.trim()
+  const port = Number.parseInt(draft.port, 10)
+  return ALLOWLIST_PROTOCOLS.map((protocol) => ({
+    id: `${targetId(host, port)}_${protocol}`,
+    protocol,
     host: draft.host.trim(),
-    port: Number.parseInt(draft.port, 10),
-    pathPrefix: normalizePathPrefix(draft.pathPrefix),
-    methods: normalizeMethods(draft.methods),
-    description: draft.description.trim() || undefined,
-  }
+    port,
+    pathPrefix: "/",
+    methods: ALLOWLIST_METHODS,
+  }))
 }
 
-function isDraftValid(draft: AllowlistDraft) {
+function isDraftValid(draft: AllowlistTargetDraft) {
   const port = Number.parseInt(draft.port, 10)
   return draft.host.trim().length > 0
     && Number.isInteger(port)
     && port > 0
     && port <= 65535
-    && normalizePathPrefix(draft.pathPrefix).startsWith("/")
 }
 
-function normalizePathPrefix(pathPrefix: string) {
-  const trimmed = pathPrefix.trim()
-  if (!trimmed) {
-    return "/"
-  }
-  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`
+function previewAllowlistDraft(draft: AllowlistTargetDraft) {
+  return `${draft.host.trim()}:${Number.parseInt(draft.port, 10)}`
 }
 
-function normalizeMethods(methods: string) {
-  const normalized = methods
-    .split(/[\s,]+/)
-    .map((method) => method.trim().toUpperCase())
-    .filter(Boolean)
-  return normalized.length > 0 ? Array.from(new Set(normalized)) : ["GET"]
-}
-
-function previewAllowlistDraft(draft: AllowlistDraft) {
-  const entry = toEntry(draft)
-  return `${entry.methods.join(",")} ${entry.protocol}://${entry.host}:${entry.port}${entry.pathPrefix}`
+function targetId(host: string, port: number) {
+  return `target_${host.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}_${port}`
 }
 
 function CliDownloadSection({ cliDownloads }: { cliDownloads: LocalIntranetCliDownloads }) {

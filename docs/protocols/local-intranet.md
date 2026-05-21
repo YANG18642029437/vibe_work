@@ -80,13 +80,22 @@ vibe-work local-intranet connect \
   --websocket-url "ws://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>"
 ```
 
-Web 的 Allowlist 区域支持直接新增、修改和删除授权规则。保存时整表提交到：
+Web 的 Allowlist 区域支持直接新增、修改和删除授权目标。页面只要求用户填写域名或 IP 与端口，例如 `dev-api.internal:443` 或 `192.168.1.10:8080`；不要求用户配置路径、methods 或协议。保存时 Web 会为每个目标自动生成 `http` 和 `https` 两条底层 allowlist 规则，并固定：
+
+```json
+{
+  "pathPrefix": "/",
+  "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+}
+```
+
+保存仍然整表提交到：
 
 ```text
 PUT /v1/sessions/{sessionId}/local-intranet/allowlist
 ```
 
-提交体与 `config.json` 中的 `allowlist` 字段一致，包含固定字段 `id`、`protocol`、`host`、`port`、`pathPrefix`、`methods` 和可选 `description`。agent-dialog 保存成功后会把当前 local-intranet 状态返回给 Web，Web 随后刷新页面状态。
+提交体与 `config.json` 中的 `allowlist` 字段一致，包含固定字段 `id`、`protocol`、`host`、`port`、`pathPrefix` 和 `methods`。agent-dialog 保存成功后会把当前 local-intranet 状态返回给 Web，Web 随后刷新页面状态。
 
 `cliDownloads` 来自 control-plane 的 `vibe-work.cli.download-base-url` 配置。该 URL 已包含环境前缀和版本路径，Web 页面只展示两个安装入口：
 

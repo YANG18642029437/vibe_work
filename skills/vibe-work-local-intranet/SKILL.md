@@ -18,8 +18,8 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 
 ## 配置流程
 
-1. 询问或识别目标 API 的 `protocol`、`host`、`port`、`pathPrefix`、允许的 `methods` 和用途说明。
-2. 生成最小 allowlist 建议，不使用 `*`、CIDR 或整域通配。
+1. 询问或识别目标 API 的域名或 IP 与端口，例如 `dev-api.internal:443` 或 `192.168.1.10:8080`。
+2. 生成最小 allowlist 目标建议，不要求用户配置协议、路径或 methods，不使用 `*`、CIDR 或整域通配。
 3. 引导用户打开“内网穿透”配置页，保存 allowlist。
 4. 引导用户在当前电脑启动 `vibe-work local-intranet connect` 并完成连接。
 5. 使用配置页或 `local_http_request` 做最小连通性测试。
@@ -27,7 +27,7 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 
 ## AI 使用流程
 
-1. 调用内网 API 前先确认目标 URL 命中 allowlist。
+1. 调用内网 API 前先确认目标 URL 的 host/IP 和端口命中 allowlist。
 2. 请求体只包含完成任务必要的字段。
 3. 默认不转发 `Cookie`、`Authorization`、`Proxy-Authorization` 等敏感 header。
 4. 响应过大或包含敏感信息时只摘要关键字段。

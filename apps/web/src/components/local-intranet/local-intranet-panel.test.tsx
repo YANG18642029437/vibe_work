@@ -21,33 +21,40 @@ describe("LocalIntranetPanel", () => {
     expect(onAskAiConfigure).toHaveBeenCalledTimes(1)
   })
 
-  it("allows editing and saving allowlist entries", () => {
+  it("saves host and port targets as broad allowlist entries", () => {
     const onSaveAllowlist = vi.fn()
 
     render(<LocalIntranetPanel onSaveAllowlist={onSaveAllowlist} />)
 
     fireEvent.click(screen.getByRole("button", { name: "添加规则" }))
-    fireEvent.change(screen.getByLabelText("Host 1"), { target: { value: "intranet.company.local" } })
+    fireEvent.change(screen.getByLabelText("域名或 IP 1"), { target: { value: "intranet.company.local" } })
     fireEvent.change(screen.getByLabelText("端口 1"), { target: { value: "8443" } })
-    fireEvent.change(screen.getByLabelText("路径前缀 1"), { target: { value: "/api/orders" } })
-    fireEvent.change(screen.getByLabelText("Methods 1"), { target: { value: "get, post" } })
-    fireEvent.change(screen.getByLabelText("说明 1"), { target: { value: "订单内网 API" } })
 
     fireEvent.click(screen.getByRole("button", { name: "保存 Allowlist" }))
 
     expect(onSaveAllowlist).toHaveBeenCalledWith([
-      expect.objectContaining({
+      {
+        id: "target_intranet_company_local_8443_http",
+        protocol: "http",
+        host: "intranet.company.local",
+        port: 8443,
+        pathPrefix: "/",
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+      },
+      {
+        id: "target_intranet_company_local_8443_https",
         protocol: "https",
         host: "intranet.company.local",
         port: 8443,
-        pathPrefix: "/api/orders",
-        methods: ["GET", "POST"],
-        description: "订单内网 API",
-      }),
+        pathPrefix: "/",
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+      },
     ])
+    expect(screen.queryByLabelText("路径前缀 1")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Methods 1")).not.toBeInTheDocument()
   })
 
-  it("saves immediately when deleting an existing allowlist entry", () => {
+  it("groups existing protocol entries and deletes the target together", () => {
     const onSaveAllowlist = vi.fn()
 
     render(
@@ -59,13 +66,23 @@ describe("LocalIntranetPanel", () => {
             protocol: "https",
             host: "intranet.company.local",
             port: 443,
-            pathPrefix: "/api/orders",
+            pathPrefix: "/",
+            methods: ["GET"],
+          },
+          {
+            id: "orders_http",
+            protocol: "http",
+            host: "intranet.company.local",
+            port: 443,
+            pathPrefix: "/",
             methods: ["GET"],
           },
         ]}
       />,
     )
 
+    expect(screen.getByDisplayValue("intranet.company.local")).toBeInTheDocument()
+    expect(screen.getByDisplayValue("443")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "删除" }))
 
     expect(onSaveAllowlist).toHaveBeenCalledWith([])
