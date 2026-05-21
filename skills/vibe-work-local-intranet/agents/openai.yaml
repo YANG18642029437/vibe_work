@@ -1,0 +1,3 @@
+display_name: 本机内网访问
+short_description: 配置和使用用户电脑可访问的内网 HTTP API
+default_prompt: 使用 vibe-work-local-intranet 检查当前项目需要访问的内网 API，生成 allowlist 建议，并引导我启动 local-connector 完成连通性验证。
