@@ -21,7 +21,7 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 1. 询问或识别目标 API 的 `protocol`、`host`、`port`、`pathPrefix`、允许的 `methods` 和用途说明。
 2. 生成最小 allowlist 建议，不使用 `*`、CIDR 或整域通配。
 3. 引导用户打开“内网穿透”配置页，保存 allowlist。
-4. 引导用户在当前电脑启动 `vibe-work local-intranet connect` 并完成 pairing。
+4. 引导用户在当前电脑启动 `vibe-work local-intranet connect` 并完成连接。
 5. 使用配置页或 `local_http_request` 做最小连通性测试。
 6. 测试失败时报告 DNS、连接、证书、超时、状态码或 allowlist 命中失败的具体原因。
 

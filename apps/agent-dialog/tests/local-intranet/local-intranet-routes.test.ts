@@ -144,7 +144,7 @@ describe("local intranet routes", () => {
 
       const lease = await app.inject({ method: "POST", url: `/v1/sessions/${sessionId}/local-intranet/leases` });
       expect(lease.statusCode).toBe(200);
-      expect(lease.json().pairingCode).toMatch(/^[0-9]{6}$/);
+      expect(lease.json().pairingCode).toBeUndefined();
       expect(lease.json().webSocketPath).toMatch(new RegExp(`^/v1/sessions/${sessionId}/local-intranet/connect\\?leaseToken=`));
       expect(lease.json().status).toBe("waiting");
     } finally {

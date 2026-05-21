@@ -32,7 +32,7 @@ const relayRequestSchema = testSchema.extend({
   timeoutMs: z.number().int().min(100).max(30_000).optional()
 });
 
-const leases = new Map<string, { pairingCode: string; leaseToken: string; expiresAt: string }>();
+const leases = new Map<string, { leaseToken: string; expiresAt: string }>();
 
 export async function registerLocalIntranetRoutes(
   app: FastifyInstance,
@@ -85,7 +85,6 @@ export async function registerLocalIntranetRoutes(
     try {
       const process = options.supervisor.requireProcess(params.sessionId);
       const lease = {
-        pairingCode: String(Math.floor(100000 + Math.random() * 900000)),
         leaseToken: randomBytes(24).toString("base64url"),
         expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
       };
@@ -214,14 +213,13 @@ async function stateResponse(input: {
   workspacePath: string;
   config: { enabled: boolean; allowlist: LocalIntranetAllowlistEntry[] };
   requests: unknown[];
-  lease?: { pairingCode: string; leaseToken: string; expiresAt: string };
+  lease?: { leaseToken: string; expiresAt: string };
   connectorConnected: boolean;
   cliDownloads?: LocalIntranetCliDownloads;
 }) {
   return {
     sessionId: input.sessionId,
     status: input.connectorConnected ? "connected" : input.lease ? "waiting" : input.config.enabled ? "waiting" : "disabled",
-    pairingCode: input.lease?.pairingCode ?? null,
     webSocketPath: input.lease ? localIntranetWebSocketPath(input.sessionId, input.lease.leaseToken) : null,
     connectorName: input.connectorConnected ? "vibe-work CLI" : null,
     leaseExpiresAt: input.lease?.expiresAt ?? null,

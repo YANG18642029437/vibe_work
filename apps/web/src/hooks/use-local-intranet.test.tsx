@@ -12,7 +12,7 @@ describe("useLocalIntranet", () => {
   it("loads local intranet state and creates a lease through agent-dialog", async () => {
     const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
       if (init?.method === "POST") {
-        return Promise.resolve(jsonResponse(localIntranetState({ pairingCode: "123456" })))
+        return Promise.resolve(jsonResponse(localIntranetState({ webSocketPath: "/v1/sessions/adlg_1/local-intranet/connect?leaseToken=token_1" })))
       }
       return Promise.resolve(jsonResponse(localIntranetState()))
     })
@@ -49,7 +49,7 @@ function localIntranetState(overrides: Record<string, unknown> = {}) {
   return {
     sessionId: "adlg_1",
     status: "disabled",
-    pairingCode: null,
+    webSocketPath: null,
     connectorName: null,
     leaseExpiresAt: null,
     allowlist: [],

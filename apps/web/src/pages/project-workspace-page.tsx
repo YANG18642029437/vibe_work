@@ -936,7 +936,6 @@ export function ProjectWorkspacePage() {
                 localIntranet={
                   <LocalIntranetPanel
                     status={localIntranet.state?.status}
-                    pairingCode={localIntranet.state?.pairingCode}
                     webSocketPath={localIntranet.state?.webSocketPath}
                     agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
                     connectorName={localIntranet.state?.connectorName}
@@ -949,12 +948,12 @@ export function ProjectWorkspacePage() {
                     error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
                     onCreateLease={() =>
                       void localIntranet.createLease().catch((error: unknown) =>
-                        toast.error(error instanceof Error ? error.message : "Pairing Code 创建失败"),
+                        toast.error(error instanceof Error ? error.message : "连接命令创建失败"),
                       )
                     }
                     onRevokeLease={() =>
                       void localIntranet.revokeLease().catch((error: unknown) =>
-                        toast.error(error instanceof Error ? error.message : "Pairing Code 撤销失败"),
+                        toast.error(error instanceof Error ? error.message : "Lease 撤销失败"),
                       )
                     }
                     onAskAiConfigure={() =>
@@ -1113,7 +1112,6 @@ export function ProjectWorkspacePage() {
               localIntranet={
                 <LocalIntranetPanel
                   status={localIntranet.state?.status}
-                  pairingCode={localIntranet.state?.pairingCode}
                   webSocketPath={localIntranet.state?.webSocketPath}
                   agentDialogBaseUrl={sessionView?.sandbox.agentDialogPublicBaseUrl}
                   connectorName={localIntranet.state?.connectorName}
@@ -1126,12 +1124,12 @@ export function ProjectWorkspacePage() {
                   error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
                   onCreateLease={() =>
                     void localIntranet.createLease().catch((error: unknown) =>
-                      toast.error(error instanceof Error ? error.message : "Pairing Code 创建失败"),
+                      toast.error(error instanceof Error ? error.message : "连接命令创建失败"),
                     )
                   }
                   onRevokeLease={() =>
                     void localIntranet.revokeLease().catch((error: unknown) =>
-                      toast.error(error instanceof Error ? error.message : "Pairing Code 撤销失败"),
+                      toast.error(error instanceof Error ? error.message : "Lease 撤销失败"),
                     )
                   }
                   onAskAiConfigure={() =>

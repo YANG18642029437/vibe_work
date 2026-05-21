@@ -36,7 +36,7 @@ export const FALLBACK_LOCAL_INTRANET_GUIDE: LocalIntranetGuide = {
     description: "创建当前 session 的 lease 后，在用户电脑终端启动 CLI 并保持运行。",
     steps: [
       "在配置页保存最小 allowlist，只允许 AI 访问明确授权的 HTTP/HTTPS API。",
-      "点击生成 Pairing Code，复制页面提供的 WebSocket URL 或让 AI 给出启动命令。",
+      "点击生成连接命令，复制页面提供的启动命令或让 AI 给出启动命令。",
       "在用户电脑终端启动 vibe-work CLI，保持终端运行直到业务处理完成。",
       "完成后回到配置页撤销 Lease，并检查最近请求日志。"
     ],

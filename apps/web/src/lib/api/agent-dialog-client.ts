@@ -69,7 +69,6 @@ export interface LocalIntranetCliDownloads {
 export interface LocalIntranetState {
   sessionId: string
   status: LocalIntranetStatus
-  pairingCode?: string | null
   webSocketPath?: string | null
   connectorName?: string | null
   leaseExpiresAt?: string | null
@@ -1482,7 +1481,7 @@ export async function createLocalIntranetLease(input: AgentDialogSessionRequest)
   )
   if (!response.ok) {
     const body = await response.json().catch(() => undefined)
-    throw new Error(body?.error?.message ?? `Pairing Code 创建失败：HTTP ${response.status}`)
+    throw new Error(body?.error?.message ?? `连接命令创建失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<LocalIntranetState>
 }
@@ -1494,7 +1493,7 @@ export async function revokeLocalIntranetLease(input: AgentDialogSessionRequest)
   )
   if (!response.ok) {
     const body = await response.json().catch(() => undefined)
-    throw new Error(body?.error?.message ?? `Pairing Code 撤销失败：HTTP ${response.status}`)
+    throw new Error(body?.error?.message ?? `Lease 撤销失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<LocalIntranetState>
 }

@@ -49,7 +49,6 @@ export interface LocalIntranetCliDownloads {
 
 export interface LocalIntranetPanelProps {
   status?: "disabled" | "waiting" | "connected" | "expired" | "error"
-  pairingCode?: string | null
   webSocketPath?: string | null
   agentDialogBaseUrl?: string
   connectorName?: string | null
@@ -67,7 +66,6 @@ export interface LocalIntranetPanelProps {
 
 export function LocalIntranetPanel({
   status = "disabled",
-  pairingCode,
   webSocketPath,
   agentDialogBaseUrl,
   connectorName,
@@ -112,23 +110,20 @@ export function LocalIntranetPanel({
           </div>
           <div className="mt-4 flex gap-2">
             <Button type="button" onClick={onCreateLease}>
-              生成 Pairing Code
+              生成连接命令
             </Button>
             <Button type="button" variant="outline" onClick={onRevokeLease}>
               撤销 Lease
             </Button>
           </div>
-          {pairingCode ? (
+          {webSocketPath && agentDialogBaseUrl ? (
             <div className="mt-4 space-y-3">
-              <pre className="rounded-lg border bg-background p-3 text-xs">pairing code: {pairingCode}</pre>
-              {webSocketPath && agentDialogBaseUrl ? (
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground">启动命令</div>
-                  <pre className="mt-2 overflow-x-auto rounded-lg border bg-background p-3 text-xs leading-relaxed">
-                    {connectorCommand(agentDialogBaseUrl, webSocketPath)}
-                  </pre>
-                </div>
-              ) : null}
+              <div>
+                <div className="text-xs font-medium text-muted-foreground">启动命令</div>
+                <pre className="mt-2 overflow-x-auto rounded-lg border bg-background p-3 text-xs leading-relaxed">
+                  {connectorCommand(agentDialogBaseUrl, webSocketPath)}
+                </pre>
+              </div>
             </div>
           ) : null}
         </div>

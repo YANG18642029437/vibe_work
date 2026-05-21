@@ -14,7 +14,7 @@ describe("LocalIntranetPanel", () => {
     expect(screen.getByText("尚未配置允许访问的内网 API。")).toBeInTheDocument()
     expect(screen.getByText("还没有通过本机内网能力发起请求。")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole("button", { name: "生成 Pairing Code" }))
+    fireEvent.click(screen.getByRole("button", { name: "生成连接命令" }))
     expect(onCreateLease).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole("button", { name: "让 AI 帮我配置" }))
@@ -24,13 +24,11 @@ describe("LocalIntranetPanel", () => {
   it("renders connector start command when a lease has a websocket path", () => {
     render(
       <LocalIntranetPanel
-        pairingCode="123456"
         webSocketPath="/v1/sessions/adlg_1/local-intranet/connect?leaseToken=token_1"
         agentDialogBaseUrl="http://127.0.0.1:8787"
       />,
     )
 
-    expect(screen.getByText("pairing code: 123456")).toBeInTheDocument()
     expect(screen.getByText("启动命令")).toBeInTheDocument()
     expect(screen.getByText((_, element) => element?.textContent === 'vibe-work local-intranet connect \\\n  --websocket-url "ws://127.0.0.1:8787/v1/sessions/adlg_1/local-intranet/connect?leaseToken=token_1"')).toBeInTheDocument()
   })
