@@ -124,7 +124,7 @@ export function LocalIntranetPanel({
           </div>
         ) : null}
 
-        {cliDownloads && cliDownloads.downloads.length > 0 ? <CliDownloadSection cliDownloads={cliDownloads} /> : null}
+        {cliDownloads?.downloadBaseUrl ? <CliDownloadSection cliDownloads={cliDownloads} /> : null}
 
         <div className="rounded-xl border bg-card p-5">
           <div className="text-sm font-medium">Allowlist</div>
@@ -162,22 +162,30 @@ export function LocalIntranetPanel({
 }
 
 function CliDownloadSection({ cliDownloads }: { cliDownloads: LocalIntranetCliDownloads }) {
+  const downloadBaseUrl = cliDownloads.downloadBaseUrl
+  if (!downloadBaseUrl) {
+    return null
+  }
+
   return (
     <div className="rounded-xl border bg-card p-5">
       <div className="text-sm font-medium">CLI 下载</div>
       <p className="mt-2 text-sm text-muted-foreground">
-        下载地址来自 control-plane 当前环境配置。
+        下载地址来自 control-plane 当前环境配置。安装脚本会自动选择当前系统架构对应的 vibe-work CLI。
       </p>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        {cliDownloads.downloads.map((item) => (
-          <div key={item.platform} className="rounded-lg border bg-background p-3">
-            <div className="text-sm font-medium">{item.label}</div>
-            <div className="mt-1 text-xs text-muted-foreground">{item.fileName}</div>
-            <pre className="mt-3 overflow-x-auto rounded-md border bg-card p-3 text-xs leading-relaxed">
-              {downloadCommand(item)}
-            </pre>
-          </div>
-        ))}
+        <div className="rounded-lg border bg-background p-3">
+          <div className="text-sm font-medium">macOS / Linux</div>
+          <pre className="mt-3 overflow-x-auto rounded-md border bg-card p-3 text-xs leading-relaxed">
+            {unixInstallCommand(downloadBaseUrl)}
+          </pre>
+        </div>
+        <div className="rounded-lg border bg-background p-3">
+          <div className="text-sm font-medium">Windows</div>
+          <pre className="mt-3 overflow-x-auto rounded-md border bg-card p-3 text-xs leading-relaxed">
+            {windowsInstallCommand(downloadBaseUrl)}
+          </pre>
+        </div>
       </div>
     </div>
   )
@@ -209,11 +217,12 @@ function GuideSection({ section }: { section: LocalIntranetGuideSection }) {
   )
 }
 
-function downloadCommand(item: LocalIntranetCliDownloadItem) {
-  if (item.platform.startsWith("windows-")) {
-    return `Invoke-WebRequest -Uri "${item.url}" -OutFile "$env:USERPROFILE\\Downloads\\vibe-work.exe"`
-  }
-  return `curl -fsSL "${item.url}" -o vibe-work`
+function unixInstallCommand(downloadBaseUrl: string) {
+  return `curl -fsSL "${downloadBaseUrl}/install.sh" -o install-vibe-work.sh\nbash install-vibe-work.sh`
+}
+
+function windowsInstallCommand(downloadBaseUrl: string) {
+  return `Invoke-WebRequest -Uri "${downloadBaseUrl}/install.ps1" -OutFile "$env:TEMP\\install-vibe-work.ps1"\npowershell -ExecutionPolicy Bypass -File "$env:TEMP\\install-vibe-work.ps1"`
 }
 
 function statusLabel(status: NonNullable<LocalIntranetPanelProps["status"]>) {

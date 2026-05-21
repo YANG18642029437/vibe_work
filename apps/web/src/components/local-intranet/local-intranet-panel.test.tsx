@@ -51,7 +51,7 @@ describe("LocalIntranetPanel", () => {
     expect(screen.getByText('vibe-work local-intranet connect --websocket-url "<ws-url>"')).toBeInTheDocument()
   })
 
-  it("renders platform CLI download commands from control-plane catalog", () => {
+  it("renders installer commands from control-plane download base url", () => {
     render(
       <LocalIntranetPanel
         cliDownloads={{
@@ -75,9 +75,9 @@ describe("LocalIntranetPanel", () => {
     )
 
     expect(screen.getByText("CLI 下载")).toBeInTheDocument()
-    expect(screen.getByText("macOS Apple Silicon")).toBeInTheDocument()
-    expect(screen.getByText("Windows x64")).toBeInTheDocument()
-    expect(screen.getByText('curl -fsSL "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-darwin-arm64" -o vibe-work')).toBeInTheDocument()
-    expect(screen.getByText('Invoke-WebRequest -Uri "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-windows-amd64.exe" -OutFile "$env:USERPROFILE\\Downloads\\vibe-work.exe"')).toBeInTheDocument()
+    expect(screen.getByText("macOS / Linux")).toBeInTheDocument()
+    expect(screen.getByText("Windows")).toBeInTheDocument()
+    expect(screen.getByText((_, element) => element?.textContent === 'curl -fsSL "https://cdn.test.local/vibe-work-cli/0.1.3/install.sh" -o install-vibe-work.sh\nbash install-vibe-work.sh')).toBeInTheDocument()
+    expect(screen.getByText((_, element) => element?.textContent === 'Invoke-WebRequest -Uri "https://cdn.test.local/vibe-work-cli/0.1.3/install.ps1" -OutFile "$env:TEMP\\install-vibe-work.ps1"\npowershell -ExecutionPolicy Bypass -File "$env:TEMP\\install-vibe-work.ps1"')).toBeInTheDocument()
   })
 })

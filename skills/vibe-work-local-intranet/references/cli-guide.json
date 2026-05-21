@@ -5,8 +5,8 @@
     "description": "在当前使用人的电脑上准备 vibe-work CLI，CLI 会主动连接 agent-dialog，不需要开放本机入站端口。",
     "steps": [
       "确认当前电脑可以访问目标内网 API。",
-      "在配置页的 CLI 下载区域选择当前系统对应的 vibe-work CLI 二进制文件。",
-      "把 vibe-work 可执行文件放入 PATH，或直接使用完整路径启动。"
+      "在配置页的 CLI 下载区域按当前系统选择 macOS / Linux 或 Windows 安装脚本。",
+      "执行安装脚本，脚本会自动下载当前系统架构对应的 vibe-work CLI 并放入用户目录。"
     ],
     "commands": [
       "vibe-work --help"

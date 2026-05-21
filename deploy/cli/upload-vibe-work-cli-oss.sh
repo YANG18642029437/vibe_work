@@ -32,6 +32,8 @@ Environment:
 
 Object key:
   {prefix}/vibe-work-cli/{version}/{filename}
+  {prefix}/vibe-work-cli/{version}/install.sh
+  {prefix}/vibe-work-cli/{version}/install.ps1
 USAGE
 }
 
@@ -137,19 +139,8 @@ ACCESS_KEY_ID="${VIBE_WORK_CLI_OSS_ACCESS_KEY_ID:-${VIBE_WORK_SKILL_STORAGE_ALIY
 ACCESS_KEY_SECRET="${VIBE_WORK_CLI_OSS_ACCESS_KEY_SECRET:-${VIBE_WORK_SKILL_STORAGE_ALIYUN_ACCESS_KEY_SECRET:-}}"
 ACL="${VIBE_WORK_CLI_OSS_ACL:-public-read}"
 
-OBJECT_KEY="${PREFIX}/vibe-work-cli/${VERSION}/${FILE_NAME}"
 ENDPOINT_NO_SCHEME="${ENDPOINT#http://}"
 ENDPOINT_NO_SCHEME="${ENDPOINT_NO_SCHEME#https://}"
-PUBLIC_URL="https://${BUCKET}.${ENDPOINT_NO_SCHEME}/${OBJECT_KEY}"
-
-echo "artifact=${ARTIFACT_PATH}"
-echo "object=oss://${BUCKET}/${OBJECT_KEY}"
-echo "url=${PUBLIC_URL}"
-
-if [[ "${DRY_RUN}" == "true" ]]; then
-  exit 0
-fi
-
 missing=()
 [[ -n "${ENDPOINT}" ]] || missing+=("VIBE_WORK_SKILL_STORAGE_ALIYUN_ENDPOINT")
 [[ -n "${BUCKET}" ]] || missing+=("VIBE_WORK_SKILL_STORAGE_ALIYUN_BUCKET")
@@ -160,30 +151,143 @@ if [[ ${#missing[@]} -gt 0 ]]; then
   exit 1
 fi
 
-CONTENT_TYPE="application/octet-stream"
-DATE_VALUE="$(LC_ALL=C TZ=GMT date '+%a, %d %b %Y %H:%M:%S GMT')"
-CANONICALIZED_HEADERS=""
-HEADER_ARGS=(-H "Date: ${DATE_VALUE}" -H "Content-Type: ${CONTENT_TYPE}")
+BASE_DOWNLOAD_URL="https://${BUCKET}.${ENDPOINT_NO_SCHEME}/${PREFIX}/vibe-work-cli/${VERSION}"
+BINARY_OBJECT_KEY="${PREFIX}/vibe-work-cli/${VERSION}/${FILE_NAME}"
+INSTALLER_DIR="${ARTIFACT_DIR}/${PREFIX}"
+INSTALL_SH_PATH="${INSTALLER_DIR}/install.sh"
+INSTALL_PS1_PATH="${INSTALLER_DIR}/install.ps1"
+mkdir -p "${INSTALLER_DIR}"
 
-if [[ -n "${ACL}" ]]; then
-  CANONICALIZED_HEADERS="x-oss-object-acl:${ACL}
-"
-  HEADER_ARGS+=(-H "x-oss-object-acl: ${ACL}")
+cat > "${INSTALL_SH_PATH}" <<'INSTALL_SH'
+#!/usr/bin/env bash
+set -euo pipefail
+
+BASE_URL="__BASE_DOWNLOAD_URL__"
+INSTALL_DIR="${VIBE_WORK_INSTALL_DIR:-${HOME}/.vibe-work/bin}"
+
+case "$(uname -s)" in
+  Darwin)
+    OS="darwin"
+    ;;
+  Linux)
+    OS="linux"
+    ;;
+  *)
+    echo "Unsupported OS: $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+
+case "$(uname -m)" in
+  arm64|aarch64)
+    ARCH="arm64"
+    ;;
+  x86_64|amd64)
+    ARCH="amd64"
+    ;;
+  *)
+    echo "Unsupported architecture: $(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
+FILE_NAME="vibe-work-${OS}-${ARCH}"
+TARGET_PATH="${INSTALL_DIR}/vibe-work"
+TMP_PATH="$(mktemp)"
+
+cleanup() {
+  rm -f "${TMP_PATH}"
+}
+trap cleanup EXIT
+
+mkdir -p "${INSTALL_DIR}"
+curl -fsSL "${BASE_URL}/${FILE_NAME}" -o "${TMP_PATH}"
+install -m 0755 "${TMP_PATH}" "${TARGET_PATH}"
+
+echo "Installed vibe-work to ${TARGET_PATH}"
+if ! command -v vibe-work >/dev/null 2>&1; then
+  echo "Add ${INSTALL_DIR} to PATH before running vibe-work from a new shell."
+fi
+"${TARGET_PATH}" --help >/dev/null
+INSTALL_SH
+
+cat > "${INSTALL_PS1_PATH}" <<'INSTALL_PS1'
+$ErrorActionPreference = "Stop"
+
+$BaseUrl = "__BASE_DOWNLOAD_URL__"
+$InstallDir = if ($env:VIBE_WORK_INSTALL_DIR) { $env:VIBE_WORK_INSTALL_DIR } else { Join-Path $env:USERPROFILE ".vibe-work\bin" }
+
+$processor = $env:PROCESSOR_ARCHITECTURE
+if ($processor -eq "ARM64") {
+  $arch = "arm64"
+} else {
+  $arch = "amd64"
+}
+
+$fileName = "vibe-work-windows-$arch.exe"
+$targetPath = Join-Path $InstallDir "vibe-work.exe"
+$tmpPath = Join-Path $env:TEMP $fileName
+
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+Invoke-WebRequest -Uri "$BaseUrl/$fileName" -OutFile $tmpPath
+Move-Item -Force $tmpPath $targetPath
+
+Write-Host "Installed vibe-work to $targetPath"
+Write-Host "Add $InstallDir to PATH before running vibe-work from a new PowerShell window."
+& $targetPath --help | Out-Null
+INSTALL_PS1
+
+sed -i.bak "s#__BASE_DOWNLOAD_URL__#${BASE_DOWNLOAD_URL}#g" "${INSTALL_SH_PATH}" "${INSTALL_PS1_PATH}"
+rm -f "${INSTALL_SH_PATH}.bak" "${INSTALL_PS1_PATH}.bak"
+chmod 0755 "${INSTALL_SH_PATH}"
+
+echo "artifact=${ARTIFACT_PATH}"
+echo "object=oss://${BUCKET}/${BINARY_OBJECT_KEY}"
+echo "url=${BASE_DOWNLOAD_URL}/${FILE_NAME}"
+echo "installer=oss://${BUCKET}/${PREFIX}/vibe-work-cli/${VERSION}/install.sh"
+echo "installer=oss://${BUCKET}/${PREFIX}/vibe-work-cli/${VERSION}/install.ps1"
+
+if [[ "${DRY_RUN}" == "true" ]]; then
+  exit 0
 fi
 
-STRING_TO_SIGN="PUT
+upload_object() {
+  local source_path="$1"
+  local object_key="$2"
+  local content_type="$3"
+  local date_value
+  local canonicalized_headers=""
+  local header_args
+  local string_to_sign
+  local signature
 
-${CONTENT_TYPE}
-${DATE_VALUE}
-${CANONICALIZED_HEADERS}/${BUCKET}/${OBJECT_KEY}"
+  date_value="$(LC_ALL=C TZ=GMT date '+%a, %d %b %Y %H:%M:%S GMT')"
+  header_args=(-H "Date: ${date_value}" -H "Content-Type: ${content_type}")
 
-SIGNATURE="$(printf '%s' "${STRING_TO_SIGN}" | openssl dgst -sha1 -hmac "${ACCESS_KEY_SECRET}" -binary | openssl base64)"
+  if [[ -n "${ACL}" ]]; then
+    canonicalized_headers="x-oss-object-acl:${ACL}
+"
+    header_args+=(-H "x-oss-object-acl: ${ACL}")
+  fi
 
-curl --fail --silent --show-error \
-  -X PUT \
-  "${HEADER_ARGS[@]}" \
-  -H "Authorization: OSS ${ACCESS_KEY_ID}:${SIGNATURE}" \
-  --upload-file "${ARTIFACT_PATH}" \
-  "https://${BUCKET}.${ENDPOINT_NO_SCHEME}/${OBJECT_KEY}" >/dev/null
+  string_to_sign="PUT
 
-echo "uploaded=${PUBLIC_URL}"
+${content_type}
+${date_value}
+${canonicalized_headers}/${BUCKET}/${object_key}"
+
+  signature="$(printf '%s' "${string_to_sign}" | openssl dgst -sha1 -hmac "${ACCESS_KEY_SECRET}" -binary | openssl base64)"
+
+  curl --fail --silent --show-error \
+    -X PUT \
+    "${header_args[@]}" \
+    -H "Authorization: OSS ${ACCESS_KEY_ID}:${signature}" \
+    --upload-file "${source_path}" \
+    "https://${BUCKET}.${ENDPOINT_NO_SCHEME}/${object_key}" >/dev/null
+
+  echo "uploaded=https://${BUCKET}.${ENDPOINT_NO_SCHEME}/${object_key}"
+}
+
+upload_object "${ARTIFACT_PATH}" "${BINARY_OBJECT_KEY}" "application/octet-stream"
+upload_object "${INSTALL_SH_PATH}" "${PREFIX}/vibe-work-cli/${VERSION}/install.sh" "text/x-shellscript"
+upload_object "${INSTALL_PS1_PATH}" "${PREFIX}/vibe-work-cli/${VERSION}/install.ps1" "text/plain"

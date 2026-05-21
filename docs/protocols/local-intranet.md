@@ -72,7 +72,14 @@ POST   /v1/sessions/{sessionId}/local-intranet/requests
 
 读取优先级是 `<workspacePath>/.skills/vibe-work-local-intranet/references/cli-guide.json`，文件缺失或格式异常时返回 agent-dialog 内置 fallback。后续修改 CLI 安装指引或使用指引，应优先修改 Skill 的 `references/cli-guide.json` 并重新发布安装。
 
-`cliDownloads` 来自 control-plane 的 `vibe-work.cli.download-base-url` 配置。该 URL 已包含环境前缀和版本路径，control-plane 按固定文件名生成下载项：
+`cliDownloads` 来自 control-plane 的 `vibe-work.cli.download-base-url` 配置。该 URL 已包含环境前缀和版本路径，Web 页面只展示两个安装入口：
+
+```text
+macOS / Linux: {downloadBaseUrl}/install.sh
+Windows: {downloadBaseUrl}/install.ps1
+```
+
+control-plane 仍按固定文件名生成下载项，供安装脚本和后续兼容使用：
 
 ```text
 vibe-work-darwin-arm64
@@ -93,6 +100,8 @@ CLI 发布到阿里云 OSS 时，对象路径固定为：
 
 ```text
 {prefix}/vibe-work-cli/{version}/{filename}
+{prefix}/vibe-work-cli/{version}/install.sh
+{prefix}/vibe-work-cli/{version}/install.ps1
 ```
 
 当前约定：
@@ -100,6 +109,8 @@ CLI 发布到阿里云 OSS 时，对象路径固定为：
 ```text
 local-fake: fake/vibe-work-cli/0.1.0/vibe-work-darwin-arm64
 local-k8s/dev: dev/vibe-work-cli/0.1.0/vibe-work-darwin-arm64
+local-fake installer: fake/vibe-work-cli/0.1.0/install.sh
+local-k8s/dev installer: dev/vibe-work-cli/0.1.0/install.ps1
 ```
 
 发布命令示例：
