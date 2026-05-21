@@ -28,7 +28,7 @@ describe("LocalIntranetPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "添加规则" }))
     fireEvent.change(screen.getByLabelText("域名或 IP 1"), { target: { value: "intranet.company.local" } })
-    fireEvent.change(screen.getByLabelText("端口 1"), { target: { value: "8443" } })
+    fireEvent.change(screen.getByLabelText("端口（可选） 1"), { target: { value: "8443" } })
 
     fireEvent.click(screen.getByRole("button", { name: "保存 Allowlist" }))
 
@@ -52,6 +52,37 @@ describe("LocalIntranetPanel", () => {
     ])
     expect(screen.queryByLabelText("路径前缀 1")).not.toBeInTheDocument()
     expect(screen.queryByLabelText("Methods 1")).not.toBeInTheDocument()
+  })
+
+  it("uses standard HTTP and HTTPS ports when port is empty", () => {
+    const onSaveAllowlist = vi.fn()
+
+    render(<LocalIntranetPanel onSaveAllowlist={onSaveAllowlist} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "添加规则" }))
+    fireEvent.change(screen.getByLabelText("域名或 IP 1"), { target: { value: "intranet.company.local" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "保存 Allowlist" }))
+
+    expect(onSaveAllowlist).toHaveBeenCalledWith([
+      {
+        id: "target_intranet_company_local_http_80",
+        protocol: "http",
+        host: "intranet.company.local",
+        port: 80,
+        pathPrefix: "/",
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+      },
+      {
+        id: "target_intranet_company_local_https_443",
+        protocol: "https",
+        host: "intranet.company.local",
+        port: 443,
+        pathPrefix: "/",
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+      },
+    ])
+    expect(screen.getByLabelText("端口（可选） 1")).toHaveValue("")
   })
 
   it("groups existing protocol entries and deletes the target together", () => {

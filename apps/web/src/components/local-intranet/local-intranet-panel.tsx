@@ -76,6 +76,7 @@ interface AllowlistTargetDraft {
 
 const ALLOWLIST_PROTOCOLS: Array<LocalIntranetAllowlistEntry["protocol"]> = ["http", "https"]
 const ALLOWLIST_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+const DEFAULT_PORTS: Record<LocalIntranetAllowlistEntry["protocol"], number> = { http: 80, https: 443 }
 const EMPTY_ALLOWLIST: LocalIntranetAllowlistEntry[] = []
 const EMPTY_REQUESTS: LocalIntranetRequestLogItem[] = []
 
@@ -216,13 +217,13 @@ export function LocalIntranetPanel({
                       />
                     </label>
                     <label className="text-xs font-medium text-muted-foreground" htmlFor={`${entry.id}-port`}>
-                      端口
+                      端口（可选）
                       <Input
                         id={`${entry.id}-port`}
-                        aria-label={`端口 ${index + 1}`}
+                        aria-label={`端口（可选） ${index + 1}`}
                         className="mt-1"
                         inputMode="numeric"
-                        placeholder="443"
+                        placeholder="默认 80/443"
                         value={entry.port}
                         onChange={(event) => handleChangeAllowlistEntry(entry.id, { port: event.target.value })}
                       />
@@ -230,7 +231,7 @@ export function LocalIntranetPanel({
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
                     <span>
-                      {isDraftValid(entry) ? previewAllowlistDraft(entry) : "请填写域名或 IP，以及 1-65535 的端口"}
+                      {isDraftValid(entry) ? previewAllowlistDraft(entry) : "请填写域名或 IP；端口为空时默认使用 HTTP 80 / HTTPS 443"}
                     </span>
                     <Button
                       type="button"
@@ -278,10 +279,41 @@ export function LocalIntranetPanel({
 
 function toTargetDrafts(allowlist: LocalIntranetAllowlistEntry[]): AllowlistTargetDraft[] {
   const grouped = new Map<string, AllowlistTargetDraft>()
+  const consumedDefaultKeys = new Set<string>()
+  const byHost = new Map<string, LocalIntranetAllowlistEntry[]>()
+
   for (const entry of allowlist) {
     const host = entry.host.trim()
     const port = entry.port
     if (!host || !Number.isInteger(port)) {
+      continue
+    }
+    const hostKey = host.toLowerCase()
+    byHost.set(hostKey, [...(byHost.get(hostKey) ?? []), entry])
+  }
+
+  for (const [hostKey, entries] of byHost.entries()) {
+    const httpDefault = entries.find((entry) => entry.protocol === "http" && entry.port === DEFAULT_PORTS.http)
+    const httpsDefault = entries.find((entry) => entry.protocol === "https" && entry.port === DEFAULT_PORTS.https)
+    if (httpDefault && httpsDefault) {
+      const host = httpDefault.host.trim()
+      grouped.set(`${hostKey}:default`, {
+        id: targetId(host),
+        host,
+        port: "",
+      })
+      consumedDefaultKeys.add(`${hostKey}:http:${DEFAULT_PORTS.http}`)
+      consumedDefaultKeys.add(`${hostKey}:https:${DEFAULT_PORTS.https}`)
+    }
+  }
+
+  for (const entry of allowlist) {
+    const host = entry.host.trim()
+    const port = entry.port
+    if (!host || !Number.isInteger(port)) {
+      continue
+    }
+    if (consumedDefaultKeys.has(`${host.toLowerCase()}:${entry.protocol}:${port}`)) {
       continue
     }
     const key = `${host.toLowerCase()}:${port}`
@@ -300,37 +332,53 @@ function newAllowlistDraft(): AllowlistTargetDraft {
   return {
     id: `allow_${Date.now().toString(36)}`,
     host: "",
-    port: "443",
+    port: "",
   }
 }
 
 function toEntries(draft: AllowlistTargetDraft): LocalIntranetAllowlistEntry[] {
   const host = draft.host.trim()
-  const port = Number.parseInt(draft.port, 10)
+  const explicitPort = draft.port.trim() ? Number.parseInt(draft.port, 10) : null
   return ALLOWLIST_PROTOCOLS.map((protocol) => ({
-    id: `${targetId(host, port)}_${protocol}`,
+    id: entryId(host, explicitPort, protocol),
     protocol,
     host: draft.host.trim(),
-    port,
+    port: explicitPort ?? DEFAULT_PORTS[protocol],
     pathPrefix: "/",
     methods: ALLOWLIST_METHODS,
   }))
 }
 
 function isDraftValid(draft: AllowlistTargetDraft) {
+  if (!draft.host.trim()) {
+    return false
+  }
+  if (!draft.port.trim()) {
+    return true
+  }
   const port = Number.parseInt(draft.port, 10)
-  return draft.host.trim().length > 0
-    && Number.isInteger(port)
+  return Number.isInteger(port)
     && port > 0
     && port <= 65535
 }
 
 function previewAllowlistDraft(draft: AllowlistTargetDraft) {
+  if (!draft.port.trim()) {
+    return `${draft.host.trim()}（默认 HTTP 80 / HTTPS 443）`
+  }
   return `${draft.host.trim()}:${Number.parseInt(draft.port, 10)}`
 }
 
-function targetId(host: string, port: number) {
-  return `target_${host.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}_${port}`
+function entryId(host: string, port: number | null, protocol: LocalIntranetAllowlistEntry["protocol"]) {
+  if (port === null) {
+    return `${targetId(host)}_${protocol}_${DEFAULT_PORTS[protocol]}`
+  }
+  return `${targetId(host, port)}_${protocol}`
+}
+
+function targetId(host: string, port?: number) {
+  const safeHost = host.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
+  return port === undefined ? `target_${safeHost}` : `target_${safeHost}_${port}`
 }
 
 function CliDownloadSection({ cliDownloads }: { cliDownloads: LocalIntranetCliDownloads }) {

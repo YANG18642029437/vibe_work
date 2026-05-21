@@ -80,7 +80,12 @@ vibe-work local-intranet connect \
   --websocket-url "ws://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>"
 ```
 
-Web 的 Allowlist 区域支持直接新增、修改和删除授权目标。页面只要求用户填写域名或 IP 与端口，例如 `dev-api.internal:443` 或 `192.168.1.10:8080`；不要求用户配置路径、methods 或协议。保存时 Web 会为每个目标自动生成 `http` 和 `https` 两条底层 allowlist 规则，并固定：
+Web 的 Allowlist 区域支持直接新增、修改和删除授权目标。页面只要求用户填写域名或 IP，端口为可选项，例如 `dev-api.internal`、`dev-api.internal:8443` 或 `192.168.1.10:8080`；不要求用户配置路径、methods 或协议。保存时 Web 会自动生成底层 allowlist 规则：
+
+1. 未填写端口：生成 `http:80` 和 `https:443`。
+2. 已填写端口：生成该端口上的 `http` 和 `https` 两条规则。
+
+底层规则固定：
 
 ```json
 {
