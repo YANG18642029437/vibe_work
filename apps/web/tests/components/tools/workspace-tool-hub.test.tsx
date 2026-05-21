@@ -46,6 +46,28 @@ describe("WorkspaceToolHub", () => {
     expect(onOpenTool).toHaveBeenCalledWith("version-control")
   })
 
+  it("hides local intranet until vibe-work-local-intranet skill is installed", () => {
+    render(<WorkspaceToolHub onOpenTool={() => {}} toolAvailability={buildWorkspaceToolAvailability([])} />)
+
+    expect(screen.queryByRole("button", { name: "内网穿透" })).not.toBeInTheDocument()
+  })
+
+  it("shows local intranet when vibe-work-local-intranet skill is installed", () => {
+    const onOpenTool = vi.fn()
+
+    render(
+      <WorkspaceToolHub
+        onOpenTool={onOpenTool}
+        toolAvailability={buildWorkspaceToolAvailability([
+          { skillCode: "vibe-work-local-intranet", installed: true },
+        ])}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "内网穿透" }))
+    expect(onOpenTool).toHaveBeenCalledWith("local-intranet")
+  })
+
   it("opens agent-dialog settings as a workspace tool tab", () => {
     const onOpenTool = vi.fn()
 

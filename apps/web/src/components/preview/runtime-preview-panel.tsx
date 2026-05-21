@@ -1,10 +1,10 @@
-import { ArrowLeftRight, Cloud, Code2, ExternalLink, FileText, Loader2, MonitorPlay, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
+import { ArrowLeftRight, Cloud, Code2, ExternalLink, FileText, Loader2, MonitorPlay, Network, Plus, RefreshCw, Settings2, SquareTerminal, TriangleAlert, X } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { ProjectPreviewView } from "@/lib/api/control-plane-client"
 import { cn } from "@/lib/utils"
 import { buildRuntimePreviewTargets, type RuntimePreviewTarget } from "./runtime-preview-targets"
-import { AGENT_DIALOG_SETTINGS_TAB, EDITOR_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, EDITOR_TAB, fileTabId, LOCAL_INTRANET_TAB, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "./runtime-preview-tabs"
 import { WorkspaceFilePreview, type OpenedPreviewFile } from "./workspace-file-preview"
 
 export type { OpenedPreviewFile } from "./workspace-file-preview"
@@ -39,6 +39,9 @@ interface RuntimePreviewPanelProps {
   terminal?: ReactNode
   bottomTerminal?: ReactNode
   onCloseTerminalTab?: () => void
+  localIntranetOpen?: boolean
+  localIntranet?: ReactNode
+  onCloseLocalIntranet?: () => void
 }
 
 export function RuntimePreviewPanel({
@@ -71,6 +74,9 @@ export function RuntimePreviewPanel({
   terminal,
   bottomTerminal,
   onCloseTerminalTab,
+  localIntranetOpen = false,
+  localIntranet,
+  onCloseLocalIntranet,
 }: RuntimePreviewPanelProps) {
   const legacyPreviewTargets = useMemo(() => buildRuntimePreviewTargets({ preview }).targets, [preview])
   const availablePreviewTargets = previewTargets ?? legacyPreviewTargets
@@ -263,6 +269,27 @@ export function RuntimePreviewPanel({
                 }
               />
             ) : null}
+            {localIntranetOpen ? (
+              <TabButton
+                active={activeTab === LOCAL_INTRANET_TAB}
+                label="内网穿透"
+                icon={<Network className="size-3.5" />}
+                onClick={() => onTabChange?.(LOCAL_INTRANET_TAB)}
+                trailing={
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onCloseLocalIntranet?.()
+                    }}
+                    aria-label="关闭内网穿透"
+                  >
+                    <X className="size-3" />
+                  </button>
+                }
+              />
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button type="button" size="icon" variant="ghost" aria-label="刷新预览" onClick={refreshPreview} disabled={loading}>
@@ -347,6 +374,8 @@ export function RuntimePreviewPanel({
           workspacePreviewSettings
         ) : activeTab === TERMINAL_TAB && terminal ? (
           terminal
+        ) : activeTab === LOCAL_INTRANET_TAB && localIntranet ? (
+          localIntranet
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
             文件标签不存在或已关闭

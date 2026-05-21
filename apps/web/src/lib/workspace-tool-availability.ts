@@ -5,6 +5,7 @@ export type WorkspaceToolId =
   | "editor"
   | "terminal"
   | "version-control"
+  | "local-intranet"
   | "integration-management"
   | "agent-dialog-settings"
 
@@ -13,6 +14,7 @@ export type WorkspaceToolAvailability = Record<WorkspaceToolId, boolean>
 export const WORKSPACE_TOOL_SKILL_REQUIREMENTS: Partial<Record<WorkspaceToolId, string>> = {
   preview: "vibe-work-workspace-preview",
   "version-control": "vibe-work-git-governance",
+  "local-intranet": "vibe-work-local-intranet",
 }
 
 export const DEFAULT_WORKSPACE_TOOL_AVAILABILITY: WorkspaceToolAvailability = {
@@ -20,6 +22,7 @@ export const DEFAULT_WORKSPACE_TOOL_AVAILABILITY: WorkspaceToolAvailability = {
   editor: true,
   terminal: true,
   "version-control": false,
+  "local-intranet": false,
   "integration-management": true,
   "agent-dialog-settings": true,
 }

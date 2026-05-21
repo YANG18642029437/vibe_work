@@ -1,0 +1,133 @@
+import { Button } from "@/components/ui/button"
+
+export interface LocalIntranetAllowlistEntry {
+  id: string
+  protocol: "http" | "https"
+  host: string
+  port: number
+  pathPrefix: string
+  methods: string[]
+  description?: string
+}
+
+export interface LocalIntranetRequestLogItem {
+  requestId: string
+  time: string
+  method: string
+  url: string
+  status?: number
+  durationMs?: number
+  source: "ai" | "web-test"
+  errorType?: string
+}
+
+export interface LocalIntranetPanelProps {
+  status?: "disabled" | "waiting" | "connected" | "expired" | "error"
+  pairingCode?: string | null
+  connectorName?: string | null
+  leaseExpiresAt?: string | null
+  allowlist?: LocalIntranetAllowlistEntry[]
+  requests?: LocalIntranetRequestLogItem[]
+  loading?: boolean
+  error?: string | null
+  onCreateLease?: () => void
+  onRevokeLease?: () => void
+  onAskAiConfigure?: () => void
+}
+
+export function LocalIntranetPanel({
+  status = "disabled",
+  pairingCode,
+  connectorName,
+  leaseExpiresAt,
+  allowlist = [],
+  requests = [],
+  loading = false,
+  error,
+  onCreateLease,
+  onRevokeLease,
+  onAskAiConfigure,
+}: LocalIntranetPanelProps) {
+  return (
+    <div className="h-full overflow-auto bg-muted/20 p-6">
+      <section className="mx-auto max-w-5xl space-y-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold">内网穿透配置</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              通过 local-connector 访问当前电脑可达的内网 HTTP API。
+            </p>
+          </div>
+          <Button type="button" variant="outline" onClick={onAskAiConfigure}>
+            让 AI 帮我配置
+          </Button>
+        </div>
+
+        {error ? (
+          <div className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-xs text-destructive">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="rounded-xl border bg-card p-5">
+          <div className="text-sm font-medium">连接状态</div>
+          <div className="mt-3 grid gap-2 text-sm text-muted-foreground md:grid-cols-3">
+            <span>状态：{loading ? "加载中" : statusLabel(status)}</span>
+            <span>Connector：{connectorName || "未连接"}</span>
+            <span>Lease：{leaseExpiresAt || "未创建"}</span>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <Button type="button" onClick={onCreateLease}>
+              生成 Pairing Code
+            </Button>
+            <Button type="button" variant="outline" onClick={onRevokeLease}>
+              撤销 Lease
+            </Button>
+          </div>
+          {pairingCode ? <pre className="mt-4 rounded-lg border bg-background p-3 text-xs">pairing code: {pairingCode}</pre> : null}
+        </div>
+
+        <div className="rounded-xl border bg-card p-5">
+          <div className="text-sm font-medium">Allowlist</div>
+          {allowlist.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">尚未配置允许访问的内网 API。</p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {allowlist.map((entry) => (
+                <div key={entry.id} className="rounded-lg border bg-background p-3 text-sm">
+                  {entry.methods.join(",")} {entry.protocol}://{entry.host}:{entry.port}
+                  {entry.pathPrefix}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border bg-card p-5">
+          <div className="text-sm font-medium">最近请求</div>
+          {requests.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">还没有通过本机内网能力发起请求。</p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {requests.map((item) => (
+                <div key={item.requestId} className="rounded-lg border bg-background p-3 text-xs text-muted-foreground">
+                  {item.time} {item.method} {item.url} {item.status ?? item.errorType ?? "pending"}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function statusLabel(status: NonNullable<LocalIntranetPanelProps["status"]>) {
+  return {
+    disabled: "未启用",
+    waiting: "等待连接",
+    connected: "已连接",
+    expired: "已过期",
+    error: "错误",
+  }[status]
+}

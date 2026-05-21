@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { RuntimePreviewPanel } from "./runtime-preview-panel"
-import { EDITOR_TAB } from "./runtime-preview-tabs"
+import { EDITOR_TAB, LOCAL_INTRANET_TAB } from "./runtime-preview-tabs"
 import type { RuntimePreviewTarget } from "./runtime-preview-targets"
 
 describe("RuntimePreviewPanel", () => {
@@ -44,6 +44,21 @@ describe("RuntimePreviewPanel", () => {
 
     expect(screen.getByRole("button", { name: "编辑器" })).toBeInTheDocument()
     expect(screen.getByText("点击左侧文件列表中的文件进行预览和修改")).toBeInTheDocument()
+  })
+
+  it("shows the local intranet tab when local intranet is opened", () => {
+    render(
+      <RuntimePreviewPanel
+        loading={false}
+        onRefresh={() => {}}
+        localIntranetOpen
+        localIntranet={<div>内网穿透配置</div>}
+        activeTab={LOCAL_INTRANET_TAB}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "内网穿透" })).toBeInTheDocument()
+    expect(screen.getByText("内网穿透配置")).toBeInTheDocument()
   })
 })
 

@@ -6,8 +6,9 @@ import { toast } from "sonner"
 import { AgentDialogPanel } from "@/components/chat/agent-dialog-panel"
 import { SessionHistoryPanel } from "@/components/chat/session-history-panel"
 import { type OpenedWorkspaceFile, WorkspaceFilesPanel } from "@/components/files/workspace-files-panel"
+import { LocalIntranetPanel } from "@/components/local-intranet/local-intranet-panel"
 import { RuntimePreviewPanel } from "@/components/preview/runtime-preview-panel"
-import { AGENT_DIALOG_SETTINGS_TAB, EDITOR_TAB, fileTabId, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
+import { AGENT_DIALOG_SETTINGS_TAB, EDITOR_TAB, fileTabId, LOCAL_INTRANET_TAB, RUNTIME_PREVIEW_TAB, TERMINAL_TAB, VERSION_CONTROL_TAB, WORKSPACE_PREVIEW_SETTINGS_TAB, WORKSPACE_TOOL_HUB_TAB } from "@/components/preview/runtime-preview-tabs"
 import type { OpenedPreviewFile } from "@/components/preview/runtime-preview-panel"
 import { matchProfilesForChangedPaths, profilesToStartOnWorkspaceOpen } from "@/components/preview/run-profile-policies"
 import { buildRuntimePreviewTargets } from "@/components/preview/runtime-preview-targets"
@@ -54,7 +55,7 @@ import type { ChangedFile } from "@/lib/agent-events/event-reducer"
 import { buildWorkspaceToolAvailability, isWorkspaceToolAvailable } from "@/lib/workspace-tool-availability"
 import { isWorkspaceWebMutationProtectedPath } from "@/lib/workspace-path-policy"
 
-type WorkspaceToolTab = "tool-hub" | "editor" | "version-control" | "agent-dialog-settings" | "workspace-preview-settings" | "terminal" | null
+type WorkspaceToolTab = "tool-hub" | "editor" | "version-control" | "agent-dialog-settings" | "workspace-preview-settings" | "terminal" | "local-intranet" | null
 const AGENT_DIALOG_WORKSPACE_CONFIG_TYPE = "agent-dialog.workspace"
 const WORKSPACE_FILES_CONFIG_KEY = "workspace-files"
 
@@ -88,6 +89,7 @@ export function ProjectWorkspacePage() {
   const [agentDialogSettingsTabOpen, setAgentDialogSettingsTabOpen] = useState(false)
   const [workspacePreviewSettingsTabOpen, setWorkspacePreviewSettingsTabOpen] = useState(false)
   const [terminalTabOpen, setTerminalTabOpen] = useState(false)
+  const [localIntranetTabOpen, setLocalIntranetTabOpen] = useState(false)
   const [gitStatus, setGitStatus] = useState<WorkspaceGitStatus | null>(null)
   const [gitLog, setGitLog] = useState<WorkspaceGitLog | null>(null)
   const [gitRemote, setGitRemote] = useState<GitRemoteConfig | null>(null)
@@ -430,6 +432,12 @@ export function ProjectWorkspacePage() {
       setActiveToolTab("terminal")
       return
     }
+    if (toolId === "local-intranet") {
+      setEditorTabOpen(false)
+      setLocalIntranetTabOpen(true)
+      setActiveToolTab("local-intranet")
+      return
+    }
     if (toolId === "preview") {
       setEditorTabOpen(false)
       setWorkspacePreviewSettingsTabOpen(true)
@@ -486,6 +494,12 @@ export function ProjectWorkspacePage() {
     setActivePreviewTab(RUNTIME_PREVIEW_TAB)
   }
 
+  function closeLocalIntranetTab() {
+    setLocalIntranetTabOpen(false)
+    setActiveToolTab((previous) => (previous === "local-intranet" ? null : previous))
+    setActivePreviewTab(RUNTIME_PREVIEW_TAB)
+  }
+
   function changePreviewTab(tabId: string) {
     if (tabId === WORKSPACE_TOOL_HUB_TAB) {
       setEditorTabOpen(false)
@@ -517,6 +531,15 @@ export function ProjectWorkspacePage() {
       setEditorTabOpen(false)
       setTerminalTabOpen(true)
       setActiveToolTab("terminal")
+      return
+    }
+    if (tabId === LOCAL_INTRANET_TAB) {
+      if (!canOpenWorkspaceTool("local-intranet")) {
+        return
+      }
+      setEditorTabOpen(false)
+      setLocalIntranetTabOpen(true)
+      setActiveToolTab("local-intranet")
       return
     }
     if (tabId === WORKSPACE_PREVIEW_SETTINGS_TAB) {
@@ -723,7 +746,9 @@ export function ProjectWorkspacePage() {
               ? WORKSPACE_PREVIEW_SETTINGS_TAB
               : activeToolTab === "terminal"
                 ? TERMINAL_TAB
-                : activePreviewTab
+                : activeToolTab === "local-intranet"
+                  ? LOCAL_INTRANET_TAB
+                  : activePreviewTab
 
   return (
     <main className="flex h-svh min-h-[720px] flex-col overflow-hidden bg-background">
@@ -900,6 +925,9 @@ export function ProjectWorkspacePage() {
                 onCloseTerminalTab={closeTerminalTab}
                 terminal={<TerminalPanel variant="expanded" />}
                 bottomTerminal={<TerminalPanel variant="compact" />}
+                localIntranetOpen={localIntranetTabOpen}
+                onCloseLocalIntranet={closeLocalIntranetTab}
+                localIntranet={<LocalIntranetPanel />}
                 versionControl={
                   <VersionControlPanel
                     projectId={projectId}
@@ -1046,6 +1074,9 @@ export function ProjectWorkspacePage() {
               }
               terminalOpen={terminalTabOpen}
               onCloseTerminalTab={closeTerminalTab}
+              localIntranetOpen={localIntranetTabOpen}
+              onCloseLocalIntranet={closeLocalIntranetTab}
+              localIntranet={<LocalIntranetPanel />}
               versionControl={
                 <VersionControlPanel
                   projectId={projectId}

@@ -1,4 +1,4 @@
-import { Code2, Eye, GitBranch, Plug, Settings2, SquareTerminal } from "lucide-react"
+import { Code2, Eye, GitBranch, Network, Plug, Settings2, SquareTerminal } from "lucide-react"
 import type { ComponentType, ReactNode } from "react"
 import {
   DEFAULT_WORKSPACE_TOOL_AVAILABILITY,
@@ -31,6 +31,7 @@ const developmentTools = [
 ] as const
 
 const integrationTools = [
+  { id: "local-intranet", title: "内网穿透", description: "配置当前电脑可访问的内网 HTTP API", icon: Network, status: "available" },
   { id: "integration-management", title: "集成管理", description: "管理环境变量、API key 和外部服务", icon: Plug, status: "coming_soon" },
 ] as const
 
@@ -45,6 +46,9 @@ export function WorkspaceToolHub({
   const visibleDevelopmentTools = developmentTools.filter((tool) =>
     isWorkspaceToolAvailable(resolvedAvailability, tool.id),
   )
+  const visibleIntegrationTools = integrationTools.filter((tool) =>
+    isWorkspaceToolAvailable(resolvedAvailability, tool.id),
+  )
 
   return (
     <div className="h-full overflow-auto bg-muted/20 p-6">
@@ -56,7 +60,7 @@ export function WorkspaceToolHub({
         </ToolSection>
 
         <ToolSection title="集成服务" description="管理项目运行依赖的外部配置和凭证状态。">
-          {integrationTools.map((tool) => (
+          {visibleIntegrationTools.map((tool) => (
             <ToolCard key={tool.id} tool={tool} onOpenTool={onOpenTool} />
           ))}
         </ToolSection>
