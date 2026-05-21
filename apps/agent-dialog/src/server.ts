@@ -13,6 +13,7 @@ import { registerSkillRoutes } from "./routes/skill-routes";
 import { registerLocalIntranetRoutes } from "./routes/local-intranet-routes";
 import { registerUploadRoutes } from "./routes/upload-routes";
 import { SessionSupervisor } from "./sessions/session-supervisor";
+import { LocalIntranetConnectorManager } from "./local-intranet/local-intranet-connector-manager";
 import { ControlPlaneSkillClient } from "./skills/control-plane-skill-client";
 import { DefaultAgentSkillService, type AgentSkillService } from "./skills/skill-service";
 import { TerminalManager } from "./terminal/terminal-manager";
@@ -27,6 +28,7 @@ export interface BuildServerOptions {
   controlPlane?: AgentDialogControlPlaneConfig;
   skillService?: AgentSkillService;
   runProfileProcessManager?: RunProfileProcessManager;
+  localIntranetConnectorManager?: LocalIntranetConnectorManager;
   activeRunTimeoutMs?: number;
 }
 
@@ -40,6 +42,7 @@ export async function buildServer(options: BuildServerOptions = {}) {
   });
   const terminalManager = new TerminalManager();
   const runProfileProcessManager = options.runProfileProcessManager ?? new RunProfileProcessManager();
+  const localIntranetConnectorManager = options.localIntranetConnectorManager ?? new LocalIntranetConnectorManager();
   const skillService = options.skillService ?? new DefaultAgentSkillService(
     new ControlPlaneSkillClient(options.controlPlane ?? { timeoutMs: 10_000 }),
     options.callback
@@ -81,7 +84,8 @@ export async function buildServer(options: BuildServerOptions = {}) {
     skillService
   });
   await registerLocalIntranetRoutes(app, {
-    supervisor
+    supervisor,
+    connectorManager: localIntranetConnectorManager
   });
 
   return app;

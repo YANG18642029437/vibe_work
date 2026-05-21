@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
+import { LocalIntranetConnectorManager } from "../local-intranet/local-intranet-connector-manager";
 import { assertLocalIntranetRequestAllowed } from "../local-intranet/local-intranet-policy";
 import { LocalIntranetStore } from "../local-intranet/local-intranet-store";
 import type { LocalIntranetAllowlistEntry } from "../local-intranet/local-intranet-types";
@@ -23,10 +24,18 @@ const testSchema = z.object({
   method: z.string().min(1),
   url: z.string().min(1)
 });
+const relayRequestSchema = testSchema.extend({
+  headers: z.record(z.string(), z.string()).optional(),
+  bodyBase64: z.string().optional(),
+  timeoutMs: z.number().int().min(100).max(30_000).optional()
+});
 
 const leases = new Map<string, { pairingCode: string; leaseToken: string; expiresAt: string }>();
 
-export async function registerLocalIntranetRoutes(app: FastifyInstance, options: { supervisor: SessionSupervisor }) {
+export async function registerLocalIntranetRoutes(
+  app: FastifyInstance,
+  options: { supervisor: SessionSupervisor; connectorManager: LocalIntranetConnectorManager }
+) {
   app.get("/v1/sessions/:sessionId/local-intranet", async (request, reply) => {
     const params = paramsSchema.parse(request.params);
     try {
@@ -93,6 +102,41 @@ export async function registerLocalIntranetRoutes(app: FastifyInstance, options:
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet request log failed";
       return reply.code(message === "SESSION_NOT_FOUND" ? 404 : 400).send({ error: { code: message, message } });
+    }
+  });
+
+  app.get("/v1/sessions/:sessionId/local-intranet/connect", { websocket: true }, (socket, request) => {
+    const params = paramsSchema.parse(request.params);
+    options.connectorManager.attach(params.sessionId, socket);
+    socket.send(JSON.stringify({ type: "connected", sessionId: params.sessionId }));
+  });
+
+  app.post("/v1/sessions/:sessionId/local-intranet/requests", async (request, reply) => {
+    const params = paramsSchema.parse(request.params);
+    try {
+      const body = relayRequestSchema.parse(request.body);
+      const process = options.supervisor.requireProcess(params.sessionId);
+      const store = new LocalIntranetStore(process.view.stateRoot);
+      const config = await store.readConfig();
+      const policy = assertLocalIntranetRequestAllowed({ allowlist: config.allowlist, method: body.method, url: body.url });
+      if (!policy.allowed) {
+        return reply.code(403).send({ error: { code: policy.reason, message: policy.reason } });
+      }
+      const response = await options.connectorManager.relay(params.sessionId, body);
+      await store.appendRequestLog({
+        requestId: response.requestId,
+        time: new Date().toISOString(),
+        method: body.method.toUpperCase(),
+        url: body.url,
+        status: response.status,
+        durationMs: response.durationMs,
+        source: "ai"
+      });
+      return response;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "LOCAL_INTRANET_RELAY_FAILED";
+      const status = message === "SESSION_NOT_FOUND" ? 404 : message === "CONNECTOR_NOT_CONNECTED" ? 409 : 504;
+      return reply.code(status).send({ error: { code: message, message } });
     }
   });
 

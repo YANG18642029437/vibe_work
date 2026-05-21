@@ -93,6 +93,41 @@ describe("local intranet routes", () => {
       await app.close();
     }
   });
+
+  it("returns connector missing for AI request relay when no connector is connected", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-request-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      await app.inject({
+        method: "PUT",
+        url: `/v1/sessions/${sessionId}/local-intranet/allowlist`,
+        payload: {
+          allowlist: [{
+            id: "orders",
+            protocol: "https",
+            host: "dev-api.internal",
+            port: 443,
+            pathPrefix: "/api/orders",
+            methods: ["GET"]
+          }]
+        }
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/v1/sessions/${sessionId}/local-intranet/requests`,
+        payload: { method: "GET", url: "https://dev-api.internal/api/orders/1" }
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: { code: "CONNECTOR_NOT_CONNECTED" } });
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 async function createFakeSession(
