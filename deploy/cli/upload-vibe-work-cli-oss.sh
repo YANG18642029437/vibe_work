@@ -204,9 +204,52 @@ mkdir -p "${INSTALL_DIR}"
 curl -fsSL "${BASE_URL}/${FILE_NAME}" -o "${TMP_PATH}"
 install -m 0755 "${TMP_PATH}" "${TARGET_PATH}"
 
+configure_path() {
+  local shell_name
+  local profile_path
+  local path_expr
+  local export_line
+
+  shell_name="$(basename "${SHELL:-}")"
+  case "${shell_name}" in
+    zsh)
+      profile_path="${HOME}/.zshrc"
+      ;;
+    bash)
+      profile_path="${HOME}/.bashrc"
+      ;;
+    *)
+      profile_path="${HOME}/.profile"
+      ;;
+  esac
+
+  if [[ "${INSTALL_DIR}" == "${HOME}/.vibe-work/bin" ]]; then
+    path_expr='$HOME/.vibe-work/bin'
+  else
+    path_expr="${INSTALL_DIR}"
+  fi
+  export_line="export PATH=\"${path_expr}:\$PATH\""
+
+  touch "${profile_path}"
+  if grep -Fq "${export_line}" "${profile_path}"; then
+    return
+  fi
+
+  {
+    printf '\n# >>> vibe-work CLI >>>\n'
+    printf '%s\n' "${export_line}"
+    printf '# <<< vibe-work CLI <<<\n'
+  } >> "${profile_path}"
+
+  echo "Added ${INSTALL_DIR} to PATH in ${profile_path}"
+  echo "Run this once in the current terminal: source ${profile_path}"
+}
+
+configure_path
+
 echo "Installed vibe-work to ${TARGET_PATH}"
 if ! command -v vibe-work >/dev/null 2>&1; then
-  echo "Add ${INSTALL_DIR} to PATH before running vibe-work from a new shell."
+  echo "Open a new terminal or source your shell profile before running vibe-work directly."
 fi
 "${TARGET_PATH}" --help >/dev/null
 INSTALL_SH
@@ -232,8 +275,19 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Invoke-WebRequest -Uri "$BaseUrl/$fileName" -OutFile $tmpPath
 Move-Item -Force $tmpPath $targetPath
 
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$pathParts = @()
+if ($userPath) {
+  $pathParts = $userPath -split ";"
+}
+if ($pathParts -notcontains $InstallDir) {
+  $nextPath = if ($userPath) { "$userPath;$InstallDir" } else { $InstallDir }
+  [Environment]::SetEnvironmentVariable("Path", $nextPath, "User")
+  Write-Host "Added $InstallDir to the user PATH."
+}
+
 Write-Host "Installed vibe-work to $targetPath"
-Write-Host "Add $InstallDir to PATH before running vibe-work from a new PowerShell window."
+Write-Host "Open a new PowerShell window before running vibe-work directly."
 & $targetPath --help | Out-Null
 INSTALL_PS1
 

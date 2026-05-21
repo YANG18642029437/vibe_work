@@ -121,6 +121,8 @@ deploy/cli/upload-vibe-work-cli-oss.sh \
   --prefix dev
 ```
 
+`install.sh` 会把默认安装目录 `~/.vibe-work/bin` 写入当前用户的 shell profile（优先 `~/.zshrc` / `~/.bashrc`，否则 `~/.profile`）。`install.ps1` 会把安装目录写入 Windows 用户级 PATH。安装脚本无法修改已经运行中的父级终端环境，用户需要新开终端，或按脚本提示在当前终端执行一次 `source <profile>`。
+
 ## AI 调用
 
 AI 不直接访问用户电脑，也不要求 control-plane 代理。需要调用内网 API 时，AI 先读取 `vibe-work-local-intranet` Skill，再通过 agent-dialog 的受控请求入口发起调用：

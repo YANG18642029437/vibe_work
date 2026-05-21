@@ -55,7 +55,7 @@ https://vibe-work-dev.oss-cn-beijing.aliyuncs.com/dev/vibe-work-cli/0.1.0
 1. 默认从 `apps/vibe-work-cli/Cargo.toml` 读取版本号。
 2. 根据本机系统映射当前可构建平台文件名。
 3. 构建 `cargo build --release` 并复制产物到 `.skills/artifacts/vibe-work-cli/{version}/`。
-4. 生成 `install.sh` 和 `install.ps1`，脚本内写入当前环境的 `downloadBaseUrl`。
+4. 生成 `install.sh` 和 `install.ps1`，脚本内写入当前环境的 `downloadBaseUrl`，并把安装目录写入用户 PATH 配置。
 5. 通过 OSS REST API V1 签名执行 `PUT Object`，不要求本机安装 `ossutil`。
 6. 支持 `--env-file` 读取本地忽略的 `.env.control-plane`，但不输出密钥值。
 

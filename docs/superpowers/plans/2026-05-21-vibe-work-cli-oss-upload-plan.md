@@ -15,6 +15,7 @@
 - [x] 写设计文档，明确 fake/dev 前缀和 `downloadBaseUrl` 目录语义。
 - [x] 新增 `deploy/cli/upload-vibe-work-cli-oss.sh`，支持构建、复制制品、签名上传和 dry-run。
 - [x] 让发布脚本生成并上传 `install.sh` 和 `install.ps1`。
+- [x] 让安装脚本把 CLI 安装目录写入用户 PATH 配置。
 - [x] 让 Web 配置页只展示 macOS/Linux 与 Windows 两个安装入口。
 - [x] 更新 `.env.control-plane.example`，记录 fake/dev baseurl 示例。
 - [x] 更新 local-k8s GitOps ConfigMap，记录 dev 前缀的 CLI 下载目录。
