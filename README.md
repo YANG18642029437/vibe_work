@@ -64,6 +64,7 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-20-workspace-editor-tool-tab-design.md`：工作台编辑器工具 tab 设计，定义新标签页编辑器入口的提示页行为。
 - `docs/superpowers/specs/2026-05-20-agent-dialog-local-intranet-skill-design.md`：Agent Dialog 本机内网 Skill 与配置页设计，定义 `vibe-work-local-intranet`、新标签页 gating 和后续本机 CLI API 边界。
 - `docs/superpowers/specs/2026-05-21-vibe-work-cli-rust-design.md`：vibe-work CLI Rust 迁移设计，定义 `apps/vibe-work-cli`、`vibe-work local-intranet connect` 和后续本机 CLI 扩展边界。
+- `docs/superpowers/specs/2026-05-21-local-intranet-skill-guide-design.md`：本机内网 Skill 指引初始化设计，定义由 `vibe-work-local-intranet` 初始化 CLI 安装和使用指引。
 - `docs/superpowers/specs/2026-05-16-codex-sandbox-network-listen-design.md`：Codex sandbox 网络与端口监听修复设计，定义 fake/local 与 OpenSandbox 下 `CODEX_SANDBOX_MODE` 的默认边界。
 - `docs/superpowers/specs/2026-05-16-workbench-permission-files-preview-polish-design.md`：工作台权限、文件刷新与预览默认态修复设计，定义 Claude bypass、文件树刷新和多预览切换边界。
 - `docs/superpowers/specs/2026-05-16-agent-dialog-model-switcher-design.md`：Agent Dialog 模型切换与展示设计，定义 Coze Code 风格底部模型按钮、结构化模型选项和下一条消息生效语义。
@@ -101,6 +102,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-20-workspace-editor-tool-tab-plan.md`：工作台编辑器工具 tab 实施计划，覆盖 RuntimePreviewPanel tab 和工作台接入。
 - `docs/superpowers/plans/2026-05-21-agent-dialog-local-intranet-skill-plan.md`：Agent Dialog 本机内网 Skill 实施计划，覆盖 Skill、Web 配置页、agent-dialog API、WebSocket relay 和本机 connector MVP。
 - `docs/superpowers/plans/2026-05-21-vibe-work-cli-rust-plan.md`：vibe-work CLI Rust 迁移实施计划，覆盖 Rust CLI、内网 relay、文案替换和旧 Node connector 下线。
+- `docs/superpowers/plans/2026-05-21-local-intranet-skill-guide-plan.md`：本机内网 Skill 指引初始化实施计划，覆盖 Skill guide JSON、agent-dialog state 扩展和 Web 配置页展示。
 - `docs/superpowers/plans/2026-05-16-codex-sandbox-network-listen-plan.md`：Codex sandbox 网络与端口监听修复实施计划，覆盖默认 sandbox mode、fake/local 配置说明和回归验证。
 - `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-16-agent-dialog-model-switcher-plan.md`：Agent Dialog 模型切换与展示实施计划，覆盖结构化模型目录、底部模型按钮、切换校验和协议文档更新。
