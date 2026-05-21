@@ -98,6 +98,7 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-19-workspace-git-governance-after-ai-run-plan.md`：AI run 结束后的 Git 强制治理实施计划，覆盖 DialogProcess 自动排队、协议和 Skill 更新。
 - `docs/superpowers/plans/2026-05-20-agent-dialog-history-chunked-transcript-plan.md`：Agent Dialog 历史记录 Chunk 化实施计划，覆盖 chunk store、分页 transcript API、前端懒加载和协议更新。
 - `docs/superpowers/plans/2026-05-20-workspace-editor-tool-tab-plan.md`：工作台编辑器工具 tab 实施计划，覆盖 RuntimePreviewPanel tab 和工作台接入。
+- `docs/superpowers/plans/2026-05-21-agent-dialog-local-intranet-skill-plan.md`：Agent Dialog 本机内网 Skill 实施计划，覆盖 Skill、Web 配置页、agent-dialog API、WebSocket relay 和 local-connector MVP。
 - `docs/superpowers/plans/2026-05-16-codex-sandbox-network-listen-plan.md`：Codex sandbox 网络与端口监听修复实施计划，覆盖默认 sandbox mode、fake/local 配置说明和回归验证。
 - `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-16-agent-dialog-model-switcher-plan.md`：Agent Dialog 模型切换与展示实施计划，覆盖结构化模型目录、底部模型按钮、切换校验和协议文档更新。
