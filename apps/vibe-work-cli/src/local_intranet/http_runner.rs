@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use base64::prelude::{Engine as _, BASE64_STANDARD};
+use base64::prelude::{BASE64_STANDARD, Engine as _};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
 
@@ -33,7 +33,9 @@ pub struct ConnectorHttpResponse {
     pub duration_ms: u128,
 }
 
-pub async fn run_http_request(input: ConnectorHttpRequest) -> anyhow::Result<ConnectorHttpResponse> {
+pub async fn run_http_request(
+    input: ConnectorHttpRequest,
+) -> anyhow::Result<ConnectorHttpResponse> {
     let started_at = Instant::now();
     let client = reqwest::Client::builder()
         .timeout(Duration::from_millis(input.timeout_ms.unwrap_or(10_000)))
@@ -55,7 +57,10 @@ pub async fn run_http_request(input: ConnectorHttpRequest) -> anyhow::Result<Con
         .iter()
         .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string())))
         .collect::<BTreeMap<_, _>>();
-    let bytes = response.bytes().await.context("failed to read HTTP response body")?;
+    let bytes = response
+        .bytes()
+        .await
+        .context("failed to read HTTP response body")?;
     let limited = &bytes[..bytes.len().min(MAX_RESPONSE_BYTES)];
 
     Ok(ConnectorHttpResponse {
@@ -114,7 +119,9 @@ mod tests {
 
         server.await.unwrap();
         assert_eq!(response.status, 200);
-        let body = BASE64_STANDARD.decode(response.body_base64.unwrap()).unwrap();
+        let body = BASE64_STANDARD
+            .decode(response.body_base64.unwrap())
+            .unwrap();
         assert!(String::from_utf8(body).unwrap().contains("/health"));
         assert!(response.duration_ms < 1000);
     }

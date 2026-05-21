@@ -7,6 +7,7 @@
 | `control-plane` | `apps/control-plane` | Java | backend control-plane | 管理项目、session、sandbox 生命周期；通过 OpenSandbox 官方 JVM SDK 管理 sandbox；向 Web 下发 agent-dialog endpoint 和 runtime 信息 | `apps/control-plane/control-plane-app/src/main/java/com/vibework/controlplane/ControlPlaneApplication.java` | `bash ./deploy/local-fake/with-env.sh control-plane mvn -f apps/control-plane/pom.xml test` | `docs/modules/control-plane/README.md` |
 | `agent-dialog` | `apps/agent-dialog` | TypeScript | runtime service | 容器内 Agent Dialog；对接 Codex app-server、Claude SDK、fake provider；输出统一事件流并提供 workspace 文件、transcript、approval API | `apps/agent-dialog/src/index.ts` | `./deploy/local-fake/start-agent-dialog.sh`; `pnpm --dir apps/agent-dialog test`; `pnpm --dir apps/agent-dialog typecheck` | `docs/modules/agent-dialog/README.md` |
 | `web` | `apps/web` | TypeScript / React | frontend workbench | 项目管理首页和项目工作台；直连 control-plane 与 agent-dialog；展示 chat、文件树、preview、approval | `apps/web/src/main.tsx` | `./deploy/local-fake/start-web.sh`; `pnpm --dir apps/web test`; `pnpm --dir apps/web typecheck`; `pnpm --dir apps/web build` | `docs/modules/web/README.md` |
+| `vibe-work-cli` | `apps/vibe-work-cli` | Rust | local CLI | 用户电脑本机 CLI；当前提供 `vibe-work local-intranet connect`，通过 WebSocket 主动连接 agent-dialog 并执行 allowlist 内 HTTP/HTTPS 请求 | `apps/vibe-work-cli/src/main.rs` | `cargo test --manifest-path apps/vibe-work-cli/Cargo.toml`; `cargo check --manifest-path apps/vibe-work-cli/Cargo.toml` | `docs/protocols/local-intranet.md` |
 
 ## 模块依赖
 

@@ -55,7 +55,7 @@ export function LocalIntranetPanel({
           <div>
             <h2 className="text-xl font-semibold">内网穿透配置</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              通过 local-connector 访问当前电脑可达的内网 HTTP API。
+              通过 vibe-work CLI 访问当前电脑可达的内网 HTTP API。
             </p>
           </div>
           <Button type="button" variant="outline" onClick={onAskAiConfigure}>

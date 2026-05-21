@@ -21,6 +21,7 @@
 | Workspace Terminal | `workspace-terminal.md` | `agent-dialog`, `web`（底部终端、放大 terminal tab、PTY/WebSocket 和生命周期） |
 | Skill Center | `skill-center.md` | `control-plane`, `agent-dialog`, `web`（Skill catalog、安装、`.skills/index.yml` 和 runtime config 同步） |
 | 项目预览指导 | `workspace-preview.md` | `agent-dialog`, `web`（`vibe-work-workspace-preview` Skill、Run Profile、预览设置页和运行状态） |
+| 本机内网访问 | `local-intranet.md` | `agent-dialog`, `web`, `vibe-work-cli`（Skill gating、allowlist、WebSocket relay 和本机 CLI） |
 
 ## 维护规则
 

@@ -91,3 +91,27 @@ modules:
       - deploy/local-fake/smoke-workbench-runtime.sh
       - deploy/local-fake/start-web.sh
       - deploy/server01-k8s
+
+  - id: vibe-work-cli
+    path: apps/vibe-work-cli
+    docs: docs/modules/vibe-work-cli
+    language: rust
+    type: local-cli
+    entrypoints:
+      - apps/vibe-work-cli/src/main.rs
+      - apps/vibe-work-cli/src/local_intranet/connector.rs
+      - apps/vibe-work-cli/src/local_intranet/http_runner.rs
+    run:
+      cwd: .
+      command: cargo run --manifest-path apps/vibe-work-cli/Cargo.toml -- local-intranet connect --websocket-url "<ws-url>"
+    test:
+      cwd: .
+      command: cargo test --manifest-path apps/vibe-work-cli/Cargo.toml
+    build:
+      cwd: .
+      command: cargo build --manifest-path apps/vibe-work-cli/Cargo.toml
+    depends_on:
+      - agent-dialog
+    related_support_paths:
+      - docs/protocols/local-intranet.md
+      - skills/vibe-work-local-intranet

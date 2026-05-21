@@ -1,6 +1,6 @@
 # Local Intranet Protocol
 
-本文记录 `vibe-work-local-intranet`、agent-dialog local-intranet API、状态文件和 local-connector relay 协议。当前事实以源码类型、路由和测试为准。
+本文记录 `vibe-work-local-intranet`、agent-dialog local-intranet API、状态文件和 vibe-work CLI relay 协议。当前事实以源码类型、路由和测试为准。
 
 ## Skill 依赖
 
@@ -76,7 +76,7 @@ agent-dialog sends:
 }
 ```
 
-local-connector returns:
+vibe-work CLI returns:
 
 ```json
 {
@@ -94,4 +94,21 @@ local-connector returns:
 1. control-plane 不管理 connector、lease、allowlist、relay 或请求日志。
 2. agent-dialog relay 前必须校验 Skill 安装、lease、allowlist、method、body size 和敏感 header。
 3. request log 只保存摘要，不保存完整请求体、响应体、cookie、token 或 API key。
-4. local-connector 只主动出站连接 agent-dialog，不要求用户电脑开放入站端口。
+4. vibe-work CLI 只主动出站连接 agent-dialog，不要求用户电脑开放入站端口。
+
+## CLI 启动
+
+当前本机侧入口是 `apps/vibe-work-cli` 编译出的 `vibe-work` 命令：
+
+```bash
+vibe-work local-intranet connect \
+  --websocket-url "ws://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>"
+```
+
+本地开发时可直接运行：
+
+```bash
+cargo run --manifest-path apps/vibe-work-cli/Cargo.toml -- \
+  local-intranet connect \
+  --websocket-url "ws://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/connect?leaseToken=<token>"
+```

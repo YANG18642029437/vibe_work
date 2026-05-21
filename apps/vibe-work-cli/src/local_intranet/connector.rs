@@ -5,7 +5,7 @@ use serde_json::json;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 use tracing::{info, warn};
 
-use super::http_runner::{run_http_request, ConnectorHttpRequest};
+use super::http_runner::{ConnectorHttpRequest, run_http_request};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -19,6 +19,7 @@ pub async fn connect_local_intranet(websocket_url: &str) -> anyhow::Result<()> {
     let (socket, _) = connect_async(websocket_url)
         .await
         .with_context(|| format!("failed to connect websocket: {websocket_url}"))?;
+    println!("status: connected");
     info!("status: connected");
     let (mut writer, mut reader) = socket.split();
 
@@ -60,8 +61,10 @@ pub async fn connect_local_intranet(websocket_url: &str) -> anyhow::Result<()> {
             .send(Message::Text(response.to_string().into()))
             .await
             .context("failed to send websocket response")?;
+        println!("{method} {path} -> response sent");
         info!(%method, %path, "request completed");
     }
+    println!("status: disconnected");
     info!("status: disconnected");
     Ok(())
 }

@@ -21,6 +21,9 @@ categories:
       - docs/modules/web/README.md
       - docs/modules/web/ARCHITECTURE.md
       - docs/modules/web/FLOWS.md
+      - docs/modules/vibe-work-cli/README.md
+      - docs/modules/vibe-work-cli/ARCHITECTURE.md
+      - docs/modules/vibe-work-cli/FLOWS.md
 
   - id: protocols
     name: 跨模块协议类
@@ -38,6 +41,7 @@ categories:
       - docs/protocols/workspace-version-control.md
       - docs/protocols/workspace-terminal.md
       - docs/protocols/skill-center.md
+      - docs/protocols/local-intranet.md
 
   - id: runbooks
     name: 运行验收类
@@ -59,6 +63,7 @@ categories:
       - docs/modules/control-plane/TASKS.md
       - docs/modules/agent-dialog/TASKS.md
       - docs/modules/web/TASKS.md
+      - docs/modules/vibe-work-cli/TASKS.md
       - docs/summaries
       - docs/handover
       - docs/superpowers/specs/2026-05-11-agent-dialog-worker-process-governance-design.md

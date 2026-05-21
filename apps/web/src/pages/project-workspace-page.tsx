@@ -954,7 +954,7 @@ export function ProjectWorkspacePage() {
                       )
                     }
                     onAskAiConfigure={() =>
-                      setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 local-connector 验证连通性。")
+                      setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 vibe-work CLI 验证连通性。")
                     }
                   />
                 }
@@ -1127,7 +1127,7 @@ export function ProjectWorkspacePage() {
                     )
                   }
                   onAskAiConfigure={() =>
-                    setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 local-connector 验证连通性。")
+                    setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 vibe-work CLI 验证连通性。")
                   }
                 />
               }

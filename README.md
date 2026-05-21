@@ -62,7 +62,8 @@ React Web 工作台
 - `docs/superpowers/specs/2026-05-19-workspace-git-governance-after-ai-run-design.md`：AI run 结束后的 Git 强制治理设计，定义 agent-dialog 自动排队 `$vibe-work-git-governance` 的边界。
 - `docs/superpowers/specs/2026-05-20-agent-dialog-history-chunked-transcript-design.md`：Agent Dialog 历史记录 Chunk 化设计，定义 `.agent-state/history` 分片存储、分页 transcript API 和工作台按需加载策略。
 - `docs/superpowers/specs/2026-05-20-workspace-editor-tool-tab-design.md`：工作台编辑器工具 tab 设计，定义新标签页编辑器入口的提示页行为。
-- `docs/superpowers/specs/2026-05-20-agent-dialog-local-intranet-skill-design.md`：Agent Dialog 本机内网 Skill 与配置页设计，定义 `vibe-work-local-intranet`、新标签页 gating 和后续 local-connector API 边界。
+- `docs/superpowers/specs/2026-05-20-agent-dialog-local-intranet-skill-design.md`：Agent Dialog 本机内网 Skill 与配置页设计，定义 `vibe-work-local-intranet`、新标签页 gating 和后续本机 CLI API 边界。
+- `docs/superpowers/specs/2026-05-21-vibe-work-cli-rust-design.md`：vibe-work CLI Rust 迁移设计，定义 `apps/vibe-work-cli`、`vibe-work local-intranet connect` 和后续本机 CLI 扩展边界。
 - `docs/superpowers/specs/2026-05-16-codex-sandbox-network-listen-design.md`：Codex sandbox 网络与端口监听修复设计，定义 fake/local 与 OpenSandbox 下 `CODEX_SANDBOX_MODE` 的默认边界。
 - `docs/superpowers/specs/2026-05-16-workbench-permission-files-preview-polish-design.md`：工作台权限、文件刷新与预览默认态修复设计，定义 Claude bypass、文件树刷新和多预览切换边界。
 - `docs/superpowers/specs/2026-05-16-agent-dialog-model-switcher-design.md`：Agent Dialog 模型切换与展示设计，定义 Coze Code 风格底部模型按钮、结构化模型选项和下一条消息生效语义。
@@ -98,7 +99,8 @@ React Web 工作台
 - `docs/superpowers/plans/2026-05-19-workspace-git-governance-after-ai-run-plan.md`：AI run 结束后的 Git 强制治理实施计划，覆盖 DialogProcess 自动排队、协议和 Skill 更新。
 - `docs/superpowers/plans/2026-05-20-agent-dialog-history-chunked-transcript-plan.md`：Agent Dialog 历史记录 Chunk 化实施计划，覆盖 chunk store、分页 transcript API、前端懒加载和协议更新。
 - `docs/superpowers/plans/2026-05-20-workspace-editor-tool-tab-plan.md`：工作台编辑器工具 tab 实施计划，覆盖 RuntimePreviewPanel tab 和工作台接入。
-- `docs/superpowers/plans/2026-05-21-agent-dialog-local-intranet-skill-plan.md`：Agent Dialog 本机内网 Skill 实施计划，覆盖 Skill、Web 配置页、agent-dialog API、WebSocket relay 和 local-connector MVP。
+- `docs/superpowers/plans/2026-05-21-agent-dialog-local-intranet-skill-plan.md`：Agent Dialog 本机内网 Skill 实施计划，覆盖 Skill、Web 配置页、agent-dialog API、WebSocket relay 和本机 connector MVP。
+- `docs/superpowers/plans/2026-05-21-vibe-work-cli-rust-plan.md`：vibe-work CLI Rust 迁移实施计划，覆盖 Rust CLI、内网 relay、文案替换和旧 Node connector 下线。
 - `docs/superpowers/plans/2026-05-16-codex-sandbox-network-listen-plan.md`：Codex sandbox 网络与端口监听修复实施计划，覆盖默认 sandbox mode、fake/local 配置说明和回归验证。
 - `docs/superpowers/plans/2026-05-16-workbench-permission-files-preview-polish-plan.md`：工作台权限、文件刷新与预览默认态修复实施计划。
 - `docs/superpowers/plans/2026-05-16-agent-dialog-model-switcher-plan.md`：Agent Dialog 模型切换与展示实施计划，覆盖结构化模型目录、底部模型按钮、切换校验和协议文档更新。
@@ -124,7 +126,7 @@ React Web 工作台
 - `docs/protocols/workspace-terminal.md`：Workspace Terminal 当前协议，记录底部终端、放大 terminal tab、PTY/WebSocket、输入输出和生命周期边界。
 - `docs/protocols/skill-center.md`：Skill Center 当前协议，记录 control-plane Skill 管理、agent-dialog 安装、`.skills/index.yml` 和 runtime config 同步。
 - `docs/protocols/workspace-preview.md`：项目预览指导当前协议，记录 `vibe-work-workspace-preview` Skill gating、Run Profile API、预览设置页和运行状态。
-- `docs/protocols/local-intranet.md`：Local Intranet 当前协议，记录 `vibe-work-local-intranet` Skill gating、agent-dialog API、状态文件和 local-connector relay frame。
+- `docs/protocols/local-intranet.md`：Local Intranet 当前协议，记录 `vibe-work-local-intranet` Skill gating、agent-dialog API、状态文件和 vibe-work CLI relay frame。
 - `docs/runbooks/`：运行验收文档，覆盖 fake 本地调试、server01 准生产部署和 smoke tests。
 - `docs/runbooks/fake-local-dev.md`：三服务 `.env` 拆分后的 fake 本地启动、`/runtime` smoke 和 runtime config 验收。
 - `docs/runbooks/sandbox-preprod-deploy.md`：server01 K8s/OpenSandbox 准生产部署、agent-dialog 镜像构建推送和 smoke。
@@ -154,7 +156,7 @@ React Web 工作台
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
 - `dagger/`：Dagger TypeScript 模块，负责本地 K8s 三服务镜像构建、agent-dialog 分层镜像发布和 GitOps promotion dry-run。
 - `apps/agent-dialog/`：容器内 Agent Dialog 服务（Codex app-server / Claude SDK / fake provider）。
-- `apps/local-connector/`：用户电脑本地 connector MVP，通过 WebSocket 主动连接 agent-dialog，并在用户电脑内网执行 allowlist 内 HTTP/HTTPS 请求。
+- `apps/vibe-work-cli/`：Rust 本机 CLI，产物命令为 `vibe-work`；当前提供 `local-intranet connect`，通过 WebSocket 主动连接 agent-dialog，并在用户电脑内网执行 allowlist 内 HTTP/HTTPS 请求。
 - `apps/control-plane/`：Java control-plane 第一版 fake sandbox API runtime。
 - `apps/web/`：React + Vite + shadcn/ui 项目管理首页和项目工作台第一版。
 - `deploy/local-fake/`：fake 本地调试配置、启动脚本和 smoke 脚本。
