@@ -24,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAgentSessionStream } from "@/hooks/use-agent-session-stream"
 import { useAgentSkills } from "@/hooks/use-agent-skills"
 import { useAgentProviderCatalog } from "@/hooks/use-agent-provider-catalog"
+import { useLocalIntranet } from "@/hooks/use-local-intranet"
 import { useProjectWorkspaceSession } from "@/hooks/use-project-workspace-session"
 import { useRunProfiles } from "@/hooks/use-run-profiles"
 import { VersionControlPanel } from "@/components/version-control/version-control-panel"
@@ -76,6 +77,11 @@ export function ProjectWorkspacePage() {
     accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
   })
   const runProfiles = useRunProfiles({
+    agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
+    agentDialogSessionId: sessionQuery.data?.session.agentDialogSessionId,
+    accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
+  })
+  const localIntranet = useLocalIntranet({
     agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
     agentDialogSessionId: sessionQuery.data?.session.agentDialogSessionId,
     accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
@@ -927,7 +933,31 @@ export function ProjectWorkspacePage() {
                 bottomTerminal={<TerminalPanel variant="compact" />}
                 localIntranetOpen={localIntranetTabOpen}
                 onCloseLocalIntranet={closeLocalIntranetTab}
-                localIntranet={<LocalIntranetPanel />}
+                localIntranet={
+                  <LocalIntranetPanel
+                    status={localIntranet.state?.status}
+                    pairingCode={localIntranet.state?.pairingCode}
+                    connectorName={localIntranet.state?.connectorName}
+                    leaseExpiresAt={localIntranet.state?.leaseExpiresAt}
+                    allowlist={localIntranet.state?.allowlist}
+                    requests={localIntranet.state?.requests}
+                    loading={localIntranet.isFetching}
+                    error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
+                    onCreateLease={() =>
+                      void localIntranet.createLease().catch((error: unknown) =>
+                        toast.error(error instanceof Error ? error.message : "Pairing Code 创建失败"),
+                      )
+                    }
+                    onRevokeLease={() =>
+                      void localIntranet.revokeLease().catch((error: unknown) =>
+                        toast.error(error instanceof Error ? error.message : "Pairing Code 撤销失败"),
+                      )
+                    }
+                    onAskAiConfigure={() =>
+                      setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 local-connector 验证连通性。")
+                    }
+                  />
+                }
                 versionControl={
                   <VersionControlPanel
                     projectId={projectId}
@@ -1076,7 +1106,31 @@ export function ProjectWorkspacePage() {
               onCloseTerminalTab={closeTerminalTab}
               localIntranetOpen={localIntranetTabOpen}
               onCloseLocalIntranet={closeLocalIntranetTab}
-              localIntranet={<LocalIntranetPanel />}
+              localIntranet={
+                <LocalIntranetPanel
+                  status={localIntranet.state?.status}
+                  pairingCode={localIntranet.state?.pairingCode}
+                  connectorName={localIntranet.state?.connectorName}
+                  leaseExpiresAt={localIntranet.state?.leaseExpiresAt}
+                  allowlist={localIntranet.state?.allowlist}
+                  requests={localIntranet.state?.requests}
+                  loading={localIntranet.isFetching}
+                  error={localIntranet.error instanceof Error ? localIntranet.error.message : null}
+                  onCreateLease={() =>
+                    void localIntranet.createLease().catch((error: unknown) =>
+                      toast.error(error instanceof Error ? error.message : "Pairing Code 创建失败"),
+                    )
+                  }
+                  onRevokeLease={() =>
+                    void localIntranet.revokeLease().catch((error: unknown) =>
+                      toast.error(error instanceof Error ? error.message : "Pairing Code 撤销失败"),
+                    )
+                  }
+                  onAskAiConfigure={() =>
+                    setDraftAppend("请使用 $vibe-work-local-intranet 帮我配置当前项目需要访问的内网 API allowlist，并引导我启动 local-connector 验证连通性。")
+                  }
+                />
+              }
               versionControl={
                 <VersionControlPanel
                   projectId={projectId}

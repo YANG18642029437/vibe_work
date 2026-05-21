@@ -1,0 +1,67 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { renderHook, waitFor } from "@testing-library/react"
+import type { ReactNode } from "react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { useLocalIntranet } from "./use-local-intranet"
+
+describe("useLocalIntranet", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("loads local intranet state and creates a lease through agent-dialog", async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return Promise.resolve(jsonResponse(localIntranetState({ pairingCode: "123456" })))
+      }
+      return Promise.resolve(jsonResponse(localIntranetState()))
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const { result } = renderHook(
+      () =>
+        useLocalIntranet({
+          agentDialogBaseUrl: "http://agent-dialog.test",
+          agentDialogSessionId: "adlg_1",
+        }),
+      { wrapper: QueryWrapper },
+    )
+
+    await waitFor(() => {
+      expect(result.current.state?.status).toBe("disabled")
+    })
+
+    await result.current.createLease()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://agent-dialog.test/v1/sessions/adlg_1/local-intranet/leases",
+      expect.objectContaining({ method: "POST" }),
+    )
+  })
+})
+
+function QueryWrapper({ children }: { children: ReactNode }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+function localIntranetState(overrides: Record<string, unknown> = {}) {
+  return {
+    sessionId: "adlg_1",
+    status: "disabled",
+    pairingCode: null,
+    connectorName: null,
+    leaseExpiresAt: null,
+    allowlist: [],
+    requests: [],
+    ...overrides,
+  }
+}
+
+function jsonResponse(body: unknown) {
+  return {
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve(body),
+  } as Response
+}

@@ -17,6 +17,39 @@ export interface AgentDialogSessionRequest {
   accessToken?: string
 }
 
+export type LocalIntranetStatus = "disabled" | "waiting" | "connected" | "expired" | "error"
+
+export interface LocalIntranetAllowlistEntry {
+  id: string
+  protocol: "http" | "https"
+  host: string
+  port: number
+  pathPrefix: string
+  methods: string[]
+  description?: string
+}
+
+export interface LocalIntranetRequestLogItem {
+  requestId: string
+  time: string
+  method: string
+  url: string
+  status?: number
+  durationMs?: number
+  source: "ai" | "web-test"
+  errorType?: string
+}
+
+export interface LocalIntranetState {
+  sessionId: string
+  status: LocalIntranetStatus
+  pairingCode?: string | null
+  connectorName?: string | null
+  leaseExpiresAt?: string | null
+  allowlist: LocalIntranetAllowlistEntry[]
+  requests: LocalIntranetRequestLogItem[]
+}
+
 export interface AgentDialogSessionView {
   agentSessionId: string
   agentDialogSessionId: string
@@ -1399,6 +1432,42 @@ export async function listSkills(input: AgentDialogSessionRequest): Promise<Agen
     throw new Error(body?.error?.message ?? `skill catalog 读取失败：HTTP ${response.status}`)
   }
   return response.json() as Promise<AgentSkillCatalog>
+}
+
+export async function getLocalIntranet(input: AgentDialogSessionRequest): Promise<LocalIntranetState> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/local-intranet`,
+    authInit(input.accessToken),
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `内网穿透状态读取失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<LocalIntranetState>
+}
+
+export async function createLocalIntranetLease(input: AgentDialogSessionRequest): Promise<LocalIntranetState> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/local-intranet/leases`,
+    { method: "POST", ...authInit(input.accessToken) },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `Pairing Code 创建失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<LocalIntranetState>
+}
+
+export async function revokeLocalIntranetLease(input: AgentDialogSessionRequest): Promise<LocalIntranetState> {
+  const response = await fetch(
+    `${trimTrailingSlash(input.agentDialogBaseUrl)}/v1/sessions/${input.agentDialogSessionId}/local-intranet/leases/current`,
+    { method: "DELETE", ...authInit(input.accessToken) },
+  )
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined)
+    throw new Error(body?.error?.message ?? `Pairing Code 撤销失败：HTTP ${response.status}`)
+  }
+  return response.json() as Promise<LocalIntranetState>
 }
 
 export async function listRunProfiles(input: AgentDialogSessionRequest): Promise<RunProfileList> {
