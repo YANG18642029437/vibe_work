@@ -1,0 +1,28 @@
+export type LocalIntranetStatus = "disabled" | "waiting" | "connected" | "expired" | "error";
+
+export interface LocalIntranetAllowlistEntry {
+  id: string;
+  protocol: "http" | "https";
+  host: string;
+  port: number;
+  pathPrefix: string;
+  methods: string[];
+  description?: string;
+}
+
+export interface LocalIntranetConfig {
+  schemaVersion: 1;
+  enabled: boolean;
+  allowlist: LocalIntranetAllowlistEntry[];
+}
+
+export interface LocalIntranetRequestLogItem {
+  requestId: string;
+  time: string;
+  method: string;
+  url: string;
+  status?: number;
+  durationMs?: number;
+  source: "ai" | "web-test";
+  errorType?: string;
+}
