@@ -154,6 +154,7 @@ React Web 工作台
 - `docs/assets/web/2026-05-07-web-project-workspace-reference.png`：`apps/web` 第一版三栏项目工作台视觉参考图。
 - `dagger/`：Dagger TypeScript 模块，负责本地 K8s 三服务镜像构建、agent-dialog 分层镜像发布和 GitOps promotion dry-run。
 - `apps/agent-dialog/`：容器内 Agent Dialog 服务（Codex app-server / Claude SDK / fake provider）。
+- `apps/local-connector/`：用户电脑本地 connector MVP，通过 WebSocket 主动连接 agent-dialog，并在用户电脑内网执行 allowlist 内 HTTP/HTTPS 请求。
 - `apps/control-plane/`：Java control-plane 第一版 fake sandbox API runtime。
 - `apps/web/`：React + Vite + shadcn/ui 项目管理首页和项目工作台第一版。
 - `deploy/local-fake/`：fake 本地调试配置、启动脚本和 smoke 脚本。
