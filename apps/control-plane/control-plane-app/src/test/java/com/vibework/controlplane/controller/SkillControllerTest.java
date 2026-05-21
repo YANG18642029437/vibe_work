@@ -28,7 +28,8 @@ import org.springframework.test.web.servlet.MockMvc;
     "spring.datasource.password=",
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.flyway.enabled=false",
-    "spring.sql.init.mode=always"
+    "spring.sql.init.mode=always",
+    "vibe-work.cli.download-base-url=https://cdn.test.local/vibe-work-cli/0.1.3"
 })
 class SkillControllerTest {
   private static final String SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -111,6 +112,19 @@ class SkillControllerTest {
         .andExpect(jsonPath("$.data.skills[0].latestVersionName").value("0.1.0"))
         .andExpect(jsonPath("$.data.skills[0].artifactId").value(fixture.artifactId().intValue()))
         .andExpect(jsonPath("$.data.skills[0].sha256").value(SHA));
+  }
+
+  @Test
+  void returnsLocalIntranetCliDownloadsFromBaseUrl() throws Exception {
+    mockMvc.perform(get("/agent-dialog/local-intranet/config"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.cliDownloads.downloadBaseUrl").value("https://cdn.test.local/vibe-work-cli/0.1.3"))
+        .andExpect(jsonPath("$.data.cliDownloads.downloads[0].platform").value("darwin-arm64"))
+        .andExpect(jsonPath("$.data.cliDownloads.downloads[0].url")
+            .value("https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-darwin-arm64"))
+        .andExpect(jsonPath("$.data.cliDownloads.downloads[4].platform").value("windows-amd64"))
+        .andExpect(jsonPath("$.data.cliDownloads.downloads[4].url")
+            .value("https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-windows-amd64.exe"));
   }
 
   @Test

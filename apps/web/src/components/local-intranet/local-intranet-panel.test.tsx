@@ -50,4 +50,34 @@ describe("LocalIntranetPanel", () => {
     expect(screen.getByText("复制 WebSocket URL")).toBeInTheDocument()
     expect(screen.getByText('vibe-work local-intranet connect --websocket-url "<ws-url>"')).toBeInTheDocument()
   })
+
+  it("renders platform CLI download commands from control-plane catalog", () => {
+    render(
+      <LocalIntranetPanel
+        cliDownloads={{
+          downloadBaseUrl: "https://cdn.test.local/vibe-work-cli/0.1.3",
+          downloads: [
+            {
+              platform: "darwin-arm64",
+              label: "macOS Apple Silicon",
+              fileName: "vibe-work-darwin-arm64",
+              url: "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-darwin-arm64",
+            },
+            {
+              platform: "windows-amd64",
+              label: "Windows x64",
+              fileName: "vibe-work-windows-amd64.exe",
+              url: "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-windows-amd64.exe",
+            },
+          ],
+        }}
+      />,
+    )
+
+    expect(screen.getByText("CLI 下载")).toBeInTheDocument()
+    expect(screen.getByText("macOS Apple Silicon")).toBeInTheDocument()
+    expect(screen.getByText("Windows x64")).toBeInTheDocument()
+    expect(screen.getByText('curl -fsSL "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-darwin-arm64" -o vibe-work')).toBeInTheDocument()
+    expect(screen.getByText('Invoke-WebRequest -Uri "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-windows-amd64.exe" -OutFile "$env:USERPROFILE\\Downloads\\vibe-work.exe"')).toBeInTheDocument()
+  })
 })

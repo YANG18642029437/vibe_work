@@ -5,8 +5,9 @@ import { LocalIntranetConnectorManager } from "../local-intranet/local-intranet-
 import { readLocalIntranetGuide } from "../local-intranet/local-intranet-guide";
 import { assertLocalIntranetRequestAllowed } from "../local-intranet/local-intranet-policy";
 import { LocalIntranetStore } from "../local-intranet/local-intranet-store";
-import type { LocalIntranetAllowlistEntry } from "../local-intranet/local-intranet-types";
+import type { LocalIntranetAllowlistEntry, LocalIntranetCliDownloads } from "../local-intranet/local-intranet-types";
 import type { SessionSupervisor } from "../sessions/session-supervisor";
+import type { ControlPlaneLocalIntranetClient } from "../skills/control-plane-skill-client";
 
 const paramsSchema = z.object({ sessionId: z.string().min(1) });
 const allowlistEntrySchema = z.object({
@@ -35,7 +36,7 @@ const leases = new Map<string, { pairingCode: string; leaseToken: string; expire
 
 export async function registerLocalIntranetRoutes(
   app: FastifyInstance,
-  options: { supervisor: SessionSupervisor; connectorManager: LocalIntranetConnectorManager }
+  options: { supervisor: SessionSupervisor; connectorManager: LocalIntranetConnectorManager; controlPlane?: ControlPlaneLocalIntranetClient }
 ) {
   app.get("/v1/sessions/:sessionId/local-intranet", async (request, reply) => {
     const params = paramsSchema.parse(request.params);
@@ -47,7 +48,8 @@ export async function registerLocalIntranetRoutes(
         workspacePath: process.view.workspacePath,
         config: await store.readConfig(),
         requests: await store.listRequestLogs(),
-        lease: leases.get(params.sessionId)
+        lease: leases.get(params.sessionId),
+        cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet state failed";
@@ -67,7 +69,8 @@ export async function registerLocalIntranetRoutes(
         workspacePath: process.view.workspacePath,
         config,
         requests: await store.listRequestLogs(),
-        lease: leases.get(params.sessionId)
+        lease: leases.get(params.sessionId),
+        cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet allowlist update failed";
@@ -91,7 +94,8 @@ export async function registerLocalIntranetRoutes(
         workspacePath: process.view.workspacePath,
         config: await store.readConfig(),
         requests: await store.listRequestLogs(),
-        lease
+        lease,
+        cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet lease create failed";
@@ -110,7 +114,8 @@ export async function registerLocalIntranetRoutes(
         workspacePath: process.view.workspacePath,
         config: await store.readConfig(),
         requests: await store.listRequestLogs(),
-        lease: undefined
+        lease: undefined,
+        cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "local intranet lease revoke failed";
@@ -198,6 +203,7 @@ async function stateResponse(input: {
   config: { enabled: boolean; allowlist: LocalIntranetAllowlistEntry[] };
   requests: unknown[];
   lease?: { pairingCode: string; expiresAt: string };
+  cliDownloads?: LocalIntranetCliDownloads;
 }) {
   return {
     sessionId: input.sessionId,
@@ -207,6 +213,22 @@ async function stateResponse(input: {
     leaseExpiresAt: input.lease?.expiresAt ?? null,
     allowlist: input.config.allowlist,
     requests: input.requests,
-    guide: await readLocalIntranetGuide(input.workspacePath)
+    guide: await readLocalIntranetGuide(input.workspacePath),
+    ...(input.cliDownloads ? { cliDownloads: input.cliDownloads } : {})
   };
+}
+
+async function readCliDownloads(controlPlane?: ControlPlaneLocalIntranetClient): Promise<LocalIntranetCliDownloads | undefined> {
+  if (!controlPlane?.isConfigured()) {
+    return undefined;
+  }
+  try {
+    const config = await controlPlane.getLocalIntranetConfig();
+    if (!config.cliDownloads || config.cliDownloads.downloads.length === 0) {
+      return undefined;
+    }
+    return config.cliDownloads;
+  } catch {
+    return undefined;
+  }
 }

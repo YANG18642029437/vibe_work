@@ -12,12 +12,12 @@
 
 ## Tasks
 
-- [ ] 写 control-plane catalog 接口失败测试。
-- [ ] 写 agent-dialog local-intranet state 透传失败测试。
-- [ ] 写 Web 配置页下载命令失败测试。
-- [ ] 实现 control-plane `downloadBaseUrl` 配置和固定平台 catalog。
-- [ ] 实现 agent-dialog 拉取 catalog 并返回 `cliDownloads`。
-- [ ] 实现 Web 下载命令展示。
-- [ ] 清理 Skill guide 里的下载 URL 占位命令。
-- [ ] 更新协议文档和 README 索引。
-- [ ] 跑 targeted tests、typecheck 和 `git diff --check`。
+- [x] 写 control-plane catalog 接口失败测试。
+- [x] 写 agent-dialog local-intranet state 透传失败测试。
+- [x] 写 Web 配置页下载命令失败测试。
+- [x] 实现 control-plane `downloadBaseUrl` 配置和固定平台 catalog。
+- [x] 实现 agent-dialog 拉取 catalog 并返回 `cliDownloads`。
+- [x] 实现 Web 下载命令展示。
+- [x] 清理 Skill guide 里的下载 URL 占位命令。
+- [x] 更新协议文档和 README 索引。
+- [x] 跑 targeted tests、typecheck 和 `git diff --check`。

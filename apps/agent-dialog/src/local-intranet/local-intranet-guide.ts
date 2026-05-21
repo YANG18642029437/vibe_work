@@ -24,12 +24,10 @@ export const FALLBACK_LOCAL_INTRANET_GUIDE: LocalIntranetGuide = {
     description: "在当前电脑准备 vibe-work CLI，CLI 会主动连接 agent-dialog。",
     steps: [
       "确认当前电脑可以访问目标内网 API。",
-      "从平台提供的下载页获取当前系统对应的 vibe-work CLI 二进制文件。",
+      "在配置页的 CLI 下载区域选择当前系统对应的 vibe-work CLI 二进制文件。",
       "把 vibe-work 可执行文件放入 PATH，或直接使用完整路径启动。"
     ],
     commands: [
-      "curl -fsSL \"<vibe-work-cli-download-url>\" -o vibe-work",
-      "chmod +x vibe-work && sudo mv vibe-work /usr/local/bin/vibe-work",
       "vibe-work --help"
     ]
   },

@@ -1,4 +1,5 @@
 import type { AgentDialogControlPlaneConfig } from "../config";
+import type { LocalIntranetCliDownloads } from "../local-intranet/local-intranet-types";
 import type { ControlPlaneSkillCatalogItem, SkillCategorySummary, SkillSourceType } from "./skill-types";
 
 export interface ControlPlaneSkillResolve {
@@ -13,6 +14,15 @@ export interface ControlPlaneSkillResolve {
   downloadUrl?: string;
 }
 
+export interface ControlPlaneLocalIntranetConfig {
+  cliDownloads?: LocalIntranetCliDownloads;
+}
+
+export interface ControlPlaneLocalIntranetClient {
+  isConfigured(): boolean;
+  getLocalIntranetConfig(): Promise<ControlPlaneLocalIntranetConfig>;
+}
+
 export class ControlPlaneSkillClient {
   constructor(private readonly config: AgentDialogControlPlaneConfig) {}
 
@@ -23,6 +33,10 @@ export class ControlPlaneSkillClient {
   async listSkills(): Promise<ControlPlaneSkillCatalogItem[]> {
     const payload = await this.getJson<{ skills: ControlPlaneSkillCatalogItem[] }>("/agent-dialog/skills");
     return Array.isArray(payload.skills) ? payload.skills : [];
+  }
+
+  async getLocalIntranetConfig(): Promise<ControlPlaneLocalIntranetConfig> {
+    return await this.getJson<ControlPlaneLocalIntranetConfig>("/agent-dialog/local-intranet/config");
   }
 
   async resolveSkill(skillCode: string, version?: string): Promise<ControlPlaneSkillResolve> {

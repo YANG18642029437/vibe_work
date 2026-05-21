@@ -2,6 +2,7 @@ package com.vibework.controlplane.config;
 
 import com.vibework.controlplane.config.properties.SandboxRuntimeProperties;
 import com.vibework.controlplane.config.properties.SkillStorageProperties;
+import com.vibework.controlplane.config.properties.VibeWorkCliProperties;
 import com.vibework.controlplane.opensandbox.OpenSandboxGateway;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
 import com.vibework.controlplane.sandbox.impl.FakeSandboxGateway;
@@ -28,7 +29,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 @Configuration
-@EnableConfigurationProperties({SandboxRuntimeProperties.class, SkillStorageProperties.class})
+@EnableConfigurationProperties({SandboxRuntimeProperties.class, SkillStorageProperties.class, VibeWorkCliProperties.class})
 public class ControlPlaneBeans {
 
   @Bean

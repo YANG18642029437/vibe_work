@@ -30,6 +30,45 @@ describe("local intranet routes", () => {
     }
   });
 
+  it("returns CLI download catalog from control-plane config", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-downloads-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer({
+      localIntranetControlPlane: {
+        isConfigured: () => true,
+        getLocalIntranetConfig: async () => ({
+          cliDownloads: {
+            downloadBaseUrl: "https://cdn.test.local/vibe-work-cli/0.1.3",
+            downloads: [{
+              platform: "windows-amd64",
+              label: "Windows x64",
+              fileName: "vibe-work-windows-amd64.exe",
+              url: "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-windows-amd64.exe"
+            }]
+          }
+        })
+      }
+    });
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      const response = await app.inject({ method: "GET", url: `/v1/sessions/${sessionId}/local-intranet` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        cliDownloads: {
+          downloadBaseUrl: "https://cdn.test.local/vibe-work-cli/0.1.3",
+          downloads: [{
+            platform: "windows-amd64",
+            url: "https://cdn.test.local/vibe-work-cli/0.1.3/vibe-work-windows-amd64.exe"
+          }]
+        }
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
   it("returns CLI guide initialized from the installed skill", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-guide-"));
     const workspaceDir = join(sandboxDir, "workspace");

@@ -35,6 +35,18 @@ export interface LocalIntranetGuide {
   usage: LocalIntranetGuideSection
 }
 
+export interface LocalIntranetCliDownloadItem {
+  platform: string
+  label: string
+  fileName: string
+  url: string
+}
+
+export interface LocalIntranetCliDownloads {
+  downloadBaseUrl: string | null
+  downloads: LocalIntranetCliDownloadItem[]
+}
+
 export interface LocalIntranetPanelProps {
   status?: "disabled" | "waiting" | "connected" | "expired" | "error"
   pairingCode?: string | null
@@ -43,6 +55,7 @@ export interface LocalIntranetPanelProps {
   allowlist?: LocalIntranetAllowlistEntry[]
   requests?: LocalIntranetRequestLogItem[]
   guide?: LocalIntranetGuide
+  cliDownloads?: LocalIntranetCliDownloads
   loading?: boolean
   error?: string | null
   onCreateLease?: () => void
@@ -58,6 +71,7 @@ export function LocalIntranetPanel({
   allowlist = [],
   requests = [],
   guide,
+  cliDownloads,
   loading = false,
   error,
   onCreateLease,
@@ -110,6 +124,8 @@ export function LocalIntranetPanel({
           </div>
         ) : null}
 
+        {cliDownloads && cliDownloads.downloads.length > 0 ? <CliDownloadSection cliDownloads={cliDownloads} /> : null}
+
         <div className="rounded-xl border bg-card p-5">
           <div className="text-sm font-medium">Allowlist</div>
           {allowlist.length === 0 ? (
@@ -145,6 +161,28 @@ export function LocalIntranetPanel({
   )
 }
 
+function CliDownloadSection({ cliDownloads }: { cliDownloads: LocalIntranetCliDownloads }) {
+  return (
+    <div className="rounded-xl border bg-card p-5">
+      <div className="text-sm font-medium">CLI 下载</div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        下载地址来自 control-plane 当前环境配置。
+      </p>
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        {cliDownloads.downloads.map((item) => (
+          <div key={item.platform} className="rounded-lg border bg-background p-3">
+            <div className="text-sm font-medium">{item.label}</div>
+            <div className="mt-1 text-xs text-muted-foreground">{item.fileName}</div>
+            <pre className="mt-3 overflow-x-auto rounded-md border bg-card p-3 text-xs leading-relaxed">
+              {downloadCommand(item)}
+            </pre>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function GuideSection({ section }: { section: LocalIntranetGuideSection }) {
   return (
     <div className="rounded-xl border bg-card p-5">
@@ -169,6 +207,13 @@ function GuideSection({ section }: { section: LocalIntranetGuideSection }) {
       </div>
     </div>
   )
+}
+
+function downloadCommand(item: LocalIntranetCliDownloadItem) {
+  if (item.platform.startsWith("windows-")) {
+    return `Invoke-WebRequest -Uri "${item.url}" -OutFile "$env:USERPROFILE\\Downloads\\vibe-work.exe"`
+  }
+  return `curl -fsSL "${item.url}" -o vibe-work`
 }
 
 function statusLabel(status: NonNullable<LocalIntranetPanelProps["status"]>) {

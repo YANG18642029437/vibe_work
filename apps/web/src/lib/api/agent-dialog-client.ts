@@ -54,6 +54,18 @@ export interface LocalIntranetGuide {
   usage: LocalIntranetGuideSection
 }
 
+export interface LocalIntranetCliDownloadItem {
+  platform: string
+  label: string
+  fileName: string
+  url: string
+}
+
+export interface LocalIntranetCliDownloads {
+  downloadBaseUrl: string | null
+  downloads: LocalIntranetCliDownloadItem[]
+}
+
 export interface LocalIntranetState {
   sessionId: string
   status: LocalIntranetStatus
@@ -63,6 +75,7 @@ export interface LocalIntranetState {
   allowlist: LocalIntranetAllowlistEntry[]
   requests: LocalIntranetRequestLogItem[]
   guide?: LocalIntranetGuide
+  cliDownloads?: LocalIntranetCliDownloads
 }
 
 export interface AgentDialogSessionView {

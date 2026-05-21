@@ -40,3 +40,15 @@ export interface LocalIntranetGuide {
   cliInstall: LocalIntranetGuideSection;
   usage: LocalIntranetGuideSection;
 }
+
+export interface LocalIntranetCliDownloadItem {
+  platform: string;
+  label: string;
+  fileName: string;
+  url: string;
+}
+
+export interface LocalIntranetCliDownloads {
+  downloadBaseUrl: string | null;
+  downloads: LocalIntranetCliDownloadItem[];
+}

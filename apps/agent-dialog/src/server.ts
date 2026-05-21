@@ -15,6 +15,7 @@ import { registerUploadRoutes } from "./routes/upload-routes";
 import { SessionSupervisor } from "./sessions/session-supervisor";
 import { LocalIntranetConnectorManager } from "./local-intranet/local-intranet-connector-manager";
 import { ControlPlaneSkillClient } from "./skills/control-plane-skill-client";
+import type { ControlPlaneLocalIntranetClient } from "./skills/control-plane-skill-client";
 import { DefaultAgentSkillService, type AgentSkillService } from "./skills/skill-service";
 import { TerminalManager } from "./terminal/terminal-manager";
 import { MAX_UPLOAD_FILE_BYTES } from "./uploads/uploaded-file";
@@ -27,6 +28,7 @@ export interface BuildServerOptions {
   callback?: ControlPlaneCallbackConfig;
   controlPlane?: AgentDialogControlPlaneConfig;
   skillService?: AgentSkillService;
+  localIntranetControlPlane?: ControlPlaneLocalIntranetClient;
   runProfileProcessManager?: RunProfileProcessManager;
   localIntranetConnectorManager?: LocalIntranetConnectorManager;
   activeRunTimeoutMs?: number;
@@ -43,8 +45,9 @@ export async function buildServer(options: BuildServerOptions = {}) {
   const terminalManager = new TerminalManager();
   const runProfileProcessManager = options.runProfileProcessManager ?? new RunProfileProcessManager();
   const localIntranetConnectorManager = options.localIntranetConnectorManager ?? new LocalIntranetConnectorManager();
+  const controlPlaneClient = new ControlPlaneSkillClient(options.controlPlane ?? { timeoutMs: 10_000 });
   const skillService = options.skillService ?? new DefaultAgentSkillService(
-    new ControlPlaneSkillClient(options.controlPlane ?? { timeoutMs: 10_000 }),
+    controlPlaneClient,
     options.callback
   );
 
@@ -85,7 +88,8 @@ export async function buildServer(options: BuildServerOptions = {}) {
   });
   await registerLocalIntranetRoutes(app, {
     supervisor,
-    connectorManager: localIntranetConnectorManager
+    connectorManager: localIntranetConnectorManager,
+    controlPlane: options.localIntranetControlPlane ?? controlPlaneClient
   });
 
   return app;

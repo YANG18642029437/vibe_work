@@ -72,6 +72,23 @@ POST   /v1/sessions/{sessionId}/local-intranet/requests
 
 读取优先级是 `<workspacePath>/.skills/vibe-work-local-intranet/references/cli-guide.json`，文件缺失或格式异常时返回 agent-dialog 内置 fallback。后续修改 CLI 安装指引或使用指引，应优先修改 Skill 的 `references/cli-guide.json` 并重新发布安装。
 
+`cliDownloads` 来自 control-plane 的 `vibe-work.cli.download-base-url` 配置。该 URL 已包含版本路径，control-plane 按固定文件名生成下载项：
+
+```text
+vibe-work-darwin-arm64
+vibe-work-darwin-amd64
+vibe-work-linux-arm64
+vibe-work-linux-amd64
+vibe-work-windows-amd64.exe
+vibe-work-windows-arm64.exe
+```
+
+对应环境变量：
+
+```text
+VIBE_WORK_CLI_DOWNLOAD_BASE_URL=https://test.example.com/downloads/vibe-work-cli/0.1.3
+```
+
 ## AI 调用
 
 AI 不直接访问用户电脑，也不要求 control-plane 代理。需要调用内网 API 时，AI 先读取 `vibe-work-local-intranet` Skill，再通过 agent-dialog 的受控请求入口发起调用：

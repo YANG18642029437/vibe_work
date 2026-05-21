@@ -5,6 +5,9 @@ vibe-work:
   agent-dialog:
     # control-plane 在 K8s 内调用浏览器相对 endpoint 时使用的内部入口。
     relative-endpoint-base-url: ${VIBE_WORK_AGENT_DIALOG_RELATIVE_ENDPOINT_BASE_URL:}
+  cli:
+    # 已包含环境和版本路径，平台文件名由 control-plane 按固定规则拼接。
+    download-base-url: ${VIBE_WORK_CLI_DOWNLOAD_BASE_URL:}
   fake-sandbox: ${VIBE_WORK_FAKE_SANDBOX:}
   sandbox:
     mode: ${VIBE_WORK_SANDBOX_MODE:}
