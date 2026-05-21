@@ -10,6 +10,7 @@ import { registerRunProfileRoutes } from "./routes/run-profile-routes";
 import { registerRuntimeConfigRoutes } from "./routes/runtime-config-routes";
 import { registerSessionRoutes } from "./routes/session-routes";
 import { registerSkillRoutes } from "./routes/skill-routes";
+import { registerLocalIntranetRoutes } from "./routes/local-intranet-routes";
 import { registerUploadRoutes } from "./routes/upload-routes";
 import { SessionSupervisor } from "./sessions/session-supervisor";
 import { ControlPlaneSkillClient } from "./skills/control-plane-skill-client";
@@ -78,6 +79,9 @@ export async function buildServer(options: BuildServerOptions = {}) {
   await registerSkillRoutes(app, {
     supervisor,
     skillService
+  });
+  await registerLocalIntranetRoutes(app, {
+    supervisor
   });
 
   return app;

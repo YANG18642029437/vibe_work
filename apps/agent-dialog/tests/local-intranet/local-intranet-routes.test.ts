@@ -1,0 +1,118 @@
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildServer } from "../../src/server";
+
+describe("local intranet routes", () => {
+  it("returns disabled state for a session without config", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-routes-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      const response = await app.inject({ method: "GET", url: `/v1/sessions/${sessionId}/local-intranet` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        sessionId,
+        status: "disabled",
+        allowlist: [],
+        requests: []
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("saves allowlist and creates a waiting lease", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-lease-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      const allowlist = [{
+        id: "orders",
+        protocol: "https",
+        host: "dev-api.internal",
+        port: 443,
+        pathPrefix: "/api/orders",
+        methods: ["GET"]
+      }];
+
+      const put = await app.inject({
+        method: "PUT",
+        url: `/v1/sessions/${sessionId}/local-intranet/allowlist`,
+        payload: { allowlist }
+      });
+      expect(put.statusCode).toBe(200);
+      expect(put.json()).toMatchObject({ status: "waiting", allowlist });
+
+      const lease = await app.inject({ method: "POST", url: `/v1/sessions/${sessionId}/local-intranet/leases` });
+      expect(lease.statusCode).toBe(200);
+      expect(lease.json().pairingCode).toMatch(/^[0-9]{6}$/);
+      expect(lease.json().status).toBe("waiting");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects test requests when connector is not connected", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-test-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      await app.inject({
+        method: "PUT",
+        url: `/v1/sessions/${sessionId}/local-intranet/allowlist`,
+        payload: {
+          allowlist: [{
+            id: "orders",
+            protocol: "https",
+            host: "dev-api.internal",
+            port: 443,
+            pathPrefix: "/api/orders",
+            methods: ["GET"]
+          }]
+        }
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/v1/sessions/${sessionId}/local-intranet/test`,
+        payload: { method: "GET", url: "https://dev-api.internal/api/orders/1" }
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: { code: "CONNECTOR_NOT_CONNECTED" } });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+async function createFakeSession(
+  app: Awaited<ReturnType<typeof buildServer>>,
+  workspacePath: string,
+  stateRoot: string
+): Promise<string> {
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/sessions",
+    payload: {
+      projectId: "project_local_intranet",
+      agentSessionId: "as_local_intranet",
+      provider: "fake",
+      runnerMode: "fake",
+      workspacePath,
+      stateRoot,
+      defaults: { model: "default", permissionMode: "acceptEdits", thinkingEnabled: true }
+    }
+  });
+  expect(response.statusCode).toBe(200);
+  return response.json().agentDialogSessionId;
+}
