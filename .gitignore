@@ -6,6 +6,7 @@
 .ops/
 .superpowers/
 .worktrees/
+.skills/
 tmp/
 node_modules/
 dist/
