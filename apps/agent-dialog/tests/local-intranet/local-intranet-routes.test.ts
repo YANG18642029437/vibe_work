@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { LocalIntranetConnectorManager } from "../../src/local-intranet/local-intranet-connector-manager";
 import { buildServer } from "../../src/server";
 
 describe("local intranet routes", () => {
@@ -151,6 +152,29 @@ describe("local intranet routes", () => {
     }
   });
 
+  it("reports connected status when the connector manager has an open socket", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-connected-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const connectorManager = new LocalIntranetConnectorManager();
+    const app = await buildServer({ localIntranetConnectorManager: connectorManager });
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+      await app.inject({ method: "POST", url: `/v1/sessions/${sessionId}/local-intranet/leases` });
+      connectorManager.attach(sessionId, fakeOpenSocket());
+
+      const response = await app.inject({ method: "GET", url: `/v1/sessions/${sessionId}/local-intranet` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        status: "connected",
+        connectorName: "vibe-work CLI"
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
   it("rejects test requests when connector is not connected", async () => {
     const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-test-"));
     const workspaceDir = join(sandboxDir, "workspace");
@@ -242,4 +266,13 @@ async function createFakeSession(
   });
   expect(response.statusCode).toBe(200);
   return response.json().agentDialogSessionId;
+}
+
+function fakeOpenSocket() {
+  return {
+    readyState: 1,
+    OPEN: 1,
+    send: () => undefined,
+    on: () => undefined
+  };
 }

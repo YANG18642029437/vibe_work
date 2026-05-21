@@ -49,6 +49,7 @@ export async function registerLocalIntranetRoutes(
         config: await store.readConfig(),
         requests: await store.listRequestLogs(),
         lease: leases.get(params.sessionId),
+        connectorConnected: options.connectorManager.connected(params.sessionId),
         cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
@@ -70,6 +71,7 @@ export async function registerLocalIntranetRoutes(
         config,
         requests: await store.listRequestLogs(),
         lease: leases.get(params.sessionId),
+        connectorConnected: options.connectorManager.connected(params.sessionId),
         cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
@@ -95,6 +97,7 @@ export async function registerLocalIntranetRoutes(
         config: await store.readConfig(),
         requests: await store.listRequestLogs(),
         lease,
+        connectorConnected: options.connectorManager.connected(params.sessionId),
         cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
@@ -115,6 +118,7 @@ export async function registerLocalIntranetRoutes(
         config: await store.readConfig(),
         requests: await store.listRequestLogs(),
         lease: undefined,
+        connectorConnected: false,
         cliDownloads: await readCliDownloads(options.controlPlane)
       });
     } catch (error) {
@@ -211,14 +215,15 @@ async function stateResponse(input: {
   config: { enabled: boolean; allowlist: LocalIntranetAllowlistEntry[] };
   requests: unknown[];
   lease?: { pairingCode: string; leaseToken: string; expiresAt: string };
+  connectorConnected: boolean;
   cliDownloads?: LocalIntranetCliDownloads;
 }) {
   return {
     sessionId: input.sessionId,
-    status: input.lease ? "waiting" : input.config.enabled ? "waiting" : "disabled",
+    status: input.connectorConnected ? "connected" : input.lease ? "waiting" : input.config.enabled ? "waiting" : "disabled",
     pairingCode: input.lease?.pairingCode ?? null,
     webSocketPath: input.lease ? localIntranetWebSocketPath(input.sessionId, input.lease.leaseToken) : null,
-    connectorName: null,
+    connectorName: input.connectorConnected ? "vibe-work CLI" : null,
     leaseExpiresAt: input.lease?.expiresAt ?? null,
     allowlist: input.config.allowlist,
     requests: input.requests,

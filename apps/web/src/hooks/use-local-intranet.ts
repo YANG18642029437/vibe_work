@@ -23,6 +23,7 @@ export function useLocalIntranet(input: {
     queryFn: () => getLocalIntranet(request),
     enabled,
     retry: false,
+    refetchInterval: (query) => query.state.data?.status === "waiting" ? 2000 : false,
   })
   const createLease = useMutation({
     mutationFn: () => createLocalIntranetLease(request),
