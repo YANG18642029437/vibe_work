@@ -72,7 +72,7 @@ POST   /v1/sessions/{sessionId}/local-intranet/requests
 
 读取优先级是 `<workspacePath>/.skills/vibe-work-local-intranet/references/cli-guide.json`，文件缺失或格式异常时返回 agent-dialog 内置 fallback。后续修改 CLI 安装指引或使用指引，应优先修改 Skill 的 `references/cli-guide.json` 并重新发布安装。
 
-`cliDownloads` 来自 control-plane 的 `vibe-work.cli.download-base-url` 配置。该 URL 已包含版本路径，control-plane 按固定文件名生成下载项：
+`cliDownloads` 来自 control-plane 的 `vibe-work.cli.download-base-url` 配置。该 URL 已包含环境前缀和版本路径，control-plane 按固定文件名生成下载项：
 
 ```text
 vibe-work-darwin-arm64
@@ -86,7 +86,28 @@ vibe-work-windows-arm64.exe
 对应环境变量：
 
 ```text
-VIBE_WORK_CLI_DOWNLOAD_BASE_URL=https://test.example.com/downloads/vibe-work-cli/0.1.3
+VIBE_WORK_CLI_DOWNLOAD_BASE_URL=https://vibe-work-dev.oss-cn-beijing.aliyuncs.com/dev/vibe-work-cli/0.1.0
+```
+
+CLI 发布到阿里云 OSS 时，对象路径固定为：
+
+```text
+{prefix}/vibe-work-cli/{version}/{filename}
+```
+
+当前约定：
+
+```text
+local-fake: fake/vibe-work-cli/0.1.0/vibe-work-darwin-arm64
+local-k8s/dev: dev/vibe-work-cli/0.1.0/vibe-work-darwin-arm64
+```
+
+发布命令示例：
+
+```bash
+deploy/cli/upload-vibe-work-cli-oss.sh \
+  --env-file deploy/local-k8s/.env.control-plane \
+  --prefix dev
 ```
 
 ## AI 调用

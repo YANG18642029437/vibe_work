@@ -11,6 +11,7 @@ data:
   CONTROL_PLANE_FLYWAY_VALIDATE_ON_MIGRATE: "true"
   CONTROL_PLANE_FLYWAY_IGNORE_MIGRATION_PATTERNS: "*:missing"
   VIBE_WORK_AGENT_DIALOG_RELATIVE_ENDPOINT_BASE_URL: http://web.vibe-work.svc.cluster.local:31080
+  VIBE_WORK_CLI_DOWNLOAD_BASE_URL: https://vibe-work-dev.oss-cn-beijing.aliyuncs.com/dev/vibe-work-cli/0.1.0
   VIBE_WORK_SANDBOX_MODE: openSandbox
   # 真实 sandbox 每个实例独立挂载 workspace PVC，容器内项目根目录固定使用 /workspace。
   VIBE_WORK_SESSION_SANDBOX_WORKSPACE_ROOT: /workspace
