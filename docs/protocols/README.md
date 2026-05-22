@@ -10,8 +10,8 @@
 
 | 协议 | 文档 | 影响模块 |
 |---|---|---|
-| AgentEvent | `agent-event.md` | `agent-dialog`, `web`（含 `mode-change`、approval 决策联动） |
-| Session runtime | `session-runtime.md` | `control-plane`, `agent-dialog`, `web`（含 `/mode`、`/model` 直连契约） |
+| AgentEvent | 已迁移到 `../openspec/specs/agent-event/spec.md`，旧入口见 `agent-event.md` | `agent-dialog`, `web`（含 `mode-change`、approval 决策联动） |
+| Session runtime | 已迁移到 `../openspec/specs/session-runtime/spec.md`，旧入口见 `session-runtime.md` | `control-plane`, `agent-dialog`, `web`（含 `/mode`、`/model` 直连契约） |
 | Provider Capability | `provider-capability.md` | `agent-dialog`, `web`（provider 状态、模型目录和运行期能力） |
 | Upload Attachment | `upload-attachment.md` | `agent-dialog`, `web`（session 级上传、`UploadedFile` 和 provider 路径引用） |
 | Workspace Observability | `workspace-observability.md` | `agent-dialog`, `web`（git status、changed files 和 `file_changed` 事件） |

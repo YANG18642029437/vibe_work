@@ -15,5 +15,5 @@
 ## 维护规则
 
 - 改 provider adapter、AgentEvent、session restore、transcript、approval、workspace 文件 API 时，在此登记任务。
-- 影响 Web reducer 的事件变化必须同步 `docs/protocols/agent-event.md`。
+- 影响 Web reducer 的事件变化必须同步 `docs/openspec/specs/agent-event/spec.md`。
 - 当前事实以 `apps/agent-dialog/src/` 和 tests 为准。

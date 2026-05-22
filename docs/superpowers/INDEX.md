@@ -48,8 +48,8 @@
 当前事实：
 - `docs/modules/agent-dialog/README.md`
 - `docs/modules/web/README.md`
-- `docs/protocols/session-runtime.md`
-- `docs/protocols/agent-event.md`
+- `docs/openspec/specs/session-runtime/spec.md`
+- `docs/openspec/specs/agent-event/spec.md`
 
 历史设计：
 - `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md`
@@ -85,7 +85,7 @@
 - `docs/modules/agent-dialog/README.md`
 - `docs/modules/agent-dialog/PROVIDER-INTEGRATION.md`
 - `docs/protocols/provider-capability.md`
-- `docs/protocols/session-runtime.md`
+- `docs/openspec/specs/session-runtime/spec.md`
 
 历史设计：
 - `docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`
@@ -101,8 +101,8 @@
 ## Session、事件、权限和队列
 
 当前事实：
-- `docs/protocols/agent-event.md`
-- `docs/protocols/session-runtime.md`
+- `docs/openspec/specs/agent-event/spec.md`
+- `docs/openspec/specs/session-runtime/spec.md`
 - `docs/protocols/session-metadata.md`
 - `docs/protocols/process-queue.md`
 - `docs/runbooks/session-metadata-smoke.md`
@@ -208,4 +208,3 @@
 - `docs/superpowers/plans/2026-05-17-zadig-api-first-build-deploy-plan.md`
 - `docs/superpowers/specs/2026-05-18-local-k8s-dagger-argocd-gitops-design.md`
 - `docs/superpowers/plans/2026-05-19-local-k8s-dagger-argocd-gitops-plan.md`
-

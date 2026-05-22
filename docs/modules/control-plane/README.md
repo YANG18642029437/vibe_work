@@ -39,7 +39,7 @@ Java 后台控制面，负责项目、session、sandbox 生命周期，并向 We
 - 架构与目录：`ARCHITECTURE.md`
 - 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
-- 跨模块协议：`../../protocols/session-runtime.md`
+- Session Runtime 规格：`../../openspec/specs/session-runtime/spec.md`
 - 版本控制协议：`../../protocols/workspace-version-control.md`
 - 全局模块清单：`../../MODULES.md`
 

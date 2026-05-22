@@ -30,8 +30,6 @@ categories:
     purpose: 迁移前记录多个模块共同遵守的 API、事件、状态和运行期契约；后续逐步迁入 docs/openspec/specs。
     docs:
       - docs/protocols/README.md
-      - docs/protocols/agent-event.md
-      - docs/protocols/session-runtime.md
       - docs/protocols/provider-capability.md
       - docs/protocols/upload-attachment.md
       - docs/protocols/workspace-observability.md
@@ -51,10 +49,18 @@ categories:
       - docs/openspec/project.md
       - docs/openspec/AGENTS.md
       - docs/openspec/specs/README.md
+      - docs/openspec/specs/agent-event/spec.md
+      - docs/openspec/specs/session-runtime/spec.md
       - docs/openspec/changes/README.md
       - docs/openspec/changes/introduce-openspec-doc-governance/proposal.md
       - docs/openspec/changes/introduce-openspec-doc-governance/design.md
       - docs/openspec/changes/introduce-openspec-doc-governance/tasks.md
+      - docs/openspec/changes/migrate-session-runtime-spec/proposal.md
+      - docs/openspec/changes/migrate-session-runtime-spec/design.md
+      - docs/openspec/changes/migrate-session-runtime-spec/tasks.md
+      - docs/openspec/changes/migrate-agent-event-spec/proposal.md
+      - docs/openspec/changes/migrate-agent-event-spec/design.md
+      - docs/openspec/changes/migrate-agent-event-spec/tasks.md
 
   - id: runbooks
     name: 运行验收类

@@ -6,10 +6,15 @@
 
 当前仍保留 `docs/protocols/` 作为存量协议入口。后续改动某个能力时，优先在对应 `docs/openspec/specs/<capability>/spec.md` 中沉淀当前事实，再更新索引。
 
+## 已迁移规格
+
+| 能力 | Spec | 旧协议入口 |
+|---|---|---|
+| `agent-event` | `agent-event/spec.md` | `docs/protocols/agent-event.md` |
+| `session-runtime` | `session-runtime/spec.md` | `docs/protocols/session-runtime.md` |
+
 ## 候选能力
 
-- `agent-event`
-- `session-runtime`
 - `provider-capability`
 - `upload-attachment`
 - `workspace-observability`
@@ -21,4 +26,3 @@
 - `skill-center`
 - `workspace-preview`
 - `local-intranet`
-

@@ -123,7 +123,8 @@ React Web 工作台
 - `docs/MODULES.md`：核心模块清单，记录模块职责、入口、命令和文档包。
 - `docs/modules/`：核心模块文档包，目前覆盖 `control-plane`、`agent-dialog`、`web`。
 - `docs/modules/agent-dialog/PROVIDER-INTEGRATION.md`：agent-dialog Provider 接入指南，记录 Codex、Claude 和后续 provider 接入清单、实现步骤和能力升级同步规则。
-- `docs/protocols/`：跨模块协议文档，覆盖 `AgentEvent`、session runtime、provider capability、附件上传、workspace observability、session metadata 和 process queue。
+- `docs/openspec/specs/`：稳定能力规格和已迁移跨模块协议，当前包含 `AgentEvent` 和 session runtime。
+- `docs/protocols/`：存量跨模块协议文档，覆盖 provider capability、附件上传、workspace observability、session metadata 和 process queue 等待迁移协议。
 - `docs/protocols/provider-capability.md`：Provider Capability 协议，记录 `GET /v1/providers` 的 provider 状态、模型目录、能力字段和安全边界。
 - `docs/protocols/upload-attachment.md`：Upload Attachment 协议，记录 session 级 multipart 上传、`UploadedFile`、消息附件引用和 provider 路径摘要。
 - `docs/protocols/workspace-observability.md`：Workspace Observability 协议，记录 git status、changed files 和 `file_changed` payload。

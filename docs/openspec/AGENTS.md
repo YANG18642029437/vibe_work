@@ -8,6 +8,7 @@
 
 - 新需求、新协议、新较大改造统一创建 `docs/openspec/changes/<change-id>/`。
 - `change-id` 使用英文 kebab-case，表达意图，例如 `add-workspace-search`、`introduce-openspec-doc-governance`。
+- OpenSpec 文档正文默认使用中文；API 路径、字段名、配置键、命令、类型名和专有名词可以保留英文。
 - 每个 change 至少包含：
   - `proposal.md`：为什么要改、改什么、不改什么。
   - `design.md`：方案、边界、数据/协议影响和迁移策略。
@@ -24,23 +25,22 @@
 ```md
 # <capability> Spec
 
-## Purpose
+## 作用
 
-## Requirements
+## 需求
 
-### Requirement: <name>
-The system SHALL ...
+### 需求：<name>
+系统必须 ...
 
-#### Scenario: <case>
-- WHEN ...
-- THEN ...
+#### 场景：<case>
+- 当 ...
+- 则 ...
 
 ## API
 
-## Events
+## 事件
 
-## State
+## 状态
 ```
 
 字段、API、事件和状态应来自源码、测试或已完成变更；不确定内容标记为 `Needs verification`。
-
