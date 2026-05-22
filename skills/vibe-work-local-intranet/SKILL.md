@@ -22,16 +22,49 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 2. 生成最小 allowlist 目标建议，不要求用户配置协议、路径或 methods；端口缺省时按 HTTP 80 / HTTPS 443 处理，不使用 `*`、CIDR 或整域通配。
 3. 引导用户打开“内网穿透”配置页，保存 allowlist。
 4. 引导用户在当前电脑启动 `vibe-work local-intranet connect` 并完成连接。
-5. 使用配置页或 `local_http_request` 做最小连通性测试。
+5. 使用本 Skill 定义的 `local_http_request` 请求工具做最小连通性测试。
 6. 测试失败时报告 DNS、连接、证书、超时、状态码或 allowlist 命中失败的具体原因。
+
+## 请求工具
+
+本 Skill 向 AI 定义 `local_http_request` 工具契约，用于通过 agent-dialog 和用户端 `vibe-work` CLI 访问 allowlist 内的 HTTP/HTTPS URL。这个工具属于 `vibe-work-local-intranet` Skill，不属于用户端 `vibe-work` CLI。
+
+调用前必须确认：
+
+1. 当前 session 已安装 `vibe-work-local-intranet`。
+2. 配置页 Allowlist 已保存目标域名或 IP；端口可选。
+3. 用户已启动 `vibe-work local-intranet connect --websocket-url "<ws-url>"`，连接状态为已连接。
+
+工具输入：
+
+```json
+{
+  "method": "GET",
+  "url": "https://dev-api.internal/api/health",
+  "headers": {},
+  "bodyBase64": "",
+  "timeoutMs": 10000
+}
+```
+
+字段规则：
+
+1. `method` 必填，默认优先使用 `GET`。
+2. `url` 必填，必须是 `http://` 或 `https://`，且 host/IP 与端口命中 allowlist。
+3. `headers` 可选，默认 `{}`；不得发送 `Cookie`、`Authorization`、`Proxy-Authorization`。
+4. `bodyBase64` 仅在确实需要请求体时使用。
+5. `timeoutMs` 可选，范围 100-30000，建议 10000。
+
+详细契约见 `references/local-http-request-tool.md`。
 
 ## AI 使用流程
 
 1. 调用内网 API 前先确认目标 URL 的 host/IP 和端口命中 allowlist。
-2. 请求体只包含完成任务必要的字段。
-3. 默认不转发 `Cookie`、`Authorization`、`Proxy-Authorization` 等敏感 header。
-4. 响应过大或包含敏感信息时只摘要关键字段。
-5. 完成后说明访问了哪个 host、path、method、状态码和用途，不输出敏感 header 或完整 token。
+2. 通过 `local_http_request` 发起请求，不让用户在终端手写 agent-dialog 内部 JSON。
+3. 请求体只包含完成任务必要的字段。
+4. 默认不转发 `Cookie`、`Authorization`、`Proxy-Authorization` 等敏感 header。
+5. 响应过大或包含敏感信息时只摘要关键字段。
+6. 完成后说明访问了哪个 host、path、method、状态码和用途，不输出敏感 header 或完整 token。
 
 ## 常用提示
 
