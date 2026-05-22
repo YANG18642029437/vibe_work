@@ -1,9 +1,7 @@
 import { useState } from "react"
-import ReactMarkdown from "react-markdown"
-import rehypeHighlight from "rehype-highlight"
-import remarkGfm from "remark-gfm"
 import { Button } from "@/components/ui/button"
 import { CodeFilePreview } from "./code-file-preview"
+import { MarkdownDocumentPreview } from "./markdown-document-preview"
 
 export function MarkdownFilePreview({ content, truncated }: { content: string; truncated?: boolean }) {
   const [mode, setMode] = useState<"preview" | "source">("preview")
@@ -23,9 +21,7 @@ export function MarkdownFilePreview({ content, truncated }: { content: string; t
       ) : (
         <div className="min-h-0 flex-1 overflow-auto p-4 text-sm leading-6">
           {truncated ? <p className="mb-3 text-xs text-muted-foreground">文件已截断，以下预览不是完整内容。</p> : null}
-          <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-            {content}
-          </ReactMarkdown>
+          <MarkdownDocumentPreview content={content} />
         </div>
       )}
     </div>

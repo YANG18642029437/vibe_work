@@ -25,7 +25,8 @@ export function buildRuntimePreviewTargets(input: {
   previewHost?: string | null
   previewProtocol?: string
 }): RuntimePreviewTargetResult {
-  const controlPlaneTarget = toControlPlaneTarget(input.preview)
+  const hasRunProfileConfig = Boolean(input.index?.profiles.length)
+  const controlPlaneTarget = hasRunProfileConfig ? null : toControlPlaneTarget(input.preview)
   const profileTargets = toRunProfileTargets(
     input.index,
     input.runtimeState,
@@ -34,7 +35,7 @@ export function buildRuntimePreviewTargets(input: {
     input.previewProtocol,
   )
   const primaryProfile = profileTargets.find((target) => target.primary)
-  const defaultTargetId = primaryProfile?.id ?? controlPlaneTarget?.id ?? profileTargets[0]?.id
+  const defaultTargetId = primaryProfile?.id ?? profileTargets[0]?.id ?? controlPlaneTarget?.id
   const targets = sortPreviewTargets(
     [...(controlPlaneTarget ? [controlPlaneTarget] : []), ...profileTargets],
     defaultTargetId,

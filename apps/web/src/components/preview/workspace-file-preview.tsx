@@ -13,14 +13,12 @@ import { EditorState, type Extension } from "@codemirror/state"
 import { oneDark, oneDarkHighlightStyle } from "@codemirror/theme-one-dark"
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view"
 import hljs from "highlight.js"
-import ReactMarkdown from "react-markdown"
-import rehypeHighlight from "rehype-highlight"
-import remarkGfm from "remark-gfm"
 import type { WorkspaceFilePreview as WorkspaceFilePreviewData } from "@/lib/api/agent-dialog-client"
 import { Badge } from "@/components/ui/badge"
 import { isWorkspaceWebMutationProtectedPath } from "@/lib/workspace-path-policy"
 import { CodeFilePreview } from "./code-file-preview"
 import { DocumentFilePreview } from "./document-file-preview"
+import { MarkdownDocumentPreview } from "./markdown-document-preview"
 import { MarkdownFilePreview } from "./markdown-file-preview"
 
 export interface OpenedPreviewFile {
@@ -144,9 +142,7 @@ function EditableTextFilePreview({
         <div className="flex min-h-0 flex-col">
           <div className="flex h-10 items-center border-b px-3 text-xs font-medium text-muted-foreground">Markdown 预览</div>
           <div className="min-h-0 flex-1 overflow-auto p-4 text-sm leading-6">
-            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-              {draft}
-            </ReactMarkdown>
+            <MarkdownDocumentPreview content={draft} />
           </div>
         </div>
       </div>

@@ -38,7 +38,6 @@ describe("buildRuntimePreviewTargets", () => {
     expect(result.defaultTargetId).toBe("run-profile:web")
     expect(result.targets.map((target) => target.id)).toEqual([
       "run-profile:web",
-      "control-plane-preview",
       "run-profile:api",
     ])
     expect(result.targets[0]).toEqual(
@@ -50,7 +49,7 @@ describe("buildRuntimePreviewTargets", () => {
     )
   })
 
-  it("falls back to the control-plane preview when no profile marks a primary preview", () => {
+  it("uses the first running run profile instead of stale control-plane preview when profiles are configured", () => {
     const preview: ProjectPreviewView = {
       projectId: "project-1",
       status: "ready",
@@ -74,8 +73,36 @@ describe("buildRuntimePreviewTargets", () => {
 
     const result = buildRuntimePreviewTargets({ preview, index, runtimeState })
 
-    expect(result.defaultTargetId).toBe("control-plane-preview")
-    expect(result.targets.map((target) => target.label)).toEqual(["默认预览", "文档站点"])
+    expect(result.defaultTargetId).toBe("run-profile:docs")
+    expect(result.targets.map((target) => target.label)).toEqual(["文档站点"])
+  })
+
+  it("returns no preview target when run profiles are configured but none are running", () => {
+    const preview: ProjectPreviewView = {
+      projectId: "project-1",
+      status: "ready",
+      port: 4173,
+      url: "http://localhost:4173/",
+      checkedAt,
+    }
+    const index: RunProfileIndex = {
+      schemaVersion: 1,
+      generatedBy: "vibe-work-workspace-preview",
+      updatedAt: checkedAt,
+      profiles: [profile("api", "API 服务", 23001)],
+    }
+    const runtimeState: RunProfileRuntimeState = {
+      schemaVersion: 1,
+      updatedAt: checkedAt,
+      profiles: {
+        api: { ...running("api", "http://127.0.0.1:23001/"), status: "failed" },
+      },
+    }
+
+    const result = buildRuntimePreviewTargets({ preview, index, runtimeState })
+
+    expect(result.defaultTargetId).toBeUndefined()
+    expect(result.targets).toEqual([])
   })
 
   it("rewrites sandbox-local profile urls to the OpenSandbox proxy port", () => {

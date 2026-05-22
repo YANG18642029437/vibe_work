@@ -419,6 +419,104 @@
     @apply block min-w-0 max-w-full whitespace-pre-wrap break-words bg-transparent p-0 font-mono text-xs [overflow-wrap:anywhere];
   }
 
+  .workspace-markdown-document {
+    @apply min-w-0 max-w-none text-sm leading-7 text-foreground;
+  }
+
+  .workspace-markdown-document h1 {
+    @apply mb-4 mt-0 border-b border-border/70 pb-2 text-3xl font-semibold leading-tight;
+  }
+
+  .workspace-markdown-document h2 {
+    @apply mb-3 mt-7 border-b border-border/60 pb-1.5 text-2xl font-semibold leading-snug;
+  }
+
+  .workspace-markdown-document h3 {
+    @apply mb-2 mt-6 text-xl font-semibold leading-snug;
+  }
+
+  .workspace-markdown-document h4 {
+    @apply mb-2 mt-5 text-lg font-semibold leading-snug;
+  }
+
+  .workspace-markdown-document h5,
+  .workspace-markdown-document h6 {
+    @apply mb-2 mt-4 text-base font-semibold leading-snug;
+  }
+
+  .workspace-markdown-document p {
+    @apply my-3;
+  }
+
+  .workspace-markdown-document strong,
+  .workspace-markdown-strong {
+    @apply font-semibold text-foreground;
+  }
+
+  .workspace-markdown-document em,
+  .workspace-markdown-em {
+    @apply italic;
+  }
+
+  .workspace-markdown-document del,
+  .workspace-markdown-del {
+    @apply text-muted-foreground line-through;
+  }
+
+  .workspace-markdown-document a {
+    @apply text-primary underline underline-offset-4;
+  }
+
+  .workspace-markdown-document ul,
+  .workspace-markdown-document ol {
+    @apply my-3 pl-6;
+  }
+
+  .workspace-markdown-document ul {
+    @apply list-disc;
+  }
+
+  .workspace-markdown-document ol {
+    @apply list-decimal;
+  }
+
+  .workspace-markdown-document li {
+    @apply my-1.5 pl-1;
+  }
+
+  .workspace-markdown-document blockquote {
+    @apply my-4 border-l-4 border-border bg-muted/20 py-1 pl-4 text-muted-foreground;
+  }
+
+  .workspace-markdown-document table {
+    @apply my-4 w-full border-collapse overflow-hidden rounded-md text-sm;
+  }
+
+  .workspace-markdown-document th,
+  .workspace-markdown-document td {
+    @apply border border-border px-3 py-2 text-left align-top;
+  }
+
+  .workspace-markdown-document th {
+    @apply bg-muted/50 font-semibold;
+  }
+
+  .workspace-markdown-document hr {
+    @apply my-6 border-border;
+  }
+
+  .workspace-markdown-inline-code {
+    @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.88em];
+  }
+
+  .workspace-markdown-pre {
+    @apply my-4 w-full min-w-0 max-w-full overflow-auto rounded-lg border border-border/70 bg-muted/30 p-4 text-sm leading-6;
+  }
+
+  .workspace-markdown-pre code {
+    @apply block min-w-max bg-transparent p-0 font-mono text-xs;
+  }
+
   .hljs {
     @apply rounded-md bg-transparent;
   }
@@ -432,6 +530,7 @@
   .tool-row-content,
   .tool-row-collapsed-preview,
   .agent-markdown-pre,
+  .workspace-markdown-pre,
   .tool-json,
   .tool-output {
     box-sizing: border-box;
@@ -456,13 +555,23 @@
 
   .agent-markdown-pre,
   .agent-markdown-pre code,
+  .workspace-markdown-document,
+  .workspace-markdown-pre,
+  .tool-json,
+  .tool-output,
+  .tool-row-collapsed-preview pre,
+  .collapsible__content .text-content {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .agent-markdown-pre,
+  .agent-markdown-pre code,
   .tool-json,
   .tool-output,
   .tool-row-collapsed-preview pre,
   .collapsible__content .text-content {
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    word-break: break-word;
   }
 
   .agent-markdown-pre code {
