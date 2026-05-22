@@ -1,6 +1,6 @@
-import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { execFile, spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createConnection } from "node:net";
-import { relative, resolve } from "node:path";
+import { basename, dirname, relative, resolve } from "node:path";
 import { RunProfileStore } from "./run-profile-store";
 import type { RunProfile, RunProfileRuntimeState, RunProfileRuntimeStateRecord } from "./run-profile-types";
 
@@ -32,7 +32,7 @@ export class RunProfileProcessManager {
   constructor(private readonly options: RunProfileProcessManagerOptions = {}) {}
 
   async start(input: StartRunProfileInput): Promise<RunProfileRuntimeStateRecord> {
-    await this.stop(input.sessionId, input.profile.profileId).catch(() => undefined);
+    await this.stop(input.sessionId, input.profile.profileId, { stateRoot: input.stateRoot }).catch(() => undefined);
     const cwd = resolveProfileCwd(input.workspacePath, input.profile.cwd);
     const startedAt = new Date().toISOString();
     const env = {
@@ -85,13 +85,27 @@ export class RunProfileProcessManager {
       if (!current || current.child !== child) {
         return;
       }
-      record.status = exitCode === 0 ? "stopped" : "failed";
-      record.exitCode = exitCode;
-      record.signal = signal;
-      record.stoppedAt = new Date().toISOString();
-      record.updatedAt = record.stoppedAt;
       this.processes.delete(key(input.sessionId, input.profile.profileId));
-      void new RunProfileStore(input.stateRoot).upsertRuntimeState(input.profile.profileId, toPublicRecord(record));
+      void (async () => {
+        if (exitCode !== 0 && await checkHealth(input.profile, cwd, env)) {
+          record.status = "running";
+          record.pid = await findListeningPid(input.profile) ?? record.pid;
+          record.exitCode = null;
+          record.signal = null;
+          record.stoppedAt = undefined;
+          record.error = null;
+          record.updatedAt = new Date().toISOString();
+          await new RunProfileStore(input.stateRoot).upsertRuntimeState(input.profile.profileId, toPublicRecord(record));
+          return;
+        }
+
+        record.status = exitCode === 0 ? "stopped" : "failed";
+        record.exitCode = exitCode;
+        record.signal = signal;
+        record.stoppedAt = new Date().toISOString();
+        record.updatedAt = record.stoppedAt;
+        await new RunProfileStore(input.stateRoot).upsertRuntimeState(input.profile.profileId, toPublicRecord(record));
+      })();
     });
 
     if (await checkHealth(input.profile, cwd, env)) {
@@ -122,11 +136,33 @@ export class RunProfileProcessManager {
         continue;
       }
 
+      const profile = (await store.getIndex()).profiles.find((item) => item.profileId === profileId);
+      const processExists = Boolean(persisted.pid && profileProcessExists(persisted.pid));
+      if (profile) {
+        const workspacePath = workspacePathFromStateRoot(stateRoot);
+        const cwd = resolveProfileCwd(workspacePath, profile.cwd);
+        const env = runtimeEnvForProfile(profile);
+        if (await checkHealth(profile, cwd, env)) {
+          const adoptedPid = processExists ? persisted.pid : await findListeningPid(profile);
+          nextProfiles[profileId] = await store.upsertRuntimeState(profileId, {
+            ...persisted,
+            status: "running",
+            pid: adoptedPid ?? persisted.pid,
+            stoppedAt: undefined,
+            exitCode: null,
+            signal: null,
+            updatedAt: new Date().toISOString(),
+            error: null
+          });
+          continue;
+        }
+      }
+
       if (!isActiveStatus(persisted.status)) {
         continue;
       }
 
-      if (persisted.pid && processGroupExists(persisted.pid)) {
+      if (processExists) {
         continue;
       }
 
@@ -172,16 +208,19 @@ export class RunProfileProcessManager {
   private async stopPersistedProfile(profileId: string, stateRoot: string): Promise<RunProfileRuntimeStateRecord> {
     const store = new RunProfileStore(stateRoot);
     const persisted = (await store.getRuntimeState()).profiles[profileId];
-    if (!persisted || !isActiveStatus(persisted.status)) {
+    const profile = (await store.getIndex()).profiles.find((item) => item.profileId === profileId);
+    const persistedPidExists = Boolean(persisted?.pid && profileProcessExists(persisted.pid));
+    const adoptedPid = persistedPidExists ? persisted?.pid : profile ? await findListeningPid(profile) : undefined;
+    if (!persisted || (!isActiveStatus(persisted.status) && !adoptedPid)) {
       throw new Error("RUN_PROFILE_NOT_RUNNING");
     }
 
-    if (persisted.pid && processGroupExists(persisted.pid)) {
-      terminateProcessGroupByPid(persisted.pid, "SIGTERM");
-      const terminated = await waitForProcessGroupExit(persisted.pid, this.options.stopGraceMs ?? 3000);
+    if (adoptedPid) {
+      terminateProcessGroupByPid(adoptedPid, "SIGTERM");
+      const terminated = await waitForProcessGroupExit(adoptedPid, this.options.stopGraceMs ?? 3000);
       if (!terminated) {
-        terminateProcessGroupByPid(persisted.pid, "SIGKILL");
-        await waitForProcessGroupExit(persisted.pid, this.options.stopGraceMs ?? 3000);
+        terminateProcessGroupByPid(adoptedPid, "SIGKILL");
+        await waitForProcessGroupExit(adoptedPid, this.options.stopGraceMs ?? 3000);
       }
     }
 
@@ -189,9 +228,10 @@ export class RunProfileProcessManager {
     return store.upsertRuntimeState(profileId, {
       ...persisted,
       status: "stopped",
+      pid: adoptedPid ?? persisted.pid,
       stoppedAt,
       updatedAt: stoppedAt,
-      error: persisted.pid ? null : "RUN_PROFILE_PROCESS_PID_MISSING"
+      error: adoptedPid || persisted.pid ? null : "RUN_PROFILE_PROCESS_PID_MISSING"
     });
   }
 
@@ -201,11 +241,12 @@ export class RunProfileProcessManager {
     let failures = 0;
     while (this.processes.get(key(sessionId, profile.profileId))?.child === record.child) {
       await new Promise((resolve) => setTimeout(resolve, Math.min(intervalMs, 500)));
-      if (record.status !== "starting") {
+      if (record.status !== "starting" && record.error !== "RUN_PROFILE_HEALTH_CHECK_FAILED") {
         return;
       }
       if (await checkHealth(profile, record.cwd, record.env)) {
         record.status = "running";
+        record.error = null;
         record.updatedAt = new Date().toISOString();
         await new RunProfileStore(record.stateRoot).upsertRuntimeState(profile.profileId, toPublicRecord(record));
         return;
@@ -216,7 +257,6 @@ export class RunProfileProcessManager {
         record.error = "RUN_PROFILE_HEALTH_CHECK_FAILED";
         record.updatedAt = new Date().toISOString();
         await new RunProfileStore(record.stateRoot).upsertRuntimeState(profile.profileId, toPublicRecord(record));
-        return;
       }
     }
   }
@@ -238,6 +278,17 @@ function firstPreviewUrl(profile: RunProfile): string | null {
   }
   const path = port.path?.startsWith("/") ? port.path : `/${port.path ?? ""}`;
   return `${port.protocol}://127.0.0.1:${port.containerPort}${path}`;
+}
+
+function runtimeEnvForProfile(profile: RunProfile): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    ...Object.fromEntries((profile.env ?? []).filter((item) => !item.secret && item.value).map((item) => [item.name, item.value!]))
+  };
+}
+
+function workspacePathFromStateRoot(stateRoot: string): string {
+  return basename(stateRoot) === ".agent-state" ? dirname(stateRoot) : stateRoot;
 }
 
 function key(sessionId: string, profileId: string): string {
@@ -266,9 +317,13 @@ function terminateProcessGroupByPid(pid: number, signal: NodeJS.Signals): void {
       process.kill(-pid, signal);
       return;
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "ESRCH") {
+      try {
         process.kill(pid, signal);
+      } catch (fallbackError) {
+        const code = (fallbackError as NodeJS.ErrnoException).code;
+        if (code !== "ESRCH") {
+          throw fallbackError;
+        }
       }
       return;
     }
@@ -276,9 +331,23 @@ function terminateProcessGroupByPid(pid: number, signal: NodeJS.Signals): void {
   process.kill(pid, signal);
 }
 
+function profileProcessExists(pid: number): boolean {
+  return processGroupExists(pid) || processIdExists(pid);
+}
+
 function processGroupExists(pid: number): boolean {
   try {
     process.kill(process.platform !== "win32" ? -pid : pid, 0);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === "EPERM";
+  }
+}
+
+function processIdExists(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
     return true;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
@@ -362,12 +431,39 @@ async function waitForExit(child: ChildProcess, timeoutMs: number): Promise<bool
 async function waitForProcessGroupExit(pid: number, timeoutMs: number): Promise<boolean> {
   const startedAt = Date.now();
   while (Date.now() - startedAt < timeoutMs) {
-    if (!processGroupExists(pid)) {
+    if (!profileProcessExists(pid)) {
       return true;
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  return !processGroupExists(pid);
+  return !profileProcessExists(pid);
+}
+
+async function findListeningPid(profile: RunProfile): Promise<number | undefined> {
+  const port = profile.ports.find((item) => item.preview)?.containerPort ?? profile.ports[0]?.containerPort;
+  if (!port || process.platform === "win32") {
+    return undefined;
+  }
+
+  const output = await execFileText("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"]).catch(() => "");
+  const pid = output
+    .split(/\s+/)
+    .map((value) => Number.parseInt(value, 10))
+    .find((value) => Number.isInteger(value) && value > 0);
+  return pid;
+}
+
+function execFileText(command: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(command, args, { timeout: 1000 }, (error, stdout) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(stdout);
+    });
+    child.on("error", reject);
+  });
 }
 
 function isActiveStatus(status: RunProfileRuntimeStateRecord["status"]): boolean {
