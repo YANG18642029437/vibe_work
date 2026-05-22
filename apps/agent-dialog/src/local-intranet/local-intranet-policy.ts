@@ -24,8 +24,9 @@ export function assertLocalIntranetRequestAllowed(input: {
   const method = input.method.toUpperCase();
   const urlPort = Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80));
   for (const entry of input.allowlist) {
+    const entryHost = normalizeAllowlistHost(entry.host);
     if (entry.protocol !== parsed.protocol.replace(":", "")) continue;
-    if (entry.host.toLowerCase() !== host) continue;
+    if (entryHost !== host) continue;
     if (entry.port !== urlPort) continue;
     if (!parsed.pathname.startsWith(entry.pathPrefix)) continue;
     if (!entry.methods.map((item) => item.toUpperCase()).includes(method)) {
@@ -34,4 +35,20 @@ export function assertLocalIntranetRequestAllowed(input: {
     return { allowed: true, entryId: entry.id };
   }
   return { allowed: false, reason: "URL_NOT_ALLOWED" };
+}
+
+function normalizeAllowlistHost(host: string): string {
+  const value = host.trim();
+  if (!value) {
+    return "";
+  }
+  try {
+    return new URL(value).hostname.toLowerCase();
+  } catch {
+    try {
+      return new URL(`http://${value}`).hostname.toLowerCase();
+    } catch {
+      return value.toLowerCase();
+    }
+  }
 }

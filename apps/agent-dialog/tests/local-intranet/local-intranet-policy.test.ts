@@ -41,4 +41,12 @@ describe("local intranet policy", () => {
       url: "https://127.0.0.1/api/orders/123"
     })).toMatchObject({ allowed: false, reason: "SENSITIVE_HOST_BLOCKED" });
   });
+
+  it("normalizes allowlist hosts that were accidentally saved as full URLs", () => {
+    expect(assertLocalIntranetRequestAllowed({
+      allowlist: [{ ...allowlist[0], host: "https://dev-api.internal/" }],
+      method: "GET",
+      url: "https://dev-api.internal/api/orders/123"
+    })).toMatchObject({ allowed: true, entryId: "orders" });
+  });
 });

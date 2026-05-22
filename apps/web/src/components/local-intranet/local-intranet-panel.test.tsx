@@ -85,6 +85,36 @@ describe("LocalIntranetPanel", () => {
     expect(screen.getByLabelText("端口（可选） 1")).toHaveValue("")
   })
 
+  it("normalizes pasted URLs before saving allowlist entries", () => {
+    const onSaveAllowlist = vi.fn()
+
+    render(<LocalIntranetPanel onSaveAllowlist={onSaveAllowlist} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "添加规则" }))
+    fireEvent.change(screen.getByLabelText("域名或 IP 1"), { target: { value: "https://www.bilibili.com/" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "保存 Allowlist" }))
+
+    expect(onSaveAllowlist).toHaveBeenCalledWith([
+      {
+        id: "target_www_bilibili_com_http_80",
+        protocol: "http",
+        host: "www.bilibili.com",
+        port: 80,
+        pathPrefix: "/",
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+      },
+      {
+        id: "target_www_bilibili_com_https_443",
+        protocol: "https",
+        host: "www.bilibili.com",
+        port: 443,
+        pathPrefix: "/",
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+      },
+    ])
+  })
+
   it("groups existing protocol entries and deletes the target together", () => {
     const onSaveAllowlist = vi.fn()
 

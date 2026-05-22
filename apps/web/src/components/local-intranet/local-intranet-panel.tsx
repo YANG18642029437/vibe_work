@@ -283,7 +283,7 @@ function toTargetDrafts(allowlist: LocalIntranetAllowlistEntry[]): AllowlistTarg
   const byHost = new Map<string, LocalIntranetAllowlistEntry[]>()
 
   for (const entry of allowlist) {
-    const host = entry.host.trim()
+    const host = normalizeTargetInput(entry.host).host
     const port = entry.port
     if (!host || !Number.isInteger(port)) {
       continue
@@ -308,7 +308,7 @@ function toTargetDrafts(allowlist: LocalIntranetAllowlistEntry[]): AllowlistTarg
   }
 
   for (const entry of allowlist) {
-    const host = entry.host.trim()
+    const host = normalizeTargetInput(entry.host).host
     const port = entry.port
     if (!host || !Number.isInteger(port)) {
       continue
@@ -337,12 +337,12 @@ function newAllowlistDraft(): AllowlistTargetDraft {
 }
 
 function toEntries(draft: AllowlistTargetDraft): LocalIntranetAllowlistEntry[] {
-  const host = draft.host.trim()
-  const explicitPort = draft.port.trim() ? Number.parseInt(draft.port, 10) : null
+  const target = normalizeTargetInput(draft.host)
+  const explicitPort = draft.port.trim() ? Number.parseInt(draft.port, 10) : target.port
   return ALLOWLIST_PROTOCOLS.map((protocol) => ({
-    id: entryId(host, explicitPort, protocol),
+    id: entryId(target.host, explicitPort, protocol),
     protocol,
-    host: draft.host.trim(),
+    host: target.host,
     port: explicitPort ?? DEFAULT_PORTS[protocol],
     pathPrefix: "/",
     methods: ALLOWLIST_METHODS,
@@ -350,7 +350,7 @@ function toEntries(draft: AllowlistTargetDraft): LocalIntranetAllowlistEntry[] {
 }
 
 function isDraftValid(draft: AllowlistTargetDraft) {
-  if (!draft.host.trim()) {
+  if (!normalizeTargetInput(draft.host).host) {
     return false
   }
   if (!draft.port.trim()) {
@@ -363,10 +363,13 @@ function isDraftValid(draft: AllowlistTargetDraft) {
 }
 
 function previewAllowlistDraft(draft: AllowlistTargetDraft) {
+  const target = normalizeTargetInput(draft.host)
+  const host = target.host || draft.host.trim()
+  const port = draft.port.trim() || (target.port === null ? "" : String(target.port))
   if (!draft.port.trim()) {
-    return `${draft.host.trim()}（默认 HTTP 80 / HTTPS 443）`
+    return target.port === null ? `${host}（默认 HTTP 80 / HTTPS 443）` : `${host}:${port}`
   }
-  return `${draft.host.trim()}:${Number.parseInt(draft.port, 10)}`
+  return `${host}:${Number.parseInt(draft.port, 10)}`
 }
 
 function entryId(host: string, port: number | null, protocol: LocalIntranetAllowlistEntry["protocol"]) {
@@ -379,6 +382,35 @@ function entryId(host: string, port: number | null, protocol: LocalIntranetAllow
 function targetId(host: string, port?: number) {
   const safeHost = host.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
   return port === undefined ? `target_${safeHost}` : `target_${safeHost}_${port}`
+}
+
+function normalizeTargetInput(input: string): { host: string; port: number | null } {
+  const value = input.trim()
+  if (!value) {
+    return { host: "", port: null }
+  }
+  const parsed = parseTargetUrl(value)
+  if (parsed) {
+    return parsed
+  }
+  return { host: value.toLowerCase(), port: null }
+}
+
+function parseTargetUrl(value: string): { host: string; port: number | null } | null {
+  const candidates = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? [value] : [`http://${value}`]
+  for (const candidate of candidates) {
+    try {
+      const parsed = new URL(candidate)
+      const host = parsed.hostname.toLowerCase()
+      if (!host) {
+        continue
+      }
+      return { host, port: parsed.port ? Number.parseInt(parsed.port, 10) : null }
+    } catch {
+      // Try the next parsing strategy.
+    }
+  }
+  return null
 }
 
 function CliDownloadSection({ cliDownloads }: { cliDownloads: LocalIntranetCliDownloads }) {
