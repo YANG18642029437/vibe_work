@@ -45,11 +45,12 @@ React + Vite + shadcn/ui 工作台，负责项目管理首页、项目工作台�
 ## Read Next
 
 - 架构与目录：`ARCHITECTURE.md`
-- 核心流程：`FLOWS.md`
 - 修改历史：`TASKS.md`
-- AgentEvent 规格：`../../openspec/specs/agent-event/spec.md`
+- AgentEvent 规格：`../../../openspec/specs/agent-event/spec.md`
+- Provider Capability 规格：`../../../openspec/specs/provider-capability/spec.md`
+- Upload Attachment 规格：`../../../openspec/specs/upload-attachment/spec.md`
 - 跨模块协议：`../../protocols/workspace-file-preview.md`
-- Session Runtime 规格：`../../openspec/specs/session-runtime/spec.md`
+- Session Runtime 规格：`../../../openspec/specs/session-runtime/spec.md`
 - 版本控制协议：`../../protocols/workspace-version-control.md`
 - 终端协议：`../../protocols/workspace-terminal.md`
 - 全局模块清单：`../../MODULES.md`

@@ -1,13 +1,13 @@
 # Session Runtime 协议
 
-> 状态：已迁移。当前事实入口为 `docs/openspec/specs/session-runtime/spec.md`。
+> 状态：已迁移。当前事实入口为 `../../openspec/specs/session-runtime/spec.md`。
 
 ## 迁移说明
 
 Session Runtime 协议已经迁入 OpenSpec 能力规格：
 
-- 当前规格：`docs/openspec/specs/session-runtime/spec.md`
-- 本次迁移 change：`docs/openspec/changes/migrate-session-runtime-spec/`
+- 当前规格：`../../openspec/specs/session-runtime/spec.md`
+- 本次迁移 change：`../../openspec/changes/archive/2026-05-22-consolidate-docs-openspec-cli/`
 
 本文件只保留旧路径兼容和迁移说明，不再维护完整协议正文。后续修改 Session Runtime 的 API、事件、状态、权限模式、模型切换或 transcript 分页时，必须更新 OpenSpec spec，并同步相关源码和测试。
 

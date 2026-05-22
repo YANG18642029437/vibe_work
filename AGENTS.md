@@ -17,15 +17,15 @@
 
 ## 助手工作规则
 
-- 修改代码前先查看本文档、`README.md`、`docs/INDEX.md`、`docs/MODULES.md`，并按任务类型查看 `docs/openspec/specs/`、`docs/modules/`、`docs/runbooks/` 或历史 `docs/superpowers/INDEX.md`。
-- 实现前必须先完成设计文档和实施计划。新需求、新协议和较大改造统一写入 `docs/openspec/changes/<change-id>/`，避免边写边扩散范围。
+- 修改代码前先查看本文档、`README.md`、`docs/INDEX.md`、`docs/MODULES.md`，并按任务类型查看 `openspec/specs/`、`docs/modules/`、`docs/runbooks/` 或历史 `docs/superpowers/INDEX.md`。
+- 实现前必须先完成设计文档和实施计划。新需求、新协议和较大改造统一写入 `openspec/changes/<change-id>/`，避免边写边扩散范围。
 - 浏览器页面验证统一使用 Chrome 插件（`$chrome:Chrome`，路径 `/Users/yangyongxiang/.codex/plugins/cache/openai-bundled/chrome/0.1.7/skills/chrome/SKILL.md`）；默认不得使用 in-app browser 替代。
 - 使用 Chrome 插件查看或验证页面时，默认不得关闭用户的 Google Chrome、用户已有标签页或为验收打开的现场标签页；除非用户明确要求清理，否则只释放控制权并保留页面现场，方便用户继续查看。
 - Zadig 操作规范采用 API-first：涉及 Zadig 项目、工作流、构建、部署、环境、服务、变量、触发、查询和配置变更时，先确认 Zadig 官方 API/OpenAPI 是否覆盖；凡 API 能完成的操作必须通过 API 执行，认证信息只通过环境变量或本地安全配置读取，禁止把 token 写入仓库或输出日志；只有 API 不覆盖、API 调用失败且需要人工判定，或用户明确要求查看界面时，才使用 Zadig UI，并在输出中说明原因。
 - 项目内新增长期文档时，应在 `README.md`、`docs/INDEX.md` 或相关上级索引中登记。
 - 当文档与代码不一致时，以当前代码为准，并同步修正文档；历史 spec/plan 仅作为背景，不覆盖当前源码事实。
-- 自 2026-05-22 起，`docs/superpowers/specs/` 和 `docs/superpowers/plans/` 冻结为历史区，不再新增普通设计文档和实施计划；新变更进入 `docs/openspec/changes/`。
-- 跨模块协议和稳定能力事实逐步沉淀到 `docs/openspec/specs/`；迁移完成前，`docs/protocols/` 作为存量协议入口保留。
+- 自 2026-05-22 起，`docs/superpowers/specs/` 和 `docs/superpowers/plans/` 冻结为历史区，不再新增普通设计文档和实施计划；新变更进入 `openspec/changes/`。
+- 跨模块协议和稳定能力事实逐步沉淀到 `openspec/specs/`；迁移完成前，`docs/protocols/` 作为存量协议入口保留。
 - 当需要创建、整理或维护 AI 友好的项目/模块文档时，先读取并使用 `skills/ai-project-docs/SKILL.md`；该 skill 规定了 `docs/modules/<module-id>/` 模块文档包、`docs/.ai/module-index.yaml` 机器索引和任务历史文档的写法。
 - 优先保持 MVP 小而闭环，不提前引入复杂认证、多租户、前端大屏或完整工作流平台。
 - 参考 LinkWork、Gas Town、Coze Runtime 的概念时，应转化为本项目可验证的最小实现，不直接照搬复杂架构。
@@ -48,11 +48,11 @@
 
 ## 目录约定
 
-- `docs/openspec/`：新增 OpenSpec 文档治理入口，`changes/` 记录单次变更过程，`specs/` 记录稳定能力事实和跨模块协议。
+- `openspec/`：新增 OpenSpec 文档治理入口，`changes/` 记录单次变更过程，`specs/` 记录稳定能力事实和跨模块协议。
 - `docs/superpowers/`：历史设计与实施计划归档区，`INDEX.md` 负责按能力索引旧 spec/plan。
 - `docs/superpowers/specs/`：历史设计文档，冻结为只读背景。
 - `docs/superpowers/plans/`：历史实施计划，冻结为只读背景。
-- `docs/protocols/`：迁移前的存量协议入口，后续逐步迁入 `docs/openspec/specs/`。
+- `docs/protocols/`：迁移前的存量协议入口，后续逐步迁入 `openspec/specs/`。
 - `docs/runbooks/`：运行、smoke 验收和排查入口，暂时保留独立目录。
 - `docs/research/`：外部产品、竞品和参考系统的体验总结与调研记录。
 - `skills/ai-project-docs/`：项目内 AI 文档维护 skill，用于生成和维护模块文档包、任务历史和机器可读索引。

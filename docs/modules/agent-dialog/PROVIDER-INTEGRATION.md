@@ -16,8 +16,8 @@
 | Runtime 状态和 provider state dir | `apps/agent-dialog/src/sessions/runtime-state-store.ts` |
 | Workspace system prompt | `apps/agent-dialog/src/agent-instructions/workspace-system-prompt.ts` |
 | 附件 prompt context | `apps/agent-dialog/src/uploads/uploaded-file.ts` |
-| AgentEvent 规格 | `docs/openspec/specs/agent-event/spec.md` |
-| Provider capability 协议 | `docs/protocols/provider-capability.md` |
+| AgentEvent 规格 | `openspec/specs/agent-event/spec.md` |
+| Provider Capability 规格 | `openspec/specs/provider-capability/spec.md` |
 
 核心测试入口：
 
@@ -123,7 +123,7 @@ Codex 私有事件必须归一化为：
 当 Codex app-server 新增事件、字段或审批类型时，需要同步：
 
 1. `extract*` 解析函数。
-2. `AgentEvent` 类型和 `docs/openspec/specs/agent-event/spec.md`。
+2. `AgentEvent` 类型和 `openspec/specs/agent-event/spec.md`。
 3. Web event reducer / render item，如果该事件需要展示。
 4. `tests/providers/codex-app-server-provider-contract.test.ts`。
 5. 本文的 Codex 小节。
@@ -168,7 +168,7 @@ Claude SDK message 必须归一化为：
 1. `extractClaude*` 解析函数。
 2. `createQuery()` 的 SDK options。
 3. permission mode / approval 映射。
-4. `AgentEvent` 类型和 `docs/openspec/specs/agent-event/spec.md`。
+4. `AgentEvent` 类型和 `openspec/specs/agent-event/spec.md`。
 5. Web event reducer / render item，如果该事件需要展示。
 6. `tests/providers/claude-provider-contract.test.ts`。
 7. 本文的 Claude 小节。
@@ -210,7 +210,7 @@ Claude SDK message 必须归一化为：
 
 7. 接入事件和 Web 展示。
    - 如果复用现有 `AgentEvent`，只加 provider contract tests。
-   - 如果新增事件类型，先改 `agent-event.ts` 和 `docs/openspec/specs/agent-event/spec.md`，再改 Web reducer 和 UI。
+   - 如果新增事件类型，先改 `agent-event.ts` 和 `openspec/specs/agent-event/spec.md`，再改 Web reducer 和 UI。
 
 8. 补测试。
    - 新增 provider contract test。
@@ -223,9 +223,9 @@ Claude SDK message 必须归一化为：
 
 9. 更新文档。
    - 本文新增 provider 小节。
-   - `docs/protocols/provider-capability.md`。
-   - `docs/openspec/specs/agent-event/spec.md`，如果事件变化。
-   - `docs/modules/agent-dialog/FLOWS.md`，如果流程变化。
+   - `openspec/specs/provider-capability/spec.md`。
+   - `openspec/specs/agent-event/spec.md`，如果事件变化。
+   - 对应 `openspec/specs/<capability>/spec.md`，如果流程或跨模块契约变化。
    - README 或 runbook 中的 provider smoke 命令，如果运行方式变化。
 
 ## Codex / Claude 功能升级同步清单
@@ -243,7 +243,7 @@ Claude SDK message 必须归一化为：
 | system prompt 注入方式变化 | `workspace-system-prompt.ts`、provider prompt / SDK options、设置页展示 |
 | resume 语义变化 | external session id 捕获、stale session fallback、恢复测试 |
 | 鉴权路径变化 | provider state dir、env 派生、runbook，不记录真实密钥 |
-| app-server / SDK 原始事件变化 | `extract*` 函数、provider contract tests、`docs/openspec/specs/agent-event/spec.md` |
+| app-server / SDK 原始事件变化 | `extract*` 函数、provider contract tests、`openspec/specs/agent-event/spec.md` |
 
 维护原则：
 

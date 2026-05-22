@@ -9,29 +9,23 @@ categories:
 
   - id: module-facts
     name: 模块事实类
-    purpose: 描述当前模块职责、入口、结构、边界和核心流程。
+    purpose: 描述当前模块职责、入口、结构和边界。
     docs:
       - docs/modules/control-plane/README.md
       - docs/modules/control-plane/ARCHITECTURE.md
-      - docs/modules/control-plane/FLOWS.md
       - docs/modules/agent-dialog/README.md
       - docs/modules/agent-dialog/ARCHITECTURE.md
-      - docs/modules/agent-dialog/FLOWS.md
       - docs/modules/agent-dialog/PROVIDER-INTEGRATION.md
       - docs/modules/web/README.md
       - docs/modules/web/ARCHITECTURE.md
-      - docs/modules/web/FLOWS.md
       - docs/modules/vibe-work-cli/README.md
       - docs/modules/vibe-work-cli/ARCHITECTURE.md
-      - docs/modules/vibe-work-cli/FLOWS.md
 
   - id: protocols
     name: 存量协议类
-    purpose: 迁移前记录多个模块共同遵守的 API、事件、状态和运行期契约；后续逐步迁入 docs/openspec/specs。
+    purpose: 迁移前记录多个模块共同遵守的 API、事件、状态和运行期契约；后续逐步迁入 openspec/specs。
     docs:
       - docs/protocols/README.md
-      - docs/protocols/provider-capability.md
-      - docs/protocols/upload-attachment.md
       - docs/protocols/workspace-observability.md
       - docs/protocols/workspace-file-preview.md
       - docs/protocols/session-metadata.md
@@ -45,22 +39,18 @@ categories:
     name: OpenSpec 治理类
     purpose: 管理新需求、较大改造、稳定能力规格和跨模块协议事实。
     docs:
-      - docs/openspec/README.md
-      - docs/openspec/project.md
-      - docs/openspec/AGENTS.md
-      - docs/openspec/specs/README.md
-      - docs/openspec/specs/agent-event/spec.md
-      - docs/openspec/specs/session-runtime/spec.md
-      - docs/openspec/changes/README.md
-      - docs/openspec/changes/introduce-openspec-doc-governance/proposal.md
-      - docs/openspec/changes/introduce-openspec-doc-governance/design.md
-      - docs/openspec/changes/introduce-openspec-doc-governance/tasks.md
-      - docs/openspec/changes/migrate-session-runtime-spec/proposal.md
-      - docs/openspec/changes/migrate-session-runtime-spec/design.md
-      - docs/openspec/changes/migrate-session-runtime-spec/tasks.md
-      - docs/openspec/changes/migrate-agent-event-spec/proposal.md
-      - docs/openspec/changes/migrate-agent-event-spec/design.md
-      - docs/openspec/changes/migrate-agent-event-spec/tasks.md
+      - openspec/README.md
+      - openspec/project.md
+      - openspec/AGENTS.md
+      - openspec/specs/README.md
+      - openspec/specs/agent-event/spec.md
+      - openspec/specs/provider-capability/spec.md
+      - openspec/specs/session-runtime/spec.md
+      - openspec/specs/upload-attachment/spec.md
+      - openspec/changes/README.md
+      - openspec/changes/archive/2026-05-22-consolidate-docs-openspec-cli/proposal.md
+      - openspec/changes/archive/2026-05-22-consolidate-docs-openspec-cli/design.md
+      - openspec/changes/archive/2026-05-22-consolidate-docs-openspec-cli/tasks.md
 
   - id: runbooks
     name: 运行验收类

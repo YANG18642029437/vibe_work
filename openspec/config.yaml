@@ -1,0 +1,40 @@
+schema: spec-driven
+
+# Project context (optional)
+# This is shown to AI when creating artifacts.
+# Add your tech stack, conventions, style guides, domain knowledge, etc.
+# Example:
+#   context: |
+#     Tech stack: TypeScript, React, Node.js
+#     We use conventional commits
+#     Domain: e-commerce platform
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+context: |
+  Project: vibe_work
+  文档正文默认使用中文；API 路径、字段名、配置键、命令、类型名和专有名词可以保留英文。
+  OpenSpec 是稳定能力规格和变更过程的唯一当前事实入口。
+  Superpowers 只作为头脑风暴、TDD、调试、计划执行、评审和验证等工作方法。
+  docs/modules 只保留模块代码入口、职责、命令、边界和相关 spec 导航，不再新增 FLOWS.md。
+
+rules:
+  proposal:
+    - 使用中文说明 Why、What Changes、Capabilities 和 Impact。
+    - 不把实现细节写进 proposal。
+  specs:
+    - 必须使用 OpenSpec 要求的结构标题：ADDED/MODIFIED Requirements、Requirement、Scenario。
+    - Requirement 名称、Scenario 名称、正文说明默认使用中文，但必须保留 Requirement/Scenario 关键字并包含 MUST 或 SHALL。
+    - 每个 Requirement 至少包含一个 Scenario。
+    - 稳定 spec 必须补充当前事实来源、API/事件/payload、修改规则和相关测试，不能只有最低限度 Requirements。
+  design:
+    - 使用中文记录技术取舍、边界、迁移计划和风险。
+  tasks:
+    - 任务必须可执行、可验证；完成后及时勾选。

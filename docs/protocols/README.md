@@ -4,16 +4,16 @@
 
 `docs/protocols/` 记录跨模块协议。这里的内容不是某一个模块的内部实现，而是 `control-plane`、`agent-dialog`、`web` 共同遵守的契约。
 
-自 2026-05-22 起，本目录定位为迁移前的存量协议入口。新的稳定能力事实和协议优先沉淀到 `docs/openspec/specs/<capability>/spec.md`；当某个协议发生变更时，优先把对应当前事实迁入 `docs/openspec/specs/`，再更新本索引。
+自 2026-05-22 起，本目录定位为迁移前的存量协议入口。新的稳定能力事实和协议优先沉淀到 `openspec/specs/<capability>/spec.md`；当某个协议发生变更时，优先把对应当前事实迁入 `openspec/specs/`，再更新本索引。
 
 ## 当前协议
 
 | 协议 | 文档 | 影响模块 |
 |---|---|---|
-| AgentEvent | 已迁移到 `../openspec/specs/agent-event/spec.md`，旧入口见 `agent-event.md` | `agent-dialog`, `web`（含 `mode-change`、approval 决策联动） |
-| Session runtime | 已迁移到 `../openspec/specs/session-runtime/spec.md`，旧入口见 `session-runtime.md` | `control-plane`, `agent-dialog`, `web`（含 `/mode`、`/model` 直连契约） |
-| Provider Capability | `provider-capability.md` | `agent-dialog`, `web`（provider 状态、模型目录和运行期能力） |
-| Upload Attachment | `upload-attachment.md` | `agent-dialog`, `web`（session 级上传、`UploadedFile` 和 provider 路径引用） |
+| AgentEvent | 已迁移到 `../../openspec/specs/agent-event/spec.md`，旧入口见 `agent-event.md` | `agent-dialog`, `web`（含 `mode-change`、approval 决策联动） |
+| Session runtime | 已迁移到 `../../openspec/specs/session-runtime/spec.md`，旧入口见 `session-runtime.md` | `control-plane`, `agent-dialog`, `web`（含 `/mode`、`/model` 直连契约） |
+| Provider Capability | 已迁移到 `../../openspec/specs/provider-capability/spec.md`，旧入口见 `provider-capability.md` | `agent-dialog`, `web`（provider 状态、模型目录和运行期能力） |
+| Upload Attachment | 已迁移到 `../../openspec/specs/upload-attachment/spec.md`，旧入口见 `upload-attachment.md` | `agent-dialog`, `web`（session 级上传、`UploadedFile` 和 provider 路径引用） |
 | Workspace Observability | `workspace-observability.md` | `agent-dialog`, `web`（git status、changed files 和 `file_changed` 事件） |
 | Workspace File Preview | `workspace-file-preview.md` | `agent-dialog`, `web`（workspace 文件类型识别、preview/raw API 和只读预览） |
 | Session Metadata | `session-metadata.md` | `control-plane`, `agent-dialog`, `web`（项目级 session index、最近会话、标题、收藏、归档和 transcript 恢复） |
@@ -27,6 +27,6 @@
 
 ## 维护规则
 
-- 协议字段变化时，同步更新生产端、消费端、测试，并优先更新 `docs/openspec/specs/<capability>/spec.md`。
+- 协议字段变化时，同步更新生产端、消费端、测试，并优先更新 `openspec/specs/<capability>/spec.md`。
 - 当前事实以源码类型和测试为准，历史 spec/plan 只作为背景。
 - 不在协议文档中记录真实密钥、Token 或私有凭证值。

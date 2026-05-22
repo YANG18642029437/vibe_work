@@ -4,22 +4,23 @@
 
 ## 当前事实入口
 
-- 文档治理：`docs/openspec/README.md`
-- 新变更入口：`docs/openspec/changes/README.md`
-- 稳定能力规格：`docs/openspec/specs/README.md`
+- 文档治理：`openspec/README.md`
+- 新变更入口：`openspec/changes/README.md`
+- 稳定能力规格：`openspec/specs/README.md`
 - 模块事实：`docs/modules/`
 - 运行验收：`docs/runbooks/`
 - 存量协议：`docs/protocols/README.md`
 
-读取历史文档时必须以源码、测试、`docs/openspec/specs/`、`docs/modules/` 和 `docs/runbooks/` 交叉校验。
+读取历史文档时必须以源码、测试、`openspec/specs/`、`docs/modules/` 和 `docs/runbooks/` 交叉校验。
 
 ## 文档治理
 
 当前事实：
-- `docs/openspec/README.md`
-- `docs/openspec/changes/introduce-openspec-doc-governance/proposal.md`
-- `docs/openspec/changes/introduce-openspec-doc-governance/design.md`
-- `docs/openspec/changes/introduce-openspec-doc-governance/tasks.md`
+- `openspec/README.md`
+- `openspec/config.yaml`
+- `openspec/changes/archive/2026-05-22-consolidate-docs-openspec-cli/proposal.md`
+- `openspec/changes/archive/2026-05-22-consolidate-docs-openspec-cli/design.md`
+- `openspec/changes/archive/2026-05-22-consolidate-docs-openspec-cli/tasks.md`
 
 历史设计：
 - `docs/superpowers/specs/2026-05-08-ai-project-docs-initialization-design.md`
@@ -48,8 +49,8 @@
 当前事实：
 - `docs/modules/agent-dialog/README.md`
 - `docs/modules/web/README.md`
-- `docs/openspec/specs/session-runtime/spec.md`
-- `docs/openspec/specs/agent-event/spec.md`
+- `openspec/specs/session-runtime/spec.md`
+- `openspec/specs/agent-event/spec.md`
 
 历史设计：
 - `docs/superpowers/specs/2026-05-08-yepanywhere-hard-cut-design.md`
@@ -84,8 +85,8 @@
 当前事实：
 - `docs/modules/agent-dialog/README.md`
 - `docs/modules/agent-dialog/PROVIDER-INTEGRATION.md`
-- `docs/protocols/provider-capability.md`
-- `docs/openspec/specs/session-runtime/spec.md`
+- `openspec/specs/provider-capability/spec.md`
+- `openspec/specs/session-runtime/spec.md`
 
 历史设计：
 - `docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`
@@ -101,8 +102,8 @@
 ## Session、事件、权限和队列
 
 当前事实：
-- `docs/openspec/specs/agent-event/spec.md`
-- `docs/openspec/specs/session-runtime/spec.md`
+- `openspec/specs/agent-event/spec.md`
+- `openspec/specs/session-runtime/spec.md`
 - `docs/protocols/session-metadata.md`
 - `docs/protocols/process-queue.md`
 - `docs/runbooks/session-metadata-smoke.md`
@@ -122,7 +123,7 @@
 ## Workspace 文件、预览、观测、版本控制和终端
 
 当前事实：
-- `docs/protocols/upload-attachment.md`
+- `openspec/specs/upload-attachment/spec.md`
 - `docs/protocols/workspace-observability.md`
 - `docs/protocols/workspace-file-preview.md`
 - `docs/protocols/workspace-version-control.md`

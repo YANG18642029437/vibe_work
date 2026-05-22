@@ -13,7 +13,7 @@ description: Use when 需要为单仓库多模块项目创建、整理或维护 
 - 有哪些模块，每个模块负责什么。
 - 代码入口、运行命令、测试命令在哪里。
 - 模块之间如何依赖，哪些边界不能跨。
-- 核心业务流程如何从入口流到关键组件。
+- 核心业务流程对应哪个 OpenSpec spec、从哪些代码入口进入。
 - 历史任务为什么这样改、改了哪些文件、如何验证。
 
 优先服务 AI 理解、定位和小步修改代码，同时保持人类可维护。
@@ -21,9 +21,9 @@ description: Use when 需要为单仓库多模块项目创建、整理或维护 
 ## 工作原则
 
 1. 先读项目上下文，再写文档。
-2. 不把源码整段复制进文档，只记录关键入口、关键流程、关键约束和少量关键代码片段。
-3. 文档分层：OpenSpec 负责需求、变更、能力规格和跨模块协议；全局索引负责导航；模块文档负责代码边界和细节；任务文档负责历史原因。
-4. 每个模块文档包保持核心结构一致，但允许按语言和模块类型扩展专属文档。
+2. 不把源码整段复制进文档，只记录关键入口、相关规格、关键约束和少量关键代码片段。
+3. 文档分层：OpenSpec 负责需求、变更、能力规格、核心流程和跨模块协议；全局索引负责导航；模块文档负责代码入口和边界；任务文档负责历史原因。
+4. 模块文档默认只要求 `README.md`；`ARCHITECTURE.md`、`TASKS.md` 和专属文档按复杂度选择性保留，不默认生成 `FLOWS.md`。
 5. 不确定的内容标记为 `Needs verification`，不要编造依赖、命令、API 或行为。
 6. 涉及密钥、Token、API key、真实凭证时只记录环境变量名和安全边界，不记录实际值。
 7. Superpowers 只作为工作方法层：头脑风暴、TDD、系统调试、写计划、执行计划、代码评审和验证；不要把 Superpowers 目录继续当作长期事实文档入口。
@@ -32,9 +32,9 @@ description: Use when 需要为单仓库多模块项目创建、整理或维护 
 
 | 工具/目录 | 作用 | 使用时机 |
 |---|---|---|
-| `docs/openspec/changes/<change-id>/` | 单次需求、协议变化或较大改造的 proposal、design、tasks | 开始新功能、协议调整或架构改动前 |
-| `docs/openspec/specs/<capability>/spec.md` | 稳定能力事实、API、事件、状态和验收场景 | 变更完成后沉淀当前事实，或迁移旧协议事实 |
-| `docs/modules/<module-id>/` | 模块职责、入口、结构、核心流程、修改边界 | 需要理解或修改某个模块时 |
+| `openspec/changes/<change-id>/` | 单次需求、协议变化或较大改造的 proposal、design、tasks | 开始新功能、协议调整或架构改动前 |
+| `openspec/specs/<capability>/spec.md` | 稳定能力事实、核心流程、API、事件、状态和验收场景 | 变更完成后沉淀当前事实，或迁移旧协议事实 |
+| `docs/modules/<module-id>/README.md` | 模块职责、代码入口、命令、边界和相关 spec 导航 | 需要理解或修改某个模块时 |
 | `docs/runbooks/` | 本地运行、smoke 验收、排查步骤 | 需要启动、验证或排障时 |
 | `docs/superpowers/` | 历史设计索引和旧 spec/plan 归档 | 只作为背景，不作为当前事实 |
 | Superpowers skills | 头脑风暴、TDD、调试、计划、执行、评审、完成前验证 | 执行软件工程流程时 |
@@ -50,7 +50,7 @@ OpenSpec 管“文档和规格生命周期”；Superpowers 管“怎么高质�
 ```text
 读取源码/构建文件/测试结果/任务文档
   -> 判断影响范围
-  -> 更新 OpenSpec 规格、模块事实、runbook、任务历史和导航索引
+  -> 更新 OpenSpec 规格、模块 README、runbook、任务历史和导航索引
   -> 校验路径和命令
   -> 下次 AI 先读压缩后的事实入口
 ```
@@ -65,10 +65,11 @@ OpenSpec 管“文档和规格生命周期”；Superpowers 管“怎么高质�
 2. 模块名、包名、构建模块名必须来自当前代码或构建文件。
 3. 当文档与代码不一致时，以当前代码为准，并同步修正文档；历史 spec/plan 只能作为背景。
 4. 如果代码刚完成重构，优先相信源码和构建文件，不把历史 spec/plan 当作当前事实。
-5. `docs/openspec/specs/`、`docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/*` 和 `docs/runbooks/*` 必须描述当前事实。
+5. `openspec/specs/`、`docs/INDEX.md`、`docs/MODULES.md`、`docs/modules/*/README.md` 和 `docs/runbooks/*` 必须描述当前事实。
 6. `docs/superpowers/specs/`、`docs/superpowers/plans/`、`docs/summaries/`、`docs/handover/` 可以保留历史路径，但必须通过 `docs/superpowers/INDEX.md` 标明历史边界。
-7. `docs/protocols/` 是迁移前的存量协议入口；新增或修改跨模块协议时，优先写入 `docs/openspec/specs/<capability>/spec.md`。
-8. 发现文档引用不存在路径时，立即修正或标记 `Needs verification`，不要留下会误导 AI 的路径。
+7. `docs/protocols/` 是迁移前的存量协议入口；新增或修改跨模块协议时，优先写入 `openspec/specs/<capability>/spec.md`。
+8. 不再新增模块级 `FLOWS.md`；流程、状态机、API 时序和跨模块交互进入对应 OpenSpec spec。
+9. 发现文档引用不存在路径时，立即修正或标记 `Needs verification`，不要留下会误导 AI 的路径。
 
 ## 读取顺序
 
@@ -77,9 +78,9 @@ OpenSpec 管“文档和规格生命周期”；Superpowers 管“怎么高质�
 1. `AGENTS.md`
 2. `README.md`
 3. `docs/`
-4. `docs/openspec/README.md`
-5. `docs/openspec/specs/`
-6. `docs/openspec/changes/`
+4. `openspec/README.md`
+5. `openspec/specs/`
+6. `openspec/changes/`
 7. `docs/modules/`
 8. `docs/runbooks/`
 9. `docs/superpowers/INDEX.md`
@@ -115,9 +116,8 @@ docs/
 ├── modules/
 │   ├── <module-id>/
 │   │   ├── README.md
-│   │   ├── ARCHITECTURE.md
-│   │   ├── FLOWS.md
-│   │   ├── TASKS.md
+│   │   ├── ARCHITECTURE.md       # 可选：复杂模块才保留
+│   │   ├── TASKS.md              # 可选：历史任务索引
 │   │   ├── tasks/
 │   │   └── <type-specific-docs>.md
 │   └── ...
@@ -135,19 +135,19 @@ docs/
 │   └── plans/
 ```
 
-不要一次性强行创建所有文件。根据项目成熟度分批落地，先保证 `INDEX.md`、`MODULES.md`、`docs/openspec/README.md` 和关键模块 `README.md` 有用。
+不要一次性强行创建所有文件。根据项目成熟度分批落地，先保证 `INDEX.md`、`MODULES.md`、`openspec/README.md` 和关键模块 `README.md` 有用。
 
 ## 文档分类
 
 | 类别 | 入口 | 作用 |
 |---|---|---|
-| 导航类 | `docs/INDEX.md`, `docs/MODULES.md`, `docs/openspec/README.md` | 帮 AI 找到当前事实入口 |
-| OpenSpec 变更类 | `docs/openspec/changes/` | 记录单次需求、改造或协议变化的 proposal、design、tasks |
-| OpenSpec 能力规格类 | `docs/openspec/specs/` | 记录稳定能力事实、API、事件、状态和验收场景 |
-| 模块事实类 | `docs/modules/<module-id>/` | 描述模块职责、入口、结构、边界、流程 |
-| 存量协议类 | `docs/protocols/` | 迁移前的跨模块协议入口，后续逐步迁入 `docs/openspec/specs/` |
+| 导航类 | `docs/INDEX.md`, `docs/MODULES.md`, `openspec/README.md` | 帮 AI 找到当前事实入口 |
+| OpenSpec 变更类 | `openspec/changes/` | 记录单次需求、改造或协议变化的 proposal、design、tasks |
+| OpenSpec 能力规格类 | `openspec/specs/` | 记录稳定能力事实、核心流程、API、事件、状态和验收场景 |
+| 模块事实类 | `docs/modules/<module-id>/README.md` | 描述模块职责、入口、命令、边界和相关 spec |
+| 存量协议类 | `docs/protocols/` | 迁移前的跨模块协议入口，后续逐步迁入 `openspec/specs/` |
 | 运行验收类 | `docs/runbooks/` | 记录本地运行、smoke 验收和排查路径 |
-| 任务历史类 | `docs/modules/<module-id>/TASKS.md`, `docs/summaries/`, `docs/handover/` | 解释为什么这样改 |
+| 任务历史类 | `docs/modules/<module-id>/TASKS.md`, `docs/summaries/`, `docs/handover/` | 解释为什么这样改；新增长期任务历史优先进入 OpenSpec changes 或 summaries |
 | 研究参考类 | `docs/research/` | 外部产品和参考系统调研，不作为当前事实 |
 
 优先顺序：先维护导航、OpenSpec 变更/规格和模块事实，再维护 runbook，最后补充任务历史细节。
@@ -190,9 +190,8 @@ docs/
 ```text
 docs/modules/<module-id>/
 ├── README.md
-├── ARCHITECTURE.md
-├── FLOWS.md
-├── TASKS.md
+├── ARCHITECTURE.md   # 可选
+├── TASKS.md          # 可选
 ├── tasks/
 └── 可选专属文档
 ```
@@ -224,9 +223,9 @@ docs/modules/<module-id>/
 - `...`
 
 ## Read Next
-- 架构与目录：`ARCHITECTURE.md`
-- 核心流程：`FLOWS.md`
-- 修改历史：`TASKS.md`
+- 架构与目录：`ARCHITECTURE.md`（复杂模块可选）
+- 相关规格：`../../../openspec/specs/<capability>/spec.md`
+- 修改历史：`TASKS.md`（可选）
 
 ## Commands
 - Run: `...`
@@ -271,41 +270,6 @@ src/
 - 重要约束 1。
 - 重要约束 2。
 ````
-
-### `FLOWS.md`
-
-记录核心功能流程，不复制完整源码：
-
-```md
-# Core Flows
-
-## <Flow Name>
-
-### Goal
-这个流程解决什么问题。
-
-### Trigger
-从哪个 API、事件、命令或用户操作开始。
-
-### Steps
-1. `A` 接收输入。
-2. `B` 校验状态。
-3. `C` 调用核心服务。
-4. `D` 返回结果或发出事件。
-
-### Key Files
-- `...`
-
-### Important Logic
-只贴最关键的判断、协议片段或状态转换。
-
-### Change Points
-- 修改 API：看哪些文件。
-- 修改状态机：同步哪些测试。
-
-### Tests
-- `...`
-```
 
 ### `TASKS.md` 和 `tasks/`
 
@@ -352,6 +316,8 @@ docs/modules/<module-id>/tasks/YYYY-MM-DD-<task>.md
 - 后续可以做但本次没有做的事项。
 ```
 
+新的长期任务记录优先使用 `openspec/changes/<change-id>/tasks.md` 或 `docs/summaries/`。只有当模块已经有 `TASKS.md` 且需要维护历史索引时，才继续追加。
+
 ## 按模块类型扩展
 
 Java 后端模块可增加：
@@ -387,7 +353,7 @@ Deploy、examples、scripts 模块可增加：
 
 ## OpenSpec 规格与跨模块协议
 
-当一个能力同时影响 2 个以上模块时，优先放入 `docs/openspec/specs/<capability>/spec.md`。`docs/protocols/` 只作为迁移前的存量协议入口；修改某个协议时，应顺手把当前事实迁到对应 OpenSpec spec。
+当一个能力同时影响 2 个以上模块时，优先放入 `openspec/specs/<capability>/spec.md`。`docs/protocols/` 只作为迁移前的存量协议入口；修改某个协议时，应顺手把当前事实迁到对应 OpenSpec spec。
 
 候选能力：
 
@@ -414,7 +380,7 @@ Superpowers 不再作为新增长期事实文档入口，而是作为工程过�
 - 需求还不清楚：使用 `superpowers:brainstorming` 辅助头脑风暴。
 - 实现功能或修 bug：使用 `superpowers:test-driven-development`，先写失败测试，再实现。
 - 遇到异常、测试失败或线上行为不明：使用 `superpowers:systematic-debugging`。
-- 需求明确但多步骤：使用 `superpowers:writing-plans` 生成执行计划，但计划文档位置应优先选择 `docs/openspec/changes/<change-id>/tasks.md`，不要新增 `docs/superpowers/plans/*`。
+- 需求明确但多步骤：使用 `superpowers:writing-plans` 生成执行计划，但计划文档位置应优先选择 `openspec/changes/<change-id>/tasks.md`，不要新增 `docs/superpowers/plans/*`。
 - 执行计划：使用 `superpowers:executing-plans` 或 `superpowers:subagent-driven-development`。
 - 完成前：使用 `superpowers:verification-before-completion`。
 
@@ -439,28 +405,27 @@ README 只保留短入口，长命令逐步迁入 runbook。
 4. 读取已有 OpenSpec changes/specs、历史设计、历史计划、总结、交接文档。
 5. 生成或更新 `docs/INDEX.md`。
 6. 生成或更新 `docs/MODULES.md`。
-7. 确认或生成 `docs/openspec/README.md`、`docs/openspec/specs/README.md`、`docs/openspec/changes/README.md`。
-8. 为每个模块生成 `docs/modules/<module-id>/README.md`。
-9. 对重要模块补充 `ARCHITECTURE.md` 和 `FLOWS.md`。
-10. 识别跨模块协议，必要时生成或更新 `docs/openspec/specs/<capability>/spec.md`。
+7. 确认或生成 `openspec/README.md`、`openspec/specs/README.md`、`openspec/changes/README.md`。
+8. 为每个模块生成或更新 `docs/modules/<module-id>/README.md`。
+9. 对复杂模块按需保留或补充 `ARCHITECTURE.md`；不要新增 `FLOWS.md`。
+10. 识别核心流程和跨模块协议，必要时生成或更新 `openspec/specs/<capability>/spec.md`。
 11. 识别运行验收路径，必要时生成或更新 `docs/runbooks/*`。
-12. 校验 `docs/INDEX.md`、`docs/MODULES.md`、`docs/openspec/*`、`docs/modules/*`、`docs/runbooks/*` 中的当前路径是否存在。
+12. 校验 `docs/INDEX.md`、`docs/MODULES.md`、`openspec/*`、`docs/modules/*`、`docs/runbooks/*` 中的当前路径是否存在。
 13. 把新增长期文档登记到 `README.md` 或上级索引中。
 
 ## 维护流程
 
 每次完成重要任务后，更新：
 
-1. 对应模块的 `TASKS.md`。
-2. 对应模块的 `tasks/YYYY-MM-DD-<task>.md`。
+1. 对应 OpenSpec change 的 `tasks.md` 或 `docs/summaries/`。
+2. 对应模块的 `README.md`，如果职责、入口、命令或边界变化。
 3. 如果改变架构，更新模块 `ARCHITECTURE.md`。
-4. 如果改变核心流程，更新模块 `FLOWS.md`。
-5. 如果改变 API、事件、配置、数据库，更新对应专属文档。
-6. 如果改变跨模块协议，更新或创建 `docs/openspec/specs/<capability>/spec.md`；迁移未完成时同步标记旧 `docs/protocols/*`。
-7. 如果改变运行或验收命令，更新 `docs/runbooks/*` 和 README 短入口。
-8. 如果新增或删除模块，更新 `docs/MODULES.md`。
-9. 如果新增或删除长期文档分类，更新 `docs/INDEX.md` 和相关目录 README。
-10. 如果改变全局主线，更新 `README.md` 或 `docs/INDEX.md`。
+4. 如果改变核心流程、API、事件、状态机或跨模块协议，更新或创建 `openspec/specs/<capability>/spec.md`；迁移未完成时同步标记旧 `docs/protocols/*`。
+5. 如果改变配置、数据库或模块专属细节，更新对应专属文档。
+6. 如果改变运行或验收命令，更新 `docs/runbooks/*` 和 README 短入口。
+7. 如果新增或删除模块，更新 `docs/MODULES.md`。
+8. 如果新增或删除长期文档分类，更新 `docs/INDEX.md` 和相关目录 README。
+9. 如果改变全局主线，更新 `README.md` 或 `docs/INDEX.md`。
 
 ## 质量检查
 
@@ -468,7 +433,7 @@ README 只保留短入口，长命令逐步迁入 runbook。
 
 - AI 不读全仓库源码，也能知道从哪里开始。
 - 每个模块的职责、边界、入口、命令清楚。
-- 核心流程能从入口追到关键组件。
+- 核心流程已进入对应 OpenSpec spec，模块 README 能指向相关代码入口。
 - 修改约束明确，测试命令可执行。
 - 历史任务能解释“为什么这样写”。
 - 文档中没有大段过期源码。
@@ -485,13 +450,14 @@ README 只保留短入口，长命令逐步迁入 runbook。
 
 - 把文档写成源码复制品。
 - 每个模块强行生成相同的无用文档。
+- 新增模块级 `FLOWS.md`，或在模块文档里重复维护 spec 已覆盖的流程细节。
 - 在 `README.md` 堆所有细节。
 - 把 task 历史全写进一个巨大文件。
 - 为了完整性编造依赖、命令、API。
 - 在文档中记录密钥、token、真实凭证。
 - 把已经归档的旧设计当作当前事实。
 - 把 Superpowers 历史 spec/plan 当作新的文档写入位置。
-- 在 `docs/protocols/` 和 `docs/openspec/specs/` 维护两份互相竞争的协议真相。
+- 在 `docs/protocols/` 和 `openspec/specs/` 维护两份互相竞争的协议真相。
 
 ## vibe_work 默认映射
 
@@ -522,18 +488,18 @@ docs/modules/agent-dialog/
 docs/modules/web/
 ```
 
-`deploy/opensandbox` 和 `examples` 默认作为支撑目录引用，不建立独立模块包。OpenSandbox 和 smoke 相关内容进入 `docs/runbooks/` 或对应模块流程文档。
+`deploy/opensandbox` 和 `examples` 默认作为支撑目录引用，不建立独立模块包。OpenSandbox 和 smoke 相关内容进入 `docs/runbooks/` 或对应 OpenSpec spec。
 
 新需求、新协议和较大改造默认进入：
 
 ```text
-docs/openspec/changes/<change-id>/
+openspec/changes/<change-id>/
 ```
 
 稳定能力事实和跨模块协议默认进入：
 
 ```text
-docs/openspec/specs/<capability>/spec.md
+openspec/specs/<capability>/spec.md
 ```
 
 Superpowers skills 只用于头脑风暴、TDD、调试、计划执行和验证等过程控制。
