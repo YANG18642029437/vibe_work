@@ -155,13 +155,19 @@ deploy/cli/upload-vibe-work-cli-oss.sh \
 
 ## AI 调用
 
-AI 不直接访问用户电脑，也不要求 control-plane 代理。需要调用内网 API 时，AI 先读取 `vibe-work-local-intranet` Skill，再通过 agent-dialog 的受控请求入口发起调用：
+AI 不直接访问用户电脑，也不要求 control-plane 代理。需要调用内网 API 时，AI 先读取 `vibe-work-local-intranet` Skill，再通过该 Skill 定义的可执行工具发起调用：
 
 ```text
-POST /v1/sessions/{sessionId}/local-intranet/requests
+POST /v1/sessions/{sessionId}/skills/vibe-work-local-intranet/tools/local_http_request/invoke
 ```
 
-请求必须命中 allowlist，否则 agent-dialog 返回 403。
+工具定义文件位于当前 workspace 已安装 Skill 目录：
+
+```text
+.skills/vibe-work-local-intranet/tools/local_http_request.json
+```
+
+agent-dialog 作为 Skill 工具宿主读取该 manifest，并映射到 local-intranet relay。请求必须命中 allowlist，否则 agent-dialog 返回 403。`POST /v1/sessions/{sessionId}/local-intranet/requests` 保留为底层受控请求通道和兼容入口。
 
 ## Connector WebSocket
 

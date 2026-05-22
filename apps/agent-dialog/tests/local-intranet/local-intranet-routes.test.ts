@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LocalIntranetConnectorManager } from "../../src/local-intranet/local-intranet-connector-manager";
 import { buildServer } from "../../src/server";
+import { SkillRegistryStore } from "../../src/skills/skill-registry-store";
 
 describe("local intranet routes", () => {
   it("returns disabled state for a session without config", async () => {
@@ -244,6 +245,73 @@ describe("local intranet routes", () => {
       await app.close();
     }
   });
+
+  it("invokes local_http_request from the installed local intranet skill", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-skill-tool-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    const stateRoot = join(sandboxDir, ".agent-state");
+    mkdirSync(join(workspaceDir, ".skills", "vibe-work-local-intranet", "tools"), { recursive: true });
+    writeFileSync(
+      join(workspaceDir, ".skills", "vibe-work-local-intranet", "tools", "local_http_request.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        name: "local_http_request",
+        handler: "local-intranet.request"
+      }),
+      "utf8"
+    );
+    await installLocalIntranetSkill(stateRoot);
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, stateRoot);
+      await app.inject({
+        method: "PUT",
+        url: `/v1/sessions/${sessionId}/local-intranet/allowlist`,
+        payload: {
+          allowlist: [{
+            id: "orders",
+            protocol: "https",
+            host: "dev-api.internal",
+            port: 443,
+            pathPrefix: "/api/orders",
+            methods: ["GET"]
+          }]
+        }
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/v1/sessions/${sessionId}/skills/vibe-work-local-intranet/tools/local_http_request/invoke`,
+        payload: { method: "GET", url: "https://dev-api.internal/api/orders/1" }
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: { code: "CONNECTOR_NOT_CONNECTED" } });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects local_http_request when the skill is not installed", async () => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), "local-intranet-skill-tool-missing-"));
+    const workspaceDir = join(sandboxDir, "workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const app = await buildServer();
+    try {
+      const sessionId = await createFakeSession(app, workspaceDir, join(sandboxDir, ".agent-state"));
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/v1/sessions/${sessionId}/skills/vibe-work-local-intranet/tools/local_http_request/invoke`,
+        payload: { method: "GET", url: "https://dev-api.internal/api/orders/1" }
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ error: { code: "SKILL_NOT_INSTALLED" } });
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 async function createFakeSession(
@@ -275,4 +343,21 @@ function fakeOpenSocket() {
     send: () => undefined,
     on: () => undefined
   };
+}
+
+async function installLocalIntranetSkill(stateRoot: string): Promise<void> {
+  await new SkillRegistryStore(stateRoot).upsert({
+    artifactId: 1010,
+    skillCode: "vibe-work-local-intranet",
+    displayName: "本机内网访问",
+    description: "配置和使用用户电脑可访问的内网 HTTP API",
+    sourceType: "official",
+    source: "control_plane",
+    category: { categoryCode: "integration_service", displayName: "集成服务" },
+    versionName: "0.1.10",
+    sha256: "sha256",
+    installPath: ".skills/vibe-work-local-intranet",
+    entryPath: ".skills/vibe-work-local-intranet/SKILL.md",
+    installedAt: "2026-05-22T00:00:00.000Z"
+  });
 }

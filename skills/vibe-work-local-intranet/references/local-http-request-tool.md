@@ -1,15 +1,15 @@
-# local_http_request 工具契约
+# local_http_request 请求工具
 
-`local_http_request` 是 `vibe-work-local-intranet` Skill 提供给 AI 的请求工具契约。它用于让 AI 通过 agent-dialog 的本机内网能力访问用户电脑可达的 HTTP/HTTPS 目标。
+`local_http_request` 是 `vibe-work-local-intranet` Skill 提供给 AI 的可执行请求工具。它用于让 AI 通过 agent-dialog 的本机内网能力访问用户电脑可达的 HTTP/HTTPS 目标。
 
 ## 边界
 
-- 工具定义归属：`skills/vibe-work-local-intranet`
-- 执行入口：agent-dialog local-intranet 请求通道
+- 工具定义文件：`skills/vibe-work-local-intranet/tools/local_http_request.json`
+- 执行入口：`POST /v1/sessions/{sessionId}/skills/vibe-work-local-intranet/tools/local_http_request/invoke`
 - 用户端执行器：`vibe-work local-intranet connect`
 - 访问范围：只允许命中配置页 Allowlist 的 host/IP 与端口
 
-不要把该工具实现到用户端 `vibe-work` CLI；CLI 只负责连接和代发请求。
+不要把该工具实现到用户端 `vibe-work` CLI；CLI 只负责连接和代发请求。agent-dialog 只作为 Skill 工具宿主读取已安装 Skill 的 tool manifest，并把该工具映射到 local-intranet relay。
 
 ## 前置条件
 

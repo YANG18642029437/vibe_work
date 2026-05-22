@@ -27,7 +27,13 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 
 ## 请求工具
 
-本 Skill 向 AI 定义 `local_http_request` 工具契约，用于通过 agent-dialog 和用户端 `vibe-work` CLI 访问 allowlist 内的 HTTP/HTTPS URL。这个工具属于 `vibe-work-local-intranet` Skill，不属于用户端 `vibe-work` CLI。
+本 Skill 提供可执行的 `local_http_request` 请求工具，用于通过 agent-dialog 和用户端 `vibe-work` CLI 访问 allowlist 内的 HTTP/HTTPS URL。工具定义文件是 `tools/local_http_request.json`，属于 `vibe-work-local-intranet` Skill，不属于用户端 `vibe-work` CLI。
+
+agent-dialog 的 Skill 工具执行入口：
+
+```text
+POST /v1/sessions/{sessionId}/skills/vibe-work-local-intranet/tools/local_http_request/invoke
+```
 
 调用前必须确认：
 
@@ -55,7 +61,7 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 4. `bodyBase64` 仅在确实需要请求体时使用。
 5. `timeoutMs` 可选，范围 100-30000，建议 10000。
 
-详细契约见 `references/local-http-request-tool.md`。
+详细说明见 `references/local-http-request-tool.md`。
 
 ## AI 使用流程
 
