@@ -4,7 +4,7 @@
 
 `vibe_work` 当前主线是 Coze Code 风格用户工作台 + Java control-plane + OpenSandbox 容器执行层 + 容器内 agent-dialog + Codex/Claude coding agent。
 
-当前事实入口以 `README.md`、本文档、`docs/MODULES.md`、`docs/modules/*` 和最新执行计划的已完成项为准。`docs/superpowers/specs/` 记录设计来源，不能直接等同于全部已实现能力。
+当前事实入口以 `README.md`、本文档、`docs/MODULES.md`、`docs/modules/*`、`docs/openspec/specs/*` 和 `docs/runbooks/*` 为准。`docs/superpowers/specs/` 与 `docs/superpowers/plans/` 已冻结为历史背景，不能直接等同于全部已实现能力。
 
 ## 推荐阅读顺序
 
@@ -14,19 +14,22 @@
 4. `docs/modules/<module-id>/README.md`：目标模块首读入口。
 5. `docs/modules/<module-id>/ARCHITECTURE.md`：目标模块结构和边界。
 6. `docs/modules/<module-id>/FLOWS.md`：目标模块核心流程。
-7. `docs/protocols/`：跨模块协议，如 AgentEvent 和 session runtime。
+7. `docs/openspec/specs/`：稳定能力事实和跨模块协议，后续逐步替代 `docs/protocols/`。
 8. `docs/runbooks/`：本地运行、smoke 验收和排查入口。
-9. `docs/modules/<module-id>/TASKS.md`：模块任务历史索引。
-10. `docs/superpowers/specs/` 与 `docs/superpowers/plans/`：设计和实施计划。
-11. `docs/summaries/` 与 `docs/handover/`：历史任务总结和交接。
+9. `docs/openspec/changes/`：正在进行或刚完成的单次变更设计、方案和任务。
+10. `docs/modules/<module-id>/TASKS.md`：模块任务历史索引。
+11. `docs/superpowers/INDEX.md`：历史 spec/plan 的能力索引。
+12. `docs/summaries/` 与 `docs/handover/`：历史任务总结和交接。
 
 ## 当前事实与历史文档边界
 
 - `README.md` 和 `docs/modules/*` 用于快速理解当前项目形态。
-- `docs/superpowers/specs/` 是设计依据，部分内容可能描述目标态或历史方案。
-- `docs/superpowers/plans/` 的勾选项反映执行进度，但以代码和最新模块文档交叉校验。
+- `docs/openspec/specs/` 逐步承接稳定能力事实和跨模块协议。
+- `docs/openspec/changes/` 记录单次变更过程，完成后应沉淀到 `docs/openspec/specs/`、模块文档和必要 runbook。
+- `docs/protocols/` 是迁移前的存量协议入口，后续按能力迁入 `docs/openspec/specs/`。
+- `docs/superpowers/specs/` 是历史设计依据，部分内容可能描述目标态或历史方案。
+- `docs/superpowers/plans/` 是历史实施计划，其勾选项反映当时执行进度，但以代码和最新模块文档交叉校验。
 - `docs/summaries/` 和 `docs/handover/` 用于解释历史任务为什么这样改。
-- `docs/protocols/` 记录跨模块协议，协议变化时必须同步生产端、消费端和测试。
 - `docs/runbooks/` 记录运行验收入口，命令变化时同步 README 的短入口。
 
 ## 核心模块
@@ -49,7 +52,9 @@
 |---|---|---|
 | 导航类 | `docs/INDEX.md`, `docs/MODULES.md`, `docs/.ai/*.yaml` | 让 AI 快速找到当前事实入口和模块入口 |
 | 模块事实类 | `docs/modules/<module-id>/` | 描述当前模块职责、入口、结构、边界和核心流程 |
-| 跨模块协议类 | `docs/protocols/` | 描述多个模块共同遵守的 API、事件、状态和运行期契约 |
+| 能力规格类 | `docs/openspec/specs/` | 描述稳定能力事实、API、事件、状态和验收场景 |
+| 变更过程类 | `docs/openspec/changes/` | 描述单次需求、改造或协议变化的 proposal、design 和 tasks |
+| 存量协议类 | `docs/protocols/` | 迁移前的跨模块协议入口，后续逐步迁入 `docs/openspec/specs/` |
 | 运行验收类 | `docs/runbooks/` | 描述本地运行、smoke 验收和常见排查路径 |
 | 任务历史类 | `docs/modules/<module-id>/TASKS.md`, `docs/summaries/`, `docs/handover/` | 解释关键任务为什么这样改、改了什么、如何验证 |
 | 研究参考类 | `docs/research/` | 记录外部产品和参考系统调研，不作为当前事实来源 |
@@ -63,17 +68,12 @@
 - Agent-dialog 文档：`docs/modules/agent-dialog/README.md`
 - Agent-dialog Provider 接入指南：`docs/modules/agent-dialog/PROVIDER-INTEGRATION.md`
 - Web 文档：`docs/modules/web/README.md`
-- 跨模块协议：`docs/protocols/README.md`
-- Skill Center 协议：`docs/protocols/skill-center.md`
+- OpenSpec 治理入口：`docs/openspec/README.md`
+- OpenSpec 变更入口：`docs/openspec/changes/README.md`
+- OpenSpec 能力规格入口：`docs/openspec/specs/README.md`
+- 存量跨模块协议：`docs/protocols/README.md`
 - 运行验收：`docs/runbooks/README.md`
 - Skill Center 验收：`docs/runbooks/skill-center-smoke.md`
 - 权限模式专项验收：`docs/runbooks/permission-mode-smoke.md`
 - Workspace 文件管理验收：`docs/runbooks/workspace-file-management-smoke.md`
-- 最新改造设计（control-plane + web 对齐 yepanywhere）：`docs/superpowers/specs/2026-05-08-control-plane-web-yepanywhere-alignment-design.md`
-- 最新运行时能力设计（轻量 provider/session/process 对齐）：`docs/superpowers/specs/2026-05-10-agent-runtime-capability-awareness-design.md`
-- 最新权限模式设计（yepanywhere 对齐版）：`docs/superpowers/specs/2026-05-10-yepanywhere-permission-mode-alignment-design.md`
-- 最新 Workspace 文件管理需求设计：`docs/superpowers/specs/2026-05-16-workspace-file-management-design.md`
-- 最新 Workspace 文件管理执行计划：`docs/superpowers/plans/2026-05-16-workspace-file-management-plan.md`
-- 最新执行计划（control-plane + web 对齐 yepanywhere）：`docs/superpowers/plans/2026-05-09-control-plane-web-yepanywhere-alignment-execution-plan.md`
-- 最新运行时能力执行计划（轻量对齐版）：`docs/superpowers/plans/2026-05-10-agent-runtime-capability-awareness-plan.md`
-- 最新权限模式执行计划（yepanywhere 对齐版）：`docs/superpowers/plans/2026-05-10-yepanywhere-permission-mode-alignment-plan.md`
+- 历史设计索引：`docs/superpowers/INDEX.md`

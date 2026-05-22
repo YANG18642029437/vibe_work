@@ -31,6 +31,9 @@ React Web 工作台
 
 ## 当前内容
 
+- `docs/openspec/`：新增文档治理入口；`changes/` 记录新需求、新协议和较大改造的过程文档，`specs/` 逐步承接稳定能力事实和跨模块协议。
+- `docs/superpowers/INDEX.md`：历史设计和历史实施计划索引；`docs/superpowers/specs/` 与 `docs/superpowers/plans/` 自 2026-05-22 起冻结为历史背景。
+- `docs/runbooks/`：继续保留为运行、smoke 验收和排查入口。
 - `AGENTS.md`：项目执行规则和维护边界。
 - `docs/superpowers/specs/2026-05-06-java-opensandbox-agent-dialog-requirements-design.md`：Java + OpenSandbox + Agent Dialog 第一版需求设计。
 - `docs/superpowers/specs/2026-05-06-control-plane-implementation-design.md`：`apps/control-plane` 具体实现设计。

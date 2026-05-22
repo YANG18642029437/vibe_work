@@ -26,8 +26,8 @@ categories:
       - docs/modules/vibe-work-cli/FLOWS.md
 
   - id: protocols
-    name: 跨模块协议类
-    purpose: 记录多个模块共同遵守的 API、事件、状态和运行期契约。
+    name: 存量协议类
+    purpose: 迁移前记录多个模块共同遵守的 API、事件、状态和运行期契约；后续逐步迁入 docs/openspec/specs。
     docs:
       - docs/protocols/README.md
       - docs/protocols/agent-event.md
@@ -42,6 +42,19 @@ categories:
       - docs/protocols/workspace-terminal.md
       - docs/protocols/skill-center.md
       - docs/protocols/local-intranet.md
+
+  - id: openspec
+    name: OpenSpec 治理类
+    purpose: 管理新需求、较大改造、稳定能力规格和跨模块协议事实。
+    docs:
+      - docs/openspec/README.md
+      - docs/openspec/project.md
+      - docs/openspec/AGENTS.md
+      - docs/openspec/specs/README.md
+      - docs/openspec/changes/README.md
+      - docs/openspec/changes/introduce-openspec-doc-governance/proposal.md
+      - docs/openspec/changes/introduce-openspec-doc-governance/design.md
+      - docs/openspec/changes/introduce-openspec-doc-governance/tasks.md
 
   - id: runbooks
     name: 运行验收类
@@ -66,6 +79,7 @@ categories:
       - docs/modules/vibe-work-cli/TASKS.md
       - docs/summaries
       - docs/handover
+      - docs/superpowers/INDEX.md
       - docs/superpowers/specs/2026-05-11-agent-dialog-worker-process-governance-design.md
       - docs/superpowers/plans/2026-05-11-agent-dialog-worker-process-governance-plan.md
       - docs/superpowers/specs
