@@ -22,17 +22,36 @@ description: Use when a workspace needs to access HTTP or HTTPS APIs that are on
 2. 生成最小 allowlist 目标建议，不要求用户配置协议、路径或 methods；端口缺省时按 HTTP 80 / HTTPS 443 处理，不使用 `*`、CIDR 或整域通配。
 3. 引导用户打开“内网穿透”配置页，保存 allowlist。
 4. 引导用户在当前电脑启动 `vibe-work local-intranet connect` 并完成连接。
-5. 使用本 Skill 定义的 `local_http_request` 请求工具做最小连通性测试。
+5. 使用 `curl` 调用 agent-dialog 的 local-intranet relay API 做最小连通性测试。
 6. 测试失败时报告 DNS、连接、证书、超时、状态码或 allowlist 命中失败的具体原因。
 
-## 请求工具
+## 请求方式
 
-本 Skill 提供可执行的 `local_http_request` 请求工具，用于通过 agent-dialog 和用户端 `vibe-work` CLI 访问 allowlist 内的 HTTP/HTTPS URL。工具定义文件是 `tools/local_http_request.json`，属于 `vibe-work-local-intranet` Skill，不属于用户端 `vibe-work` CLI。
+需要访问内网 URL 时，AI 应使用终端里的 `curl` 调用 agent-dialog 的 local-intranet relay API，由 agent-dialog 校验 allowlist 后转发给用户端 `vibe-work` CLI。
 
-agent-dialog 的 Skill 工具执行入口：
+禁止直接 `curl` 业务目标 URL，例如不要执行：
+
+```bash
+curl "https://dev-api.internal/api/health"
+```
+
+正确做法是 `curl` agent-dialog relay API：
+
+```bash
+curl -sS -X POST "http://127.0.0.1:8787/v1/sessions/<sessionId>/local-intranet/requests" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "method": "GET",
+    "url": "https://dev-api.internal/api/health",
+    "headers": {},
+    "timeoutMs": 10000
+  }'
+```
+
+执行入口：
 
 ```text
-POST /v1/sessions/{sessionId}/skills/vibe-work-local-intranet/tools/local_http_request/invoke
+POST /v1/sessions/{sessionId}/local-intranet/requests
 ```
 
 调用前必须确认：
@@ -41,7 +60,7 @@ POST /v1/sessions/{sessionId}/skills/vibe-work-local-intranet/tools/local_http_r
 2. 配置页 Allowlist 已保存目标域名或 IP；端口可选。
 3. 用户已启动 `vibe-work local-intranet connect --websocket-url "<ws-url>"`，连接状态为已连接。
 
-工具输入：
+请求 JSON：
 
 ```json
 {
@@ -61,12 +80,12 @@ POST /v1/sessions/{sessionId}/skills/vibe-work-local-intranet/tools/local_http_r
 4. `bodyBase64` 仅在确实需要请求体时使用。
 5. `timeoutMs` 可选，范围 100-30000，建议 10000。
 
-详细说明见 `references/local-http-request-tool.md`。
+详细说明见 `references/curl-relay-guide.md`。
 
 ## AI 使用流程
 
 1. 调用内网 API 前先确认目标 URL 的 host/IP 和端口命中 allowlist。
-2. 通过 `local_http_request` 发起请求，不让用户在终端手写 agent-dialog 内部 JSON。
+2. 通过 `curl` 调用 agent-dialog relay API 发起请求，不让用户在终端手写复杂请求。
 3. 请求体只包含完成任务必要的字段。
 4. 默认不转发 `Cookie`、`Authorization`、`Proxy-Authorization` 等敏感 header。
 5. 响应过大或包含敏感信息时只摘要关键字段。
