@@ -40,6 +40,11 @@ public class ProjectBizServiceImpl implements ProjectBizService {
   }
 
   @Override
+  public void deleteProject(String projectId) {
+    projectService.deleteProject(projectId);
+  }
+
+  @Override
   public GitRemoteConfigView getGitRemoteConfig(String projectId) {
     return projectService.getGitRemoteConfig(projectId);
   }

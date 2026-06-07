@@ -11,8 +11,12 @@ import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.Comparator;
 
 public class FakeSandboxGateway implements SandboxGateway {
   private final String agentDialogBaseUrl;
@@ -77,6 +81,38 @@ public class FakeSandboxGateway implements SandboxGateway {
   @Override
   public void delete(String sandboxId) {
     instances.remove(sandboxId);
+  }
+
+  @Override
+  public void deletePersistentStorage(SandboxPersistentStorage storage) {
+    if (storage == null || storage.kind() == null || storage.kind().isBlank()) {
+      return;
+    }
+    if (!"local_path".equals(storage.kind())) {
+      throw new UnsupportedOperationException("UNSUPPORTED_PERSISTENT_STORAGE_CLEANUP:" + storage.kind());
+    }
+    if (storage.key() == null || storage.key().isBlank()) {
+      return;
+    }
+    Path workspace = Path.of(storage.key()).normalize();
+    if (!Files.exists(workspace)) {
+      return;
+    }
+    if (!workspace.isAbsolute() || workspace.getNameCount() < 2) {
+      throw new IllegalArgumentException("UNSAFE_WORKSPACE_PATH:" + storage.key());
+    }
+    try (var paths = Files.walk(workspace)) {
+      paths.sorted(Comparator.reverseOrder())
+          .forEach(path -> {
+            try {
+              Files.deleteIfExists(path);
+            } catch (IOException exception) {
+              throw new IllegalStateException("WORKSPACE_DELETE_FAILED:" + workspace, exception);
+            }
+          });
+    } catch (IOException exception) {
+      throw new IllegalStateException("WORKSPACE_DELETE_FAILED:" + workspace, exception);
+    }
   }
 
   @Override

@@ -143,6 +143,12 @@ export async function createProject(input: {
   })
 }
 
+export async function deleteProject(projectId: string): Promise<void> {
+  return request<void>(`/projects/${projectId}`, {
+    method: "DELETE",
+  })
+}
+
 export async function createProjectSession(
   projectId: string,
   input: { browserClientId: string; workspacePath?: string },

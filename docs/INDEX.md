@@ -41,7 +41,7 @@
 - `deploy/local-k8s/`：本地 K8s/OpenSandbox 配置、manifest、部署脚本和 smoke 脚本。
 - `deploy/server01-k8s/`：server01/test Kubernetes 部署配置、manifest、部署脚本和 smoke 脚本。
 - `deploy/opensandbox/`：OpenSandbox 镜像和启动脚本，不单独建立模块文档包。
-- `skills/ai-project-docs/`：项目内 AI 文档维护 skill。
+- `skills/ai-project-docs/`：历史项目内 AI 文档维护 skill，当前暂停作为强制入口。
 
 ## 文档分类
 

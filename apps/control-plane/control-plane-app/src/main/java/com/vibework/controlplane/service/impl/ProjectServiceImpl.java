@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vibework.controlplane.common.Ids;
+import com.vibework.controlplane.common.exception.BizException;
 import com.vibework.controlplane.common.exception.ProjectNotFoundException;
 import com.vibework.controlplane.config.AgentSessionDefaults;
 import com.vibework.controlplane.domain.bo.CreateProjectCommand;
@@ -34,12 +35,14 @@ import com.vibework.controlplane.mapper.SandboxBindingMapper;
 import com.vibework.controlplane.mapper.SandboxRuntimeConfigMapper;
 import com.vibework.controlplane.security.SecretCipher;
 import com.vibework.controlplane.sandbox.domain.bo.SandboxInstance;
+import com.vibework.controlplane.sandbox.domain.bo.SandboxPersistentStorage;
 import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
 import com.vibework.controlplane.sandbox.domain.dto.PreviewRequest;
 import com.vibework.controlplane.sandbox.domain.vo.PreviewDescriptor;
 import com.vibework.controlplane.sandbox.interfaces.SandboxGateway;
 import com.vibework.controlplane.sandbox.interfaces.WorkspaceProvisioner;
 import com.vibework.controlplane.service.ProjectService;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -232,6 +235,18 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   public ProjectCardView getProject(String projectId) {
     return toProjectCard(requireProject(projectId));
+  }
+
+  @Override
+  public synchronized void deleteProject(String projectId) {
+    requireProject(projectId);
+    Instant now = clock.instant();
+    SandboxBinding binding = findSandboxBindingByProjectId(projectId).orElse(null);
+    if (binding != null) {
+      cleanupSandboxRuntime(binding, now);
+      cleanupPersistentStorage(binding, now);
+    }
+    deleteProjectMetadata(projectId);
   }
 
   @Override
@@ -688,6 +703,112 @@ public class ProjectServiceImpl implements ProjectService {
         new LambdaQueryWrapper<AgentSession>().eq(AgentSession::getProjectId, projectId)
     );
     return Optional.ofNullable(session);
+  }
+
+  private void cleanupSandboxRuntime(SandboxBinding binding, Instant now) {
+    String sandboxId = binding.getOpensandboxId();
+    if (sandboxId == null || sandboxId.isBlank()) {
+      return;
+    }
+    try {
+      sandboxGateway.delete(sandboxId);
+    } catch (RuntimeException exception) {
+      if (!isMissingRuntimeError(exception)) {
+        binding.setLastError("SANDBOX_DELETE_FAILED:" + exception.getMessage());
+        binding.setUpdatedAt(now);
+        upsertSandboxBinding(binding);
+        throw new BizException(
+            "PROJECT_RUNTIME_CLEANUP_FAILED",
+            "PROJECT_RUNTIME_CLEANUP_FAILED:" + binding.getProjectId(),
+            400
+        );
+      }
+    }
+  }
+
+  private void cleanupPersistentStorage(SandboxBinding binding, Instant now) {
+    String kind = binding.getPersistentStorageKind();
+    String key = binding.getPersistentStorageKey();
+    if (kind == null || kind.isBlank() || key == null || key.isBlank()) {
+      return;
+    }
+    if ("local_path".equals(kind)) {
+      validateLocalPathCleanupTarget(binding, key, now);
+    }
+    try {
+      sandboxGateway.deletePersistentStorage(new SandboxPersistentStorage(kind, key));
+    } catch (UnsupportedOperationException exception) {
+      binding.setLastError("PERSISTENT_STORAGE_CLEANUP_UNSUPPORTED:" + kind);
+      binding.setUpdatedAt(now);
+      upsertSandboxBinding(binding);
+      throw new BizException(
+          "PROJECT_STORAGE_CLEANUP_UNSUPPORTED",
+          "PROJECT_STORAGE_CLEANUP_UNSUPPORTED:" + kind,
+          400
+      );
+    } catch (RuntimeException exception) {
+      binding.setLastError("PERSISTENT_STORAGE_CLEANUP_FAILED:" + exception.getMessage());
+      binding.setUpdatedAt(now);
+      upsertSandboxBinding(binding);
+      throw new BizException(
+          "PROJECT_STORAGE_CLEANUP_FAILED",
+          "PROJECT_STORAGE_CLEANUP_FAILED:" + binding.getProjectId(),
+          400
+      );
+    }
+  }
+
+  private void validateLocalPathCleanupTarget(SandboxBinding binding, String key, Instant now) {
+    Path storagePath = Path.of(key).normalize();
+    if (binding.getWorkspacePath() != null && !binding.getWorkspacePath().isBlank()
+        && !Path.of(binding.getWorkspacePath()).normalize().equals(storagePath)) {
+      failStorageCleanup(binding, now, "PERSISTENT_STORAGE_KEY_MISMATCH");
+    }
+    Path workspaceRoot = Path.of(defaultWorkspaceRoot).normalize();
+    if (!storagePath.isAbsolute()
+        || !workspaceRoot.isAbsolute()
+        || storagePath.equals(workspaceRoot)
+        || !storagePath.startsWith(workspaceRoot)) {
+      failStorageCleanup(binding, now, "PERSISTENT_STORAGE_PATH_OUTSIDE_ROOT");
+    }
+  }
+
+  private void failStorageCleanup(SandboxBinding binding, Instant now, String lastError) {
+    binding.setLastError(lastError);
+    binding.setUpdatedAt(now);
+    upsertSandboxBinding(binding);
+    throw new BizException(
+        "PROJECT_STORAGE_CLEANUP_FAILED",
+        "PROJECT_STORAGE_CLEANUP_FAILED:" + binding.getProjectId(),
+        400
+    );
+  }
+
+  private void deleteProjectMetadata(String projectId) {
+    if (sandboxRuntimeConfigMapper != null) {
+      sandboxRuntimeConfigMapper.delete(
+          new LambdaQueryWrapper<SandboxRuntimeConfig>().eq(SandboxRuntimeConfig::getProjectId, projectId)
+      );
+    }
+    sandboxBindingMapper.delete(
+        new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId)
+    );
+    agentSessionMapper.delete(
+        new LambdaQueryWrapper<AgentSession>().eq(AgentSession::getProjectId, projectId)
+    );
+    projectMapper.deleteById(projectId);
+  }
+
+  private boolean isMissingRuntimeError(RuntimeException exception) {
+    String message = exception.getMessage();
+    if (message == null) {
+      return false;
+    }
+    String normalized = message.toLowerCase();
+    return normalized.contains("not found")
+        || normalized.contains("404")
+        || normalized.contains("deleted")
+        || normalized.contains("terminated");
   }
 
   private Optional<SandboxBinding> findSandboxBindingByProjectId(String projectId) {

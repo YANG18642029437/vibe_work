@@ -134,12 +134,49 @@ public abstract class AbstractOpenSandboxGateway implements SandboxGateway {
 
   @Override
   public void renew(String sandboxId, Duration ttl) {
-    // TODO: 后续接入 SDK renew 能力。
+    Sandbox sandbox = null;
+    try {
+      sandbox = connectSandbox(sandboxId);
+      Duration effectiveTtl = ttl == null || ttl.isNegative() || ttl.isZero()
+          ? Duration.ofSeconds(properties.sandboxTimeoutSeconds())
+          : ttl;
+      sandbox.renew(effectiveTtl);
+    } catch (SandboxException exception) {
+      throw new IllegalStateException(formatSandboxException(exception), exception);
+    } catch (RuntimeException exception) {
+      throw new IllegalStateException("OpenSandbox renew failed", exception);
+    } finally {
+      if (sandbox != null) {
+        sandbox.close();
+      }
+    }
   }
 
   @Override
   public void delete(String sandboxId) {
-    // TODO: 后续接入 SDK delete 能力。
+    Sandbox sandbox = null;
+    try {
+      sandbox = connectSandbox(sandboxId);
+      sandbox.kill();
+    } catch (SandboxException exception) {
+      throw new IllegalStateException(formatSandboxException(exception), exception);
+    } catch (RuntimeException exception) {
+      throw new IllegalStateException("OpenSandbox delete failed", exception);
+    } finally {
+      if (sandbox != null) {
+        sandbox.close();
+      }
+    }
+  }
+
+  @Override
+  public void deletePersistentStorage(SandboxPersistentStorage storage) {
+    if (storage == null || storage.kind() == null || storage.kind().isBlank()) {
+      return;
+    }
+    throw new UnsupportedOperationException(
+        "OpenSandbox persistent storage deletion is not supported by the official SDK: " + storage.kind()
+    );
   }
 
   @Override

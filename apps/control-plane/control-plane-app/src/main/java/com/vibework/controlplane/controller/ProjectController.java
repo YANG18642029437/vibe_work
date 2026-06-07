@@ -14,6 +14,7 @@ import com.vibework.controlplane.domain.vo.ProjectPreviewView;
 import com.vibework.controlplane.domain.vo.ProjectRuntimeView;
 import com.vibework.controlplane.domain.vo.ProjectSessionView;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -49,6 +50,12 @@ class ProjectController {
   @GetMapping("/projects/{projectId}")
   ResultData<ProjectCardView> getProject(@PathVariable String projectId) {
     return ResultData.success(projectBizService.getProject(projectId));
+  }
+
+  @DeleteMapping("/projects/{projectId}")
+  ResultData<Void> deleteProject(@PathVariable String projectId) {
+    projectBizService.deleteProject(projectId);
+    return ResultData.success();
   }
 
   @GetMapping("/projects/{projectId}/git/remote")

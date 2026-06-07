@@ -1,0 +1,83 @@
+# Agent OS Standards Index
+
+agent-dialog:
+  event-contract:
+    description: AgentEvent envelope, event type synchronization, and payload invariants
+  process-queue-and-approval:
+    description: Session run queue states, queued cancellation, interrupt, and approval semantics
+  provider-catalog:
+    description: Provider availability, model catalog, capability flags, and secret-safe response rules
+  session-and-provider-boundary:
+    description: SessionSupervisor, DialogProcess, and ProviderAdapter responsibility split
+  state-root-persistence:
+    description: Agent-dialog stateRoot persistence for transcript, runtime configs, uploads, and secrets
+
+api:
+  error-contract:
+    description: Control-plane business errors, errorCode mapping, and request id contract
+  response-envelope:
+    description: Control-plane JSON API response envelope and streaming response exception
+
+backend:
+  project-deletion-cleanup:
+    description: Project deletion order, local workspace cleanup guardrails, and PVC unsupported behavior
+  sandbox-persistent-storage:
+    description: Sandbox workspace persistence fields, adapter boundary, and PVC/local_path semantics
+
+database:
+  control-plane-schema:
+    description: Flyway migration, H2 test schema, historical compatibility, and database constraint rules
+
+deployment:
+  k8s-opensandbox:
+    description: Kubernetes/OpenSandbox deployment boundary, proxy shape, env injection, and PVC semantics
+  local-fake-runtime:
+    description: Local fake three-service startup, env split, health checks, and runtime entry flow
+  zadig-api-first:
+    description: Zadig OpenAPI-first build/deploy operations, token handling, dry-run, and script validation
+
+frontend:
+  agent-event-stream:
+    description: Web transcript preload, SSE merge, replay gap, and browser takeover handling
+  api-client-boundary:
+    description: Web control-plane versus agent-dialog client responsibilities and error handling
+  workspace-session-flow:
+    description: Browser workspace opening flow across control-plane runtime and agent-dialog session
+  workspace-tools-and-paths:
+    description: Skill-gated workspace tools, protected runtime paths, and mutation refresh rules
+
+skill-center:
+  agent-dialog-installation:
+    description: Agent-dialog skill package verification, workspace installation, registry, and gitignore rules
+  control-plane-skill-source:
+    description: Control-plane skill metadata, versioning, catalog, artifact, and secret-safe download rules
+  workspace-runtime-instructions:
+    description: Runtime system prompt files, skill instruction sync, and project rule file boundaries
+
+testing:
+  browser-acceptance:
+    description: gstack-browse based browser acceptance rules and Chrome plugin avoidance
+  control-plane-controller-tests:
+    description: MockMvc assertions for control-plane response envelopes, errors, and side effects
+
+workflow:
+  agent-os-usage:
+    description: Agent OS product docs, standards, indexing, injection, and shape-spec usage rules
+  development-gates:
+    description: OpenSpec, gstack, Superpowers, QA, ship, and archive stage gate responsibilities
+  openspec-quality:
+    description: OpenSpec proposal, design, tasks, delta language, and gate checklist quality rules
+  project-documentation:
+    description: Chinese project docs, README/index registration, current-code truth, and ai-project-docs pause
+
+workspace:
+  local-intranet:
+    description: Skill-gated local intranet relay, CLI connector, allowlist, logging, and secret boundaries
+  run-profiles-preview:
+    description: Skill-gated run profiles, preview settings, runtime state, and command execution boundaries
+  terminal:
+    description: Agent-dialog terminal session ownership, cwd safety, WebSocket behavior, and UI sharing rules
+  version-control:
+    description: Workspace Git status ownership, Git Governance Skill, runtime config, and AI-driven commit/push rules
+  workspace-file-safety:
+    description: Workspace relative path validation, hidden path handling, protected runtime dirs, and mutation limits

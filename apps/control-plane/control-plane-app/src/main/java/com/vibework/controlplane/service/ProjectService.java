@@ -19,6 +19,8 @@ public interface ProjectService {
 
   ProjectCardView getProject(String projectId);
 
+  void deleteProject(String projectId);
+
   GitRemoteConfigView getGitRemoteConfig(String projectId);
 
   GitRemoteConfigView updateGitRemoteConfig(String projectId, UpdateGitRemoteRequest request);

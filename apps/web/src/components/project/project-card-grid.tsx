@@ -1,17 +1,31 @@
-import { ArrowRight, Bot, Clock, FolderKanban } from "lucide-react"
+import { useState } from "react"
+import { ArrowRight, Bot, Clock, FolderKanban, Trash2 } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ProjectCardView } from "@/lib/api/control-plane-client"
 
 interface ProjectCardGridProps {
   projects: ProjectCardView[]
   loading?: boolean
+  deletingProjectId?: string
+  onDeleteProject?: (project: ProjectCardView) => void
 }
 
-export function ProjectCardGrid({ projects, loading }: ProjectCardGridProps) {
+export function ProjectCardGrid({ projects, loading, deletingProjectId, onDeleteProject }: ProjectCardGridProps) {
+  const [projectToDelete, setProjectToDelete] = useState<ProjectCardView | null>(null)
+
   if (loading) {
     return (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -43,42 +57,88 @@ export function ProjectCardGrid({ projects, loading }: ProjectCardGridProps) {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {projects.map((project) => (
-        <Card key={project.projectId} className="overflow-hidden">
-          <CardHeader className="gap-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <CardTitle className="truncate text-base">{project.name}</CardTitle>
-                <p className="mt-2 line-clamp-2 min-h-10 text-sm text-muted-foreground">
-                  {project.description || "暂无描述"}
-                </p>
+    <>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {projects.map((project) => (
+          <Card key={project.projectId} className="overflow-hidden">
+            <CardHeader className="gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <CardTitle className="truncate text-base">{project.name}</CardTitle>
+                  <p className="mt-2 line-clamp-2 min-h-10 text-sm text-muted-foreground">
+                    {project.description || "暂无描述"}
+                  </p>
+                </div>
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-lg border bg-muted">
+                  <Bot className="size-5" />
+                </div>
               </div>
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-lg border bg-muted">
-                <Bot className="size-5" />
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              <Badge variant="secondary">{project.provider}</Badge>
+              <Badge variant="outline">{statusText(project.sandboxStatus)}</Badge>
+              <Badge variant="outline">{project.runnerMode}</Badge>
+            </CardContent>
+            <CardFooter className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <Clock className="size-3.5 shrink-0" />
+                <span className="truncate">最近编辑 {formatDate(project.lastEditedAt)}</span>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            <Badge variant="secondary">{project.provider}</Badge>
-            <Badge variant="outline">{statusText(project.sandboxStatus)}</Badge>
-            <Badge variant="outline">{project.runnerMode}</Badge>
-          </CardContent>
-          <CardFooter className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <Clock className="size-3.5 shrink-0" />
-              <span className="truncate">最近编辑 {formatDate(project.lastEditedAt)}</span>
-            </div>
-            <Button asChild variant="secondary" size="sm">
-              <Link to={`/projects/${project.projectId}`}>
-                打开
-                <ArrowRight data-icon="inline-end" />
-              </Link>
+              <div className="flex shrink-0 items-center gap-1">
+                {onDeleteProject ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="icon-sm"
+                    aria-label={`删除项目 ${project.name}`}
+                    disabled={deletingProjectId === project.projectId}
+                    onClick={() => setProjectToDelete(project)}
+                  >
+                    <Trash2 />
+                  </Button>
+                ) : null}
+                <Button asChild variant="secondary" size="sm">
+                  <Link to={`/projects/${project.projectId}`}>
+                    打开
+                    <ArrowRight data-icon="inline-end" />
+                  </Link>
+                </Button>
+              </div>
+            </CardFooter>
+          </Card>
+        ))}
+      </div>
+      <Dialog open={Boolean(projectToDelete)} onOpenChange={(open) => !open && setProjectToDelete(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>删除项目</DialogTitle>
+            <DialogDescription>
+              删除后会清理项目运行态和绑定的 workspace。K8s PVC 需要官方持久化清理能力确认后才会移除。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border bg-muted/40 p-3 text-sm font-medium">{projectToDelete?.name}</div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">取消</Button>
+            </DialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={Boolean(projectToDelete && deletingProjectId === projectToDelete.projectId)}
+              onClick={() => {
+                if (!projectToDelete || !onDeleteProject) {
+                  return
+                }
+                onDeleteProject(projectToDelete)
+                setProjectToDelete(null)
+              }}
+            >
+              删除
             </Button>
-          </CardFooter>
-        </Card>
-      ))}
-    </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

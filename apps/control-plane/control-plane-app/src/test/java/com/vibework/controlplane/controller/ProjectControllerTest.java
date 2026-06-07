@@ -4,7 +4,9 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,9 +21,11 @@ import com.vibework.controlplane.agentdialog.AgentDialogClient;
 import com.vibework.controlplane.domain.dto.AgentDialogSessionResult;
 import com.vibework.controlplane.domain.dto.CreateAgentDialogSessionRequest;
 import com.vibework.controlplane.domain.entity.AgentSession;
+import com.vibework.controlplane.domain.entity.Project;
 import com.vibework.controlplane.domain.entity.SandboxRuntimeConfig;
 import com.vibework.controlplane.domain.entity.SandboxBinding;
 import com.vibework.controlplane.mapper.AgentSessionMapper;
+import com.vibework.controlplane.mapper.ProjectMapper;
 import com.vibework.controlplane.mapper.SandboxBindingMapper;
 import com.vibework.controlplane.mapper.SandboxRuntimeConfigMapper;
 import java.nio.file.Files;
@@ -29,6 +33,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -53,6 +58,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
     "spring.sql.init.mode=always"
 })
 class ProjectControllerTest {
+  @TempDir
+  Path tempDir;
 
   @Autowired
   private MockMvc mockMvc;
@@ -65,6 +72,9 @@ class ProjectControllerTest {
 
   @Autowired
   private AgentSessionMapper agentSessionMapper;
+
+  @Autowired
+  private ProjectMapper projectMapper;
 
   @Autowired
   private RecordingAgentDialogClient agentDialogClient;
@@ -151,6 +161,16 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data").isEmpty())
         .andExpect(jsonPath("$.expandData.errorCode").value("PROJECT_NOT_FOUND"))
         .andExpect(jsonPath("$.expandData.requestId").isNotEmpty());
+  }
+
+  @Test
+  void returnsUnifiedFailurePayloadWhenDeletingMissingProject() throws Exception {
+    mockMvc.perform(delete("/projects/project_missing_delete"))
+        .andExpect(status().isNotFound())
+        .andExpect(header().exists("X-Request-Id"))
+        .andExpect(jsonPath("$.code").value(ResultData.FAIL))
+        .andExpect(jsonPath("$.message").value("PROJECT_NOT_FOUND:project_missing_delete"))
+        .andExpect(jsonPath("$.expandData.errorCode").value("PROJECT_NOT_FOUND"));
   }
 
   @Test
@@ -351,6 +371,138 @@ class ProjectControllerTest {
     assertEquals("restore_or_create", recreatedRequest.restorePolicy());
   }
 
+  @Test
+  void deletesProjectAndFakeWorkspaceDirectory() throws Exception {
+    String projectId = createProject("Delete Workspace App");
+    String sessionJson = mockMvc.perform(post("/projects/" + projectId + "/session")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_delete\"}"))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    String workspacePath = sessionJson.replaceAll(".*\"workspacePath\":\"([^\"]+)\".*", "$1");
+    Path workspace = Path.of(workspacePath);
+    assertTrue(Files.exists(workspace));
+
+    mockMvc.perform(delete("/projects/" + projectId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value(ResultData.SUCCESS));
+
+    assertFalse(Files.exists(workspace));
+  }
+
+  @Test
+  void deletesProjectMetadataAfterCleanupSucceeds() throws Exception {
+    String projectId = createProject("Delete Metadata App");
+    mockMvc.perform(post("/projects/" + projectId + "/session")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_delete_metadata\"}"))
+        .andExpect(status().isOk());
+    mockMvc.perform(post("/internal/agent-dialog/events")
+            .header("Authorization", "Bearer test-callback-token")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {
+                  "schemaVersion":1,
+                  "source":{
+                    "projectId":"%s",
+                    "sandboxId":"sbox_test",
+                    "agentDialogInstanceId":"adlg_runtime_delete"
+                  },
+                  "events":[{
+                    "eventId":"evt_runtime_config_delete",
+                    "eventType":"runtime_config_changed",
+                    "occurredAt":"2026-05-14T10:00:00Z",
+                    "payload":{
+                      "configType":"git.remote",
+                      "configData":{
+                        "configKey":"origin",
+                        "remoteName":"origin",
+                        "remoteUrl":"https://github.com/example/repo.git"
+                      },
+                      "restorePolicy":"sandbox_local"
+                    }
+                  }]
+                }
+                """.formatted(projectId)))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(delete("/projects/" + projectId))
+        .andExpect(status().isOk());
+
+    assertEquals(0L, projectMapper.selectCount(
+        new LambdaQueryWrapper<Project>().eq(Project::getProjectId, projectId)
+    ));
+    assertEquals(0L, agentSessionMapper.selectCount(
+        new LambdaQueryWrapper<AgentSession>().eq(AgentSession::getProjectId, projectId)
+    ));
+    assertEquals(0L, sandboxBindingMapper.selectCount(
+        new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId)
+    ));
+    assertEquals(0L, sandboxRuntimeConfigMapper.selectCount(
+        new LambdaQueryWrapper<SandboxRuntimeConfig>().eq(SandboxRuntimeConfig::getProjectId, projectId)
+    ));
+  }
+
+  @Test
+  void keepsProjectMetadataWhenPvcCleanupIsUnsupported() throws Exception {
+    String projectId = createProject("Delete Unsupported Storage App");
+    mockMvc.perform(post("/projects/" + projectId + "/session")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_delete_unsupported\"}"))
+        .andExpect(status().isOk());
+
+    SandboxBinding binding = sandboxBindingMapper
+        .selectOne(new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId));
+    binding.setPersistentStorageKind("pvc");
+    binding.setPersistentStorageKey("vibe-work-project-test");
+    sandboxBindingMapper.updateById(binding);
+
+    mockMvc.perform(delete("/projects/" + projectId))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value(ResultData.FAIL))
+        .andExpect(jsonPath("$.expandData.errorCode").value("PROJECT_STORAGE_CLEANUP_UNSUPPORTED"));
+
+    assertEquals(1L, projectMapper.selectCount(
+        new LambdaQueryWrapper<Project>().eq(Project::getProjectId, projectId)
+    ));
+    assertEquals(1L, sandboxBindingMapper.selectCount(
+        new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId)
+    ));
+  }
+
+  @Test
+  void refusesToDeleteLocalPathOutsideWorkspaceRoot() throws Exception {
+    String projectId = createProject("Delete Outside Workspace App");
+    mockMvc.perform(post("/projects/" + projectId + "/session")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"browserClientId\":\"browser_delete_outside_root\"}"))
+        .andExpect(status().isOk());
+
+    Path outsideWorkspace = tempDir.resolve("outside-workspace");
+    Files.createDirectories(outsideWorkspace);
+    Files.writeString(outsideWorkspace.resolve("README.md"), "do not delete");
+    SandboxBinding binding = sandboxBindingMapper
+        .selectOne(new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId));
+    binding.setWorkspacePath(outsideWorkspace.toString());
+    binding.setPersistentStorageKey(outsideWorkspace.toString());
+    sandboxBindingMapper.updateById(binding);
+
+    mockMvc.perform(delete("/projects/" + projectId))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value(ResultData.FAIL))
+        .andExpect(jsonPath("$.expandData.errorCode").value("PROJECT_STORAGE_CLEANUP_FAILED"));
+
+    assertTrue(Files.exists(outsideWorkspace));
+    assertEquals(1L, projectMapper.selectCount(
+        new LambdaQueryWrapper<Project>().eq(Project::getProjectId, projectId)
+    ));
+    SandboxBinding retainedBinding = sandboxBindingMapper
+        .selectOne(new LambdaQueryWrapper<SandboxBinding>().eq(SandboxBinding::getProjectId, projectId));
+    assertEquals("PERSISTENT_STORAGE_PATH_OUTSIDE_ROOT", retainedBinding.getLastError());
+  }
+
   @TestConfiguration
   static class StubAgentDialogClientConfig {
     @Bean
@@ -376,5 +528,18 @@ class ProjectControllerTest {
     void clear() {
       requests.clear();
     }
+  }
+
+  private String createProject(String name) throws Exception {
+    String projectJson = mockMvc.perform(post("/projects")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"name":"%s","description":"demo","provider":"codex"}
+                """.formatted(name)))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    return projectJson.replaceAll(".*\"projectId\":\"([^\"]+)\".*", "$1");
   }
 }

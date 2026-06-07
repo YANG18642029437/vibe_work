@@ -2,11 +2,13 @@ package com.vibework.controlplane.opensandbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alibaba.opensandbox.sandbox.domain.models.sandboxes.Volume;
 import com.vibework.controlplane.domain.enums.Provider;
 import com.vibework.controlplane.opensandbox.config.OpenSandboxProperties;
+import com.vibework.controlplane.sandbox.domain.bo.SandboxPersistentStorage;
 import com.vibework.controlplane.sandbox.domain.dto.CreateSandboxRequest;
 import java.time.Clock;
 import java.util.List;
@@ -48,6 +50,16 @@ class AbstractOpenSandboxGatewayTest {
     ));
 
     assertTrue(volumes.isEmpty());
+  }
+
+  @Test
+  void rejectsPvcPersistentStorageDeletionWhenOfficialSdkHasNoDeleteApi() {
+    OpenSandboxGateway gateway = new OpenSandboxGateway(properties(true), Clock.systemUTC());
+
+    assertThrows(
+        UnsupportedOperationException.class,
+        () -> gateway.deletePersistentStorage(new SandboxPersistentStorage("pvc", "vibe-work-project-test"))
+    );
   }
 
   @Test

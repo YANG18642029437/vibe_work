@@ -1,0 +1,4 @@
+interface:
+  display_name: "开发流程治理"
+  short_description: "按开发阶段为 AI 选择合适的流程、指令或 Skill"
+  default_prompt: "使用 $development-workflow-governance 判断当前开发任务所处阶段，并选择合适的 OpenSpec、superpowers 或 gstack 流程入口。"

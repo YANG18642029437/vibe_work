@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { useAgentProviderCatalog } from "@/hooks/use-agent-provider-catalog"
 import type { ProviderCatalogItem } from "@/lib/api/agent-dialog-client"
-import { createProject, listProjects, type Provider } from "@/lib/api/control-plane-client"
+import { createProject, deleteProject, listProjects, type Provider } from "@/lib/api/control-plane-client"
 
 const PROJECT_PROVIDER_IDS: Provider[] = ["codex", "claude"]
 
@@ -47,6 +47,16 @@ export function ProjectManagementPage() {
       await queryClient.invalidateQueries({ queryKey: ["projects"] })
       setCreateOpen(false)
       toast.success("项目已创建")
+    },
+  })
+  const deleteProjectMutation = useMutation({
+    mutationFn: deleteProject,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["projects"] })
+      toast.success("项目已删除")
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "项目删除失败")
     },
   })
 
@@ -113,7 +123,12 @@ export function ProjectManagementPage() {
             </Button>
           </section>
 
-          <ProjectCardGrid projects={projects} loading={projectsQuery.isLoading} />
+          <ProjectCardGrid
+            projects={projects}
+            loading={projectsQuery.isLoading}
+            deletingProjectId={deleteProjectMutation.isPending ? deleteProjectMutation.variables : undefined}
+            onDeleteProject={(project) => deleteProjectMutation.mutate(project.projectId)}
+          />
         </main>
       </SidebarInset>
 

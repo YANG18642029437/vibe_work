@@ -18,6 +18,8 @@ public interface ProjectBizService {
 
   ProjectCardView getProject(String projectId);
 
+  void deleteProject(String projectId);
+
   GitRemoteConfigView getGitRemoteConfig(String projectId);
 
   GitRemoteConfigView updateGitRemoteConfig(String projectId, UpdateGitRemoteRequest request);

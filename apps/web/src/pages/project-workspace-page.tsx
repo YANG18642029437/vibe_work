@@ -52,7 +52,7 @@ import {
   type WorkspaceGitLog,
   type WorkspaceGitStatus,
 } from "@/lib/api/agent-dialog-client"
-import type { ChangedFile } from "@/lib/agent-events/event-reducer"
+import { initialSessionRuntimeState, type ChangedFile } from "@/lib/agent-events/event-reducer"
 import { buildWorkspaceToolAvailability, isWorkspaceToolAvailable } from "@/lib/workspace-tool-availability"
 import { isWorkspaceWebMutationProtectedPath } from "@/lib/workspace-path-policy"
 
@@ -66,7 +66,13 @@ export function ProjectWorkspacePage() {
   const { projectQuery, runtimeQuery, sessionQuery, filesQuery, previewQuery, changesQuery, sessionHistoryQuery } =
     useProjectWorkspaceSession(projectId, { showHiddenFiles })
   const runtimeStream = useAgentSessionStream(sessionQuery.data)
-  const runtimeState = runtimeStream.state
+  const legacyRuntimeChangedFiles = (runtimeStream as { changedFiles?: ChangedFile[] }).changedFiles
+  const runtimeState = runtimeStream.state ?? {
+    ...initialSessionRuntimeState,
+    changedFiles: legacyRuntimeChangedFiles ?? initialSessionRuntimeState.changedFiles,
+  }
+  const runtimeHistory = runtimeStream.history ?? { loadingOlder: false, hasMoreBefore: false }
+  const loadOlderRuntimeHistory = runtimeStream.loadOlderTranscript ?? (() => Promise.resolve())
   const providerCatalogQuery = useAgentProviderCatalog({
     agentDialogBaseUrl: sessionQuery.data?.sandbox.agentDialogPublicBaseUrl,
     accessToken: sessionQuery.data?.runtimeAccess.accessToken ?? undefined,
@@ -829,9 +835,9 @@ export function ProjectWorkspacePage() {
                   providerCapabilities={providerCapabilities}
                   externalDraftAppend={draftAppend}
                   onExternalDraftAppendConsumed={() => setDraftAppend(null)}
-                  historyLoadingOlder={runtimeStream.history.loadingOlder}
-                  historyHasMoreBefore={runtimeStream.history.hasMoreBefore}
-                  onLoadOlderHistory={runtimeStream.loadOlderTranscript}
+                  historyLoadingOlder={runtimeHistory.loadingOlder}
+                  historyHasMoreBefore={runtimeHistory.hasMoreBefore}
+                  onLoadOlderHistory={loadOlderRuntimeHistory}
                 />
               </div>
             </div>
@@ -1017,9 +1023,9 @@ export function ProjectWorkspacePage() {
                   providerCapabilities={providerCapabilities}
                   externalDraftAppend={draftAppend}
                   onExternalDraftAppendConsumed={() => setDraftAppend(null)}
-                  historyLoadingOlder={runtimeStream.history.loadingOlder}
-                  historyHasMoreBefore={runtimeStream.history.hasMoreBefore}
-                  onLoadOlderHistory={runtimeStream.loadOlderTranscript}
+                  historyLoadingOlder={runtimeHistory.loadingOlder}
+                  historyHasMoreBefore={runtimeHistory.hasMoreBefore}
+                  onLoadOlderHistory={loadOlderRuntimeHistory}
                 />
               </div>
             </div>
